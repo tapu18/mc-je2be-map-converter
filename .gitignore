@@ -1,4 +1,5 @@
 sample-map/
+worlds/
 agent-runner.json
 __pycache__/
 node_modules/

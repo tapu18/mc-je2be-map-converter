@@ -37,7 +37,7 @@ Ctrl+C / SIGTERM で停止する。実行中の CLI とその子プロセスを�
 | `pollSeconds` | `60`。巡回終了から次の巡回までの秒数 |
 | `maxParallel` | `1`。同時に動かす worker の上限。`1` では worker の終了を待ってから次の巡回に進む。下記「worker の並列実行」参照 |
 | `timeoutSeconds` | `3600`。1回の AI 実行の上限秒数 |
-| `maxAttempts` | `3`。Issue ごとの進捗のない AI 起動回数の上限。CI 修正も数える |
+| `maxAttempts` | `3`。Issue ごとの進捗のない AI 起動回数の上限。CI 修正も数える。push した起動と、CI の実行中に終えた起動は数えない |
 | `maxTotalAttempts` | `10`。進捗の有無を問わない Issue ごとの AI 起動回数上限 |
 | `maxRunsPerDay` | `12`。UTC の1日あたり AI 起動回数上限。日付が変われば再開 |
 | `limitWaitSeconds` | `3600`。CLI が使用量の上限で失敗し、再開時刻を読み取れないときに待つ秒数。下記参照 |
@@ -187,7 +187,7 @@ Codex は通常 `codex exec --sandbox workspace-write --json`、Claude は `clau
 
 1. 以前着手した Issue の最新状態と PR を照合する。
 2. マージ条件が揃えば通常のマージコミットでマージする。最新 head SHA を指定し、確認後の push を検出する。
-3. PR の CI が失敗・マージ競合・変更要求なら、同じ worktree で AI を再起動する。draft の PR も実装未完了として再実行する。CI 未登録・実行中・マージ待ちの PR は保留して次の仕事を探す。worker には完了条件を満たすか時間切れまで作業を続けるよう指示し、区切りの記録は終了理由にしない。再実行時は前回が未完了だったことを伝え、PR が `DIRTY` なら base を取り込んで競合解消と CI の確認を指示する。失敗したチェックがあれば名前も伝える。ただし、失敗したチェックがすべて、GitHub がランナーを割り当てられずに打ち切ったジョブ（ステップ0件で、check run に `The job was not acquired by Runner` の注記があるもの。macOS ランナーの容量不足で起きる、#1245）なら、worker を起動せずに `gh run rerun <run ID> --failed` で再実行する。同じ試行への要求は状態ファイルに記録し、15分以内は再要求しない。run の試行が5回目に達しても割り当たらない場合、ステップが始まってから失敗したジョブが混じる場合、ジョブの情報を読めない場合は従来どおり worker に渡す。
+3. PR の CI が失敗・マージ競合・変更要求なら、同じ worktree で AI を再起動する。draft の PR も実装未完了として再実行する。CI 未登録・実行中・マージ待ちの PR は保留して次の仕事を探す（下記「[CI の待ちとマージ](#ci-の待ちとマージ)」）。worker にはローカルで確かめられる完了条件を満たすか時間切れまで作業を続けるよう指示し、区切りの記録は終了理由にしない。再実行時は前回が未完了だったことを伝え、PR が `DIRTY` なら base を取り込んで競合解消・ローカルの検証・push を指示する。失敗したチェックがあればジョブ名と URL も伝える。
 4. 着手可能な `status:ready` のうち、`priority:high` が付いた Issue を先に選ぶ。同じ優先度では番号の小さい順に選ぶ。他の status、`needs-approval`、有効な claim、未完了の明示的依存があれば選ばない。
 5. 一意の `claim:` コメントを記録し、次の巡回で先着を確認する。その後 `status:in-progress` にし、専用ブランチと worktree を用意して AI を起動する。
 
@@ -214,7 +214,24 @@ Depends on: #12, #15
 
 依存番号はコロン、箇条書きの記号、または行頭の直後から読み、複数ある場合は `,`・`，`・`、` で区切る。番号の直後に `()` や `（）` で補足を書いても、その中の参照は判定に入らない。例えば `Depends on: #12（経緯は #20）、#15` の依存先は `#12` と `#15`。番号列の後ろの文章や、依存節で番号から始まらない説明に含まれる参照も判定に入らない。
 
-AI は必要な依存取得・実装・検証・push・PR 作成を行う。完了条件の確認前は draft、確認できたら ready にする。管理側は完了条件の意味そのものを検証できないため、この ready 化を AI による完了確認として扱う。
+### CI の待ちとマージ
+
+worker は CI の完了を待たず、ローカルの検証（`npm run check` と関連する実機テスト）を終えて push したら終了する。CI の待ちは管理プログラムが受け持ち、その間は worker の枠を別の Issue に使う（#1345）。
+
+| PR の状態 | 管理プログラムの動き |
+| --- | --- |
+| ready で CI が未登録・実行中 | 起動しない。成功すればマージの条件を判定する |
+| draft で CI が実行中 | 起動しない。完了後に、成否によらず起動する |
+| draft で CI が未登録 | 観測開始から15分は登録を待つ。それでも未登録なら起動する |
+| CI が失敗 | 実行の完了後に、失敗したジョブ名と URL を渡して起動する。一部のジョブが先に失敗しても、残りが終わるまで待つ（失敗の一覧が揃い、`gh run rerun --failed` が使えるのは実行の完了後のため） |
+| CI が失敗し、失敗したジョブがすべてランナー未割り当て（ready の PR） | 起動せず、失敗したジョブだけを再実行する（下記） |
+| 競合（`DIRTY`）・変更要求 | CI を待たずに起動する |
+
+ランナー未割り当ては、GitHub がランナーを割り当てられずに打ち切ったジョブで、ステップが0件、check run に `The job was not acquired by Runner` の注記があるもの（macOS ランナーの容量不足で起きる、#1245）。管理プログラムは `gh run rerun <run ID> --failed` で再実行し、同じ試行への要求は状態ファイルに記録して15分以内は再要求しない。run の試行が5回目に達しても割り当たらない場合、ステップが始まってから失敗したジョブが混じる場合、ジョブの情報を読めない場合、再実行を要求できない場合は、従来どおり worker に渡す。
+
+worker が PR を draft のまま CI の完了を待って終えてよいのは、CI の結果を見ないと満たせない完了条件（CI 上の実測など）があるときだけ。理由と確かめる手順を Issue に書く。
+
+AI は必要な依存取得・実装・検証・push・PR 作成を行う。ローカルで確かめられる完了条件の確認前は draft、確認できたら ready にする。完了条件の「CI が通る」は、下の自動マージの条件が確かめる。管理側は完了条件の意味そのものを検証できないため、この ready 化を AI による完了確認として扱う。
 
 自動マージは、Issue が開いていて保留でなく、PR が ready、指定 base 宛て、Issue の closing reference があり、GitHub のマージ状態が `CLEAN` で、変更要求がない場合に限る。head SHA に対応する pull_request イベントの CI ワークフロー（`.github/workflows/ci.yml`）の最新実行が成功し、PR のチェックが1件以上登録され、すべて完了（成功・スキップ・中立）していることを要求する。ワークフロー実行やチェックが未登録ならマージしない。ジョブ名の変更は判定に影響しない。ワークフローのパスを変更する場合は管理プログラムの取得先も変更する。
 
@@ -226,7 +243,9 @@ base の先端の push CI または schedule CI（上記の本流の判定）が
 
 base が赤の間は、失敗した run のコミットが引き続き base の先端で、復旧 Issue を閉じる PR が上記の PR CI とマージの条件を満たす場合に限り、マージを許可する。base と PR の共通祖先から base 側に Markdown 文書（`docs/` 配下と最上位の `*.md`）以外の変更がある場合、または同じパスの変更がある場合は、PR ブランチに base を取り込み（`gh pr update-branch`）、新しい head の CI 成功を待つ。PR の CI はその時点の base との合成を検証しただけなので、後から base に入ったコードやテストの変更は、別ファイルでも合成結果の `check` を壊しうる（#788 は CI 通過後に入った #791 の `display.ts` の変更で、別ファイルのテスト2件が main で失敗した。#807）。`docs/compatibility.jsonl` のように `docs/` 配下でも Markdown 以外はテストが読むため取り込みの対象にする。取り込み後の head は base を含むので、base がさらに進まない限り再度の取り込みは起きない。base の CI がマージを許さない間は取り込みもしない。
 
-この方式では、文書以外の PR がマージされるたびに、マージ待ちの他の PR は base を取り込んで CI（実機テストを含む）をやり直す。待ち時間は延びるが、マージ後に base の `check` が赤くなると全 PR の自動マージが止まり、復旧 Issue と修正 PR が必要になるため、こちらを選ぶ。一時的なマージ木を手元で `npm run check` する方式は、実機テストを含まず、管理プログラムの巡回を長く止めるため採らない。GitHub の Merge Queue やブランチ保護の「最新の base を要求」は所有者のリポジトリ設定で、管理プログラムの対象外。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
+この方式では、文書以外の PR がマージされるたびに、マージ待ちの他の PR は base を取り込んで CI をやり直す。取り込んだだけの head では CI が `check` だけを流し、実機テストを省く（第 1 親の PR の CI が成功し、ツリーが自動マージの結果と一致する場合。[workflow.md](workflow.md#ci-の時間予算と実行範囲)、#1330）。実機テストでしか出ない意味的競合は、マージ後の main の push CI（実行中には取り消さない）で見つけ、上記の base CI の監視が復旧 Issue にする。待ち時間は延びるが、マージ後に base の `check` が赤くなると全 PR の自動マージが止まり、復旧 Issue と修正 PR が必要になるため、こちらを選ぶ。一時的なマージ木を手元で `npm run check` する方式は、実機テストを含まず、管理プログラムの巡回を長く止めるため採らない。GitHub の Merge Queue やブランチ保護の「最新の base を要求」は所有者のリポジトリ設定で、管理プログラムの対象外。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
+
+### 保留と再開
 
 `needs-approval` は Issue・PR のどちらにあっても保留する。承認コメントの自然言語判定は行わない。人が承認コメントを書き、該当する Issue / PR の `needs-approval` を外して再開させる。`status:blocked` / `status:paused` も再開時に解除する。積み上げた PR は base が違う間は自動マージしない。最初の版では積み上げの base 変更・ブランチ削除は自動化しない。
 
@@ -234,7 +253,7 @@ worker が途中で終了するときは `status:paused` を付けず、進捗�
 
 worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on: #番号` で明示し、理由と再開手順をコメントして `status:blocked` にする。判断は判断 Issue に記録し、その `needs-approval` を外してから閉じる。管理対象で claim が有効な worker 待機は、本文に `Blocked:` 行がなく、依存がないか明示された依存が全件 closed で、Issue 自体・依存先・開いている PR に `needs-approval` がなく、状態ラベルが `status:blocked` のみ（worker が外し忘れた `status:in-progress` の併存は許す。#820）であれば ready を経て同じ worktree で再開する。worker には `status:blocked` を付けるとき `status:in-progress` を外すよう指示している。依存先を取得できない場合は保留を続ける。実行回数上限など管理プログラム自身の停止は従来どおり人が原因を解消し ready に戻す。`status:paused` は人の明示的な中断であり自動解除しない。
 
-起動前後のリモートブランチを比較し、前の先端を含む新しいコミットが push されていれば `maxAttempts` の回数を戻す。ブランチの新規作成だけでは、base から新しいコミットがない限り進捗に数えない。確認に失敗した場合や push がない場合は回数を消費する。`maxTotalAttempts` と日次上限は push があっても消費する。CLI の起動前エラーはどちらの Issue 上限にも数えない。旧状態の合計は保存済みの試行回数から始まる。
+起動前後のリモートブランチを比較し、前の先端を含む新しいコミットが push されていれば `maxAttempts` の回数を戻す。ブランチの新規作成だけでは、base から新しいコミットがない限り進捗に数えない。push がなくても、起動の終了時に PR の CI が実行中なら（失敗ジョブを再実行して終えた場合など）回数を戻す（#1345）。確認に失敗した場合や、どちらにも当たらない場合は回数を消費する。`maxTotalAttempts` と日次上限はどの場合も消費する。CLI の起動前エラーはどちらの Issue 上限にも数えない。旧状態の合計は保存済みの試行回数から始まる。
 
 上限到達や PR の未マージクローズは `status:blocked` にして、再開情報を Issue に記録する。原因を直して `status:ready` に戻すと、同じ worktree で両方の Issue 上限をリセットして再開する。Issue のクローズは完了として扱う。管理対象外の既存作業を勝手に引き継がず、状態ファイルにある Issue だけを再開する。
 
@@ -319,9 +338,9 @@ Description=JE2BE AI issue runner
 
 [Service]
 Type=simple
-WorkingDirectory=/home/tapukoko/code/mc-je2be-map-converter
-Environment=PATH=/home/tapukoko/.local/bin:/home/tapukoko/.nvm/versions/node/v24.13.1/bin:/usr/local/bin:/usr/bin:/bin
-ExecStart=/home/tapukoko/.nvm/versions/node/v24.13.1/bin/node tools/agent-runner/supervisor.ts --config agent-runner.json
+WorkingDirectory=/home/<ユーザー名>/<リポジトリの場所>
+Environment=PATH=/home/<ユーザー名>/.local/bin:/home/<ユーザー名>/.nvm/versions/node/v24.13.1/bin:/usr/local/bin:/usr/bin:/bin
+ExecStart=/home/<ユーザー名>/.nvm/versions/node/v24.13.1/bin/node tools/agent-runner/supervisor.ts --config agent-runner.json
 Restart=on-failure
 RestartSec=30
 KillMode=control-group

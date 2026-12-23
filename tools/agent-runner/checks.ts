@@ -10,6 +10,8 @@ export interface Check {
   completedAt?: string;
   createdAt?: string;
   detailsUrl?: string;
+  /** StatusContext's counterpart of detailsUrl. */
+  targetUrl?: string;
 }
 
 function job(check: Check): { source: string; id: bigint } | undefined {
@@ -60,6 +62,10 @@ export function latestChecks(checks: Check[]): Check[] {
 export function checkSucceeded(check: Check): boolean {
   return check.status ? check.status === 'COMPLETED' && ['SUCCESS', 'SKIPPED', 'NEUTRAL'].includes(check.conclusion ?? '')
     : check.state === 'SUCCESS';
+}
+
+export function checkPending(check: Check): boolean {
+  return check.status ? check.status !== 'COMPLETED' : ['PENDING', 'EXPECTED'].includes(check.state ?? '');
 }
 
 export function checksSucceeded(checks: Check[]): boolean {

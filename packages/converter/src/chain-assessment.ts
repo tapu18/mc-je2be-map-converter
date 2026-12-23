@@ -314,7 +314,7 @@ export class ChainAssessment {
     // A game rule set earlier in the chain takes effect at the delegation, so read it in the writable phase (#898).
     if (isGameRuleQuery(command)) this.deferred = true;
     // Script API spawns and kills, and commands delegated per selected entity (#608), need the writable phase.
-    if (["summon", "kill", "tag", "effect", "tp", "teleport", "rotate", "spectate", "attribute", "damage", "tellraw"].includes(command.name)) this.deferForNbt();
+    if (["summon", "kill", "tag", "effect", "tp", "teleport", "rotate", "spectate", "attribute", "damage", "experience", "xp", "tellraw"].includes(command.name)) this.deferForNbt();
     // The name of a boss bar is resolved when it is set, like the text of a tellraw with nbt components (#949).
     if (command.name === "bossbar" && command.nodes.some(({ value }) => value?.kind === "text" && profileText(value.value).kinds.has("nbt"))) this.deferForNbt();
     const terminal = { ...ir, context: [] };
@@ -351,7 +351,9 @@ export class ChainAssessment {
       if (!lines) return `呼び出し先の関数が見つからない: ${id}`;
       if (bedrockFunctions.has(id)) {
         // The implementation runs synchronously in the writable phase, so later reads see its writes (#1152).
+        // Its writes are unknown, like a delegated macro line (#1173).
         this.deferred = this.bedrockDeferred = true;
+        this.delegated.entities = this.delegated.blocks = true;
         continue;
       }
       if (stack.has(id)) return `再帰する関数の成否は静的に判定できない: ${id}`;

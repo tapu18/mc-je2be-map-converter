@@ -8,11 +8,11 @@
 
 | 扱い | 種類 |
 | --- | --- |
-| 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`marker`、`text_display` |
+| 専用の代替エンティティで召喚・再配置する | `block_display`、`interaction`、`item_display`、`mannequin`、`marker`、`text_display` |
 | BE の `summon` は拒むが、ランタイムが別の方法で召喚する（[制限](#ランタイムが別の方法で召喚する種類)）。保存済みの個体は再配置しない | `area_effect_cloud`、`falling_block`、`fireball`、`item`、`painting`、`shulker_bullet`、`trident` |
 | オークのボートとして召喚する（オーク以外は警告あり）。セレクタの `type=` には使えず、保存済みの個体は再配置しない | `acacia_boat`、`acacia_chest_boat`、`bamboo_chest_raft`、`bamboo_raft`、`birch_boat`、`birch_chest_boat`、`cherry_boat`、`cherry_chest_boat`、`dark_oak_boat`、`dark_oak_chest_boat`、`jungle_boat`、`jungle_chest_boat`、`mangrove_boat`、`mangrove_chest_boat`、`oak_boat`、`oak_chest_boat`、`pale_oak_boat`、`pale_oak_chest_boat`、`poplar_boat`、`poplar_chest_boat`、`spruce_boat`、`spruce_chest_boat` |
 | BE に種類はあるが、`summon` で召喚できない | `breeze_wind_charge`、`dragon_fireball`、`ender_pearl`、`eye_of_ender`、`fishing_bobber`、`lingering_potion`、`llama_spit`、`ominous_item_spawner`、`player`、`small_fireball`、`wither_skull` |
-| BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`mannequin`、`spawner_minecart`、`spectral_arrow` |
+| BE に対応する種類がない（セレクタの `type=` にも使えない） | `furnace_minecart`、`giant`、`glow_item_frame`、`illusioner`、`item_frame`、`spawner_minecart`、`spectral_arrow` |
 | 召喚できる | 上記以外 |
 
 <!-- /generated -->
@@ -46,7 +46,7 @@
 | `PersistenceRequired` | ○ | 生成時に渡す。後から `data` で変える操作は未対応 |
 | `Invisible`、`NoGravity` | △ | 防具立てだけ反映する。`NoGravity` は[落下アイテムなど](#ランタイムが別の方法で召喚する種類)の召喚にも使える |
 | `Health` | △ | BE の体力の範囲に収める。最大体力が Java と違う種類では割合が変わる |
-| `NoAI` | △ | `copper_golem` だけ反映する。ほかの種類では省く（警告あり） |
+| `NoAI` | △ | 歩くモブの一部（`armadillo`・`cat`・`chicken`・`copper_golem`・`cow`・`fox`・`horse`・`pig`・`polar_bear`・`sheep`・`villager`・`wolf`）だけ反映する。ほかの種類では省く（警告あり） |
 | `CustomName` | △ | 固定の文字だけ。翻訳・スコア・セレクタを含む名前は省く |
 | `Age`、`IsBaby` | ○ | 幼体・成体を合わせる。`Age` は幼体を持つ種類、`IsBaby` はゾンビの仲間とピグリン・ゾグリンだけ反映し、ほかの種類では Java と同じく無視する。オタマジャクシと行商人の `Age` は省く（警告あり） |
 | `equipment` | △ | 手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く |
@@ -82,7 +82,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `width` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
 | `height` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
 | `response` | ○ | ○ | ○ | ○ | `interaction` だけ。反応音は未確認 |
-| `equipment` | ○ | ○ | ○ | × | 装備枠を Script API で扱える種類（プレイヤー）と、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。後者は1つのスロットを `{id:…}` で絞ってから `id`・`count` を読む形と、成分のない値の書き込みだけで、ほかの形は種類がわかれば変換時に要対応、わからなければ警告になる。コンポーネントは `damage`・`custom_data`・`custom_model_data` だけ |
+| `equipment` | ○ | ○ | ○ | × | 装備枠を Script API で扱える種類（プレイヤー）と、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。後者は1つのスロットを `{id:…}` で絞ってから `id`・`count` を読む形と、成分のない値の書き込みだけで、ほかの形は種類がわかれば変換時に要対応、わからなければ警告になる。読めるコンポーネントは `damage`・`enchantment_glint_override`・`item_name`・`custom_data`・`custom_model_data` で、書けるのは `damage`・`custom_data`・`custom_model_data` だけ。ほかのコンポーネントを指すパスや条件は、`Inventory`・`SelectedItem`・`Item` でも変換時に要対応になる。`mannequin` は `data merge entity` で主手のみ変更できる |
 | `HandItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
 | `ArmorItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
 | `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |
@@ -99,7 +99,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Glowing` | × | × | × | × |  |
 | `Invulnerable` | ○ | ○ | ○ | × | mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可 |
 | `Silent` | × | × | × | × |  |
-| `NoAI` | ○ | ○ | ○ | × | `copper_golem` だけ。その場に止め、消すか 0 にすると元の速さに戻す。種類は `type=` と、銅ゴーレムだけが持つタグから判断し、確かめられない行には警告を出す。納品を始めた後に止めると、BE は納品を終える |
+| `NoAI` | ○ | ○ | ○ | × | 歩くモブの一部（召喚・再配置の初期状態と同じ種類）だけ。移動の速さを 0 にしてその場に止め、消すか 0 にすると元の速さに戻す。BE では止めた個体も向きを変える。種類は `type=` と、その種類だけが持つタグから判断し、確かめられない行には警告を出す。銅ゴーレムは、納品を始めた後に止めると BE は納品を終える |
 | `weather_state` | ○ | ○ | ○ | × | `copper_golem` だけに効く（Java と同じ）。`oxidized` にすると像になり、ほかの段階に戻すと止まる。像になるまでの時間は個体ごとに違う |
 | `PersistenceRequired` | × | × | × | × | 召喚・再配置のときだけ反映する |
 | `CanPickUpLoot` | × | × | × | × |  |
@@ -112,7 +112,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Small` | × | × | × | × |  |
 | `ShowArms` | × | × | × | × |  |
 | `Pose` | × | × | × | × | 防具立ての関節の角度 |
-| `pose` | × | × | × | × | BE に `mannequin` がない |
+| `pose` | ○ | ○ | ○ | × | `mannequin` の `standing` と `crouching`。ほかの姿勢は立位に近似する |
 | `Age` | ○ | ○ | ○ | ○ | 落下アイテムと、幼体のある mob だけ。幼体と成体を切り替えられない種類（`skeleton_horse`・`zombie_horse`・`wandering_trader`）と、書く前から幼体だった個体の読み出しは不可 |
 | `Marker` | × | × | × | × |  |
 | `Offers` | × | × | × | × |  |

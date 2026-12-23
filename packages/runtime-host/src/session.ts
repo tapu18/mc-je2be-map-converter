@@ -9,6 +9,7 @@ import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeComma
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
+import { budgetFailure, tickDeadline } from "./tick-budget.ts";
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
 
@@ -68,7 +69,7 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
 const scoreBlindHost: ReadonlySet<string> = new Set([
   "entities", "entityById", "random", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
-  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "keepGameRule", "shuffle", "diagnostic", "unsupportedLine", "spectate", "readEntityAttributes", "writeEntityAttribute",
+  "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "keepGameRule", "shuffle", "diagnostic", "unsupportedLine", "spectate", "readEntityAttributes", "writeEntityAttribute", "readExperience", "writeExperience",
 ]);
 
 /**
@@ -203,8 +204,16 @@ export class RuntimeSession {
         this.rewriteDepth++;
         try {
           if (this.writing) return known(executeCommand(this.state, functionCall(id), undefined, context, this.writing.beforeNative, false, this.writing.timeExpired));
-          const run = this.execute(functionCall(id), context);
-          return run.status === "executed" ? known(run.core) : {success: false, error: `runtime is ${run.status}`};
+          // From an event handler or interval of `Rewrite.start`: the budgets of a function launched directly (#1109, #1173).
+          const ir = functionCall(id);
+          const run = this.execute(ir, context, undefined, {timeExpired: tickDeadline(Date.now())});
+          if (run.status !== "executed") return {success: false, error: `runtime is ${run.status}`};
+          const failure = budgetFailure(run.core);
+          if (failure === undefined) return known(run.core);
+          // The function stopped halfway, so the next tick must not commit what it left (#873).
+          this.halt();
+          console.warn(`[je2be] runtime stopped: Bedrock implementation: ${ir.source}: ${failure}`);
+          return {success: false, error: failure};
         } finally { this.rewriteDepth--; }
       },
     };

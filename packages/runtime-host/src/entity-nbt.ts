@@ -1,8 +1,9 @@
 import { fallDistance, sleepTimer } from "./entity-motion-nbt.ts";
 import { readDisplay, writeDisplay } from "./display.ts";
-import { legacyFallDistance, isDisplayField, isDisplayType, noAiRejection, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
+import { mannequinPoseProperty, mannequinType, legacyFallDistance, isDisplayField, isDisplayType, noAiRejection, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position } from "@je2be/core/host";
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
-import { golemWeather, isCopperGolem, isStopped, readGolemNoAi, writeGolemNoAi, writeGolemWeather } from "./copper-golem.ts";
+import { golemWeather, isCopperGolem, writeGolemWeather } from "./copper-golem.ts";
+import { canStop, isStopped, readNoAi, writeNoAi } from "./no-ai.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { canFloat, floats, liftedImpulse, setFloating, verticalMotion } from "./lift.ts";
 import { readPaintingField, settlePainting, writePaintingVariant } from "./paintings.ts";
@@ -12,6 +13,7 @@ export const javaUuidProperty = "je2be:java_uuid";
 const standPitchProperty = "je2be:armor_stand_pitch";
 /** BE keeps no pitch on the display actors; Java Rotation[1] is held here (#640). */
 export const displayPitchProperty = "je2be:display_pitch";
+const mannequinPitchProperty = "je2be:mannequin_pitch";
 const trackedStands = new Map<string, number>();
 type FireAdjustment = {kind: "rounded"; excess: number; last: number} | {kind: "signed"; ticks: number; tick: number};
 const fireAdjustments = new Map<string, FireAdjustment>();
@@ -67,8 +69,8 @@ export function holdStandPitch(entity: Entity, pitch: number): void {
 
 export function entityRotation(entity: Entity) {
   const {x, y} = entity.getRotation();
-  if (isDisplayType(entity.typeId)) {
-    const pitch = entity.getDynamicProperty(displayPitchProperty);
+  if (isDisplayType(entity.typeId) || entity.typeId === mannequinType) {
+    const pitch = entity.getDynamicProperty(entity.typeId === mannequinType ? mannequinPitchProperty : displayPitchProperty);
     return {x: typeof pitch === "number" ? pitch : 0, y};
   }
   return {x: trackedStands.get(entity.id) ?? x, y};
@@ -93,6 +95,10 @@ export function applyTransform(entity: Entity, transform: EntityTransform): void
       if (!entity.tryTeleport(entity.location, {rotation: angles})) throw Error("player rotation failed");
     } else if (!position) entity.setRotation(angles);
     if (isDisplayType(entity.typeId)) entity.setDynamicProperty(displayPitchProperty, angles.x || undefined);
+    if (entity.typeId === mannequinType) {
+      entity.setDynamicProperty(mannequinPitchProperty, angles.x || undefined);
+      entity.setProperty("je2be:head_pitch", Math.max(-90, Math.min(90, angles.x)));
+    }
     holdStandPitch(entity, angles.x);
   }
   if (position) settlePainting(entity);
@@ -159,6 +165,10 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
   }
   if (isDisplayField(key)) return {};
   switch (key) {
+    case "pose": {
+      const pose = entity.typeId === mannequinType ? entity.getProperty(mannequinPoseProperty) : undefined;
+      return typeof pose === "string" ? {value: nbt.string(pose)} : {};
+    }
     case "variant": case "facing": return readPaintingField(entity, key);
     case "interaction": case "attack": case "width": case "height": case "response": {
       const value = entity.typeId === "je2be:interaction" ? readInteraction(entity).value.get(key) : undefined;
@@ -194,7 +204,7 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
       if (canFloat(entity)) return floats(entity) ? {value: nbt.byte(1)} : {};
       if (entity.typeId !== "minecraft:armor_stand") return {error: armorStandGravityReason};
       return entity.getDynamicProperty(noGravityProperty) === true ? {value: nbt.byte(1)} : {};
-    case "NoAI": return isCopperGolem(entity) ? readGolemNoAi(entity) : {error: `unsupported entity NBT: ${noAiRejection}`};
+    case "NoAI": return canStop(entity) ? readNoAi(entity) : {error: `unsupported entity NBT: ${noAiRejection}`};
     case "weather_state": return isCopperGolem(entity) ? {value: nbt.string(golemWeather(entity))} : {};
     case "Fire": return {value: nbt.short(remainingFire(entity))};
     case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
@@ -289,7 +299,7 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
     if (name) setEntityName(entity, name.display, property);
     if (invisible !== undefined) applyArmorStandInvisibility(entity, invisible);
     if (noGravity !== undefined) applyNoGravity(entity, noGravity);
-    if (noAi !== undefined) writeGolemNoAi(entity, noAi);
+    if (noAi !== undefined) writeNoAi(entity, noAi);
     if (weatherState) writeGolemWeather(entity, weatherState);
     applyStateFields(entity, update);
     if (fire !== undefined) setFire(entity, fire);
@@ -301,7 +311,7 @@ export function applyEntityFields(entity: Entity, update: EntityFieldUpdate): vo
     if (beforeData) writeCustomData(entity, beforeData);
     if (beforeInvisible !== undefined) applyArmorStandInvisibility(entity, beforeInvisible);
     if (beforeNoGravity !== undefined) applyNoGravity(entity, beforeNoGravity);
-    if (beforeNoAi !== undefined) writeGolemNoAi(entity, beforeNoAi);
+    if (beforeNoAi !== undefined) writeNoAi(entity, beforeNoAi);
     if (beforeWeather) writeGolemWeather(entity, beforeWeather);
     if (beforeTags) setTags(entity, beforeTags);
     if (beforeName !== undefined) {

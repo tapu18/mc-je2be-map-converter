@@ -1,3 +1,5 @@
+import { isMannequinPose, mannequinJavaType, type MannequinPose } from "../entity/mannequin.ts";
+import type { EquipmentItem } from "../entity/initial-equipment.ts";
 import { displayFields, isDisplayField } from "../entity/display-schema.ts";
 import { legacyFallDistance } from "./equipment.ts";
 import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
@@ -6,7 +8,7 @@ import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 
-export const entityFields = [...displayFields, "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer", "NoAI", "weather_state", "variant", "facing"] as const;
+export const entityFields = [...displayFields, "pose", "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer", "NoAI", "weather_state", "variant", "facing"] as const;
 export type EntityField = typeof entityFields[number];
 export const isEntityField = (key: string): key is EntityField => (entityFields as readonly string[]).includes(key);
 
@@ -14,7 +16,7 @@ export const isEntityField = (key: string): key is EntityField => (entityFields 
 export const golemWeathers = ["unaffected", "exposed", "weathered", "oxidized"] as const;
 export type GolemWeather = typeof golemWeathers[number];
 
-/** Why `NoAI` of anything but a copper golem is refused: by the converter when the target may be one, and by the host (#1179). */
+/** Why `NoAI` of an entity Bedrock cannot stop is refused: by the converter when the target may be one, and by the host (#1179, #1295). */
 export const noAiRejection = "NoAI: there is no generic setter to disable mob AI";
 
 /** Fields holding lists or compounds that `data modify entity … append|prepend|insert|merge` can edit in place. */
@@ -28,6 +30,8 @@ export interface EntityWrite {
 }
 
 export interface EntityFieldUpdate {
+  mannequinPose?: MannequinPose;
+  mannequinMainhand?: EquipmentItem | null;
   name?: {component?: NbtTag; display: string};
   tags?: string[];
   fire?: number;
@@ -58,7 +62,6 @@ const unavailable = new Map([
   ["Glowing", "the Java outline flag has no Bedrock equivalent"],
   ["Silent", "there is no generic setter for entity sounds"],
   ["Pose", "the joint angles of a Bedrock armor stand are not exposed to scripts"],
-  ["pose", "Bedrock has no mannequin entity"],
   ["PersistenceRequired", "Script API persistence is an initial spawn option"],
   ["CanPickUpLoot", "item pickup depends on the Bedrock entity behavior"],
   ["DeathLootTable", "the death loot table belongs to the Bedrock entity definition"],
@@ -133,6 +136,8 @@ export function updateEntityField(
       normalized = nbt.byte(next?.value ? 1 : 0);
     } else if (next && next.type !== "compound") return `${key}: expected a compound`;
     (update.interactionFields ??= {})[key as "interaction" | "attack" | "width" | "height" | "response"] = normalized ?? null;
+  } else if (key === "pose") {
+    if (entityType === mannequinJavaType) update.mannequinPose = isMannequinPose(next?.value) ? next.value : "standing";
   } else if (key === "data") {
     // Java 26.3 accepts the edit, then discards non-compound interaction data when loading it.
     if (next && next.type !== "compound" && !interactionData) return "data: expected a compound";

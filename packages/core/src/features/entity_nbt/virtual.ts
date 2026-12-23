@@ -4,10 +4,12 @@ import { dimensionId, type EntityTransform, type ExecutionHost, type Position, t
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
+import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
 import type { TextSource } from "../text/resolve.ts";
 import { isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, legacyItemFields, probedEquipmentTypes } from "./equipment.ts";
+import { itemComponentProblem } from "./source-stacks.ts";
 import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate, type EntityWrite } from "./fields.ts";
 
 /**
@@ -107,7 +109,8 @@ export function unsupportedEntityPath(path: readonly NbtPathNode[] | undefined, 
   if (!path) return "reading an entity's whole NBT is not supported";
   const [first, second, ...rest] = path;
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return `${first.key}: ${itemDiagnostics.get(first.key)}`;
-  if (itemPathKey(path)) return;
+  // The host reads only some item components (#1190).
+  if (itemPathKey(path)) return itemComponentProblem(path);
   if (first?.kind === "key") {
     const reason = entityFieldRejection(first.key, false);
     if (reason) return reason;
@@ -152,16 +155,16 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
   if (item === "Item") return remove && !second ? undefined : droppedItemWriteReason;
   if (item && legacyEquipmentSlots.has(item) && remove) return "removing a legacy equipment list or its elements is unsupported";
   if (item === "SelectedItem" || item === "EnderItems") return "Java player NBT cannot be modified";
-  if (item) return;
+  if (item) return itemComponentProblem(path!);
   if (first?.kind === "key") {
     const reason = entityFieldRejection(first.key, true);
     if (reason) return reason;
     if (remove && first.key === "variant") return "variant: removing a painting's variant is unsupported";
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, copper golem NoAI and weather_state, supported inventory entries and dropped Item";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, supported inventory entries and dropped Item";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
-    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, copper golem NoAI and weather_state, painting variant, and supported equipment and inventory paths";
+    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, painting variant, and supported equipment and inventory paths";
   }
 }
 
@@ -213,7 +216,8 @@ export function writeVirtualEntity(
 ): ExecutionResult {
   if (entity.type === "minecraft:player") return fail("player NBT cannot be modified");
   const display = displayEditor(host, entity, textFormat);
-  if (writes.some(({path}) => itemPathKey(path))) {
+  const mannequinMerge = merge && entity.type === mannequinJavaType;
+  if (!mannequinMerge && writes.some(({path}) => itemPathKey(path))) {
     const entry = writes[0];
     if (writes.length !== 1 || !entry) return fail("unsupported entity NBT: mixed-field item merges cannot be applied atomically");
     const reason = unsupportedEntityWrite(entry.path, entry.value === undefined);
@@ -228,7 +232,17 @@ export function writeVirtualEntity(
     const {path, value, edit} = write;
     const reason = unsupportedEntityWrite(path, value === undefined && !edit);
     if (reason) return fail(`unsupported entity NBT: ${reason}`);
-    const key = (path[0] as {key: TransformKey | EntityField}).key;
+    const key = (path[0] as {key: TransformKey | EntityField | "equipment"}).key;
+    if (mannequinMerge && key === "equipment") {
+      if (!host?.writeEntityFields || path.length !== 1) return fail("mannequin equipment merge requires a whole equipment compound");
+      const {item, clear} = mannequinEquipment(value);
+      if (item || clear) {
+        fields.mannequinMainhand = item ?? null;
+        changed++;
+      }
+      continue;
+    }
+    if (key === "equipment" || itemPathKey(path)) return fail("unsupported item merge");
     if (isEntityField(key) && display.owns(key)) {
       const count = display.write(key, write, merge);
       if (typeof count === "string") return fail(count);

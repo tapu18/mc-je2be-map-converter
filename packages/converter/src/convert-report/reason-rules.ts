@@ -27,10 +27,10 @@ const versionUpgrade: Rule = {
 };
 
 type UnsupportedInitialKey = { [K in keyof typeof initialEntityKeys]: typeof initialEntityKeys[K] extends "unsupported" ? K : never }[keyof typeof initialEntityKeys];
-/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。NoAI は銅ゴーレムだけ再現する（#1179）。キーを足すと型で落ちる。 */
+/** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。NoAI は歩くモブの一部（core の noAiTypes）だけ再現する（#1179、#1295）。キーを足すと型で落ちる。 */
 const UNSUPPORTED_INITIAL_KEYS: Record<UnsupportedInitialKey | "NoAI", string> = {
   Invulnerable: "ダメージを受けない設定", DeathLootTable: "倒したときのドロップ（ルートテーブル）", Marker: "防具立てのマーカー化（当たり判定なし）",
-  Silent: "音を出さない設定", NoAI: "AI の停止", active_effects: "ステータス効果", Small: "防具立ての小型化", ShowArms: "防具立ての腕の表示",
+  Silent: "音を出さない設定", NoAI: "この種類の AI の停止", active_effects: "ステータス効果", Small: "防具立ての小型化", ShowArms: "防具立ての腕の表示",
   NoBasePlate: "防具立ての台座の非表示", CustomNameVisible: "名前の常時表示", Pose: "防具立てのポーズ",
 };
 /** prepareEntityInitialState（core の features/entity/initial-state.ts）が返す英語の理由。保存エンティティと召喚 NBT で共通 */
@@ -110,6 +110,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
   command_block: [
     { code: "CMD_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、コマンドを書き換えていない", remedy: GRAMMAR_REMEDY },
     versionUpgrade,
+    { code: "CMD_MANNEQUIN_NBT", pattern: /^mannequin /, message: "mannequin の姿勢または装備の一部を近似する" },
     { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "CMD_SUMMON_NBT_APPROXIMATED", pattern: /^summon NBT 近似キー:/, message: "召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する" },
     { code: "CMD_SUMMON_BOAT", pattern: new RegExp(`^${boatWarning}$`), message: "召喚するボートの木の種類を再現せず、オークのボートにする" },
@@ -184,6 +185,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_MACRO_PLACEHOLDER", pattern: /^invalid macro placeholder$/, message: "マクロ行の $(…) の書き方が正しくない", remedy: "Java 側で $(名前) の書き方を直す" },
     { code: "DP_MACRO_SHAPE", pattern: /^(macro hole can change command shape|macro values produce different command shapes|cannot determine fixed command shape)/, message: "マクロの値によってコマンドの形が変わり得るため、事前に変換できない", remedy: "Java 側でマクロの値がコマンド名やサブコマンドを変えないようにする" },
     { code: "DP_MACRO_BOUNDARY", pattern: /^(macro hole crosses an argument boundary|macro values produce different argument boundaries|macro value changes argument boundaries)/, message: "マクロの値が引数の区切りをまたぐため、事前に変換できない", remedy: "Java 側でマクロの値を引数 1 個の中に収める" },
+    { code: "DP_MANNEQUIN_NBT", pattern: /^mannequin NBT approximated$/, message: "mannequin の姿勢または装備の一部を近似する" },
     { code: "DP_SUMMON_NBT", pattern: /^summon NBT approximated$/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "DP_SIGN_APPROXIMATED", pattern: /^sign text approximated$/, message: "看板の文の一部を近似または省略した" },
     { code: "DP_CONTAINER_APPROXIMATED", pattern: /^container NBT approximated$/, message: "容器の中身の一部を近似または省略した", remedy: "JSON レポートの error で該当する項目を確認する" },
@@ -229,7 +231,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_NO_BEDROCK_TYPE", pattern: /^BE に対応する種類がない /, message: "BE に対応する種類がなく、再配置しない" },
     { code: "ENTITY_SPECIAL_TYPE", pattern: /^種類専用の再配置が必要$/, message: "この種類は専用の再配置が必要で、まだ再配置しない" },
     { code: "ENTITY_CHUNKER_FRAME_FIELD", pattern: /^Chunker の額縁変換では/, message: "Chunker は額縁を BE のブロックへ変換し、この保存値は引き継がない" },
-    { code: "ENTITY_CHUNKER_TAGS", pattern: /^Chunker に渡した額縁・絵画のタグ/, message: "保存された額縁・絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない" },
+    { code: "ENTITY_CHUNKER_TAGS", pattern: /^Chunker に渡した額縁・絵画のタグ/, message: "保存された額縁のタグと、変換後の BE で同じ位置・向き・絵柄の絵画が見つからなかった絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない" },
     { code: "ENTITY_CHUNKER_PAINTING_NAME", pattern: /^Chunker に渡した絵画の名前/, message: "保存された絵画の名前（CustomName）は BE に移らない" },
     { code: "ENTITY_NO_POSITION", pattern: /^位置を読み取れない$/, message: "保存データから位置を読み取れない" },
     { code: "ENTITY_DUPLICATE_UUID", pattern: /^同じ UUID/, message: "同じ UUID のエンティティが複数保存されている", remedy: "Java 側で重複したエンティティを 1 体にする" },

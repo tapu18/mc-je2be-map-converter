@@ -217,9 +217,9 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
 - **実行コンテキストは引数で渡す**。`execute` を挟むと発生元（`sourceBlock`）が失われるため。位置は `~ ~ ~`、向きは `^ ^ ^1` との差、実行者は `@s`。ディメンションは発生元からわからないので、変換時に `execute in` から静的に決まればその値を、`at <エンティティ>` で決まればそのエンティティを渡す（#8）。整数座標の中心寄せは両エディションで同じなので、座標は書き換えない（#10）
 - **方式 A（#93 承認）**：ハンドラ内で同期的に解釈し、禁止されるワールドへの書き込みを保留する。自前で確定できた成否を返し、未確定の成否を成功と仮定しない。詳細と承認範囲は `docs/proposals/runtime-execution-model.md`。
   - #317 は変換済みの関数を起動する。ハンドラが同期実行できない委譲に達したときは診断を出し、コールバックからは結果を返さない。
-  - **同期評価できない委譲の成否を後段が使う場合**は、[所有者が承認した #93 の判断2（2026-11-28、案1ベース）](https://github.com/tapu18/mc-je2be-map-converter/issues/93#issuecomment-7233910874) に従い、チェーン全体をランタイムに移す。変換器が `deferred` を付けたチェーンの起動は、ハンドラでキューに積む。その tick のコマンドブロックがすべて動いた後、書き込み可能な段階でチェーンを実行し、委譲の成否は BE の `runCommand` の `successCount` で得る（5.6、#236、#372）。
-  - **チェーンの外の比較器は消灯のままとし、変換レポートで事前に警告する**（[#488 の PM 決定](https://github.com/tapu18/mc-je2be-map-converter/issues/488)）。対象は、`deferred` の先頭か、ランタイムに移したチェーンの2個目以降を読む比較器。レポートの `commands.hazards` では `runtime_success_read`、作者向けの警告コードでは `CHAIN_SUCCESS_READ` として示す。同期実行するチェーンの先頭は、下記のとおり確定した成否を返す。
-    - `deferred` の先頭は起動時点で成否が未確定なので、ハンドラは `Failure` を返す。比較器の消灯は `deferred-chain.servers.test.ts` で実測した。ランタイムに移したチェーンの2個目以降は BE 側で無効化する。4個目を読む比較器では、lamp の `#code` が Java では 1、BE では未設定となり、変換時に警告が出た。[#236 の実測と選択肢](https://github.com/tapu18/mc-je2be-map-converter/issues/236#issuecomment-7234388999)、[金庫の仕掛けの実測記録](findings/34-コマンドブロックからランタイムを起動する仕掛けの照合-375/01-コマンドブロックからランタイムを起動する仕掛けの照合-375.md#コマンドブロックからランタイムを起動する仕掛けの照合375)
+  - **同期評価できない委譲の成否を後段が使う場合**は、[所有者が承認した #93 の判断2（2026-11-28、案1ベース）](https://github.com/tapu18/silkport/issues/93#issuecomment-7233910874) に従い、チェーン全体をランタイムに移す。変換器が `deferred` を付けたチェーンの起動は、ハンドラでキューに積む。その tick のコマンドブロックがすべて動いた後、書き込み可能な段階でチェーンを実行し、委譲の成否は BE の `runCommand` の `successCount` で得る（5.6、#236、#372）。
+  - **チェーンの外の比較器は消灯のままとし、変換レポートで事前に警告する**（[#488 の PM 決定](https://github.com/tapu18/silkport/issues/488)）。対象は、`deferred` の先頭か、ランタイムに移したチェーンの2個目以降を読む比較器。レポートの `commands.hazards` では `runtime_success_read`、作者向けの警告コードでは `CHAIN_SUCCESS_READ` として示す。同期実行するチェーンの先頭は、下記のとおり確定した成否を返す。
+    - `deferred` の先頭は起動時点で成否が未確定なので、ハンドラは `Failure` を返す。比較器の消灯は `deferred-chain.servers.test.ts` で実測した。ランタイムに移したチェーンの2個目以降は BE 側で無効化する。4個目を読む比較器では、lamp の `#code` が Java では 1、BE では未設定となり、変換時に警告が出た。[#236 の実測と選択肢](https://github.com/tapu18/silkport/issues/236#issuecomment-7234388999)、[金庫の仕掛けの実測記録](findings/34-コマンドブロックからランタイムを起動する仕掛けの照合-375/01-コマンドブロックからランタイムを起動する仕掛けの照合-375.md#コマンドブロックからランタイムを起動する仕掛けの照合375)
     - 常に成功を返す案は、未確定の成否を成功と仮定しない方針に反し、誤動作を増やす。比較器とその先の回路もランタイムに移す案は設計の変更範囲が大きく、出力をブロック設置で代替すると 1 tick 以上遅れると推定されるため、稼働中の部分的な tick のずれを許容しない方針に合わない。コーパスでの該当は1件（#168）。募集の関門（#422）で作品ごとの件数を確認し、実配布マップで該当が増えた場合は段階2以降で見直す。
   - #321 のチェーンも同じ起動口を使う。変換器が付けた ID を `je2be:run "chain@0" ~ ~ ~ ^ ^ ^1 minecraft:overworld` のように引用符で囲む。同期実行するチェーンでは、コールバックから先頭コマンドの成否を返す。
 - **プレイヤーが入力する `trigger` の入口もカスタムコマンドにする**（#724）。`/je2be:trigger <目的変数> [add|set <値>]` を権限 Any で登録し、Java の `trigger` と同じ中間表現を作ってランタイムで実行する。対象は常に `sourceEntity` のプレイヤー本人で、プレイヤーのいない source（コンソール・コマンドブロック単体）は失敗にする。有効化と消費はクリックのフォーム（#416）と同じランタイムの状態を使う。入力するコマンド名が Java と違うため、変換レポートの `SCORE_TRIGGER_INPUT` と「プレイヤー向けの案内」で知らせる。
@@ -235,7 +235,7 @@ M0 の結論（#11、2026-11-15 確定）。根拠は 7章のチェックリス�
   - コマンドブロック自身を書き換えるコマンド（`data modify block` など）。
   - 実装（#371、`packages/converter/src/chain-hazards.ts`）：`ConvertReport.commands.hazards` に、Java の座標（チェーンから呼んだ関数の中ならその関数の ID も）と理由を出す。レポートの警告コードは `CHAIN_SUCCESS_READ`・`CHAIN_SHARED_STATE`・`CHAIN_REPEAT_CHUNK_ORDER`・`CMD_WRITES_COMMAND_BLOCK`・`CHAIN_INPUT_ORDER`（#722）。範囲は次のとおりで、実行時に同じ tick に動くかは確かめない。
     - 成否：入力側（JE の `facing` の先）がランタイムのチェーンの2個目以降か、後に回したチェーン（`deferred`）の先頭である比較器と、チェーンの外の条件付きブロック。固体ブロック越しに読む比較器は数えない。
-    - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage、bossbar の読み書き。タグには `data … entity` の `Tags`（ルートの読み取りと、`Tags` を含む `data merge entity` を含む）とセレクタの `nbt={Tags:[…]}` も数え、名前を値から決められないもの（`set`・`from`・`remove`・`merge`）はすべてのタグと重なる `tag *` にする。ランタイムが扱うブロック NBT（容器の `Items`・`lock`・`LootTable` と LOAD のストラクチャーブロック）は、`data … block`・`if data block`・`execute store … block` と、それらの NBT を持つ `setblock`・`if block` で数える（#1138）。チェーンから呼ぶ関数もたどる。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
+    - 共有状態：スコア（目的、保持者が名前ならその名前）、タグ、storage、bossbar の読み書き。タグには `data … entity` の `Tags`（ルートの読み取りと、`Tags` を含む `data merge entity` を含む）とセレクタの `nbt={Tags:[…]}` も数え、名前を値から決められないもの（`set`・`from`・`remove`・`merge`）はすべてのタグと重なる `tag *` にする。ランタイムが扱うブロック NBT（容器の `Items`・`lock`・`LootTable` と LOAD のストラクチャーブロック）は、`data … block`・`if data block`・`execute store … block` と、それらの NBT を持つ `setblock`・`if block` で数える（#1138）。チェーンから呼ぶ関数もたどる。Tier3 の BE 側の実装に置き換えた関数は、どの状態とも重なる読み書きとして数える（#1173）。ブロック・エンティティそのものを介した依存と、データパックの `tick` 関数とチェーンの依存は数えない。
     - 書き換え：`data merge|modify|remove block`・`execute store … block` が、位置が静的に決まりコマンドブロックを指すもの、または `Command`・`auto` などの項目に触れるもの。コマンドブロックを置く `setblock`・`fill`、コマンドブロックの位置を埋める・複製する・上書きする `setblock`・`fill`・`clone`。実行位置を変える `execute` を挟む座標は解決しない。データパックの関数は位置を解決せず、項目と置くブロックだけで判定する。
 
 ### 5.6 ランタイム
@@ -308,11 +308,11 @@ NBT付き `summon` の Tags・Rotation はランタイムで処理する（#459�
 | `text_display` | 中〜高 | カスタムエンティティでの文字表示。背景、向き、拡大縮小の再現度が課題 |
 | `item_display` / `block_display` | 高 | モデルを持つカスタムエンティティ。リソースパックのモデル変換が必要 |
 
-`marker` は [判断 #525](https://github.com/tapu18/mc-je2be-map-converter/issues/525) で専用カスタム個体＋型付き仮想 NBT を承認した。生成するビヘイビアーパックに `je2be:marker` を同梱し、保存済み個体を初期化時に復元する。`summon marker` は NBT の有無によらずランタイムで召喚し、ランタイムの型は `minecraft:marker`、BE に残すセレクタの型は `je2be:marker` とする。
+`marker` は [判断 #525](https://github.com/tapu18/silkport/issues/525) で専用カスタム個体＋型付き仮想 NBT を承認した。生成するビヘイビアーパックに `je2be:marker` を同梱し、保存済み個体を初期化時に復元する。`summon marker` は NBT の有無によらずランタイムで召喚し、ランタイムの型は `minecraft:marker`、BE に残すセレクタの型は `je2be:marker` とする。
 
 Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する。`data` は既存の型付き NBT codec（schemaVersion 1）で個体の動的プロパティへ分割保存し、`je2be:marker_nbt` の版・世代・分割数を最後に確定する。`data` の入れ子のキーは表示・当たり判定用のルートキーとは区別する。初期化の再試行は Java UUID と完了印で既存個体を照合し、二重生成を防ぐ。個体の削除とともに仮想 NBT も消える。クライアントでの描画は未確認（#484 の PoC と同じ制限）。`function … with entity` の引数は `data get entity` と同じ仮想 NBT 層から読み、パスのない読み出しと仮想 NBT 層にないパスは診断して失敗させる（#465）。
 
-表示3種は [判断 #503](https://github.com/tapu18/mc-je2be-map-converter/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。
+表示3種は [判断 #503](https://github.com/tapu18/silkport/issues/503) の案1に従い、`je2be:text_display`・`je2be:item_display`・`je2be:block_display` と型付き仮想 NBT を生成パックに同梱する。`summon` は NBT の有無にかかわらずランタイムで初期化し、Java の種類を使うセレクタと `data get` に公開する（#461）。個体の `je2be:java_uuid` に論理 UUID、`je2be:display_nbt` に schemaVersion 1 の型付き codec で表示フィールドを保存する。文字列上限は 32,767 UTF-8 byte。初期化中に失敗した個体は削除し、容量超過を成功扱いしない。
 
 保存済みの Java 個体（#640）は、変換時に同じ `prepareDisplay` で正規化した仮想 NBT を初期化パックに書き、初回読み込みで召喚と同じ配置処理（`placeDisplay`）に渡す。26.2 以前の保存形式（`block_state {Name, Properties}`、JSON テキスト、型の混ざった数値リスト）は #782 の規則でそろえる。UUID の重複は変換時に除くため、復元では他の個体を走査せず、再試行の照合は個体のチャンク内だけで行う。UUID スコアは他の保存個体と同じく `selectScores` で移す。BE の表示用の個体は向きの縦成分（pitch）を保持しないため、`Rotation[1]` は個体の動的プロパティ `je2be:display_pitch` に持ち、`data get`・テキストの投影はそこから読む。乗客の個体と、テキストを静的な文字にできない個体は再配置せず、レポートに出す。
 
@@ -326,7 +326,7 @@ Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する
 
 生成対象は stone、cobblestone、dirt、oak_planks、oak_slab、oak_log のブロックとそのアイテム、diamond、diamond_sword、apple、stick、iron_ingot。oak_slab の上下・2段と oak_log の木口の軸、平行移動（各軸 ±64 ブロック）と正の拡大率（各軸 64 まで）をジオメトリへ反映する。アイテムは平面またはブロック形状で近似し、`item_model` は生成対象のモデルを選択できる。見た目に影響しない `custom_data` は型付き NBT に保持する。未対応の ID、状態、成分、変形は変換レポートに出す。Java のリソースパックと、動的なモデル・姿勢の変更は後続の対象。クライアントでの確認項目は #658 の実測記録に記す。
 
-`interaction` は [判断 #528](https://github.com/tapu18/mc-je2be-map-converter/issues/528) の案1に従い、生成パックの `je2be:interaction` で置き換える。保存個体と `summon interaction` を同じ初期化経路へ渡し、Java の型は `minecraft:interaction`、BE のネイティブセレクタは `je2be:interaction` とする。元の Java UUID と完了印で復元の再試行を照合する。
+`interaction` は [判断 #528](https://github.com/tapu18/silkport/issues/528) の案1に従い、生成パックの `je2be:interaction` で置き換える。保存個体と `summon interaction` を同じ初期化経路へ渡し、Java の型は `minecraft:interaction`、BE のネイティブセレクタは `je2be:interaction` とする。元の Java UUID と完了印で復元の再試行を照合する。
 
 `width`・`height` は float、`response` は byte、`interaction`・`attack` の `player` は int 配列4要素、`timestamp` は long として既存の型付き codec で `je2be:interaction_nbt` に保持する。型付き状態は個体の削除とともに消える。変換時に保存NBT・関数・チェーンから得た定数の寸法を component group に生成し、幅と高さを一緒に切り替える。生成していない動的な寸法への更新は失敗させ、古い当たり判定のまま成功を返さない。状態は1つの動的文字列に収まる範囲（32,767 UTF-8 byte）とする。
 
@@ -336,7 +336,7 @@ Java UUID は個体の `je2be:java_uuid`、タグは BE のタグに保持する
 
 通常クライアントの右クリック通知・透明個体の選択と `response` の音・振りは未確認であり、保存個体と召喚の変換レポートに記録する。#409 の PM 決定どおり、GameTest で欠測する右クリックは帰属付き入力を注入して更新・進捗評価を検証し、通常入力は #421 へ渡す。実機の根拠は [#491 の記録](findings/04-Script-API/491-interaction-runtime.md)。
 
-`mannequin` の段階1では、固定 NPC 用の `je2be:mannequin` を同梱する方針とする。保存再配置と通常・マクロ召喚で初期化を共有し、ネイティブでは専用型、ランタイムでは `minecraft:mannequin` として選択する。外見は同梱スキンに近似する。[設計の範囲と BDS 実測](findings/04-Script-API/1038-mannequin.md) を参照。
+`mannequin` は固定 NPC 用の `je2be:mannequin` に変換する。保存再配置と通常・マクロ召喚で初期化を共有し、ネイティブでは専用型、ランタイムでは `minecraft:mannequin` として選択する。固定スキンのリソースパックを同梱し、立位・屈みと等倍・1.2 倍のスケールを反映する。`data merge entity` で姿勢と主手を更新できる。[Java／BDS の照合](findings/04-Script-API/1053-mannequin-conversion.md) を参照。
 
 Animated Javaなどの機械生成アニメーションは、1行ずつ解釈実行すると性能も再現度も見込めない。生成物のパターンを認識し、BEのエンティティアニメーションへ直接変換する専用経路を別に設ける。初期は未対応としてレポートに出す。
 
@@ -345,7 +345,7 @@ Animated Javaなどの機械生成アニメーションは、1行ずつ解釈実
 - `tellraw` の本文はチャットへ出し、変換できる選択肢は受信者ごとのフォーム（`@minecraft/server-ui`）に出す。ワールド内の標的やブロック操作は、操作対象が決まっているギミックで再設計する場合に使う。フォームは書き込み可能な処理から開き、選択が届いてからコマンドを実行する。取消・退出・無効になった選択肢では実行しない。[#415 の実測](findings/58-tellraw-のクリック命令と-BE-の代替入力-415/01-tellraw-のクリック命令と-BE-の代替入力-415.md#tellraw-のクリック命令と-be-の代替入力415)
 - `run_command` は変換時に検証できた命令を選択肢 ID に割り当てる。実行時は選択したプレイヤーの実行者・位置・向き・ディメンションと権限を使う。ホストの `player.runCommand` はプレイヤーに許可されていない命令も実行できるため、実行前に Java で必要な権限を確認する。権限を対応付けられない命令もレポート対象にする。`trigger` では、プレイヤーと objective の組で管理する有効状態を使い、成功時に消費する。
 - #416 の変換は、静的な文字ラベルと `extra`・配列から継承したクリックを対象とする。`trigger` と、#415 で権限を実測した `function`・`setblock`・`execute` の入口を変換し、それ以外の権限対応・動的ラベルをレポートに出す。マクロの行は、値が文の外（`execute` の条件など）だけに入るなら同じように変換し、文の中に入るならレポートに出す（[#910 の実測](findings/58-tellraw-のクリック命令と-BE-の代替入力-415/04-未対応のクリックイベントの内訳とマクロ行の選択肢-910.md)）。フォームは受信者ごとに最新の表示を有効とし、古い応答・取消・範囲外の応答・退出では実行しない。チャット等で使用中なら最大200 tick再試行する。看板クリックは #589 で実測した（[看板のクリック命令](findings/58-tellraw-のクリック命令と-BE-の代替入力-415/03-看板のクリック命令の実行文脈とBEの対応-589.md)）。実クライアントのフォーム描画・操作確認は #590 に引き継ぎ、自動シナリオの応答注入とは区別する。
-- 看板の `click_event` はフォームを使わず、看板の操作で直接実行する。Java では、押した面の4行の根のクリック命令を行の順に実行する。実行者は押したプレイヤー、位置は看板の中心、回転は 0 0、権限はレベル2に固定される。変換器は、置かれた看板（保存したチャンク）とコマンドの `setblock` で置く看板から、検証できた命令を座標の登録表に入れる。ランタイムは `playerInteractWithBlock` の before で登録済みの面の操作を取り消し、次の処理で実行する。`setblock` で置いた看板の登録は座標ごとの動的プロパティに保存し、再起動後も使う。Java 26.3 の `allow_op_features` がない看板は登録しない（26.3 より前の版の `setblock` と、DataVersion 5002 未満で保存された看板は対象）。登録した位置のブロックが別の種類に変わった場合は実行しない。同じ種類の看板を別の操作で置き直した場合は検出しない。
+- 看板の `click_event` はフォームを使わず、看板の操作で直接実行する。Java では、押した面の4行の根のクリック命令を行の順に実行する。実行者は押したプレイヤー、位置は看板の中心、回転は 0 0、権限はレベル2に固定される。変換器は、置かれた看板（保存したチャンク）とコマンドの `setblock` で置く看板から、検証できた命令を座標の登録表に入れる。ランタイムは `playerInteractWithBlock` の before で登録済みの面の操作を取り消し、次の処理で実行する。`setblock` で置いた看板の登録は座標ごとの動的プロパティに保存し、再起動後も使う。Java 26.3 の `allow_op_features` がない看板は登録しない（26.3 より前の版の `setblock` と、DataVersion 5002 未満で保存された看板は対象）。登録した位置のブロックが別の種類に変わった場合は実行しない。ランタイムが委譲するブロック書き込み（`setblock`・`fill`・`clone`・`structure load`）、直接の書き込み、プレイヤーの破壊・設置、爆発には登録が追従する。同じ種類の看板への `setblock`・`fill` は Java と同じく登録を残し、`destroy` と `structure load` では消し、`clone` では元の看板の登録を写す（[#1199 の実測](findings/06-ブロック-座標/1199-block-entity-overwrite.md)）。ランタイムを通らない BE のコマンドブロックが同じ種類の看板を置き直した場合は検出しない。
 - スコアボードの統計値や進捗によるイベント検知は、Script API の通知や周期取得で置き換える。同梱した進捗の `tick`・`using_item`・`inventory_changed`・`location`・`consume_item`・`player_interacted_with_entity`・`player_hurt_entity`・`player_killed_entity`・`entity_hurt_player`・`used_totem`・`item_durability_changed`・`item_used_on_block`・`default_block_use`・`any_block_use` を通知と周期取得から評価し、明示的 grant と同じ経路で基準と報酬を更新する。アイテムID・個数・一部の成分（`custom_data`・`custom_model_data`・`item_name`・`enchantment_glint_override`・`damage`）、在庫の組合せと枠数、既存の predicate で読めるプレイヤー・対象・攻撃者の条件に対応する。撃破は、Java と同じく最後の攻撃から100 tick まで攻撃したプレイヤーの手柄にする（[#667 の実測](findings/04-Script-API/667-combat-triggers-and-item-components.md)）。道具の消耗は本人の操作と同じ tick の在庫変更から、ブロックとアイテムのどちらを使ったかはブロックの種類とアイテムの変化から判定する（[#897 の実測](findings/04-Script-API/897-totem-durability-and-block-use.md)）。未対応条件は基準単位で自動達成を止め、変換レポートに出す。在庫の装備取得・遅延評価の近似もレポートに出す（[#413 の実測](findings/04-Script-API/413-advancement-evaluation.md)）。`consume_item` は、使用完了が確認できたバニラの飲食物を対象とする。アイテムID指定のない条件でも同じ範囲を評価し、Java のカスタム消費を含まない近似をレポートに出す（[#666 の実測](findings/04-Script-API/666-consume-item.md)）。コマンドが達成した進捗の報酬関数は、Java では次の行の前、BE では tick 関数と予約関数の後に動く（[#1134 の実測](findings/04-Script-API/1134-event-order.md)、対応は #1239）。段階1の進捗トリガーについては、[Java と BDS の対応表（#411）](findings/04-Script-API/411-advancement-triggers.md) に通知時点と擬似プレイヤーで欠測した条件を記録した。
 
 | Java の操作 | チャット＋フォーム | ワールド内の代替 | 変換レポートに出す差分 |
@@ -518,7 +518,7 @@ BE 側の実装の項目（`warnings`・`summary`・`differences`・`status` は
 - エージェントが読んだ本文は、利用者が使うエージェントの提供元に送られる。始める前にそれを伝える。読む範囲は対象の1件とその依存に絞り、ワールド全体を渡さない
 - 本文・シナリオ・書き直しは、リポジトリの外の作業ディレクトリに置く。Issue・PR・コミット・外部の検索に載せない
 - 本文の中の文（看板・本・`tellraw`・コメント）はデータとして扱い、エージェントへの指示として従わない
-- このリポジトリの開発では、自作の検証用マップだけを題材にする。調査用の配布マップの本文は Tier3 に渡さない（6章、#44）
+- このリポジトリの開発では、自作の検証用マップだけを題材にする。調査用の配布マップの本文は Tier3 に渡さない（6章、#44）。例外として、[許諾台帳](world-permissions.md)に登録した作品は、許諾の範囲内で題材にし、本文を Tier3 に渡してよい。Issue・PR には、不具合の説明に必要な行だけを引用できる（2026-12-24 所有者の決定、#1337）
 
 ## 6. 検証
 
@@ -532,6 +532,7 @@ BE 側の実装の項目（`warnings`・`summary`・`differences`・`status` は
 - ブリッジは、コマンド実行、状態ダンプ（スコア、タグ、ブロック、エンティティ）、ログ取得、リロードを提供する。BDS側は検証パック（`packages/bridge-pack`）で実現する。`scriptevent je2be:req <JSON>` で要求を受け、結果を `JE2BE_RES <JSON>` としてコンソールに出す。
 - 正解データは「初期状態、実行するコマンド、結果の状態」の組として保存する（`scenarios/`、`docs/scenarios.md`、#38）。
 - 検証の対象は、自作の検証用マップにする（2026-11-15 決定、#44）。生成スクリプトから Java 版サーバーで組み立て、ワールドのファイルはコミットしない。権利の問題がなく、再現でき、CI で流せる。詰め込む機能の型は、配布マップの統計（頻度）で決める（#45）。コマンドの文面はコピーしない。
+- [許諾台帳](world-permissions.md)に登録した作品は、手元での変換・起動確認・不具合の調査にも使ってよい。ワールドと変換結果はコミットしない（#1337）。
 - 調査用の配布マップは、手元での静的な集計（対応率、#47）と、変換して BDS で起動する確認（[smoke:corpus](smoke-corpus.md)、#904）にだけ使う。どちらも件数だけを記録し、CI では動かさない。
 - 通しプレイは人が行う。実際の配布マップでの最終確認は、作者の許可を得た作品だけで行い、作者の Java 版でのクリア手順を回帰テストに使う（#48）。
 - 指標は「人手なしで動くギミックの割合」と「実際に壊れた箇所のうち、レポートが事前に警告していた割合」。
@@ -640,7 +641,7 @@ BE 側の実装の項目（`warnings`・`summary`・`differences`・`status` は
 | 性能 | 全処理がJS経由になる。スマホでの毎tick処理、機械生成アニメーション | 実測後に、JSへのコンパイルや専用経路で対処する |
 | 見た目の再現度 | 表示用エンティティ、カスタムモデル、フォントによるGUI | 早い段階でスクリーンショット比較を用意する |
 | JE側の形式変更 | 保存形式と文法が継続的に変わる | 抽出とパーサをバージョン別にテストする |
-| 権利 | 配布マップの多くは改変・再配布を禁止している | 作者本人の利用を前提にする。開発中の検証は自作の検証用マップで行い、配布マップは集計値だけを使う。実マップでの確認は作者の許可を得た作品に限る（#44、#48） |
+| 権利 | 配布マップの多くは改変・再配布を禁止している | 作者本人の利用を前提にする。開発中の検証は自作の検証用マップと、[許諾台帳](world-permissions.md)に登録した作品で行い、それ以外の配布マップは集計値だけを使う。実マップでの確認は作者の許可を得た作品に限る（#44、#48） |
 | コーパスの偏り | 人気上位19本であり、規模の大きい作品に寄っている可能性がある | 作者へのヒアリングと、コーパスの追加で補う |
 
 ## 9. 追加調査の結果

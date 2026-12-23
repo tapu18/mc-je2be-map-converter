@@ -9,7 +9,7 @@ import {
 } from "@je2be/core";
 
 /** When the owner table was last checked against OPEN issues and their milestones (#900). */
-export const ownersCheckedOn = "2026-12-19";
+export const ownersCheckedOn = "2026-12-23";
 // Do not use compatibility.jsonl's historical owners (some are closed). Unmapped failures explicitly request a new issue. A string owner
 // marks a reason that is not unsupported work (no issue can own it).
 export const runtimeReasons = {
@@ -24,7 +24,7 @@ export const runtimeReasons = {
   dimension: ["BE にないディメンション（execute in）が未対応", 2, 718],
   blockRead: ["ワールドの読み取り条件（ブロックタグ・positioned over 等）が未対応", 2, 683],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
-  containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 1, 1059],
+  containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 2, 607],
   item: ["アイテム操作・条件・コンポーネントが未対応", 2, 180],
   click: ["クリックの変換が未対応", 2, 178],
   sound: ["サウンドの委譲が未対応", 2, 189], particle: ["粒子の委譲が未対応", 2, 188],
@@ -35,7 +35,6 @@ export const runtimeReasons = {
   summonInteraction: ["summon の interaction が未対応", 2, 182],
   summonType: ["summon のエンティティ種別が未対応", 2, 1213],
   summonItemFrame: ["summon の額縁が未対応", 1, 1222],
-  summonMannequin: ["summon の mannequin が未対応", 1, 1053],
   scoreDisplay: ["scoreboard の表示名の書式が未対応", 2, 787],
   scoreObjective: ["scoreboard の統計等の基準・numberformat が未対応", 2, 810],
   score: ["scoreboard の未対応の形（要 Issue 化）", 0, 0],
@@ -128,7 +127,7 @@ export function runtimeCommandBreakdown(source: string, ctx?: RewriteContext, pr
   if (assessed.at !== undefined) shape.at = assessed.at;
   return {verdict: {handled: false, reason: assessed.reason}, shape};
 }
-/** Container items belong to #1059; other block entity keys stay with the block-NBT work (#607). */
+/** Container items left after #1059 have a reason of their own; other block entity keys stay with the block-NBT work (#607). */
 const blockNbtReason = (error: string): RuntimeReason => /block key|must start with Items|whole block NBT/.test(error) ? "blockNbt" : "containerNbt";
 /**
  * Values no display can hold are named by their field and stay with #659. The rest of entity NBT, including fields with no Bedrock state, is #492's.
@@ -147,8 +146,7 @@ const nativeReasons: Readonly<Record<string, RuntimeReason>> = {
 const entityCommandReason = ({nodes}: NonNullable<CommandIR["command"]>): RuntimeReason =>
   nodes.some(({value}) => value?.kind === "selector" && value.selector.arguments.some(({key}) => key === "team")) ? "nativeTeam" : "nativeNoForm";
 /** Who owns a type that BE cannot summon. */
-const summonTypeReason = (type: string): RuntimeReason => type === "minecraft:mannequin" ? "summonMannequin"
-  : /^minecraft:(?:glow_)?item_frame$/.test(type) ? "summonItemFrame" : "summonType";
+const summonTypeReason = (type: string): RuntimeReason => /^minecraft:(?:glow_)?item_frame$/.test(type) ? "summonItemFrame" : "summonType";
 /** The execute steps the bundled host cannot compile. */
 function stepReason(step: ExecuteStep | undefined): RuntimeReason {
   if (!step) return "execute";
@@ -186,6 +184,10 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   if (ir.command?.run) return assess(ir.command.run, ctx, host);
   if (prepareClickText(ir, ctx).length) return fail("click", terminal);
   const sign = prepareBlockPlacement(ir, ctx);
+  // The converter resolves these before the runtime judges the line (command-chains.ts, datapack-functions.ts), so
+  // `can_break`・`can_place_on` carry their Bedrock blocks when evaluatesInRuntime looks at them (#1175).
+  prepareItemBlocks(ir, ctx.mappings);
+  prepareFallingBlocks(ir, ctx);
   if (sign && "reason" in sign) return fail(sign.kind === "container" ? blockNbtReason(String(sign.reason)) : "blockNbt", terminal);
   const blockItems = blockItemValueRejection(ir, ctx.mappings);
   if (blockItems) return fail("containerNbt", terminal);
@@ -201,8 +203,6 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   }
   const entityNbt = entityNbtRejection(ir);
   if (entityNbt) return fail(entityNbtReason(entityNbt), terminal);
-  prepareItemBlocks(ir, ctx.mappings);
-  prepareFallingBlocks(ir, ctx);
   if (itemCommandRejection(ir, ctx.mappings)) return fail("item", terminal);
   if (ir.command?.name === "function" && ir.command.nodes[1]?.name === "with") {
     if (functionEntityArgumentRejection(ir)) return fail("entityNbt", terminal);

@@ -1,5 +1,6 @@
-import { bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
+import { editActors } from "./bedrock-db.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
 import { nonDefaultLooks } from "./java-entity-looks.ts";
 import { BEDROCK_DIMENSIONS, chunkerHangingEntity } from "./java-world.ts";
@@ -63,7 +64,7 @@ function nonDefaultScale(entity: NbtCompound): string | undefined {
 /** 種類や見た目に関わる保存値のうち、再配置で引き継がないもの（#856・#1002）。既定値は返さない。 */
 function omittedTypeFields(type: string, entity: NbtCompound): [field: string, reason: string][] {
   const omitted: [string, string][] = [];
-  const scale = nonDefaultScale(entity);
+  const scale = type === mannequinJavaType ? undefined : nonDefaultScale(entity);
   if (scale) omitted.push(["scale", `大きさ（scale 属性）の復元は未対応: ${scale}`]);
   const loot = string(child(entity, "LootTable"));
   if (loot) omitted.push(["LootTable", `中身のルートテーブルの復元は未対応: ${loot}`]);
@@ -103,6 +104,7 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
   const frameItems = emptyPlacedItemReport();
   const frameRestores: PlacedItemRestore[] = [];
   const framePlaces = new Map<string, number>();
+  const paintingTags: PaintingTagRestore[] = [];
 
   function collect(entity: NbtCompound, sourceDimension: string, passenger = false): void {
     const rawType = string(child(entity, "id")) ?? "(id なし)";
@@ -123,10 +125,13 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
       if (template) { skip("構造物の額縁・絵画は読み取れない"); return; }
       chunker++;
       if (uuid) chunkerUuids.add(uuid);
-      if (hasNonDefault(child(entity, "Tags"))) omit("Tags", "Chunker に渡した額縁・絵画のタグは引き継がれない");
+      const tagsLost = () => omit("Tags", "Chunker に渡した額縁・絵画のタグは引き継がれない");
       if (type === "minecraft:painting") {
+        const restore = hasNonDefault(child(entity, "Tags")) && paintingTagRestore(entity, sourceDimension, pos, tagsLost);
+        if (restore) paintingTags.push(restore); else if (restore === undefined) tagsLost();
         if (child(entity, "CustomName")) omit("CustomName", "Chunker に渡した絵画の名前は引き継がれない");
       } else {
+        if (hasNonDefault(child(entity, "Tags"))) tagsLost();
         for (const field of ["Invisible", "Fixed", "CustomName"]) {
           if (hasNonDefault(child(entity, field))) omit(field, "Chunker の額縁変換ではこの保存値を再現しない");
         }
@@ -188,6 +193,7 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
     next.initialState = state;
     next.persistent = prepared.state.persistent ?? next.persistent;
     for (const issue of prepared.issues) {
+      if (type === mannequinJavaType) { omit(issue.field, issue.reason); continue; }
       if (issue.field.startsWith("equipment.")) continue;
       if (hasNonDefault(child(entity, issue.field))) omit(issue.field, issue.reason);
     }
@@ -209,7 +215,8 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
       if (hasNonDefault(child(entity, field))) omit(field, "保存値の復元は未対応");
     }
     for (const [field, reason] of omittedTypeFields(type, entity)) omit(field, reason);
-    const equipment = javaEquipment(child(entity, "equipment"), child(entity, "ArmorItems"), child(entity, "HandItems"));
+    const equipment = type === mannequinJavaType ? {items: prepared.state.equipment ?? [], issues: []}
+      : javaEquipment(child(entity, "equipment"), child(entity, "ArmorItems"), child(entity, "HandItems"));
     for (const issue of equipment.issues) omit(issue.field, issue.reason);
     for (const item of equipment.items) {
       // Without a mapping table, keep the previous best-effort vanilla placement.
@@ -226,9 +233,53 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
     // Java allows several frames in one block and Bedrock one, so the stack there may be that of another frame.
     const alone = ({ dimension, pos }: PlacedItemRestore) => framePlaces.get(JSON.stringify([dimension, pos])) === 1;
     for (const restore of frameRestores) if (!alone(restore)) restore.lost();
-    return { entities, chunkerUuids, frameRestores: frameRestores.filter(alone), report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}), ...(frameItems.items ? { frameItems } : {}) } };
+    return { entities, chunkerUuids, frameRestores: frameRestores.filter(alone), paintingTags, report: { scheduled: entities.length, skipped, fields, ...(chunker ? { chunker } : {}), ...(frameItems.items ? { frameItems } : {}) } };
   }
   return { collect, result };
+}
+
+/** Java tags of a painting that Chunker converts, to be put on the Bedrock painting at the same place (#1299). */
+export interface PaintingTagRestore {
+  dimension: string;
+  /** Java's center */
+  pos: { x: number; y: number; z: number };
+  facing: PaintingFacing;
+  /** Bedrock `Motif` */
+  motif: string;
+  tags: string[];
+  lost: () => void;
+}
+
+/** The restore of a painting's tags, or undefined when the painting or a tag cannot be matched in Bedrock. */
+function paintingTagRestore(entity: NbtCompound, dimension: string, pos: PlacedEntity["pos"] | undefined, lost: () => void): PaintingTagRestore | undefined {
+  // Java 1.21 renamed Motive and Facing.
+  const variant = string(child(entity, "variant") ?? child(entity, "Motive")), facing = number(child(entity, "facing") ?? child(entity, "Facing"));
+  if (!pos || !variant || !paintingSize(variant) || facing === undefined || ![0, 1, 2, 3].includes(facing)) return undefined;
+  const tags: string[] = [];
+  for (const tag of list(child(entity, "Tags"))) {
+    if (tag.type !== "string" || tag.value.length === 0 || tag.value.length >= 256) return undefined;
+    tags.push(tag.value);
+  }
+  return { dimension, pos, facing: facing as PaintingFacing, motif: bedrockMotif(variant), tags, lost };
+}
+
+const PAINTING_PLACE = 0.01;
+/** Put the Java tags on the paintings that Chunker wrote. The restores whose painting is not there report the tags as lost. */
+export function restorePaintingTags(db: string, restores: readonly PaintingTagRestore[]): void {
+  const missing = editActors(db, restores.map(restore => ({
+    ...restore, pos: [Math.floor(restore.pos.x), Math.floor(restore.pos.y), Math.floor(restore.pos.z)] as [number, number, number],
+    matches: (actor: NbtCompound) => {
+      const at = list(child(actor, "Pos")).map(number);
+      return child(actor, "identifier")?.value === "minecraft:painting" && child(actor, "Motif")?.value === restore.motif
+        && number(child(actor, "Direction")) === restore.facing && at.length === 3
+        && [restore.pos.x, restore.pos.y, restore.pos.z].every((value, i) => Math.abs(value - (at[i] ?? NaN)) < PAINTING_PLACE);
+    },
+    apply: (actor: NbtCompound) => {
+      const known = list(child(actor, "Tags")).flatMap(tag => tag.type === "string" ? [tag.value] : []);
+      actor.value.set("Tags", nbt.list("string", [...new Set([...known, ...restore.tags])].map(nbt.string)));
+    },
+  })));
+  for (const { lost } of missing) lost();
 }
 
 /** ワールドに保存されたエンティティを集める。 */

@@ -46,7 +46,7 @@ export * from "./features/storage/runtime.ts";
 export { javaEntityName, javaItemName, matchesEntityName, selectorNameWarnings } from "./features/entity/name.ts";
 export { entitySelectorNbtRejection, selectorNbtReadsItems } from "./features/entity_nbt/selector.ts";
 export { entityNbtRejection } from "./features/entity_nbt/registration.ts";
-export { entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts";
+export { assessEntityNbt, entityNbtNeedsWritablePhase } from "./features/entity_nbt/capability.ts";
 export { functionEntityArgumentRejection } from "./runtime/function-arguments.ts";
 export type { Block, EntityTransform, ExecutionHost, Heightmap, Position, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { entityTarget, resolvePosition, selectEntities } from "./runtime/context.ts";
@@ -57,7 +57,7 @@ export { nativeBlockConditionSource, compileModifier, entityConditionRejection, 
 export * from "./runtime/command-chain.ts";
 export * from "./runtime/host-profile.ts";
 export * from "./runtime/line-capability.ts";
-export { clickRelationError, executorAfter, executorKinds, followExecutor, functionExecutors, type ClickRelation, type ExecutorEntry, type ExecutorKinds, type GolemTags } from "./runtime/executor-kinds.ts";
+export { clickRelationError, executorAfter, executorKinds, followExecutor, functionExecutors, kindOfType, type ClickRelation, type ExecutorEntry, type ExecutorKinds, type StoppableTags } from "./runtime/executor-kinds.ts";
 export { macroLineRejection, macroLineWarnings, type MacroLineRejection } from "./runtime/macro-capability.ts";
 export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";
@@ -88,6 +88,8 @@ export { macroStaticBlocks, rewriteRuntimeNative, runtimeBlockTable, type Runtim
 export { interactionSizeEvent, interactionNbtFields } from "./features/entity/interaction.ts";
 
 export * from "./features/entity/initial-state.ts";
+export { canStopType, noAiTypes, noAiTypeRejection } from "./features/entity/no-ai.ts";
+export { mannequinType, mannequinJavaType } from "./features/entity/mannequin.ts";
 export { naturalBabyState, startsAsBaby, summonedBabyChance } from "./features/entity/babies.ts";
 export { noAiRejection } from "./features/entity_nbt/fields.ts";
 

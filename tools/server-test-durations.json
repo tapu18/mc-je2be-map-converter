@@ -10,6 +10,7 @@
     "scenarios": 28,
     "playtest": 21
   },
+  "scenarioJavaSeconds": 12,
   "files": {
     "packages/bridge/src/admin-syntax.servers.test.ts": {
       "seconds": 18
@@ -328,6 +329,9 @@
     },
     "packages/runtime-host/src/marker.servers.test.ts": {
       "seconds": 25
+    },
+    "packages/runtime-host/src/no-ai.servers.test.ts": {
+      "seconds": 72
     },
     "packages/runtime-host/src/omitted-tag.servers.test.ts": {
       "seconds": 19

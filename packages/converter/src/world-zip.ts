@@ -1,10 +1,9 @@
 // 配布 ZIP からの Java ワールドの取り出し（#911）。level.dat のあるディレクトリを探し、その中だけを展開する。
 // 名前・種類・件数・展開サイズ・CRC を確かめ、原本の ZIP は読むだけで変更しない。
-import AdmZip from "adm-zip";
 import { mkdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { WORLD_MAX_BYTES, WORLD_MAX_ENTRIES } from "./world-copy.ts";
-import { hasUnsafeType, hasUnsafeSegment, isUnsupportedEntry, readEntryData } from "./zip.ts";
+import { hasUnsafeType, isMacMetadata, isUnsafePath, isUnsupportedEntry, openZipEntries, readEntryData, UNDECODABLE, type NamedZipEntry } from "./zip.ts";
 
 /**
  * files・bytes は、読む ZIP（入れ子を含む）の合計の項目数と、展開するものの合計サイズ。single は ZIP ファイルとその中の 1 ファイルの大きさ。
@@ -14,33 +13,8 @@ import { hasUnsafeType, hasUnsafeSegment, isUnsupportedEntry, readEntryData } fr
 export type WorldZipLimits = { files: number; bytes: number; single: number; depth: number };
 const DEFAULT_LIMITS: WorldZipLimits = { files: WORLD_MAX_ENTRIES, bytes: WORLD_MAX_BYTES, single: 1024 * 1024 * 1024, depth: 2 };
 
-/** 復号できない名前の印。エントリ名には使えない文字として扱う。 */
-const UNDECODABLE = "\ufffd";
-const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
-const shiftJis = new TextDecoder("shift_jis", { fatal: true });
-
-function tryDecode(bytes: Uint8Array, decoders: TextDecoder[]): string | undefined {
-  for (const decoder of decoders) try { return decoder.decode(bytes); } catch { /* 次の文字コードを試す */ }
-  return undefined;
-}
-
-/**
- * エントリ名を復号し、区切りを / にそろえる。UTF-8 フラグのない名前は UTF-8、CP932（日本語版 Windows の ZIP）の順に試す。
- * CP932 は 2 バイト目に \ と同じ値を含むため、区切りは復号の後に置き換える。
- */
-export function decodeEntryName(raw: Uint8Array, utf8Flag: boolean): string {
-  const decoders = utf8Flag ? [utf8] : [utf8, shiftJis];
-  // 読めないのがワールドの外側のディレクトリ名だけなら変換できるので、名前ごとに印を付けて残す。
-  const name = tryDecode(raw, decoders)
-    ?? Buffer.from(raw).toString("latin1").split("/").map(part => tryDecode(Buffer.from(part, "latin1"), decoders) ?? part + UNDECODABLE).join("/");
-  return name.replaceAll("\\", "/");
-}
-
-type Entry = { name: string; entry: AdmZip.IZipEntry };
+type Entry = NamedZipEntry;
 type World = { label: string; root: string; entries: Entry[] };
-
-/** AdmZip は復号した名前の重複を拒否するため、別の名前が同じ文字化けにならないよう 1 バイトずつ写す復号を渡す。 */
-const lossless = { efs: false, encode: (text: string) => Buffer.from(text, "latin1"), decode: (bytes: Buffer) => bytes.toString("latin1") };
 
 function budget(limits: WorldZipLimits) {
   let files = 0, bytes = 0;
@@ -65,14 +39,13 @@ function budget(limits: WorldZipLimits) {
 function findWorlds(zip: string | Buffer, label: string, depth: number, limits: WorldZipLimits, use: ReturnType<typeof budget>): World[] {
   let entries: Entry[];
   try {
-    const archive = new AdmZip(zip, { decoder: lossless } as Partial<AdmZip.InitOptions>);
-    use.files(archive.getEntryCount());
-    entries = archive.getEntries().map(entry => ({ name: decodeEntryName(entry.rawEntryName, (entry.header.flags & 0x800) !== 0), entry }));
+    entries = openZipEntries(zip);
+    use.files(entries.length);
   } catch (error) {
     if (error instanceof Error && !error.message.startsWith("ADM-ZIP")) throw error;
     throw new Error(`ZIP として読めません: ${label || "入力"}`, { cause: error });
   }
-  const files = entries.filter(({ name }) => !name.endsWith("/") && !name.startsWith("__MACOSX/"));
+  const files = entries.filter(({ name }) => !name.endsWith("/") && !isMacMetadata(name));
   const worlds = files.filter(({ name }) => /(^|\/)level\.dat$/.test(name)).map(({ name }) => {
     const root = name.slice(0, -"level.dat".length);
     return { label: label + (root || "（ZIP の直下）"), root, entries: files.filter(file => file.name.startsWith(root)) };
@@ -96,7 +69,7 @@ export function extractWorldZip(source: string, destination: string, limits: Wor
   for (const file of entries) {
     const rel = file.name.slice(root.length);
     if (rel.includes(UNDECODABLE)) throw new Error(`ZIP 内のファイル名の文字コードを判別できません（UTF-8・CP932 以外）: ${file.name}`);
-    if (hasUnsafeSegment(rel) || rel.includes("\0") || rel.includes(":")) throw new Error(`ZIP に安全でないパスがあります（変換しません）: ${file.name}`);
+    if (isUnsafePath(rel)) throw new Error(`ZIP に安全でないパスがあります（変換しません）: ${file.name}`);
     if (seen.has(rel)) throw new Error(`ZIP に同じ名前のファイルが複数あります（変換しません）: ${file.name}`);
     seen.add(rel);
   }

@@ -1,5 +1,6 @@
-import { world, type Block } from "@minecraft/server";
+import { world, type Block, type Vector3 } from "@minecraft/server";
 import { containerLockKey, dimensionId, rollLoot, type Position, type RuntimeState } from "@je2be/core/host";
+import { followWrite } from "./block-writes.ts";
 import { attempt } from "./host-result.ts";
 import { bedrockDimension } from "./native.ts";
 
@@ -21,15 +22,37 @@ export function setSavedLoot(tables: Iterable<[string, string]>, filled: Iterabl
   save = store;
   pending.clear();
   for (const [key, table] of tables) {
-    const [dimension, ...at] = key.split(" ");
-    if (!done.has(key)) pending.set(key, {dimension: bedrockDimension(dimension!), position: at.map(Number) as Position, table});
+    if (!done.has(key)) wait(key, table);
   }
+}
+function wait(key: string, table: string): void {
+  const [dimension, ...at] = key.split(" ");
+  pending.set(key, {dimension: bedrockDimension(dimension!), position: at.map(Number) as Position, table});
 }
 export function* storedSavedLoot(): Generator<string> {
   for (const id of world.getDynamicPropertyIds()) if (id.startsWith(prefix)) yield id.slice(prefix.length);
 }
 /** Stop holding the containers back, when the runtime stops. They are filled at the next start. */
 export function releaseSavedLoot(): void { pending.clear(); }
+
+const keyAt = (dimension: string, {x, y, z}: Vector3) => containerLockKey(dimensionId(dimension), [x, y, z]);
+/** The table is not for the container anymore, also after a restart. */
+function drop(key: string): void {
+  if (pending.delete(key)) save(prefix + key, "1");
+}
+/** Whether the container still has its table. Java shows no `Items` then and ignores written ones (#1199). */
+export const awaitsLoot = (block: Block): boolean => pending.size > 0 && pending.has(keyAt(block.dimension.id, block.location));
+/** Another block or other contents are at the position now. */
+export function forgetSavedLoot(dimension: string, at: Vector3): void { drop(keyAt(dimension, at)); }
+/**
+ * Follow the tables through a delegated block write (#1199). Call the result after the command. The table of a copy is not
+ * stored: it is filled within a few ticks.
+ */
+export function trackSavedLoot(dimension: string, origin: Position | undefined, command: string): (() => void) | undefined {
+  return followWrite<Waiting>({
+    get size() { return pending.size; }, keys: () => pending.keys(), get: key => pending.get(key), drop, copy: (key, {table}) => { drop(key); wait(key, table); },
+  }, dimension, origin, command);
+}
 
 function fill({dimension, position, table}: Waiting, block: Block, state: RuntimeState): string | undefined {
   const container = block.getComponent("minecraft:inventory")?.container;
@@ -52,8 +75,7 @@ export function fillSavedLoot(state: RuntimeState): void {
     const at = block.value, filled = attempt(() => fill(waiting, at, state));
     const problem = filled.ok ? filled.value : filled.error.message;
     if (problem) console.warn(`[je2be] loot table ${waiting.table} of the container at ${key}: ${problem}`);
-    pending.delete(key);
-    save(prefix + key, "1");
+    drop(key);
     if (!--left) return;
   }
 }
@@ -62,8 +84,7 @@ export function fillSavedLoot(state: RuntimeState): void {
 export function registerSavedLoot(): void {
   const hold = (event: {block: Block; cancel: boolean}) => {
     if (!pending.size) return;
-    const {dimension, location: {x, y, z}} = event.block;
-    if (pending.has(containerLockKey(dimensionId(dimension.id), [x, y, z]))) event.cancel = true;
+    if (awaitsLoot(event.block)) event.cancel = true;
   };
   world.beforeEvents.playerInteractWithBlock.subscribe(hold);
   world.beforeEvents.playerBreakBlock.subscribe(hold);

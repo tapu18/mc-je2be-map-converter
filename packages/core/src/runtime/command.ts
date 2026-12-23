@@ -50,8 +50,9 @@ import { randomRuntime } from "../features/random/command.ts";
 import { spectateRuntime } from "../features/spectate/command.ts";
 import { attributeRuntime } from "../features/attribute/command.ts";
 import { damageRuntime } from "../features/damage/command.ts";
+import { experienceRuntime } from "../features/player/experience.ts";
 
-const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime, randomRuntime, bossbarRuntime, spectateRuntime, attributeRuntime, damageRuntime] as const;
+const synchronousFamilies = [displayRuntime, markerRuntime, interactionRuntime, summonRuntime, scoreRuntime, storageRuntime, blockNbtRuntime, scheduleRuntime, entityNbtRuntime, itemRuntime, lootRuntime, killRuntime, rotateRuntime, timeQueryRuntime, gameRuleRuntime, randomRuntime, bossbarRuntime, spectateRuntime, attributeRuntime, damageRuntime, experienceRuntime] as const;
 export const runtimeFamilies = [...synchronousFamilies, nativeTargetsRuntime, advancementRuntime, clickRuntime, nbtTextRuntime] as const;
 
 /**
@@ -384,6 +385,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
         for (const name of names) {
           // A tag fans out to each of its functions; a plain call continues the caller's branch (#681).
           if (target.tag) yield {kind: "branch"};
+          state.host?.functionStarted?.(name);
           if (state.bedrockFunctions.has(name)) {
             single = state.host?.bedrockFunction?.(name, context, input.value) ?? fail("no Bedrock implementation");
             if (single.success) single = {...single, explicitReturn: true};

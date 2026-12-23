@@ -18,14 +18,14 @@ it('includes the actionable retry reasons and failed check names', () => {
   const task = { claim: 'worker', issue: 229, worktree: '/work', branch: 'branch', attempts: 2 };
   const item = { number: 229, title: '', body: '', state: 'OPEN', labels: [], comments: [] };
   const pr = { number: 42, state: 'OPEN', isDraft: true, baseRefName: 'main', headRefName: 'branch', headRefOid: 'sha', mergeStateStatus: 'DIRTY', reviewDecision: '', labels: [], closingIssuesReferences: [], statusCheckRollup: [
-    { name: 'check', conclusion: 'FAILURE' }, { context: 'legacy', state: 'ERROR' }, { name: 'passed', conclusion: 'SUCCESS' },
+    { name: 'check', conclusion: 'FAILURE', detailsUrl: 'https://github.com/owner/repo/actions/runs/1/job/2' }, { context: 'legacy', state: 'ERROR', targetUrl: 'https://ci.example/3' }, { name: 'plain', conclusion: 'FAILURE' }, { name: 'passed', conclusion: 'SUCCESS' },
   ] };
   const prompt = workerPrompt({ task, item, repo: 'owner/repo', root: '/repo', base: 'main', pr });
   expect(prompt).toContain('前回の実行は完了条件を満たさず終了');
-  expect(prompt).toContain('main を取り込んで競合を解き、CI を通して');
-  expect(prompt).toContain('失敗したチェック: check、legacy');
-  expect(prompt).not.toContain('check、legacy、passed');
-  expect(prompt).toContain('完了条件を満たすか、時間切れまで続けて');
+  expect(prompt).toContain('main を取り込んで競合を解き、ローカルの検証を通して push して');
+  expect(prompt).toContain('失敗したチェック: check（https://github.com/owner/repo/actions/runs/1/job/2）、legacy（https://ci.example/3）、plain。');
+  expect(prompt).not.toContain('passed');
+  expect(prompt).toContain('ローカルで確かめられる完了条件を満たすか、時間切れまで続けて');
   expect(prompt).toContain('gh issue list --state all --search');
   expect(prompt).toContain('マイルストーンを必ず設定');
   expect(prompt).toContain('次の段階に status:ready は付けない');
@@ -33,6 +33,12 @@ it('includes the actionable retry reasons and failed check names', () => {
   const first = workerPrompt({ task: { ...task, attempts: 1 }, item, repo: 'owner/repo', root: '/repo', base: 'main' });
   expect(first).not.toContain('前回の実行は完了条件を満たさず終了');
   expect(first).not.toContain('失敗したチェック:');
+  // Workers leave the wait for CI to the runner (#1345).
+  expect(first).toContain('CI の完了は待たないでください');
+  expect(first).toContain('CI の結果を見ないと満たせない完了条件');
+  expect(first).not.toContain('draft で、実行中の CI はありません');
+  const finished = workerPrompt({ task, item, repo: 'owner/repo', root: '/repo', base: 'main', pr: { ...pr, mergeStateStatus: 'CLEAN', statusCheckRollup: [] } });
+  expect(finished).toContain('PR #42 は draft で、実行中の CI はありません');
 });
 
 it('requires a permission mode for non-interactive Claude', () => {

@@ -12,8 +12,8 @@ import type { NormalizedState, Scenario } from "./types.ts";
 
 const SNAPSHOT = "JE2BE_LOAD_TICK ";
 type Snapshot = { scores: NonNullable<NormalizedState["scores"]>; storage: Record<string, NbtTag> };
-/** Diagnostics that leave a function out. Lines without a BE command stay bundled and fail at run time (#353, #354). */
-const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite changed", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated",
+/** Diagnostics for lines that stay bundled, including lines that fail at run time (#353, #354). */
+const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite changed", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated", "mannequin NBT approximated",
   "advancement trigger approximated", "advancement item components approximated", "item appearance approximated", "item effect lost", "game rule without effect",
   // Lines the runtime rejects stay bundled and fail at run time (#624).
   "entity NBT unsupported", "entity equipment target unchecked", "selector name unchecked", "execute step unsupported", "runtime command unsupported",
@@ -134,7 +134,12 @@ export async function runBedrockRuntimeActions(scenario: Scenario, javaVersion: 
       }
       if (scenario.players?.length) {
         if (joinPlayers) leave = await joinPlayers(bds, scenario.players);
-        else await spawnSimulatedPlayers(bds, scenario.players, true);
+        else {
+          await spawnSimulatedPlayers(bds, scenario.players, true);
+          // GameTest sets a respawn point of its own when it spawns a player, as in run.ts. Match Java's initial state.
+          const reset = await bds.request("playerResetSpawn", {names: scenario.players});
+          if (!reset.ok) throw Error(`bedrock player reset failed: ${reset.error}`);
+        }
       }
       if (scenario.players?.length || scenario.loadedDimensions?.length) {
         const ready = await bds.exec("scriptevent je2be_scenario:players_ready ready");

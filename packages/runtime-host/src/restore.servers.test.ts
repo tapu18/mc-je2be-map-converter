@@ -177,9 +177,7 @@ it("measures duplicate names, forced restart and 64-chunk rectangle loading", as
     try {
       const duplicate = await probe(bds, "duplicate");
       expect(duplicate).toMatchObject({error: expect.stringMatching(/already|exist|duplicat/i), present: true, chunks: 1});
-      bds.console("save hold");
-      bds.console("save query");
-      await bds.waitForLog(line => line.includes("Files are now ready to be copied"), 30_000, "save query");
+      await bds.saveHold();
       bds.console("save resume");
       bds = await bds.restart({kill: true});
       expect(await probe(bds, "status")).toMatchObject({present: false});

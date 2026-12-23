@@ -1,13 +1,15 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
-import { world, type Entity, type Player } from "@minecraft/server";
+import { world, type Entity, type EntityQueryOptions, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
+import { readExperience, writeExperience } from "./experience.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
-import { replacingPot } from "./decorated-pot.ts";
-import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
+import { writingBlock } from "./written-blocks.ts";
+import { forgetSavedLoot } from "./saved-loot.ts";
+import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { settlePainting } from "./paintings.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
@@ -104,9 +106,13 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   // The runtime recognizes unsupported constructs by the start of the message (#679).
   const thrown = (message: string) => ({success: false as const, error: message.replace(/^Error: (?=unsupported)/, "")});
   return {
-    placeSign: (dimension, position, sign) => replacingPot(bedrockDimension(dimension), position, sign.mode, () => placeSign(dimension, position, sign)),
+    placeSign: (dimension, position, sign) => writingBlock(bedrockDimension(dimension), position, sign.mode, () => placeSign(dimension, position, sign)),
     itemCommand: operation => {
       const result = attempt(() => executeItem(operation));
+      if (operation.kind === "lootFill" && result.ok && result.value.success) {
+        const [x, y, z] = operation.position;
+        forgetSavedLoot(operation.dimension, {x, y, z});
+      }
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
     random: Math.random,
@@ -194,20 +200,22 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => {
         // Use the same reversible type IDs as item commands and entity NBT.
         const equipment = (initial.state.equipment ?? []).flatMap(item => {
-          const type = itemIds.get(item.type);
+          const type = itemIds.get(item.type) ?? (initial.type === mannequinType && itemIds.size === 0 ? item.type : undefined);
           if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);
           return type ? [{...item, type}] : [];
         });
         const target = world.getDimension(bedrockDimension(dimension));
         const [yaw, pitch] = initial.rotation;
-        const type = javaEntityType(`minecraft:${initial.type}`);
+        // A converted Java-only type such as `je2be:mannequin` already carries its namespace.
+        const spawnType = initial.type.includes(":") ? initial.type : `minecraft:${initial.type}`;
+        const type = javaEntityType(spawnType);
         const natural = initial.natural && naturalBabyState(type, Math.random);
         const state = {...initial.state, ...natural};
         const special = initial.special && spawnSpecial(target, position, initial.type, initial.special, initial.tags, itemIds);
         if (initial.special && !special) return;
         const entity = special ?? spawnAged(type, spawnEvent => {
           if (state.persistent !== undefined) {
-            return target.spawnEntity(scriptTypes.get(type) ?? `minecraft:${initial.type}`, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
+            return target.spawnEntity(scriptTypes.get(type) ?? spawnType, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
           }
           const before = new Set(target.getEntities().map(entity => entity.id));
           if (!target.runCommand(`summon ${initial.type} ${position.map(nativeNumber).join(" ")} ${nativeNumber(yaw)} ${nativeNumber(pitch)}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
@@ -218,11 +226,17 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           return created[0]!;
         }, initial.natural && !natural ? undefined : startsAsBaby(state));
         if (!initial.natural) removeRiders(entity);
-        applyEntityInitialState(entity, state);
-        applyEquipment(entity, equipment);
-        for (const tag of initial.tags) entity.addTag(tag);
-        // Java takes the yaw of a painting from its wall, and a flying projectile turns by itself.
-        if (initial.special?.kind !== "painting" && initial.special?.kind !== "projectile") applyTransform(entity, {rotation: initial.rotation});
+        try {
+          applyEntityInitialState(entity, state);
+          applyEquipment(entity, equipment);
+          for (const tag of initial.tags) entity.addTag(tag);
+          // Java takes the yaw of a painting from its wall, and a flying projectile turns by itself.
+          if (initial.special?.kind !== "painting" && initial.special?.kind !== "projectile") applyTransform(entity, {rotation: initial.rotation});
+        } catch (error) {
+          // A half-initialized mannequin would be matched by later selectors; a retry creates it again (#1053).
+          if (entity.typeId === mannequinType) entity.remove();
+          throw error;
+        }
         return entity.id;
       });
       return result.ok ? {success: true, result: 1, ...(result.value !== undefined && {entity: result.value})} : {success: false, error: result.error.message};
@@ -258,8 +272,22 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     keepGameRule: (id, value) => { if (id === BLOCK_LIMIT_RULE) changeBlockLimit(value); },
     // Java lists @e in the order entities joined the world; getEntities() does not (#736).
-    entities: () => dimensions.flatMap(dimension => sortBySpawnOrder(world.getDimension(dimension).getEntities()
-      .filter(entity => !isDying(entity.id)).map(entity => runtimeEntity(entity, dimension)), entity => entity.id)),
+    // With a hint, BE leaves out the rest before any is wrapped: its filter keeps entities with every tag, as the selection
+    // does, and players are the only entities Java's type maps from BE's player (#1281).
+    entities: hint => dimensions.flatMap(dimension => {
+      const query: EntityQueryOptions = {};
+      if (hint?.tags.length) query.tags = [...hint.tags];
+      if (hint?.playersOnly) query.type = "minecraft:player";
+      const source = world.getDimension(dimension);
+      // Read each ID once: the wrapper keeps it for the sort and the selector.
+      const loaded = source.getEntities(query).flatMap(entity => {
+        // BE answers a player query with the players of every dimension (#1281).
+        if (query.type && entity.dimension.id !== source.id) return [];
+        const id = entity.id;
+        return isDying(id) ? [] : [runtimeEntity(entity, dimension, undefined, id)];
+      });
+      return sortBySpawnOrder(loaded, entity => entity.id);
+    }),
     entityById: id => {
       if (isDying(id)) return undefined;
       const result = attempt(() => {
@@ -310,7 +338,17 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => {
         const entity = world.getEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
+        const {mannequinMainhand, mannequinPose} = fields;
+        if (mannequinMainhand !== undefined) {
+          if (entity.typeId !== mannequinType) throw Error("mainhand update requires a mannequin");
+          if (mannequinMainhand) {
+            const type = itemIds.get(mannequinMainhand.type) ?? (itemIds.size === 0 ? mannequinMainhand.type : undefined);
+            if (!type) throw Error("mannequin mainhand has no unambiguous Bedrock item mapping");
+            applyMannequinMainhand(entity, {...mannequinMainhand, type});
+          } else applyMannequinMainhand(entity, null);
+        }
         applyEntityFields(entity, fields);
+        if (mannequinPose !== undefined) entity.setProperty(mannequinPoseProperty, mannequinPose);
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
@@ -342,6 +380,14 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => damageEntity(id, damage));
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
+    readExperience: id => {
+      const result = attempt(() => readExperience(id));
+      return result.ok ? result.value : undefined;
+    },
+    writeExperience: (id, level, points) => {
+      const result = attempt(() => writeExperience(id, level, points));
+      return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
+    },
     readEntityItemNbt: (id, path) => {
       const result = attempt(() => {
         const entity = world.getEntity(id);
@@ -367,7 +413,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : thrown(result.error.message);
     },
     placeContainer: (dimension, position, container, textFormat) => {
-      const result = attempt(() => replacingPot(bedrockDimension(dimension), position, container.mode, () => containers.place(dimension, position, container, textFormat)));
+      const result = attempt(() => writingBlock(bedrockDimension(dimension), position, container.mode, () => containers.place(dimension, position, container, textFormat)));
       return result.ok ? result.value : thrown(result.error.message);
     },
     blockNbtStore: (dimension, position, path) => {
@@ -403,7 +449,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const candidates = readCandidates(dimension, position);
       return Array.isArray(candidates) && candidates.length === 1 ? candidates[0] : undefined;
     },
-    placeLectern: (dimension, position, book, keep) => replacingPot(bedrockDimension(dimension), position, "replace", () => placeLectern(bedrockDimension(dimension), position, book, keep)),
+    placeLectern: (dimension, position, book, keep) => writingBlock(bedrockDimension(dimension), position, "replace", () => placeLectern(bedrockDimension(dimension), position, book, keep)),
     runNative,
   };
 }

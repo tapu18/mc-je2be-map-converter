@@ -1,0 +1,328 @@
+{
+ "fresh": {
+  "returned": null,
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addExperience 12": {
+  "returned": 12,
+  "level": 1,
+  "points": 5,
+  "needed": 9,
+  "total": 12
+ },
+ "addExperience 7": {
+  "returned": 7,
+  "level": 1,
+  "points": 0,
+  "needed": 9,
+  "total": 7
+ },
+ "addExperience 6": {
+  "returned": 6,
+  "level": 0,
+  "points": 6,
+  "needed": 7,
+  "total": 6
+ },
+ "addLevels 5": {
+  "returned": 5,
+  "level": 5,
+  "points": 0,
+  "needed": 17,
+  "total": 55
+ },
+ "addLevels 5 then addExperience 6 then addLevels -3": {
+  "returned": 2,
+  "level": 2,
+  "points": 4,
+  "needed": 11,
+  "total": 20
+ },
+ "addLevels 5 then addExperience 6 then addLevels 10": {
+  "returned": 15,
+  "level": 15,
+  "points": 13,
+  "needed": 37,
+  "total": 328
+ },
+ "addLevels 2 then addLevels -3": {
+  "returned": 0,
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addLevels 1 addExperience 2 then addExperience -3": {
+  "returned": 7,
+  "level": 1,
+  "points": 0,
+  "needed": 9,
+  "total": 7
+ },
+ "addLevels 2 addExperience 2 then addExperience -30": {
+  "returned": 16,
+  "level": 2,
+  "points": 0,
+  "needed": 11,
+  "total": 16
+ },
+ "addExperience 3 then addExperience -5": {
+  "returned": 0,
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addLevels 5 addExperience 6 then resetLevel": {
+  "returned": null,
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "write 5 16": {
+  "returned": null,
+  "level": 5,
+  "points": 16,
+  "needed": 17,
+  "total": 71
+ },
+ "write 30 111": {
+  "returned": null,
+  "level": 30,
+  "points": 111,
+  "needed": 112,
+  "total": 1506
+ },
+ "write 31 0": {
+  "returned": null,
+  "level": 31,
+  "points": 0,
+  "needed": 121,
+  "total": 1507
+ },
+ "write 100 500": {
+  "returned": null,
+  "level": 100,
+  "points": 500,
+  "needed": 742,
+  "total": 31470
+ },
+ "write 24791 0": {
+  "returned": null,
+  "level": 24791,
+  "points": 0,
+  "needed": 222961,
+  "total": 2761645247
+ },
+ "write 1000000 3": {
+  "returned": null,
+  "level": 24791,
+  "points": 3,
+  "needed": 222961,
+  "total": 2761645250
+ },
+ "write 16777216 0": {
+  "returned": null,
+  "level": 24791,
+  "points": 0,
+  "needed": 222961,
+  "total": 2761645247
+ },
+ "addLevels 16777217": {
+  "returned": "error ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]. Value: 16777217, Argument bounds: [-16777216, 16777216]",
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addLevels 16777216 twice": {
+  "returned": 24791,
+  "level": 24791,
+  "points": 0,
+  "needed": 222961,
+  "total": 2761645247
+ },
+ "addExperience 16777217": {
+  "returned": "error ArgumentOutOfBoundsError: Unsupported or out of bounds value passed to function argument [0]. Value: 16777217, Argument bounds: [-16777216, 16777216]",
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "command xp -3L keeps points": {
+  "returned": 1,
+  "level": 2,
+  "points": 4,
+  "needed": 11,
+  "total": 20
+ },
+ "command xp -3L clamps": {
+  "returned": 1,
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "command xp 5L keeps points": {
+  "returned": 1,
+  "level": 10,
+  "points": 10,
+  "needed": 27,
+  "total": 170
+ },
+ "fresh after 2 ticks": {
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addExperience 12 after 2 ticks": {
+  "level": 1,
+  "points": 5,
+  "needed": 9,
+  "total": 12
+ },
+ "addExperience 7 after 2 ticks": {
+  "level": 1,
+  "points": 0,
+  "needed": 9,
+  "total": 7
+ },
+ "addExperience 6 after 2 ticks": {
+  "level": 0,
+  "points": 6,
+  "needed": 7,
+  "total": 6
+ },
+ "addLevels 5 after 2 ticks": {
+  "level": 5,
+  "points": 0,
+  "needed": 17,
+  "total": 55
+ },
+ "addLevels 5 then addExperience 6 then addLevels -3 after 2 ticks": {
+  "level": 2,
+  "points": 4,
+  "needed": 11,
+  "total": 20
+ },
+ "addLevels 5 then addExperience 6 then addLevels 10 after 2 ticks": {
+  "level": 15,
+  "points": 13,
+  "needed": 37,
+  "total": 328
+ },
+ "addLevels 2 then addLevels -3 after 2 ticks": {
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addLevels 1 addExperience 2 then addExperience -3 after 2 ticks": {
+  "level": 1,
+  "points": 0,
+  "needed": 9,
+  "total": 7
+ },
+ "addLevels 2 addExperience 2 then addExperience -30 after 2 ticks": {
+  "level": 2,
+  "points": 0,
+  "needed": 11,
+  "total": 16
+ },
+ "addExperience 3 then addExperience -5 after 2 ticks": {
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addLevels 5 addExperience 6 then resetLevel after 2 ticks": {
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "write 5 16 after 2 ticks": {
+  "level": 5,
+  "points": 16,
+  "needed": 17,
+  "total": 71
+ },
+ "write 30 111 after 2 ticks": {
+  "level": 30,
+  "points": 111,
+  "needed": 112,
+  "total": 1506
+ },
+ "write 31 0 after 2 ticks": {
+  "level": 31,
+  "points": 0,
+  "needed": 121,
+  "total": 1507
+ },
+ "write 100 500 after 2 ticks": {
+  "level": 100,
+  "points": 500,
+  "needed": 742,
+  "total": 31470
+ },
+ "write 24791 0 after 2 ticks": {
+  "level": 24791,
+  "points": 0,
+  "needed": 222961,
+  "total": 2761645247
+ },
+ "write 1000000 3 after 2 ticks": {
+  "level": 24791,
+  "points": 3,
+  "needed": 222961,
+  "total": 2761645250
+ },
+ "write 16777216 0 after 2 ticks": {
+  "level": 24791,
+  "points": 0,
+  "needed": 222961,
+  "total": 2761645247
+ },
+ "addLevels 16777217 after 2 ticks": {
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "addLevels 16777216 twice after 2 ticks": {
+  "level": 24791,
+  "points": 0,
+  "needed": 222961,
+  "total": 2761645247
+ },
+ "addExperience 16777217 after 2 ticks": {
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "command xp -3L keeps points after 2 ticks": {
+  "level": 2,
+  "points": 4,
+  "needed": 11,
+  "total": 20
+ },
+ "command xp -3L clamps after 2 ticks": {
+  "level": 0,
+  "points": 0,
+  "needed": 7,
+  "total": 0
+ },
+ "command xp 5L keeps points after 2 ticks": {
+  "level": 10,
+  "points": 10,
+  "needed": 27,
+  "total": 170
+ },
+ "done": true
+}

@@ -149,6 +149,45 @@ it("runs a function launched directly within the budgets", () => {
   expect(session.isConsistent).toBe(true);
 });
 
+it.each(overruns)("stops the runtime when a Bedrock implementation's event handler calls a function that exceeds the %s budget (#1173)", (_, callee, detail) => {
+  const {session, commit, ticking, score} = setup(callee);
+  const {tick, running} = ticking();
+  // Outside a tick and outside `executeWritable`, as from a handler `Rewrite.start` subscribed.
+  const result = session.rewriteHost.runFunction("test:over", launch);
+  expect(result).toEqual({success: false, error: expect.stringMatching(detail)});
+  expect(warnings()).toEqual([expect.stringMatching(detail)]);
+  expect(warnings()[0]).toContain("[je2be] runtime stopped: Bedrock implementation: function test:over: ");
+  expect([score("#partial"), score("#done")]).toEqual([1, undefined]);
+  expect(session.isConsistent).toBe(false);
+  tick();
+  expect(commit).not.toHaveBeenCalled();
+  expect(running()).toBe(false);
+});
+
+it("stops the runtime when a Bedrock implementation's event handler calls a function that exceeds the time budget (#1173)", () => {
+  const {session, score} = setup("test:noop");
+  let now = 0;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now);
+  try {
+    session.state.functions.set("test:slow", ["scoreboard players set #partial n 1", "scoreboard players set #slow n 1", "scoreboard players set #done n 1"].map(parse));
+    // Each line takes the whole budget.
+    const original = session.state.scores.set.bind(session.state.scores);
+    session.state.scores.set = (...args: Parameters<typeof original>) => { now += tickTimeBudgetMs; return original(...args); };
+    expect(session.rewriteHost.runFunction("test:slow", launch)).toEqual({success: false, error: expect.stringMatching(/^time budget exceeded at test:slow line 2 /)});
+  } finally { clock.mockRestore(); }
+  expect(warnings()).toEqual([expect.stringContaining("[je2be] runtime stopped: Bedrock implementation: function test:slow: time budget exceeded")]);
+  expect([score("#partial"), score("#done")]).toEqual([1, undefined]);
+  expect(session.isConsistent).toBe(false);
+});
+
+it("runs a function a Bedrock implementation's event handler calls within the budgets (#1173)", () => {
+  const {session, score} = setup("test:noop");
+  expect(session.rewriteHost.runFunction("test:over", launch)).not.toHaveProperty("budget");
+  expect([score("#partial"), score("#done")]).toEqual([1, 1]);
+  expect(warnings()).toEqual([]);
+  expect(session.isConsistent).toBe(true);
+});
+
 it.each(overruns)("stops the tick without a commit when an advancement reward exceeds the %s budget", (_, callee, detail) => {
   const {state, commit, stopped, ticking, score} = setup(callee);
   reward(state);

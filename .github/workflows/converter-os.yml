@@ -1,26 +1,31 @@
 # 利用者向けの変換の経路（docs/setup.md）を、空の servers/ から Windows と macOS で通す（#929）。
+# PR では windows-latest だけを流す。macOS ランナーの割り当て待ちで PR が数時間止まったため（#1293）、
+# macos-latest は main への push・夜間・手動実行で確かめる。
 name: Converter OS
 
 on:
   workflow_dispatch:
+  schedule:
+    - cron: "47 18 * * *" # 03:47 JST
   pull_request:
-    paths:
+    # 変換の経路に関わるパッケージ全体を見る。列挙したファイルだけでは world-zip.ts・tier3-rewrites.ts などの変更で起動しなかった（#1174）。
+    # テストだけの変更では起動しない。
+    paths: &paths
       - ".github/workflows/converter-os.yml"
+      - "package.json"
+      - "package-lock.json"
       - "tools/converter-smoke.ts"
       - "tools/setup-converter.ts"
       - "tools/setup-assets.ts"
       - "tools/servers.json"
       - "tools/build-runtime-host.ts"
-      - "packages/converter/src/cli.ts"
-      - "packages/converter/src/convert-output.ts"
-      - "packages/converter/src/geyser.ts"
-      - "packages/converter/src/geyser-source.ts"
-      - "packages/converter/src/java-grammars.ts"
-      - "packages/converter/src/java-runtime.ts"
-      - "packages/converter/src/java-world.ts"
-      - "packages/converter/src/runtime-host-bundle.ts"
-      - "packages/converter/src/world-copy.ts"
-      - "packages/converter/src/zip.ts"
+      - "packages/converter/**"
+      - "packages/core/**"
+      - "packages/runtime-host/**"
+      - "!packages/*/src/**/*.test.ts"
+  push:
+    branches: [main]
+    paths: *paths
 
 concurrency:
   group: converter-os-${{ github.ref }}-${{ github.event_name }}
@@ -37,7 +42,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [windows-latest, macos-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["windows-latest"]' || '["windows-latest", "macos-latest"]') }}
     env:
       # 空白を含むパスでも動くことを確かめる
       WORK: converter smoke
@@ -65,6 +70,15 @@ jobs:
       - run: npm run convert:world -- "${{ env.WORK }}/java world" --out "${{ env.WORK }}/output.mcworld"
       - name: 変換結果を検査
         run: node tools/converter-smoke.ts output "${{ env.WORK }}/output.mcworld"
+      # 配布 ZIP（CP932 の名前・\ 区切り・入れ子のフォルダ）と、BE 側の TypeScript 実装を含む書き直しの束（--rewrites）を通す（#1174）
+      - name: 配布 ZIP と書き直しの束を作る
+        run: |
+          node tools/converter-smoke.ts world "${{ env.WORK }}/tier3 world" tier3
+          node tools/converter-smoke.ts zip "${{ env.WORK }}/tier3 world" "${{ env.WORK }}/配布 ワールド.zip"
+          node tools/converter-smoke.ts rewrites "${{ env.WORK }}/rewrites"
+      - run: npm run convert:world -- "${{ env.WORK }}/配布 ワールド.zip" --out "${{ env.WORK }}/tier3.mcworld" --rewrites "${{ env.WORK }}/rewrites"
+      - name: 配布 ZIP と書き直しの変換結果を検査
+        run: node tools/converter-smoke.ts output "${{ env.WORK }}/tier3.mcworld" tier3
       - name: 変換の後も BDS・Carpet がないことを検査
         run: node tools/converter-smoke.ts servers
       - name: 引数が届くか（PowerShell 7）
@@ -94,5 +108,7 @@ jobs:
         uses: actions/upload-artifact@v7
         with:
           name: converter-os-${{ runner.os }}
-          path: ${{ env.WORK }}/output.mcworld.report.*
+          path: |
+            ${{ env.WORK }}/output.mcworld.report.*
+            ${{ env.WORK }}/tier3.mcworld.report.*
           if-no-files-found: warn

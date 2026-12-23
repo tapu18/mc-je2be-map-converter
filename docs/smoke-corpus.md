@@ -29,6 +29,7 @@ npm run smoke:corpus -- --input sample-map --out /tmp/smoke-2 --previous /tmp/sm
 | 関数の失敗 | 区間・関数番号・コード別の発生回数と異なる失敗行の件数。条件が成立しない行、対象がない分岐、明示的な `return fail` は除く。関数の読み込み・マクロ展開の失敗は `FUNCTION_PREPARATION` のイベントとして数える。Bedrock ネイティブのコマンドブロック本体の結果はこの指標の対象外 |
 | tick タグ | 空でない `minecraft:tick` の呼び出しをランタイムが開始したか |
 | リピート CB | ランチャーの呼び出し元がリピート CB だった、または保存されたリピート CB の `LastExecution` が観測終了時刻までの値だった場合に実行を観測したとする。後者の出典は BDS の LevelDB WAL |
+| `stats`（#1300） | 観測窓で実行を始めた関数の数（区間の終わりまでの累計）と同梱した関数の数、達成した進捗の数、tick ごとの `runTick` の所要時間（中央値・95%・最大、50 ms 超の tick 数、1 ms 単位）、1 回の実行の分岐の最大と上限。`slowTicks` は時間予算を超えて保存まで終えた tick の数。意味と限界は [output-validation.md の「2 つの回」](output-validation.md#2-つの回1300)。`runTick` の時間は実行ごとに揺れる前提で読む（揺れの区分は未計測）。#1313 から、観測窓の実時間と進んだ tick（`window`、TPS の材料）、`runTick` の段階別の時間（`stages`）、ホスト操作を呼び出した関数番号ごとの時間と回数（`hostByFunction`）、`readBlockNbt` が 1 tick に読んだブロックの数（`blockNbtBlocks`）も出す。この計時はホスト操作ごとに `Date.now()` を呼ぶため、`runTick` を数 ms 増やす（`docs/findings/08-性能/1313-map-01-player-tick-stages.md`） |
 
 集計の「—」は観測できなかった項目を示す。BDS が停止した、パックが起動しなかった、またはタイムアウトした区間で件数が 0 の場合、失敗が存在しないという判定はできない。リピート CB は、未ロードのチャンクや保存されなかった実行を判定できない。保存された DB でも WAL から SST に移った記録は参照できない。完走した観測で証拠がなければ 0、完走できず証拠も得られなければ「—」になる。
 

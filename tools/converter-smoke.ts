@@ -1,23 +1,34 @@
 // setup:converter と convert:world を Windows・macOS の CI ランナーで確かめる（#929、.github/workflows/converter-os.yml）。
 // 入力は自作の合成ワールドだけを使う。配布マップは使わない。
-// 使い方: node tools/converter-smoke.ts world <作るJavaワールド>
-//         node tools/converter-smoke.ts missing-java | arguments <出力の記録> | servers | output <変換した.mcworld>
+// 使い方: node tools/converter-smoke.ts world <作るJavaワールド> [tier3]
+//         node tools/converter-smoke.ts zip <Javaワールド> <作る配布ZIP> | rewrites <作る書き直しのディレクトリ>
+//         node tools/converter-smoke.ts missing-java | arguments <出力の記録> | servers | output <変換した.mcworld> [tier3]
 import AdmZip from "adm-zip";
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, relative, sep } from "node:path";
 import { fileURLToPath } from "node:url";
-import { deflateSync, gzipSync } from "node:zlib";
+import { crc32, deflateSync, gzipSync } from "node:zlib";
 import { fixedJavaDataVersion } from "@je2be/converter";
 import { nbt, writeNbt, type NbtCompound } from "@je2be/core";
 import { config, serversDir } from "./setup-assets.ts";
 
 const { compound, list, string, int, byte, long } = nbt;
 const FUNCTION = "smoke:nested/folder/hello";
+/** tier3 のワールドにだけある、変換できない関数。書き直しの束が BE 側の実装（#1152）で置き換える。 */
+const BEDROCK_FUNCTION = "smoke:bedrock";
+const BEDROCK_BODY = "team add smoke\n";
+/** 変換できない関数の要対応の警告。書き直しの束は、解消する警告をこの形で挙げる。 */
+const BEDROCK_PATH = `data/smoke/function/${BEDROCK_FUNCTION.split(":")[1]}.mcfunction`;
+const BEDROCK_WARNING = { code: "DP_NATIVE_UNSUPPORTED", where: `smoke ${BEDROCK_PATH}:1（6〜14 文字目）` };
 
-/** 石の床とコマンドブロック1個、スコア、入れ子のフォルダの関数を持つ、固定版（26.3）の保存形式のワールド。 */
-function writeSyntheticWorld(world: string): void {
+/**
+ * 石の床とコマンドブロック1個、スコア、入れ子のフォルダの関数を持つ、固定版（26.3）の保存形式のワールド。
+ * tier3 では、BE 側の実装で置き換える変換できない関数も入れる。
+ */
+function writeSyntheticWorld(world: string, tier3 = false): void {
   if (existsSync(world)) throw new Error(`出力が既にあります: ${world}`);
   const write = (file: string, data: string | Uint8Array): void => {
     const path = join(world, ...file.split("/"));
@@ -38,6 +49,7 @@ function writeSyntheticWorld(world: string): void {
   }) })));
   write("datapacks/smoke/pack.mcmeta", JSON.stringify({ pack: { description: "smoke", min_format: 88, max_format: 1000 } }));
   write(`datapacks/smoke/data/smoke/function/${FUNCTION.split(":")[1]}.mcfunction`, "scoreboard players add kept t 1\n");
+  if (tier3) write(`datapacks/smoke/${BEDROCK_PATH}`, BEDROCK_BODY);
 
   // セクション Y=0: 最下段が石、(2, 1, 2) が南向きのコマンドブロック。4bit の添字を 16 個ずつ long に詰める。
   const indices = new Uint8Array(4096);
@@ -70,6 +82,90 @@ function writeSyntheticWorld(world: string): void {
   region[8196] = 2; // zlib
   region.set(payload, 8197);
   write("dimensions/minecraft/overworld/region/r.0.0.mca", region);
+}
+
+/** 「配布ワールド_ソ」の CP932。ソの2バイト目は \ と同じ 0x5C になる。 */
+const CP932_FOLDER = Buffer.from([0x94, 0x7a, 0x95, 0x7a, 0x83, 0x8f, 0x81, 0x5b, 0x83, 0x8b, 0x83, 0x68, 0x5f, 0x83, 0x5c]);
+
+/**
+ * 日本語の Windows で作った配布 ZIP を真似て、ワールドを CP932 の名前のフォルダの下の入れ子に、UTF-8 フラグなしで \ 区切りで包む（#911・#1174）。
+ * adm-zip は名前の \ を / に置き換え、CP932 の2バイト目まで壊すので、無圧縮の ZIP を直接書く。
+ */
+function writeDistributionZip(world: string, zip: string): void {
+  if (existsSync(zip)) throw new Error(`出力が既にあります: ${zip}`);
+  const files = readdirSync(world, { recursive: true, withFileTypes: true }).filter(entry => entry.isFile())
+    .map(entry => join(entry.parentPath, entry.name)).sort();
+  const entries = [
+    { name: Buffer.concat([CP932_FOLDER, Buffer.from("\\readme.txt")]), data: Buffer.from("smoke\r\n") },
+    ...files.map(file => ({
+      name: Buffer.concat([CP932_FOLDER, Buffer.from(`\\smoke world\\${relative(world, file).split(sep).join("\\")}`)]),
+      data: readFileSync(file),
+    })),
+  ];
+  const locals: Buffer[] = [], centrals: Buffer[] = [];
+  let offset = 0;
+  for (const { name, data } of entries) {
+    const header = Buffer.alloc(30);
+    header.writeUInt32LE(0x04034b50, 0);
+    header.writeUInt16LE(20, 4); // version needed; flags 0 (no UTF-8), method 0 (stored), time 0
+    header.writeUInt32LE(crc32(data), 14);
+    header.writeUInt32LE(data.length, 18);
+    header.writeUInt32LE(data.length, 22);
+    header.writeUInt16LE(name.length, 26);
+    const central = Buffer.alloc(46);
+    central.writeUInt32LE(0x02014b50, 0);
+    central.writeUInt16LE(20, 4);
+    header.copy(central, 6, 4, 30); // version needed .. name length; extra and comment lengths stay 0
+    central.writeUInt32LE(offset, 42);
+    locals.push(header, name, data);
+    centrals.push(central, name);
+    offset += header.length + name.length + data.length;
+  }
+  const directory = Buffer.concat(centrals);
+  const end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0);
+  end.writeUInt16LE(entries.length, 8);
+  end.writeUInt16LE(entries.length, 10);
+  end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  mkdirSync(dirname(zip), { recursive: true });
+  writeFileSync(zip, Buffer.concat([...locals, directory, end]));
+}
+
+const sha256 = (value: string | Buffer): string => createHash("sha256").update(value).digest("hex");
+const BEDROCK_SCRIPT = `import type { Rewrite } from "silkport";
+import { world } from "@minecraft/server";
+
+// team の代わりに、プレイヤーの数をスコアに書く。
+export default {
+  functions: {
+    "${BEDROCK_FUNCTION}"(call) {
+      call.scores.set("#players", "t", world.getPlayers().length);
+      return 1;
+    },
+  },
+} satisfies Rewrite;
+`;
+
+/**
+ * tier3 のワールドの変換できない関数を、BE 側の TypeScript 実装（kind: "bedrock"）で置き換える書き直しの束（design.md 5.12）。
+ * 変換器はこれを型検査してバンドルする。検証の記録は形だけで、ハッシュは変換器の計算と同じ形で求める。
+ */
+function writeRewriteBundle(bundle: string): void {
+  if (existsSync(bundle)) throw new Error(`出力が既にあります: ${bundle}`);
+  const script = "bedrock/smoke.ts";
+  const files = [{ path: `packs/smoke/${BEDROCK_PATH}`, originalSha256: sha256(BEDROCK_BODY), sha256: null }];
+  const digest = sha256(JSON.stringify(["bedrock", "smoke", [BEDROCK_FUNCTION], files.map(f => [f.path, f.originalSha256]), script, sha256(BEDROCK_SCRIPT)]));
+  const rewrite = {
+    id: "smoke-bedrock", status: "adopted", summary: "team を BE 側の実装で置き換える", differences: [],
+    target: { kind: "bedrock", pack: "smoke", functions: [BEDROCK_FUNCTION], script },
+    warnings: [{ code: BEDROCK_WARNING.code, where: BEDROCK_WARNING.where }],
+    files, script: { path: script, sha256: sha256(BEDROCK_SCRIPT) },
+    verification: { scenario: "converter-smoke", failedBefore: true, java: "reference", bedrock: "passed", runs: 3, converter: "converter-smoke", sha256: digest },
+  };
+  mkdirSync(join(bundle, "bedrock"), { recursive: true });
+  writeFileSync(join(bundle, script), BEDROCK_SCRIPT);
+  writeFileSync(join(bundle, "rewrites.json"), JSON.stringify({ schemaVersion: 1, rewrites: [rewrite] }, null, 2));
 }
 
 /** 版の足りない Java しかなければ、入手先と --java を案内して終わり、何も取得しない。空の servers/ で実行する。 */
@@ -109,8 +205,11 @@ function checkServers(): void {
   assert.deepEqual(unwanted, []);
 }
 
-/** 変換結果のアーカイブとレポートに、合成ワールドの中身が残っていること。 */
-function checkOutput(output: string): void {
+/**
+ * 変換結果のアーカイブとレポートに、合成ワールドの中身が残っていること。
+ * tier3 では、書き直しの束が採用され、BE 側の実装がパックに入り、変換できない関数の警告が消えていること。
+ */
+function checkOutput(output: string, tier3 = false): void {
   const archive = new AdmZip(output);
   const names = archive.getEntries().map(entry => entry.entryName);
   console.log(names.join("\n"));
@@ -121,8 +220,15 @@ function checkOutput(output: string): void {
   assert(scripts.some(entry => entry.getData().toString("utf8").includes(FUNCTION)), `${FUNCTION} がパックにない`);
   const report = JSON.parse(readFileSync(`${output}.report.json`, "utf8")) as {
     status: string; scores: { objectives: number; participants: number }; datapacks: { diagnostics: unknown[] }; commands: { commandBlocks: unknown[] };
+    rewrites?: { id: string; status: string; reason: string }[]; warnings: { code: string; severity: string; where: string }[];
   };
-  console.log(JSON.stringify({ status: report.status, scores: report.scores, datapacks: report.datapacks }, null, 2));
+  console.log(JSON.stringify({ status: report.status, scores: report.scores, datapacks: report.datapacks, rewrites: report.rewrites }, null, 2));
+  if (tier3) {
+    assert.deepEqual(report.rewrites?.map(({ id, status }) => [id, status]), [["smoke-bedrock", "adopted"]], String(report.rewrites?.[0]?.reason));
+    assert(scripts.some(entry => entry.getData().toString("utf8").includes("#players")), "BE 側の実装がパックにない");
+    assert.deepEqual(report.warnings.filter(w => w.severity === "action"), []);
+    assert(report.warnings.some(w => w.code === "TIER3_BEDROCK_IMPLEMENTATION"), "BE 側の実装の警告がない");
+  } else assert.equal(report.rewrites, undefined);
   assert.equal(report.status, "partial");
   assert.deepEqual([report.scores.objectives, report.scores.participants], [1, 1]);
   assert.deepEqual(report.datapacks.diagnostics, []);
@@ -130,11 +236,13 @@ function checkOutput(output: string): void {
   assert(readFileSync(`${output}.report.md`, "utf8").length > 0);
 }
 
-const [mode, path] = process.argv.slice(2);
-if (mode === "world" && path) writeSyntheticWorld(path);
+const [mode, path, extra] = process.argv.slice(2);
+if (mode === "world" && path && (extra === undefined || extra === "tier3")) writeSyntheticWorld(path, extra === "tier3");
+else if (mode === "zip" && path && extra) writeDistributionZip(path, extra);
+else if (mode === "rewrites" && path) writeRewriteBundle(path);
 else if (mode === "missing-java") checkMissingJava();
 else if (mode === "arguments" && path) checkArguments(path);
 else if (mode === "servers") checkServers();
-else if (mode === "output" && path) checkOutput(path);
-else throw new Error("usage: converter-smoke.ts world <dir> | missing-java | arguments <file> | servers | output <file.mcworld>");
+else if (mode === "output" && path && (extra === undefined || extra === "tier3")) checkOutput(path, extra === "tier3");
+else throw new Error("usage: converter-smoke.ts world <dir> [tier3] | zip <dir> <file.zip> | rewrites <dir> | missing-java | arguments <file> | servers | output <file.mcworld> [tier3]");
 console.log(`ok: ${mode}`);

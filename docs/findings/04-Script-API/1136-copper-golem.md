@@ -25,7 +25,7 @@ BDS では、取り出しを始めると `minecraft:chest_interaction` が `take
 | 元のチェストから5ブロック以上離れて運んでいる間 | 200 tick 後も位置が変わらず、紙を持ったまま | `minecraft:movement` の現在値を 0 にする、鈍足（強さ 255）を付ける、毎 tick 元の位置へ `teleport` する、のどれでも 120 tick の間 0.01 ブロックも動かず、紙を持ったまま |
 | 納品先のチェストの前 | 立ち止まって 20 tick の時点で止めると、紙を持ったまま納品しない | `chest_interaction` が `put` になった時点で止めても、3つの方法とも納品を終える |
 
-- `movement` 0 と鈍足で止めた個体は、再起動した後も 400 tick の間動かず、手持ちの種類と酸化の段階も残った。何もしない個体は再起動の前も後も歩いた。
+- `movement` 0 と鈍足で止めた個体は、再起動した後も 400 tick の間動かず、手持ちの種類と酸化の段階も残った。何もしない個体は再起動の前も後も歩いた。何もしない個体が 400 tick 以上立ち止まることがあるため、テストはそれが歩くまで（最長 2,400 tick）見る（[#1189](1189-copper-golem-stuck-and-idle.md)）。
 - `teleport` で止めた個体の再起動後は測っていない。
 
 ## 酸化（`weather_state`）
@@ -35,7 +35,7 @@ BDS では、取り出しを始めると `minecraft:chest_interaction` が `take
 | 段階の名前 | `unaffected`・`exposed`・`weathered`・`oxidized` | プロパティ `minecraft:oxidation_level` の `unoxidized`・`exposed`・`weathered`・`oxidized` |
 | 書き込み | `data modify … weather_state set value` が成功する | 安定版の `setProperty` で書ける。同じ tick に読むと書く前の値のままで、2 tick 後には新しい値だった |
 | 不正な値 | 命令は成功し、`unaffected` になる | 例外になる |
-| `oxidized` にした後 | 6,000 tick 以内に像（`oxidized_copper_golem_statue`）になって消え、手持ちを落とす。`NoAI` で止めていても同じ | `setProperty` だけでは像にならない（8体とも）。イベント `minecraft:maximum_oxidation` も起こすと、止めた個体も像になって消え、手持ちを落とす |
+| `oxidized` にした後 | 6,000 tick 以内に像（`oxidized_copper_golem_statue`）になって消え、手持ちを落とす。`NoAI` で止めていても同じ（足元が空気のとき。チェストの上では像にならない。[#1292](1292-copper-golem-statue-block.md)） | `setProperty` だけでは像にならない（8体とも）。イベント `minecraft:maximum_oxidation` も起こすと、止めた個体も像になって消え、手持ちを落とす |
 
 BDS で像になるまでの時間は個体ごとに違う。記録用のテストとは別に、手元の一時的な診断で、イベントを起こした 114 体を調べた。止めた個体と歩ける個体、箱を使っている間・運ぶ途中・箱のない囲いを混ぜ、114 体とも 1〜793 tick で像になった。ただし、テストを直す前の記録で 1 体だけ、1,600 tick たっても像にならなかった。同じ手順の 18 回では再現せず、原因は分かっていない。
 

@@ -21,10 +21,61 @@ export interface ActionsConfig extends SnapshotConfig {
   waitFirstStart: boolean;
 }
 
+/**
+ * `smoke:corpus` and `handoff:worlds` (#1300). With `player`, the observation waits for that player and, after the
+ * window, reports its inventory and clicks up to `clicks` interactions.
+ */
+export interface SmokeConfig {
+  marker: string;
+  ticks: number;
+  player?: string;
+  clicks?: number;
+}
+
+/** What the smoke probe reports at the end of the window, on the `stats` line (#1300). */
+export interface SmokeStats {
+  /** Functions loaded, and distinct ones that started by the end of each phase (cumulative). */
+  functions: number;
+  started: { startup: number; load: number; tick: number };
+  advancements: { defined: number; completed: number };
+  /** runTick of each tick of the window, in ms at 1 ms resolution, by Date.now(). */
+  runTick: { ticks: number; median: number | null; p95: number | null; max: number | null; over50: number };
+  /** The most branches one execution charged in the tick window, to compare with the tick branch budget. */
+  maxBranches: number;
+  /** Real time and game ticks (`system.currentTick`) from the start of the tick phase to the end of the window (#1313). */
+  window?: { ms: number; ticks: number };
+  /** Stage timing of runTick summed over the window (#1313): session methods and host operations by call path. */
+  stages?: TickStages;
+  /** Host operations in the window by the calling function's probe number: "fn-<n> <operation>" (#1313). */
+  hostByFunction?: TickStages;
+  /** Distinct blocks that readBlockNbt read per tick of the window: the sum over the ticks and the most in one tick (#1313). */
+  blockNbtBlocks?: { sum: number; max: number };
+}
+
+export interface SmokeItem { slot: number; item: string; amount: number; canDestroy: number; canPlaceOn: number; named: boolean; lore: boolean }
+
+/** One click of `handoff:worlds`'s player run. Function ids are the probe's numbers, not the map's names. */
+export interface SmokeClick {
+  /** Index of the interaction among the candidates: those with a tag a right-click advancement names, then the nearest. */
+  candidate: number;
+  named: boolean;
+  distance: number;
+  found: boolean;
+  /** How the click reached the runtime: GameTest's interactWithEntity, or an injected call to the event's handler. */
+  via: "gametest" | "injected" | null;
+  completed: number;
+  rewards: string[];
+  rewardsStarted: string[];
+  started: number;
+  /** The player's inventory after the click. */
+  inventory?: SmokeItem[];
+  error?: string;
+}
+
 /** Each probe module and the constant `PROBE_CONFIG` it is built with. */
 export interface ProbeConfigs {
   "runtime-probe": { sampleLimit: number };
-  "smoke-corpus": { marker: string; ticks: number };
+  "smoke-corpus": SmokeConfig;
   "load-tick": SnapshotConfig & { ticks: number };
   "tick-end": SnapshotConfig & { ticks: number };
   "runtime-actions": ActionsConfig;

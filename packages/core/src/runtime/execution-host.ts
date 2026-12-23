@@ -65,10 +65,16 @@ export type EntityRelation = typeof entityRelations[number];
 export type SummonResult = ExecutionResult & {entity?: string};
 export type BlockNbtRead = NbtCompound | Extract<ExecutionResult, {success: false}> | undefined;
 
+/** What a selection requires of every entity it can match: each of `tags`, and being a player with `playersOnly`. */
+export interface EntityHint { tags: readonly string[]; playersOnly: boolean }
+
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
 export interface ExecutionHost {
-  /** Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). */
-  entities(): readonly RuntimeEntity[];
+  /**
+   * Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). With `hint`, the host
+   * may leave out entities that do not meet it; the selection still checks every condition itself (#1281).
+   */
+  entities(hint?: EntityHint): readonly RuntimeEntity[];
   /** Resolve a fresh snapshot by ID, restricted to the same loaded entities as entities(). */
   entityById?(id: string): RuntimeEntity | undefined;
   random?(): number;
@@ -133,6 +139,10 @@ export interface ExecutionHost {
   readEntityAttributes?(id: string): {attributes: EntityAttributes; ambient: (attribute: AttributeId) => AttributeModifiers; nativeMaxHealth?: number | undefined} | undefined;
   /** Keep one changed attribute, or forget it without a record, and apply it as far as BE can. */
   writeEntityAttribute?(id: string, attribute: AttributeId, record: AttributeRecord | undefined): ExecutionResult;
+  /** A player's level and the whole points within it, as Bedrock shows them (#550). Undefined when unavailable. */
+  readExperience?(id: string): {level: number; points: number} | undefined;
+  /** Replace a player's level and points. The level is at most `bedrockMaxLevel` and the points below the level's need. */
+  writeExperience?(id: string, level: number, points: number): ExecutionResult;
   /** Hurt one entity as Java's `damage` does (#962). Fails when the target takes no damage. */
   damageEntity?(id: string, damage: DamageRequest): ExecutionResult;
   /** Resolve paths against live item state, including all matching list elements. */
@@ -202,6 +212,8 @@ export interface ExecutionHost {
   functionFailure?(id: string, line: number, error: string, source?: string): void;
   /** Measurement observer: what one `executeCommand` charged to its budget. Absent in converted worlds (#1135). */
   executionCharged?(instructions: number, branches: number): void;
+  /** Measurement observer: a function (or a function of a tag) is about to run. Absent in converted worlds (#1300). */
+  functionStarted?(id: string): void;
 }
 
 /** A line of a loaded function: its ID and the 1-based line of the .mcfunction file, as in the conversion report (#905). */

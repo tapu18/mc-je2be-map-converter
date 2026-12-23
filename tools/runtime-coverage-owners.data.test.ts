@@ -40,7 +40,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     expect(reason("execute unless block ~ ~ ~ #air run say x", ctx)).toBe("blockRead");
     expect(reason("execute positioned over motion_blocking run say x", ctx)).toBe("blockRead");
     expect(reason("execute if data block ~ ~ ~ front_text run say x", ctx)).toBe("blockNbt");
-    // Container items are stage 1 work of their own (#889, #1059).
+    // Container items keep a reason of their own (#889, #1059).
     expect(reason("execute if data block ~ ~ ~ Items[0] run say x", ctx)).toBe("host");
     expect(reason("execute if data block ~ ~ ~ Items[0].components.\"minecraft:lore\" run say x", ctx)).toBe("containerNbt");
     expect(reason("data merge block ~ ~ ~ {Items:[]}", ctx)).toBe("core");
@@ -52,9 +52,9 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
       expect(["core", "host"], source).toContain(reason(source, ctx));
     }
     expect(reason("execute if entity @a[nbt={Inventory:[{id:\"minecraft:stone\"}]}] run say x", ctx)).toBe("host");
-    for (const source of ["data modify entity @s NoAI set value 1b", "data merge entity @s {pose:\"crouching\"}", "data get entity @s Offers"]) expect(reason(source, ctx), source).toBe("entityNbt");
+    for (const source of ["data modify entity @s NoAI set value 1b", "data get entity @s Offers"]) expect(reason(source, ctx), source).toBe("entityNbt");
     for (const source of [
-      "execute store result score @s hp run data get entity @s Health 100", "execute store result entity @s Health float 1 run data get entity @s Health",
+      "data merge entity @e[type=mannequin,limit=1] {pose:\"crouching\"}", "summon mannequin ~ ~ ~", "execute summon mannequin run say x", "execute store result score @s hp run data get entity @s Health 100", "execute store result entity @s Health float 1 run data get entity @s Health",
       "data modify entity @s Owner set from entity @p UUID", "execute unless data entity @s Thrower run say x", "data merge entity @s {PickupDelay:0s,Invulnerable:1b}",
     ]) expect(["core", "host"], source).toContain(reason(source, ctx));
   });
@@ -78,8 +78,8 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const [source, expected] of [
       ["random value 1..3 a:b", "native"],
       ["damage @s 1 a:b", "damageType"],
-      ["execute summon item_frame run say x", "summonItemFrame"], ["execute summon mannequin run say x", "summonMannequin"],
-      ["execute in a:b run say x", "dimension"], ["summon mannequin ~ ~ ~", "summonMannequin"], ["team add a", "native"],
+      ["execute summon item_frame run say x", "summonItemFrame"],
+      ["execute in a:b run say x", "dimension"], ["team add a", "native"],
     ] as const) {
       expect(reason(source, ctx), source).toBe(expected);
       expect(runtimeReasons[expected][1], expected).toBe(["native", "dimension", "damageType"].includes(expected) ? 2 : 1);
@@ -105,6 +105,14 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
   it("runs spectate in the runtime (#1137)", () => {
     const ctx = context();
     for (const source of ["spectate", "spectate @e[tag=cam,limit=1]", "execute as @a run spectate @n[tag=end] @s", "execute if entity @s[gamemode=spectator] run spectate"]) {
+      expect(reason(source, ctx), source).toBe("core");
+    }
+  });
+
+  it("runs experience and xp in the runtime (#550)", () => {
+    const ctx = context();
+    for (const source of ["xp set @s 5 levels", "experience set @a 3 points", "experience add @s -20 points", "xp add @p 10",
+      "execute store result score @s x run experience query @s levels", "execute as @a run xp query @s points"]) {
       expect(reason(source, ctx), source).toBe("core");
     }
   });
@@ -135,6 +143,16 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const source of ["fill 0 0 0 31 31 32 stone hollow", "fill 31 31 32 0 0 0 stone outline", "clone 0 0 0 31 31 32 100 0 0"]) expect(reason(source, ctx), source).toBe("blockVolume");
     // The size is known only at run time.
     expect(reason("fill 0 0 0 ~ ~ ~ stone", ctx)).toBe("host");
+  });
+
+  it("resolves can_break and can_place_on blocks before judging item commands, as the converter does (#1175)", () => {
+    const ctx = {...context(), mappings: new MappingLookup({schemaVersion: 1, source: {repository: "fixture", revision: "fixture", javaVersion: "test", bedrockVersion: "test", sha256: {}},
+      blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}],
+      items: [{javaId: "minecraft:diamond_pickaxe", bedrockId: "minecraft:diamond_pickaxe"}]})};
+    for (const source of [
+      "give @s diamond_pickaxe[can_break={blocks:\"stone\"}]", "give @s diamond_pickaxe[can_place_on={blocks:\"stone\"}]",
+      "item replace entity @s weapon.mainhand with diamond_pickaxe[can_break={blocks:\"stone\"}]",
+    ]) expect(reason(source, ctx), source).toBe("core");
   });
 
   it("names an owner for macros instead of an unsupported-work issue", () => {

@@ -3,7 +3,7 @@ import {
   containerLockKey, deserializeStorage, dimensionId, equalNbt, lockFamily, lockTest, matchesItem, normalizeLock, serializeStorage,
   type ContainerLock, type ContainerLockTable, type ItemTest, type NbtCompound, type NbtTag, type Position,
 } from "@je2be/core/host";
-import { breaksBlocks, contains, placesTemplate, position, writesBlocks, writtenBounds } from "./block-writes.ts";
+import { followWrite } from "./block-writes.ts";
 import { attempt } from "./host-result.ts";
 import { predicateComponents } from "./item-nbt.ts";
 import { bedrockDimension } from "./native.ts";
@@ -118,51 +118,17 @@ export function placeContainerLock(dimension: string, at: Vector3, lock: Contain
   registry?.set(keyAt(dimension, at), parse(lock));
 }
 
-/**
- * Follow the locks through a delegated block write. Call the result after the command. Java keeps the lock when the
- * block type stays, except in `destroy` mode, and `clone` copies the lock of the source block.
- */
+/** Follow the locks through a delegated block write. Call the result after the command. */
 export function trackLockedBlocks(dimension: string, origin: Position | undefined, command: string): (() => void) | undefined {
   const locks = registry;
-  if (!locks?.size || !writesBlocks(command)) return;
-  const bounds = writtenBounds(origin, command), scope = dimensionId(dimension) + " ";
-  const at = (key: string) => key.slice(scope.length).split(" ").map(Number) as [number, number, number];
-  const typeAt = ([x, y, z]: readonly number[]) => {
-    const read = attempt(() => world.getDimension(dimension).getBlock({x: x!, y: y!, z: z!})?.typeId);
-    return read.ok && read.value !== undefined ? lockFamily(read.value) : undefined;
-  };
-  const here = [...locks.keys()].filter(key => key.startsWith(scope));
-  const written = new Set(here.filter(key => !bounds || bounds.some(box => contains(box, at(key)))));
-  const tokens = command.split(" ");
-  // Java's destroy mode breaks the old block first; a placed structure brings its own block entities.
-  const replaces = placesTemplate(command) || breaksBlocks(command);
-  const copies = new Map<string, {source: string | undefined; lock: Entry | undefined}>();
-  if (tokens[0] === "clone" && bounds) {
-    const a = position(tokens.slice(1), origin)!, b = position(tokens.slice(4), origin)!, to = bounds[0]!;
-    const offset = to.from.map((n, i) => n - Math.min(a[i]!, b[i]!));
-    const source = {from: a, to: b};
-    const shift = (pos: readonly number[], sign: number) => pos.map((n, i) => n + sign * offset[i]!) as [number, number, number];
-    const targets = new Set([...written].filter(key => contains(to, at(key))));
-    for (const key of here) if (contains(source, at(key))) targets.add(scope + shift(at(key), 1).join(" "));
-    for (const key of targets) {
-      const from = shift(at(key), -1), type = typeAt(from), lock = locks.get(scope + from.join(" "));
-      copies.set(key, {source: type, lock: lock?.id === type ? lock : undefined});
-    }
-  }
-  if (!written.size && !copies.size) return;
-  return () => {
-    for (const key of written) {
-      const type = typeAt(at(key));
-      if (type !== undefined && (replaces || type !== locks.get(key)?.id)) locks.set(key, undefined);
-    }
-    for (const [key, {source, lock}] of copies) {
-      // A masked or filtered clone leaves the block, and so its lock, where the types differ.
-      if (source === undefined || typeAt(at(key)) !== source) continue;
-      const {partner: _partner, ...copy} = lock ?? {};
-      locks.set(key, lock && copy as Entry);
-    }
-  };
+  return locks && followWrite<Entry>({
+    get size() { return locks.size; }, keys: () => locks.keys(), get: key => locks.get(key), drop: key => locks.set(key, undefined),
+    copy: (key, {partner: _partner, ...lock}) => locks.set(key, lock), blockType: lock => lock.id, family: lockFamily,
+  }, dimension, origin, command);
 }
+
+/** Another block is at the position now. */
+export function forgetContainerLock(dimension: string, at: Vector3): void { registry?.set(keyAt(dimension, at), undefined); }
 
 /** Find containers that vanished without an event, such as by a command block that runs in Bedrock. */
 export function sweepContainerLocks(count = 8): void {
@@ -194,8 +160,4 @@ export function registerContainerLocks(itemIds: ReadonlyMap<string, string>): vo
     if (player.isSneaking && itemStack) return;
     if (!locks.every(entry => opens(entry, itemStack))) event.cancel = true;
   });
-  const gone = ({block}: {block: Block}) => registry?.set(keyOf(block), undefined);
-  world.afterEvents.playerBreakBlock.subscribe(gone);
-  world.afterEvents.playerPlaceBlock.subscribe(gone);
-  world.afterEvents.blockExplode.subscribe(gone);
 }

@@ -4,7 +4,10 @@ import { tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
 import { GRAMMAR_NOT_INSTALLED, uninstalledGrammarWarning, VERSION_OUT_OF_RANGE } from "@je2be/converter";
-import { readBedrockLevelDat } from "@je2be/core";
+import { nbt, readBedrockLevelDat, writeBedrockLevelDat } from "@je2be/core";
+import { defaultExecutionBudget } from "@je2be/core/host";
+import type { SmokeClick, SmokeItem, SmokeStats } from "../packages/bridge/src/probe-contract.ts";
+import { createSpawnedPlayerPack } from "../packages/bridge/src/simulated-player.ts";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { ServerProcess } from "../packages/bridge/src/process.ts";
 import { DirLock, freeUdpPort } from "../packages/bridge/src/resources.ts";
@@ -25,7 +28,25 @@ interface WorldResult {
     failedLines: Record<Phase, Record<string, Record<string, {events: number; lines: number}>>>;
     tickTag: boolean | null;
     repeatObserved: boolean | null;
+    /** Started functions, achieved advancements and runTick times of the window (#1300). Absent from older reports. */
+    stats?: SmokeStats & {branchBudget: number} | null;
+    /** `[je2be] slow tick` warnings: ticks that went over the time budget but committed. */
+    slowTicks?: number;
+    /** The run with a simulated player at the world spawn (handoff:worlds, #1300). */
+    player?: PlayerObservation;
   } | null;
+}
+export interface PlayerObservation {
+  spawned: boolean;
+  /** At the end of the window. */
+  inventory: {gameMode: string; items: SmokeItem[]} | null;
+  /** Interactions of the player's dimension in the pack's saved entities. */
+  candidates: number | null;
+  /** Candidates with a tag that the condition of a right-click advancement names. */
+  namedCandidates?: number;
+  clicks: SmokeClick[];
+  clicksCompleted: boolean;
+  error?: string;
 }
 interface Work { map: number; archive: "ok" | "no_world" | "failed"; worlds: WorldResult[] }
 interface Report { schemaVersion: 1; ticks: number; works: Work[] }
@@ -33,10 +54,54 @@ interface Report { schemaVersion: 1; ticks: number; works: Work[] }
 const add = (counts: Counts, code: string, n = 1) => { counts[code] = (counts[code] ?? 0) + n; };
 const byPhase = <T>(make: () => T): Record<Phase, T> => ({startup: make(), load: make(), tick: make()});
 
-async function observe(world: string, bdsDir: string, ticks: number): Promise<NonNullable<WorldResult["bedrock"]>> {
-  const marker = installProbe(world, ticks);
+export type Observation = NonNullable<WorldResult["bedrock"]>;
+
+/** Copies the BDS files a smoke run needs into a new directory; worlds go to `<bdsDir>/worlds`. */
+export function prepareBedrockDir(bdsDir: string): void {
+  mkdirSync(bdsDir);
+  for (const name of ["bedrock_server", "allowlist.json", "permissions.json", "config", "data", "definitions",
+    "behavior_packs", "resource_packs", "packetlimitconfig.json", "profanity_filter.wlist"]) {
+    const source = join(paths.bedrockServer, name);
+    if (existsSync(source)) cpSync(source, join(bdsDir, basename(source)), {recursive: true});
+  }
+  mkdirSync(join(bdsDir, "worlds"));
+}
+
+const gameModes = ["Survival", "Creative", "Adventure"] as const;
+export const simulatedPlayerName = "je2be_sim";
+
+/**
+ * Add a simulated player at the world spawn, in the world's game mode (#1300). GameTest needs the Beta APIs experiment,
+ * which this copy of the world gets; the files handed out keep their own settings.
+ */
+function addSpawnedPlayer(world: string, dat: ReturnType<typeof readBedrockLevelDat>): void {
+  const root = dat.root.tag.value;
+  const int = (key: string) => Number(root.get(key)?.value ?? 0);
+  const y = int("SpawnY");
+  // 32767 is "find the ground"; the player starts high and falls, like a client that has not found it yet.
+  const spawn = {x: int("SpawnX") + 0.5, y: y >= 32767 ? 320 : y, z: int("SpawnZ") + 0.5};
+  const previous = root.get("experiments");
+  const experiments = previous?.type === "compound" ? previous.value : new Map();
+  for (const key of ["gametest", "experiments_ever_used", "saved_with_toggled_experiments"]) experiments.set(key, nbt.byte(1));
+  root.set("experiments", nbt.compound(experiments));
+  writeFileSync(join(world, "level.dat"), writeBedrockLevelDat(dat));
+  const dir = join(world, "behavior_packs", "je2be_smoke_player");
+  const ref = createSpawnedPlayerPack(dir, simulatedPlayerName, spawn, gameModes[int("GameType")] ?? "Survival");
+  const refsPath = join(world, "world_behavior_packs.json");
+  const refs = existsSync(refsPath) ? JSON.parse(readFileSync(refsPath, "utf8")) as unknown[] : [];
+  writeFileSync(refsPath, JSON.stringify([...refs, ref], null, 2));
+}
+
+/**
+ * Starts BDS on a converted world and watches the init pack, `#minecraft:load` and `ticks` ticks. Moves the world into bdsDir and deletes it.
+ * With `player`, a simulated player joins at the world spawn; after the window the probe reports its inventory and
+ * right-clicks up to `player.clicks` interactions (#1300).
+ */
+export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number}): Promise<Observation> {
+  const marker = installProbe(world, ticks, player && {name: simulatedPlayerName, clicks: player.clicks});
   const dat = readBedrockLevelDat(readFileSync(join(world, "level.dat")));
   const allowCheats = dat.root.tag.value.get("cheatsEnabled")?.value === 1;
+  if (player) addSpawnedPlayer(world, dat);
   const defaults = readFileSync(join(paths.bedrockServer, "server.properties"), "utf8");
   const options = {
     "level-name": "smoke",
@@ -57,13 +122,29 @@ async function observe(world: string, bdsDir: string, ticks: number): Promise<No
   renameSync(world, installed);
   const result: NonNullable<WorldResult["bedrock"]> = {
     loaded: false, packStarted: false, loadCompleted: false, observationCompleted: false, ticks: null, contentErrors: 0,
-    errors: byPhase(() => ({})), failedLines: byPhase(() => ({})), tickTag: null, repeatObserved: null,
+    errors: byPhase(() => ({})), failedLines: byPhase(() => ({})), tickTag: null, repeatObserved: null, stats: null, slowTicks: 0,
+    ...(player && {player: {spawned: false, inventory: null, candidates: null, clicks: [], clicksCompleted: false}}),
   };
+  const seen = result.player;
   let phase: Phase = "startup";
   let end: number | undefined;
   const proc = new ServerProcess("./bedrock_server", [], {cwd: bdsDir, env: {LD_LIBRARY_PATH: "."}, keepLine: line => line.includes(marker) && !line.includes(marker + "line ")});
   proc.onLine(line => {
+    if (seen && line.includes(marker)) {
+      // The clicks follow the window.
+      const rest = line.slice(line.indexOf(marker) + marker.length).trim();
+      const [event, ...fields] = rest.split(" ");
+      const json = fields.join(" ");
+      if (event === "click_candidates") { seen.candidates = Number(fields[0]); seen.namedCandidates = Number(fields[1]); }
+      if (event === "click") seen.clicks.push(JSON.parse(json) as SmokeClick);
+      if (event === "click_error") seen.error = json;
+      if (event === "click_done") seen.clicksCompleted = true;
+      if (event === "inventory") seen.inventory = JSON.parse(json) as PlayerObservation["inventory"];
+    }
+    if (seen && line.includes("JE2BE_SIMULATED_PLAYER_READY")) seen.spawned = true;
+    if (seen && line.includes("JE2BE_SIMULATED_PLAYER_FAILED")) seen.error ??= "simulated player failed to spawn";
     if (end !== undefined) return;
+    if (line.includes("[je2be] slow tick:")) result.slowTicks!++;
     if (/\]\s+Server started[.!]?\s*$/.test(line)) result.loaded = true;
     if (/^\[[^\]]+ ERROR\]\s+\[[^\]]+\]/.test(line) || /^\[[^\]]+\]\s*\[error\]/i.test(line)) result.contentErrors++;
     if (!line.includes(marker)) {
@@ -72,6 +153,7 @@ async function observe(world: string, bdsDir: string, ticks: number): Promise<No
       return;
     }
     const [event, group, id, code, n, lines] = line.slice(line.indexOf(marker) + marker.length).trim().split(" ");
+    if (event === "stats") result.stats = {...JSON.parse(line.slice(line.indexOf(marker + "stats ") + marker.length + 6)) as SmokeStats, branchBudget: defaultExecutionBudget.branches};
     if (event === "repeat") result.repeatObserved = true;
     if (event === "startup") result.packStarted = true;
     if (event === "load" || event === "tick") phase = event;
@@ -96,6 +178,10 @@ async function observe(world: string, bdsDir: string, ticks: number): Promise<No
   try {
     const started = await proc.waitFor(line => line.endsWith(marker + "startup"), 120_000, "pack startup").then(() => true, () => false);
     if (started) await proc.waitFor(line => line.includes(marker + "done "), 120_000 + ticks * 200, "smoke cutoff").catch(() => {});
+    // Each click waits at most about 110 ticks.
+    if (started && end !== undefined && player?.clicks && seen?.inventory) {
+      await proc.waitFor(line => line.includes(marker + "click_done"), 30_000 + player.clicks * 10_000, "smoke clicks").catch(() => {});
+    }
   } finally {
     proc.write("stop");
     const kill = setTimeout(() => proc.kill(), 30_000);
@@ -219,13 +305,7 @@ async function main() {
   try {
     mkdirSync(out, {mode: 0o700});
     const bdsDir = join(temp, "bds");
-    mkdirSync(bdsDir);
-    for (const name of ["bedrock_server", "allowlist.json", "permissions.json", "config", "data", "definitions",
-      "behavior_packs", "resource_packs", "packetlimitconfig.json", "profanity_filter.wlist"]) {
-      const source = join(paths.bedrockServer, name);
-      if (existsSync(source)) cpSync(source, join(bdsDir, basename(source)), {recursive: true});
-    }
-    mkdirSync(join(bdsDir, "worlds"));
+    prepareBedrockDir(bdsDir);
     const report: Report = {schemaVersion: 1, ticks, works: []};
     const save = (name: string, content: string) => {
       const path = join(out, name);
@@ -268,7 +348,9 @@ async function main() {
   }
 }
 
-main().catch(() => {
-  console.error("計測ツールを完了できませんでした。入力・出力・サーバー資材・既存の計測を確認してください。");
-  process.exitCode = 1;
-});
+if (import.meta.main) {
+  main().catch(() => {
+    console.error("計測ツールを完了できませんでした。入力・出力・サーバー資材・既存の計測を確認してください。");
+    process.exitCode = 1;
+  });
+}

@@ -84,6 +84,7 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
     execute: { type: "literal", children: {
       run: { type: "literal" },
       as: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "multiple" }, redirect: ["execute"] } } },
+      at: { type: "literal", children: { targets: { type: "argument", parser: "minecraft:entity", properties: { type: "entities", amount: "multiple" }, redirect: ["execute"] } } },
       positioned: { type: "literal", children: { over: { type: "literal", children: { heightmap: { type: "argument", parser: "minecraft:heightmap", redirect: ["execute"] } } } } },
       summon: { type: "literal", children: { entity: { type: "argument", parser: "minecraft:resource", properties: { registry: "minecraft:entity_type" }, redirect: ["execute"] } } },
       in: { type: "literal", children: { dimension: { type: "argument", parser: "minecraft:dimension", redirect: ["execute"] } } },
@@ -491,6 +492,29 @@ it("judges equipment conditions by the target's type and warns when the type is 
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports item components the runtime cannot read and accepts the readable ones (#1190)", () => {
+  const lines = [
+    'execute as @a if data entity @s equipment.head.components."minecraft:profile".name run say',
+    'execute as @a if data entity @s SelectedItem.components."minecraft:lore" run say',
+    'execute as @a if data entity @s Inventory[{components:{"minecraft:profile":{}}}] run say',
+    'execute as @a if data entity @s Inventory[0].components."minecraft:trim" run say',
+    'execute as @a if data entity @s SelectedItem.components."minecraft:custom_data".memo run say',
+    'execute as @a if data entity @s Inventory[{components:{"minecraft:damage":3}}] run say',
+    'execute as @a if data entity @s SelectedItem.components."minecraft:custom_model_data" run say',
+  ];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    const at = (line: number, error: string) => ({pack: "one", path: `data/demo/function/a.mcfunction:${line}`, reason: "entity NBT unsupported", command: lines[line - 1], error});
+    expect(result.report.diagnostics).toEqual([
+      at(1, "unsupported entity NBT: item component minecraft:profile cannot be read"),
+      at(2, "unsupported entity NBT: item component minecraft:lore cannot be read"),
+      at(3, "unsupported entity NBT: item predicate refers to an unavailable component"),
+      at(4, "unsupported entity NBT: item component minecraft:trim cannot be read"),
+    ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("warns about the selector argument or block tag at fault, not the execute subcommand (#783)", () => {
   const lines = [
     "execute as @e[gamemode=hardcore] run say", "execute if entity @e[sort=sideways] run say", "execute unless block ~ ~ ~ #minecraft:logs run say",
@@ -872,6 +896,39 @@ it("reports every unsupported summon NBT key while retaining the runtime functio
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports NoAI of summoned mobs only for the types Bedrock cannot stop (#1295)", () => {
+  const commands = ["summon cat ~ ~ ~ {NoAI:1b}", "summon villager ~ ~ ~ {NoAI:1b,Tags:[\"a\"]}", "summon bat ~ ~ ~ {NoAI:1b}"];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": commands.join("\n") + "\n"}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.report.diagnostics).toEqual([{
+      pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "summon NBT approximated", command: commands[2],
+      error: "summon NBT 未対応キー: NoAI (NoAI: Bedrock stops only some walking mobs, by their movement; not minecraft:bat)",
+    }]);
+    expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_SUMMON_NBT"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("reports mannequin equipment limits only for a known mannequin target (#1053)", () => {
+  const equipment = '{equipment:{head:{id:"minecraft:diamond_helmet"}}}';
+  const commands = [
+    `data merge entity @e[tag=gear_probe,limit=1] ${equipment}`,
+    `data merge entity @e[type=armor_stand,limit=1] ${equipment}`,
+    `data merge entity @e[type=mannequin,limit=1] ${equipment}`,
+    `execute as @e[type=mannequin] at @s run data merge entity @s ${equipment}`,
+    `execute as @e[type=mannequin] as @e[tag=gear_probe,limit=1] run data merge entity @s ${equipment}`,
+  ];
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": commands.join("\n") + "\n"}]]);
+  try {
+    const result = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(result.packs[0]!.functions["demo:a"]).toHaveLength(commands.length);
+    expect(result.report.diagnostics).toEqual([2, 3].map(index => ({
+      pack: "one", path: `data/demo/function/a.mcfunction:${index + 1}`, reason: "mannequin NBT approximated", command: commands[index],
+      error: "mannequin equipment.head: mannequin supports only mainhand",
+    })));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("reports only the marker names that Bedrock cannot hold (#990)", () => {
   const bad = 'summon marker ~ ~ ~ {CustomName:{selector:"@p"},Tags:["a"]}';
   const world = packWorld([["one", 71, "function", {"a.mcfunction": 'summon marker ~ ~ ~ {CustomName:{text:"Named",color:"aqua"},data:{a:1}}\n' + bad + "\n"}]], 4325);
@@ -1116,7 +1173,7 @@ describe("unsafe data packs are rejected before they reach the conversion (#633)
     expect(() => readDatapackZip(path, limits)).toThrow(/count limit/);
   }));
 
-  it.each(["../outside", "/absolute", "data/../../outside", "data\\evil", "C:/evil", "link"])("rejects the unsafe entry %s", name => {
+  it.each(["../outside", "/absolute", "data/../../outside", "data\\..\\..\\evil", "data/C:evil", "C:/evil", "link"])("rejects the unsafe entry %s", name => {
     const bytes = zipSync({ [name]: Buffer.from("target") });
     if (name === "link") new DataView(bytes.buffer).setUint32(central(bytes) + 38, 0o120777 << 16, true);
     expectRejected(bytes, /unsafe ZIP entry/);

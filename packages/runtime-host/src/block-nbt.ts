@@ -8,8 +8,9 @@ import { itemLore, setItemLore, stackCodec, storedItemComponents, storeItemCompo
 import { containerLock, isComparableLock, setContainerLock } from "./container-locks.ts";
 import { bedrockDimension } from "./native.ts";
 import { editLoadBlock, loadBlockRoot, loadBlockType } from "./load-blocks.ts";
+import { awaitsLoot, forgetSavedLoot } from "./saved-loot.ts";
 import { potItem, potType, UnreadablePot } from "./decorated-pot.ts";
-import { bookshelfItems, bookshelfType, invalidateBookshelfAt, writtenBookContent } from "./bookshelf.ts";
+import { bookshelfItems, bookshelfType, writtenBookContent } from "./bookshelf.ts";
 
 const fail = (error: string) => ({success: false as const, error});
 const saved = {success: true, result: 1} as const;
@@ -84,13 +85,14 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       const stack = potItem(block);
       if (stack) root.value.set("item", readEntry(stack));
     }
+    const waiting = !!slots && awaitsLoot(block);
     if (slots) {
       const items: NbtTag[] = [];
-      for (let slot = 0; slot < slots.size; slot++) {
+      for (let slot = 0; slot < slots.size && !waiting; slot++) {
         const stack = slots.get(slot);
         if (stack) items.push(editing ? entry(stack, slot) : readEntry(stack, slot));
       }
-      if (items.length || !omitsEmptyItems(block)) root.value.set("Items", nbt.list("compound", items));
+      if (!waiting && (items.length || !omitsEmptyItems(block))) root.value.set("Items", nbt.list("compound", items));
       const lock = containerLock(block);
       if (lock) root.value.set("lock", lock);
     }
@@ -173,6 +175,9 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     // Checked before the container changes: a lock the pack cannot compare throws here.
     const saveLock = setContainerLock(block, child(root, "lock"), format === "json", itemIds);
 
+    // Java's table wins over written items, which are lost (docs/findings, #1199).
+    if (awaitsLoot(block)) { saveLock(); return result; }
+
     const after = child(root, "Items");
     const next = new Map<number, NbtCompound>();
     for (const tag of after?.type === "list" ? after.value : []) {
@@ -218,7 +223,9 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     };
     if (placement.mode === "replace" && block.matches(placement.id, placement.states)) {
       // Java reloads the block entity of an equal state and succeeds when that changed its data.
-      const before = virtual(block), filled = edit(dimension, position, fill, format, placement.bedrockBlocks);
+      const before = virtual(block);
+      forgetSavedLoot(dimension, block.location);
+      const filled = edit(dimension, position, fill, format, placement.bedrockBlocks);
       if (!filled.success) return filled;
       const after = virtual(block);
       return before && after && equalNbt(before, after) ? fail("could not set the block") : saved;
@@ -226,7 +233,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     const states = Object.entries(placement.states).map(([key, value]) => `${JSON.stringify(key)}=${JSON.stringify(value)}`);
     const command = `setblock ${position.join(" ")} ${placement.id}${states.length ? ` [${states.join(",")}]` : ""} ${placement.mode}`;
     if (world.getDimension(bedrockDimension(dimension)).runCommand(command).successCount === 0) return fail("could not set the block");
-    invalidateBookshelfAt(block.dimension.id, block.location);
+    forgetSavedLoot(dimension, block.location);
     return edit(dimension, position, fill, format, placement.bedrockBlocks);
   }
 

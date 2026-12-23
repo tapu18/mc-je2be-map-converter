@@ -1,3 +1,4 @@
+import { assessEntityNbt } from "@je2be/core";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { signClicksInChunk, type SignClickReport } from "./sign-clicks.ts";
 import { containerLocksInChunk, type ContainerLockIssue } from "./container-locks.ts";
@@ -58,7 +59,7 @@ import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredReward, deferredSuccess, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
-import type { TaggedEntity } from "./golem-tags.ts";
+import type { TaggedEntity } from "./stoppable-tags.ts";
 import type { Diagnostic } from "./datapacks.ts";
 import { inputGroups } from "./input-order.ts";
 import { savedRepeatOrder } from "./repeat-order.ts";
@@ -381,7 +382,10 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     if (ctx) {
       const parsed = ctx.parser.parse(source);
       const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion) : undefined;
-      if (normalized?.ok) for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
+      if (normalized?.ok) {
+        for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
+        for (const message of assessEntityNbt({status: "parsed", ir: normalized.ir}).warnings) entry.issues.push({severity: "warning", message});
+      }
     }
     if (r.status === "invalid") entry.error = `${r.message}（${r.position}文字目）`;
     const native = r.status === "rewritten" || r.status === "unchanged" ? r.command : undefined;

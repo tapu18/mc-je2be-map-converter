@@ -22,6 +22,8 @@ ZIP の隣に、同じ名前の `.mcworld` と変換レポート（`.mcworld.rep
 
 本プロジェクトは [MIT ライセンス](LICENSE)で公開しています。第三者のソフトウェアやデータのライセンスは [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) を参照してください。
 
+協力者から開発用に許諾を受けたワールドと、その変換結果・書き直し・抜粋は MIT ライセンスの対象外です。著作権は各作者に帰属します。作品と許諾の範囲は[許諾台帳](docs/world-permissions.md)を参照してください。
+
 ## ドキュメント
 
 - [ドキュメント索引](docs/README.md)

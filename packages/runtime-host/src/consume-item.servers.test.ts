@@ -102,10 +102,20 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         byPlayer.get(e.source.id)?.push([label, e.itemStack.typeId, !!e.itemStack.getComponent("minecraft:food")]);
       });
     }
+    // Diagnostics for #1151: what happened to the hotbar slot and the player, kept out of the trace the test compares.
+    const notes = new Map();
+    world.afterEvents.playerInventoryItemChange.subscribe(e => {
+      if (e.slot === 0) notes.get(e.player.id)?.push(["slot0", system.currentTick, e.beforeItemStack?.typeId ?? null, e.itemStack?.typeId ?? null]);
+    });
+    world.afterEvents.entityDie.subscribe(e => {
+      notes.get(e.deadEntity.id)?.push(["die", system.currentTick, e.damageSource.cause]);
+    });
     async function trial({name, bedrock = name}, i) {
       const p = spawnSimulatedPlayer({...start, x: 6.5 + i % 6, dimension: dim}, "${bot}" + i, GameMode.Survival);
       const trace = [];
+      const note = [["spawn", system.currentTick]];
       byPlayer.set(p.id, trace);
+      notes.set(p.id, note);
       try {
         const inventory = p.getComponent("minecraft:inventory").container;
         p.lookAtLocation({...p.location, y: 88}, LookDuration.Continuous);
@@ -117,6 +127,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         inventory.setItem(1, new ItemStack("minecraft:arrow", 8));
         inventory.setItem(0, new ItemStack("minecraft:" + bedrock));
         await system.waitTicks(2);
+        const set = inventory.getItem(0)?.typeId ?? null;
+        note.push(["set", system.currentTick, set, hunger.currentValue]);
+        if (set !== "minecraft:" + bedrock) throw Error("${bot}" + i + " holds " + set + " instead of " + bedrock + ": " + JSON.stringify(note));
         const accepted = p.useItemInSlot(0);
         // A fixed window, as in Java: it is what the trial measures. Food completes within it (32 ticks or 1.6 s
         // of the custom item), and the bow, trident and spyglass are released at its end.
@@ -124,15 +137,19 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         p.stopUsingItem();
         await system.waitTicks(2);
         const held = inventory.getItem(0)?.typeId ?? null;
+        note.push(["end", system.currentTick, p.getComponent("minecraft:health")?.currentValue, hunger.currentValue, p.location]);
         const scores = ${JSON.stringify(objectives)}.map(n => session.state.scores.get(p.name, n) ?? 0);
-        console.warn("CONSUME_TRIAL " + JSON.stringify({name, accepted, held, trace, scores}));
+        console.warn("CONSUME_TRIAL " + JSON.stringify({name, accepted, held, trace, scores, note}));
       } finally {
         byPlayer.delete(p.id);
+        notes.delete(p.id);
         p.disconnect();
       }
     }
     const trials = ${JSON.stringify(bedrockTrials)};
     for (let i = 0; i < trials.length; i += 6) {
+      // #1151: a trident or arrow thrown upward by an earlier batch falls back and a later player picks it up.
+      for (const e of dim.getEntities({excludeTypes: ["minecraft:player"]})) e.remove();
       await Promise.all(trials.slice(i, i + 6).map((t, j) => trial(t, i + j)));
     }
     console.warn("CONSUME_DONE");
@@ -148,33 +165,39 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       const actual = new Map(bds.log.flatMap(line => {
         const payload = line.split("CONSUME_TRIAL ")[1];
         if (!payload) return [];
-        const result: {name: string; accepted: boolean; held: string | null; trace: [string, string, boolean][]; scores: number[]} = JSON.parse(payload);
+        const result: {name: string; accepted: boolean; held: string | null; trace: [string, string, boolean][]; scores: number[]; note: unknown[]} = JSON.parse(payload);
         return [[result.name, result] as const];
       }));
-      expect(actual.size).toBe(bedrockTrials.length);
-      expect(converted.report.diagnostics.map(({path, reason, error}) => [path, reason, error])).toEqual(expect.arrayContaining([
-        ["data/consume/advancement/any.json", "advancement trigger approximated", expect.stringContaining("custom consumable")],
-        ["data/consume/advancement/custom.json", "advancement trigger unsupported", expect.stringContaining("minecraft:stick")],
-      ]));
-      expect(expected.custom).toEqual(objectives.map(n => Number(n === "any" || n === "custom")));
-      expect(actual.get("custom")!.held).toBe("minecraft:stick");
-      expect(actual.get("custom")!.trace).toEqual([]);
-      expect(actual.get("custom")!.scores).toEqual(objectives.map(() => 0));
-      for (const {name} of trials.filter(t => t.name !== "custom")) {
-        const result = actual.get(name)!;
-        expect(result.accepted, name).toBe(true);
-        expect(result.scores, name).toEqual(expected[name]);
-      }
-      expect(actual.get("bread")!.trace).toContainEqual(["complete", "minecraft:bread", false]);
-      for (const [name, event] of Object.entries(nonConsumables)) {
-        expect(actual.get(name)!.trace.map(([event]) => event), name).toEqual(["start", event]);
-        expect(actual.get(name)!.scores, name).toEqual(objectives.map(() => 0));
-      }
-      for (const {name} of bedrockTrials.filter(t => !(t.name in nonConsumables) && t.name !== "custom")) {
-        const result = actual.get(name)!;
-        expect(result.trace, name).toContainEqual(["complete", "minecraft:" + name, expect.any(Boolean)]);
-        expect(result.scores[0], name).toBe(1);
-        expect(result.held, name).not.toBe("minecraft:" + name);
+      // The CI artifact in #1151 kept no trial records, so a failure carries all of them.
+      try {
+        expect(actual.size).toBe(bedrockTrials.length);
+        expect(converted.report.diagnostics.map(({path, reason, error}) => [path, reason, error])).toEqual(expect.arrayContaining([
+          ["data/consume/advancement/any.json", "advancement trigger approximated", expect.stringContaining("custom consumable")],
+          ["data/consume/advancement/custom.json", "advancement trigger unsupported", expect.stringContaining("minecraft:stick")],
+        ]));
+        expect(expected.custom).toEqual(objectives.map(n => Number(n === "any" || n === "custom")));
+        expect(actual.get("custom")!.held).toBe("minecraft:stick");
+        expect(actual.get("custom")!.trace).toEqual([]);
+        expect(actual.get("custom")!.scores).toEqual(objectives.map(() => 0));
+        for (const {name} of trials.filter(t => t.name !== "custom")) {
+          const result = actual.get(name)!;
+          expect(result.accepted, name).toBe(true);
+          expect(result.scores, name).toEqual(expected[name]);
+        }
+        expect(actual.get("bread")!.trace).toContainEqual(["complete", "minecraft:bread", false]);
+        for (const [name, event] of Object.entries(nonConsumables)) {
+          expect(actual.get(name)!.trace.map(([event]) => event), name).toEqual(["start", event]);
+          expect(actual.get(name)!.scores, name).toEqual(objectives.map(() => 0));
+        }
+        for (const {name} of bedrockTrials.filter(t => !(t.name in nonConsumables) && t.name !== "custom")) {
+          const result = actual.get(name)!;
+          expect(result.trace, name).toContainEqual(["complete", "minecraft:" + name, expect.any(Boolean)]);
+          expect(result.scores[0], name).toBe(1);
+          expect(result.held, name).not.toBe("minecraft:" + name);
+        }
+      } catch (error) {
+        if (error instanceof Error) error.message += "\nCONSUME_TRIAL records:\n" + [...actual.values()].map(r => JSON.stringify(r)).join("\n");
+        throw error;
       }
     } finally {
       await bds.stop();
