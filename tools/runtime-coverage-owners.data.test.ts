@@ -40,7 +40,7 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     expect(reason("execute unless block ~ ~ ~ #air run say x", ctx)).toBe("blockRead");
     expect(reason("execute positioned over motion_blocking run say x", ctx)).toBe("blockRead");
     expect(reason("execute if data block ~ ~ ~ front_text run say x", ctx)).toBe("blockNbt");
-    // Container items are stage 1 work of their own (#889, #1059).
+    // Container items keep a reason of their own (#889, #1059).
     expect(reason("execute if data block ~ ~ ~ Items[0] run say x", ctx)).toBe("host");
     expect(reason("execute if data block ~ ~ ~ Items[0].components.\"minecraft:lore\" run say x", ctx)).toBe("containerNbt");
     expect(reason("data merge block ~ ~ ~ {Items:[]}", ctx)).toBe("core");
@@ -135,6 +135,16 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
     for (const source of ["fill 0 0 0 31 31 32 stone hollow", "fill 31 31 32 0 0 0 stone outline", "clone 0 0 0 31 31 32 100 0 0"]) expect(reason(source, ctx), source).toBe("blockVolume");
     // The size is known only at run time.
     expect(reason("fill 0 0 0 ~ ~ ~ stone", ctx)).toBe("host");
+  });
+
+  it("resolves can_break and can_place_on blocks before judging item commands, as the converter does (#1175)", () => {
+    const ctx = {...context(), mappings: new MappingLookup({schemaVersion: 1, source: {repository: "fixture", revision: "fixture", javaVersion: "test", bedrockVersion: "test", sha256: {}},
+      blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}],
+      items: [{javaId: "minecraft:diamond_pickaxe", bedrockId: "minecraft:diamond_pickaxe"}]})};
+    for (const source of [
+      "give @s diamond_pickaxe[can_break={blocks:\"stone\"}]", "give @s diamond_pickaxe[can_place_on={blocks:\"stone\"}]",
+      "item replace entity @s weapon.mainhand with diamond_pickaxe[can_break={blocks:\"stone\"}]",
+    ]) expect(reason(source, ctx), source).toBe("core");
   });
 
   it("names an owner for macros instead of an unsupported-work issue", () => {
