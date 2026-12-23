@@ -115,6 +115,9 @@ it("records how Java handles the item, NoAI and weather_state of a copper golem"
     for (const [label, noAI] of [["moving", false], ["stopped", true]] as const) {
       await reset("free", true);
       await until("pickup", holds);
+      // #1292: Java turns an oxidized golem into a statue only where its block is air. A golem standing on the
+      // source chest (y -59.125) never turns, so wait until it steps off before stopping it.
+      await until("off the chest", () => passes(`at ${golem} if block ~ ~ ~ air`));
       await run(`data modify entity ${golem} NoAI set value ${noAI}`);
       // Nowhere to deliver, so the moving golem keeps the paper.
       await run("setblock 20 -60 8 air");
