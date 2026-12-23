@@ -15,7 +15,7 @@ const dim = () => world.getDimension("overworld");
 const run = (c, on = dim()) => { try { return on.runCommand(c).successCount; } catch (e) { return "error: " + String(e).split("\\n")[0]; } };
 const attempt = f => { try { return f() ?? null; } catch (e) { return "error: " + String(e).split("\\n")[0]; } };
 const wait = n => system.waitTicks(n);
-async function until(what, test, limit = 1200) { for (let i = 0; i < limit; i++) { if (test()) return; await wait(1); } throw Error("timeout: " + what); }
+async function until(what, test, limit = 1200, state) { for (let i = 0; i < limit; i++) { if (test()) return; await wait(1); } throw Error("timeout: " + what + (state ? " " + JSON.stringify(state()) : "")); }
 const source = {x: 3, y: -60, z: 28}, target = {x: 20, y: -60, z: 28};
 const items = at => { const c = dim().getBlock(at)?.getComponent("minecraft:inventory")?.container; const out = []; for (let i = 0; c && i < c.size; i++) { const s = c.getItem(i); if (s) out.push(stack(s)); } return out; };
 const stack = s => ({id: s.typeId, count: s.amount, lore: s.getRawLore()});
@@ -32,6 +32,14 @@ async function reset(item = true, at = {x: 5.5, y: -60, z: 28.5}) {
  if (item) dim().getBlock(source).getComponent("minecraft:inventory").container.setItem(0, paper());
  const g = dim().spawnEntity("minecraft:copper_golem", at); g.addTag("golem"); return g;
 }
+// A golem sometimes climbs onto the edge of the source chest after the pickup and stays there for more than 1,200 ticks (#1189), so a stuck one is replaced.
+async function fresh(body) {
+ for (let tries = 1; ; tries++) {
+  const g = await reset();
+  try { return await body(g); } catch (e) { if (tries === 3 || !String(e).startsWith("Error: timeout")) throw e; console.warn("GOLEM_RETRY " + e); }
+ }
+}
+const state = g => () => ({valid: g.isValid, held: holds(g), interaction: interaction(g), at: g.location, source: items(source).length, target: items(target).length});
 // The golem stands within reach of the chest when chest_interaction says what it does there.
 const interaction = g => g.getProperty("minecraft:chest_interaction");
 const stops = {
@@ -59,23 +67,24 @@ async function probe() {
  for (const value of ["exposed", "weathered", "oxidized", "rusty"]) r.weather[value] = {set: attempt(() => g.setProperty("minecraft:oxidation_level", value)), read: null};
  for (const value of ["exposed", "weathered", "oxidized"]) { g.setProperty("minecraft:oxidation_level", value); r.weather[value].sameTick = level(); await wait(2); r.weather[value].read = level(); }
 
- g = await reset();
+ g = await fresh(async g => {
  // Which tick first shows each sign of the pickup, counted from the first one.
  const signs = {property: () => interaction(g) === "take", held: () => holds(g), source: () => items(source).length === 0, idle: () => holds(g) && interaction(g) === "none"}, seen = {};
- await until("pickup signs", () => { for (const [name, test] of Object.entries(signs)) if (seen[name] === undefined && test()) seen[name] = system.currentTick; return Object.keys(seen).length === 4; });
+ await until("pickup signs", () => { for (const [name, test] of Object.entries(signs)) if (seen[name] === undefined && test()) seen[name] = system.currentTick; return Object.keys(seen).length === 4; }, 1200, state(g));
  const first = Math.min(...Object.values(seen));
  r.pickup = Object.fromEntries(Object.entries(seen).map(([name, tick]) => [name, tick - first]));
  r.held = {source: items(source), hasitem: holds(g), wrong: holds(g, "stick"), loot: run("loot spawn 5 -59 33 kill @e[type=copper_golem]")};
  await wait(2); r.held.lootDrops = [...new Set(drops().map(d => d.id))];
  for (const e of dim().getEntities({type: "minecraft:item"})) e.remove();
- await until("delivery", () => items(target).length > 0);
+ await until("delivery", () => items(target).length > 0, 1200, state(g));
  r.delivered = {held: holds(g), target: items(target)};
+ return g;
+ });
 
  r.stopFar = {}; r.stopNextToTarget = {};
  for (const [name, stop] of Object.entries(stops)) {
   for (const near of [false, true]) {
-   g = await reset();
-   await until(name + " position", () => holds(g) && (near ? interaction(g) === "put" : distance(g.location, source) >= 5));
+   g = await fresh(async g => { await until(name + " position", () => holds(g) && (near ? interaction(g) === "put" : distance(g.location, source) >= 5), 1200, state(g)); return g; });
    const undo = stop(g); await wait(10);
    const result = r[near ? "stopNextToTarget" : "stopFar"][name] = await stopped(g, 120);
    if (near) result.distanceUnder2 = distance(g.location, target) < 2;
@@ -141,7 +150,10 @@ async function pens() {
 }
 async function strolls() {
  const all = penned.map(name => dim().getEntities({tags: [name]})[0]), from = all.map(g => g.location), most = all.map(() => 0);
- for (let i = 0; i < 400; i++) { await wait(1); all.forEach((g, n) => { most[n] = Math.max(most[n], Math.hypot(g.location.x - from[n].x, g.location.z - from[n].z)); }); }
+ // A free golem sometimes stands still for more than 400 ticks (#1189), so the watch goes on until it walks.
+ const free = penned.indexOf("free");
+ for (let i = 0; i < 400 || (most[free] <= 0.01 && i < 2400); i++) { await wait(1); all.forEach((g, n) => { most[n] = Math.max(most[n], Math.hypot(g.location.x - from[n].x, g.location.z - from[n].z)); }); }
+ if (most[free] <= 0.01) console.warn("GOLEM_STILL " + JSON.stringify(state(all[free])()));
  return Object.fromEntries(all.map((g, n) => [penned[n], {moved: most[n] > 0.01, held: holds(g), oxidation: g.getProperty("minecraft:oxidation_level")}]));
 }
 const ops = {run: probe, pens, strolls: async () => { await until("golems", () => penned.every(name => dim().getEntities({tags: [name]}).length === 1)); return strolls(); }};
@@ -189,4 +201,4 @@ it("records what stable scripts and commands can do with a copper golem", async 
   } finally { for (const dir of [pack, players]) rmSync(dir, {recursive: true, force: true}); }
   if (process.env.JE2BE_GOLEM_RESULTS) writeFileSync(resultsFile, JSON.stringify(result, null, 1) + "\n");
   expect(result).toEqual(JSON.parse(readFileSync(resultsFile, "utf8")));
-}, 600_000);
+}, 900_000);
