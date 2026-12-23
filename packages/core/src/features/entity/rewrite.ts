@@ -3,6 +3,7 @@ import { summonedBabyChance } from "./babies.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { displayWarnings } from "./display.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
+import { isMarkerSummon, markerSummonWarnings } from "./marker.ts";
 import { interactionLimitations, interactionSummonFields } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
@@ -64,6 +65,10 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: Command
     }
     return ed.unsupported("interaction の召喚はランタイムで扱う");
   }
+  if (isMarkerSummon(ir)) {
+    for (const warning of markerSummonWarnings(ir)) ed.unsupported(warning);
+    return ed.unsupported("marker の召喚はランタイムで扱う");
+  }
   if (entity?.value?.kind === "resource" && isSpecialSummon(entity.value.id)) {
     const prepared = summonInitial(ir);
     if (prepared && "error" in prepared) return ed.unsupported(prepared.error);
@@ -81,7 +86,6 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: Command
     return ed.unsupported("summon の NBT はランタイムで扱う（初期状態の共通表を適用）");
   }
   if (entity?.value?.kind !== "resource") return;
-  if (entity.value.id === "minecraft:marker") return ed.unsupported("marker の召喚はランタイムで扱う");
   if (UNSUMMONABLE.has(entity.value.id)) return ed.unsupported(`BE で召喚できない種類 ${entity.value.id}`);
   const type = boat?.type ?? bedrockEntityType(entity.value.id);
   if (boat && !boat.oak) ed.warn(boatWarning);
