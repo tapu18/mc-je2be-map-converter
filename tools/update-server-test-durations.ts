@@ -28,6 +28,19 @@ export function countIds(log: string): Record<typeof idGroups[number], number> {
   return { scenarios: ids.scenarios.size, playtest: ids.playtest.size };
 }
 
+/** シナリオの Java の照合の秒数と件数。Vitest がテストごとに出す行（300ms 以上）を読む（#1331） */
+export function parseJavaScenarioSeconds(log: string): { seconds: number; count: number } {
+  let seconds = 0;
+  let count = 0;
+  for (const line of log.replace(/\x1b\[[0-9;]*m/g, "").split("\n")) {
+    const match = /\s[✓×]\s+java matches the golden data (\d+)ms\s*$/.exec(line);
+    if (!match) continue;
+    seconds += Number(match[1]) / 1000;
+    count++;
+  }
+  return { seconds, count };
+}
+
 const medianOf = (values: number[]) => [...values].sort((a, b) => a - b)[Math.floor(values.length / 2)]!;
 
 /**
@@ -66,6 +79,7 @@ if (import.meta.main) {
   const source: string[] = [];
   const groups = assign();
   const perId = { scenarios: [] as number[], playtest: [] as number[] };
+  const javaPerId: number[] = [];
   for (const id of ids) {
     const run = JSON.parse(await gh("run", "view", id, "--json", "url,conclusion,jobs")) as
       { url: string; conclusion: string; jobs: { name: string; databaseId: number }[] };
@@ -75,7 +89,11 @@ if (import.meta.main) {
     // ログの取得が所要時間のほとんどを占めるため、1 つの run のジョブは並行して取得する
     const logs = await Promise.all(run.jobs.filter(({ name }) => /^servers \/ (?!result$)/.test(name))
       .map(({ databaseId }) => gh("api", `repos/{owner}/{repo}/actions/jobs/${databaseId}/logs`)));
+    const java = { seconds: 0, count: 0 };
     for (const log of logs) {
+      const { seconds, count } = parseJavaScenarioSeconds(log);
+      java.seconds += seconds;
+      java.count += count;
       for (const [path, seconds] of parseDurations(log)) {
         measured.set(path, seconds);
         const suite = idGroups.find((group) => groups[group]!.includes(path));
@@ -89,6 +107,8 @@ if (import.meta.main) {
       if (!suites[group].ids) throw new Error(`Run ${id} has no measured ${group} IDs`);
       perId[group].push(suites[group].seconds / suites[group].ids);
     }
+    if (!java.count) throw new Error(`Run ${id} has no measured Java scenario checks`);
+    javaPerId.push(java.seconds / java.count);
     runs.push(measured);
     source.push(run.url);
   }
@@ -96,7 +116,9 @@ if (import.meta.main) {
   const table = JSON.parse(readFileSync(path, "utf8")) as DurationTable & { source: string[] };
   const idSeconds = { scenarios: Math.ceil(medianOf(perId.scenarios)), playtest: Math.ceil(medianOf(perId.playtest)) };
   const files = Object.entries(groups).filter(([group]) => !idGroups.some((id) => id === group)).flatMap(([, paths]) => paths);
-  const next = updateTable({ ...table, source, idSeconds }, files, runs, groups.measurement);
+  // 省いたときの見積もりを小さく見すぎないよう、Java の照合の秒数は切り捨てる
+  const scenarioJavaSeconds = Math.max(1, Math.floor(medianOf(javaPerId)));
+  const next = updateTable({ ...table, source, idSeconds, scenarioJavaSeconds }, files, runs, groups.measurement);
   writeFileSync(path, JSON.stringify(next, null, 2) + "\n");
   console.log(`${Object.keys(next.files).length} files from ${ids.length} run(s)`);
 }

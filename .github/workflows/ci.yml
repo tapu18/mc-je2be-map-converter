@@ -114,6 +114,8 @@ jobs:
         env:
           SERVER_TEST_FILES: ${{ toJSON(matrix.files) }}
           JE2BE_SCENARIO_IDS: ${{ matrix.scenarios[0] && toJSON(matrix.scenarios) || '' }}
+          # PR で Java 側の前提が変わらないシナリオは Java の照合を省く。空なら全件流す（#1331）
+          JE2BE_SCENARIO_SKIP_JAVA: ${{ matrix.skipJava[0] && toJSON(matrix.skipJava) || '' }}
           JE2BE_PLAYTEST_IDS: ${{ matrix.playtests[0] && toJSON(matrix.playtests) || '' }}
           JE2BE_RETRY_REPORT: servers/test-retries.jsonl
         run: node tools/run-server-test-job.ts

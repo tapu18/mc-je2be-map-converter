@@ -3,11 +3,13 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
+import { loadPlaytestScenarios, loadScenarios, readGolden } from "../packages/bridge/src/scenario/load.ts";
 import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { assign, MEASUREMENT_TESTS } from "./server-test-groups.ts";
+import { traceImports } from "./import-trace.ts";
 import {
-  balance, changedPaths, estimateSeconds, includesQuarantine, maxServerJobs, planServerTests, previousPushVerified, selectableChanges, type DurationTable,
+  balance, changedPaths, estimateSeconds, includesQuarantine, JAVA_SCENARIO_SOURCES, javaScenarioBasis, javaScenarioChanges, javaScenarioRuns,
+  maxServerJobs, planServerTests, previousPushVerified, selectableChanges, type DurationTable,
 } from "./server-test-plan.ts";
 
 const scenarioSuite = "packages/bridge/src/scenario/scenarios.servers.test.ts";
@@ -18,7 +20,7 @@ const performance = "poc/repeat-performance/performance.servers.test.ts";
 const groups = { scenarios: [scenarioSuite], bridge: [bridge], "poc-a": [dimension], misc: [launcher], performance: [performance] };
 const empty = { files: {}, scenarios: {} };
 const idSeconds = { scenarios: 30, playtest: 25 };
-const estimates: DurationTable = { defaultSeconds: 60, targetSeconds: 300, idSeconds, files: {} };
+const estimates: DurationTable = { defaultSeconds: 60, targetSeconds: 300, idSeconds, scenarioJavaSeconds: 12, files: {} };
 afterEach(() => vi.unstubAllGlobals());
 
 describe("server-test matrix", () => {
@@ -333,5 +335,115 @@ describe("server-test matrix", () => {
       }
       if (!nightly) expect(isolated).toEqual([]);
     }
+  });
+});
+
+describe("scenario Java checks on pull requests (#1331)", () => {
+  const ids = ["scores/a", "scores/b", "scores/new"];
+  const goldens = new Set(["scores/a", "scores/b"]);
+  const product = "packages/converter/src/cli.ts";
+  /** シナリオの全件（BE）と、Java を省く ID */
+  const plan = (event: string, diff: string[] | undefined) => {
+    const jobs = planServerTests(groups, ids, selectableChanges(event, diff, false), false, empty, [], estimates, diff,
+      javaScenarioRuns(ids, javaScenarioChanges(event, diff), goldens));
+    return { scenarios: jobs.flatMap(({ scenarios }) => scenarios).sort(), skipJava: jobs.flatMap(({ skipJava }) => skipJava).sort() };
+  };
+
+  it("skips Java for unchanged scenarios with golden data when only product code outside the Java side changes", () => {
+    for (const path of [product, "packages/runtime-host/src/main.ts", "packages/core/src/runtime/command-chain.ts", "scenarios/tier3/bedrock-rewrite.ts", "docs/compatibility.jsonl"]) {
+      expect(plan("pull_request", [path]), path).toEqual({ scenarios: ids, skipJava: ["scores/a", "scores/b"] });
+    }
+  });
+
+  it("runs Java only for the scenarios whose definition or golden data changed", () => {
+    expect(plan("pull_request", [product, "scenarios/scores/a.json"])).toEqual({ scenarios: ids, skipJava: ["scores/b"] });
+    expect(plan("pull_request", [product, "scenarios/scores/b.java.json"])).toEqual({ scenarios: ids, skipJava: ["scores/a"] });
+    // シナリオだけの変更は、そのシナリオだけを両方流す
+    expect(plan("pull_request", ["scenarios/scores/a.json"])).toEqual({ scenarios: ["scores/a"], skipJava: [] });
+    // 削除した正解データも変更として拾う（BE も CI で失敗する）
+    expect(javaScenarioRuns(ids, [product, "scenarios/scores/b.java.json"], new Set(["scores/a"]))).toEqual(new Set(["scores/b", "scores/new"]));
+  });
+
+  it("runs Java for scenarios without golden data so that CI fails", () => {
+    expect(javaScenarioRuns(ids, [product], goldens)).toEqual(new Set(["scores/new"]));
+  });
+
+  it("runs every Java check when the servers, the test harness or the Java side's product code changes", () => {
+    for (const path of ["tools/servers.json", ".github/workflows/ci.yml", "packages/bridge/src/java.ts", "packages/bridge/src/scenario/run-java.ts",
+      "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts", "packages/converter/src/bedrock-target.ts",
+      "packages/core/src/nbt/nbt.ts", "packages/core/src/command/snbt.ts", "packages/converter/src/java-world.ts", "tools/setup-servers.ts",
+      "package-lock.json", "vitest.servers.config.ts"]) {
+      expect(javaScenarioBasis(path), path).toBe(true);
+      expect(plan("pull_request", [product, path]), path).toEqual({ scenarios: ids, skipJava: [] });
+    }
+  });
+
+  it("runs every Java check when the diff is unavailable, on push to main, nightly and manual runs", () => {
+    expect(plan("pull_request", undefined)).toEqual({ scenarios: ids, skipJava: [] });
+    for (const event of ["push", "schedule", "workflow_dispatch"]) {
+      expect(javaScenarioChanges(event, [product]), event).toBeUndefined();
+      expect(plan(event, [product]), event).toEqual({ scenarios: ids, skipJava: [] });
+    }
+  });
+
+  it("covers every product file the Java check imports, so a new dependency fails here", () => {
+    // Java の照合の本体と、サーバー一式の取得から import をたどる。検証基盤の外のファイルは一覧と一致しなければならない
+    const traced = traceImports(["packages/bridge/src/scenario/java-golden.ts", "tools/setup-servers.ts"], repoRoot);
+    expect(traced).toContain("packages/core/src/nbt/nbt.ts");
+    expect(traced).toContain("packages/core/src/command/snbt.ts");
+    const outside = [...traced].filter((path) => !javaScenarioBasis(path) || JAVA_SCENARIO_SOURCES.includes(path)).sort();
+    expect(outside, "Java の照合が使う製品のコードが変わった。tools/server-test-plan.ts の JAVA_SCENARIO_SOURCES を直す").toEqual([...JAVA_SCENARIO_SOURCES].sort());
+    // 変換や BE の処理は含まない
+    for (const path of ["packages/converter/src/convert.ts", "packages/bridge/src/scenario/run.ts", "packages/bridge/src/bedrock.ts"]) {
+      expect(traced.has(path), path).toBe(false);
+    }
+    // テストの Java の照合は java-golden.ts だけを呼ぶ
+    const suite = readFileSync(join(repoRoot, scenarioSuite), "utf8");
+    expect(suite).toMatch(/it\("java matches the golden data", \(\) => checkJavaGolden\(s, version\)\)/);
+    expect(suite.match(/java matches the golden data/g)).toHaveLength(1);
+  });
+
+  it("traces named imports through re-exports to the declaring file and its own imports", () => {
+    const dir = mkdtempSync(join(tmpdir(), "import-trace-"));
+    const write = (path: string, text: string) => {
+      mkdirSync(dirname(join(dir, path)), { recursive: true });
+      writeFileSync(join(dir, path), text);
+    };
+    try {
+      write("packages/core/package.json", JSON.stringify({ exports: { ".": "./src/index.ts" } }));
+      write("packages/core/src/index.ts", 'export * from "./a.ts";\nexport { b as renamed } from "./b.ts";\nexport * from "./unused.ts";\n');
+      write("packages/core/src/a.ts", 'import { helper } from "./helper.ts";\nexport const x = 1, a = helper;\n');
+      write("packages/core/src/helper.ts", 'import data from "./data.json" with { type: "json" };\nexport function helper() { return data; }\n');
+      write("packages/core/src/data.json", "{}");
+      write("packages/core/src/b.ts", "export function b() {}\n");
+      write("packages/core/src/unused.ts", 'import { b } from "./b.ts";\nexport const unused = b;\n');
+      write("packages/core/src/types.ts", "export type T = number;\n");
+      write("root.ts", 'import { a, renamed, type T } from "@je2be/core";\nimport type { T as U } from "./packages/core/src/types.ts";\nimport { readFileSync } from "node:fs";\n');
+      expect([...traceImports(["root.ts"], dir)].sort()).toEqual([
+        "packages/core/src/a.ts", "packages/core/src/b.ts", "packages/core/src/data.json", "packages/core/src/helper.ts", "root.ts",
+      ]);
+      write("root.ts", 'import * as core from "@je2be/core";\n');
+      expect(traceImports(["root.ts"], dir)).toContain("packages/core/src/unused.ts");
+      write("root.ts", 'import { missing } from "@je2be/core";\n');
+      expect(() => traceImports(["root.ts"], dir)).toThrow(/cannot find missing/);
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  });
+
+  it("reduces the repository's planned runner time for a product-only PR without dropping BE checks", () => {
+    const real = assign();
+    const scenarios = loadScenarios();
+    const scenarioIds = scenarios.map(({ id }) => id);
+    const playtests = loadPlaytestScenarios().map(({ id }) => id);
+    const javaRuns = javaScenarioRuns(scenarioIds, [product], new Set(scenarios.filter((s) => readGolden(s)).map(({ id }) => id)));
+    const full = planServerTests(real, scenarioIds, [product], false, empty, playtests);
+    const skipped = planServerTests(real, scenarioIds, [product], false, empty, playtests, undefined, [product], javaRuns);
+    const total = (jobs: typeof full) => jobs.reduce((sum, job) => sum + estimateSeconds(job), 0);
+    expect(skipped.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...scenarioIds].sort());
+    expect(skipped.flatMap(({ skipJava }) => skipJava).length).toBeGreaterThan(scenarioIds.length * 0.9);
+    for (const job of skipped) expect(job.skipJava.every((id) => job.scenarios.includes(id))).toBe(true);
+    expect(total(skipped)).toBeLessThan(total(full) - 0.9 * scenarioIds.length * 12);
+    expect(skipped.length).toBeLessThanOrEqual(full.length);
   });
 });
