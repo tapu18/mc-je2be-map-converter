@@ -191,6 +191,24 @@ const varint = (value: number): Buffer => {
   return Buffer.from([...out, value]);
 };
 
+/** Write records after every file that exists, so that Bedrock replays them last. */
+function writeRecords(db: string, sequence: bigint, puts: Buffer[]): void {
+  // An earlier edit may have written records of other keys.
+  for (const name of readdirSync(db)) {
+    if (!/^\d+\.log$/.test(name)) continue;
+    for (const record of logRecords(readFileSync(join(db, name)))) {
+      const last = record.readBigUInt64LE(0) + BigInt(record.readUInt32LE(8)) - 1n;
+      if (last > sequence) sequence = last;
+    }
+  }
+  const header = Buffer.alloc(12);
+  header.writeBigUInt64LE(sequence + 1n);
+  header.writeUInt32LE(puts.length, 8);
+  const number = Math.max(...readdirSync(db).map(name => Number(/\d+/.exec(name)?.[0] ?? 0))) + 1;
+  writeFileSync(join(db, `${String(number).padStart(6, "0")}.log`), encodeLog(Buffer.concat([header, ...puts])), {flag: "wx"});
+}
+const putRecord = (key: Buffer, value: Buffer): Buffer => Buffer.concat([Buffer.of(1), varint(key.length), key, varint(value.length), value]);
+
 /** Change block entities of a converted world that no server has open. Returns the edits whose block entity is not there. */
 export function editBlockEntities<T extends BlockEntityEdit>(db: string, edits: readonly T[]): T[] {
   if (!edits.length) return [];
@@ -212,15 +230,65 @@ export function editBlockEntities<T extends BlockEntityEdit>(db: string, edits: 
     }
     if (!changed) continue;
     const value = Buffer.concat(roots.map(root => writeNbt(root, "bedrock")));
-    puts.push(Buffer.concat([Buffer.of(1), varint(key.length), key, varint(value.length), value]));
+    puts.push(putRecord(key, value));
   }
   const left = edits.filter(edit => missing.has(edit));
-  if (!puts.length) return left;
-  const header = Buffer.alloc(12);
-  header.writeBigUInt64LE(sequence + 1n);
-  header.writeUInt32LE(puts.length, 8);
-  // Above every file that exists, so that it is replayed last and replaces nothing.
-  const number = Math.max(...readdirSync(db).map(name => Number(/\d+/.exec(name)?.[0] ?? 0))) + 1;
-  writeFileSync(join(db, `${String(number).padStart(6, "0")}.log`), encodeLog(Buffer.concat([header, ...puts])), {flag: "wx"});
+  if (puts.length) writeRecords(db, sequence, puts);
   return left;
+}
+
+export interface ActorEdit {
+  dimension: string;
+  /** A block in the chunk that holds the entity */
+  pos: [number, number, number];
+  /** Whether the stored entity is the one to change. Each entity takes one edit at most. */
+  matches: (actor: NbtCompound) => boolean;
+  apply: (actor: NbtCompound) => void;
+}
+
+/** The chunk's list of entity IDs: "digp", then the chunk and dimension as for block entities. */
+function digpKey(edit: ActorEdit): Buffer {
+  return Buffer.concat([Buffer.from("digp"), chunkKey(edit).subarray(0, -1)]);
+}
+const actorKey = (id: Buffer): Buffer => Buffer.concat([Buffer.from("actorprefix"), id]);
+
+/** Change entities of a converted world that no server has open, in the format of BE 1.18.30+. Returns the edits whose entity is not there. */
+export function editActors<T extends ActorEdit>(db: string, edits: readonly T[]): T[] {
+  if (!edits.length) return [];
+  const manifest = readManifest(db);
+  const chunks = new Map<string, {key: Buffer; edits: T[]}>();
+  for (const edit of edits) {
+    const key = digpKey(edit), hex = key.toString("hex"), chunk = chunks.get(hex);
+    if (chunk) chunk.edits.push(edit); else chunks.set(hex, {key, edits: [edit]});
+  }
+  const lists = readValues(db, new Map([...chunks].map(([hex, {key}]) => [hex, key])), manifest);
+  const ids = new Map<string, Buffer>();
+  for (const {value} of lists.values()) {
+    for (let at = 0; value && at + 8 <= value.length; at += 8) {
+      const key = actorKey(value.subarray(at, at + 8));
+      ids.set(key.toString("hex"), key);
+    }
+  }
+  const actors = readValues(db, ids, manifest);
+  let sequence = manifest.lastSequence;
+  for (const {seq} of [...lists.values(), ...actors.values()]) if (seq > sequence) sequence = seq;
+  const missing = new Set<T>(), puts: Buffer[] = [];
+  for (const [hex, {edits: here}] of chunks) {
+    const value = lists.get(hex)?.value, stored: {key: Buffer; root: ReturnType<typeof readNbtSequence>[number]}[] = [];
+    for (let at = 0; value && at + 8 <= value.length; at += 8) {
+      const key = actorKey(value.subarray(at, at + 8)), bytes = actors.get(key.toString("hex"))?.value;
+      const root = bytes && readNbtSequence(bytes, "bedrock")[0];
+      if (root) stored.push({key, root});
+    }
+    const taken = new Set<number>();
+    for (const edit of here) {
+      const index = stored.findIndex(({root}, i) => !taken.has(i) && edit.matches(root.tag));
+      if (index < 0) { missing.add(edit); continue; }
+      taken.add(index);
+      edit.apply(stored[index]!.root.tag);
+    }
+    for (const i of taken) puts.push(putRecord(stored[i]!.key, Buffer.from(writeNbt(stored[i]!.root, "bedrock"))));
+  }
+  if (puts.length) writeRecords(db, sequence, puts);
+  return edits.filter(edit => missing.has(edit));
 }
