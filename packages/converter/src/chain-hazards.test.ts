@@ -163,6 +163,27 @@ describe("ランタイムと BE のチェーンが同じ状態を読み書きす
     expect(hazards).toMatchObject([{ kind: "runtime_native_state", state: "tag ready", at: { pos: [0, 0, 0], function: "demo:mark", command: source } }]);
   });
 
+  it("BE 側実装（Tier3）の関数は、どの状態とも重なる読み書きとして示す（#1173）", () => {
+    const functions = new RuntimeState();
+    // 作業コピーの関数は空になる（tier3-rewrites.ts）
+    functions.functions.set("demo:impl", []);
+    functions.bedrockFunctions.add("demo:impl");
+    const impl = chain([block([0, 0, 0], "function demo:impl")], "runtime", { deferred: true });
+    const hazards = detect([
+      impl,
+      chain([block([0, 0, 5], "execute if score #t s matches 1 run say hi")], "native"),
+      chain([block([0, 0, 10], "execute as @e[tag=ready] run say hi")], "native"),
+      // 状態を読み書きしないチェーンとは重ならない
+      chain([block([0, 0, 15], "say plain")], "native"),
+    ], [], functions);
+    expect(hazards.map(h => [h.kind, h.state, h.at.function, [h.at, ...h.related ?? []].map(s => s.pos![2])])).toEqual([
+      ["runtime_native_state", "score s", "demo:impl", [0, 5]],
+      ["runtime_native_state", "tag ready", "demo:impl", [0, 10]],
+    ]);
+    // 同じフェーズのチェーンどうしは検出しない
+    expect(detect([impl, chain([block([0, 0, 5], "scoreboard players set #t s 1")], "runtime", { deferred: true })], [], functions)).toEqual([]);
+  });
+
   it("読むだけ、別の保持者、同じ側どうしは検出しない", () => {
     expect(detect([
       chain([block([0, 0, 0], "scoreboard players get #t s")], "runtime"),
