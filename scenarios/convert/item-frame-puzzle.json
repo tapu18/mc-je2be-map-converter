@@ -1,0 +1,412 @@
+{
+  "description": "タグ付きの額縁を召喚し、プレイヤーが入れたアイテムを type・tag・nbt・items contents・data で調べ、data remove で空にして入れ直す。配布マップの謎解きと同じ使い方を Java と照合する（#1222）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "fill 0 -60 0 28 -60 16 stone",
+    "setblock 13 -59 4 stone",
+    "setblock 17 -59 4 stone"
+  ],
+  "players": [
+    "framer"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            14
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function f:start",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            5,
+            -58,
+            14
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function f:wrong",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            8,
+            -58,
+            14
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function f:right",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            11,
+            -58,
+            14
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function f:plate",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            14,
+            -58,
+            14
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function f:full",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            17,
+            -58,
+            14
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function f:turned",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            20,
+            -58,
+            14
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function f:end",
+          "alwaysActive": false
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "gamemode survival framer"
+    },
+    {
+      "run": "setblock 2 -58 13 minecraft:redstone_block"
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "tp framer 11.5 -59 2.5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "useOn": {
+        "player": "framer",
+        "block": [
+          12,
+          -59,
+          4
+        ],
+        "face": "west"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 5 -58 13 minecraft:redstone_block"
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "tp framer 11.5 -59 2.5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "useOn": {
+        "player": "framer",
+        "block": [
+          12,
+          -59,
+          4
+        ],
+        "face": "west"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 8 -58 13 minecraft:redstone_block"
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "tp framer 4.5 -59 2.5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "useOn": {
+        "player": "framer",
+        "block": [
+          4,
+          -59,
+          4
+        ],
+        "face": "up"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 11 -58 13 minecraft:redstone_block"
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "tp framer 8.5 -59 2.5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "useOn": {
+        "player": "framer",
+        "block": [
+          8,
+          -59,
+          4
+        ],
+        "face": "up"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 14 -58 13 minecraft:redstone_block"
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "tp framer 8.5 -59 2.5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "useOn": {
+        "player": "framer",
+        "block": [
+          8,
+          -59,
+          4
+        ],
+        "face": "up"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 17 -58 13 minecraft:redstone_block"
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "tp framer 4.5 -59 2.5"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "useOn": {
+        "player": "framer",
+        "block": [
+          4,
+          -59,
+          4
+        ],
+        "face": "up"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 20 -58 13 minecraft:redstone_block"
+    },
+    {
+      "ticks": 12
+    }
+  ],
+  "chainRoute": "runtime",
+  "requiredObservations": [
+    "scores.t",
+    "players"
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "players": [
+      "framer"
+    ],
+    "entityTags": [
+      "esc"
+    ]
+  },
+  "datapack": {
+    "functions": {
+      "f:start": [
+        "summon item_frame 4.5 -58.5 4.5 {Tags:[\"esc\",\"plate\",\"plate_a\"],Facing:1b,Invulnerable:1b}",
+        "summon item_frame 8.5 -58.5 4.5 {Tags:[\"esc\",\"plate\",\"plate_b\"],Facing:1b,Invulnerable:1b}",
+        "summon item_frame 12.5 -58.5 4.5 {Tags:[\"esc\",\"gear\"],Facing:4b,Invulnerable:1b}",
+        "summon item_frame 16.5 -58.5 4.5 {Tags:[\"esc\",\"deco\"],Facing:4b,Invulnerable:1b,Fixed:1b,Item:{id:\"minecraft:clock\",count:1}}",
+        "execute store success score #deco t if items entity @e[tag=deco] contents clock",
+        "execute store result score #0.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #0.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #0.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #0.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #0.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #0.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #0.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #0.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #0.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #0.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #0.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "item replace entity framer weapon.mainhand with clock 2"
+      ],
+      "f:wrong": [
+        "execute store result score #1.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #1.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #1.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #1.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #1.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #1.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #1.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #1.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #1.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #1.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #1.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "data remove entity @e[type=item_frame,tag=gear,limit=1] Item",
+        "execute store result score #2.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #2.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #2.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #2.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #2.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #2.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #2.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #2.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #2.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #2.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #2.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "item replace entity framer weapon.mainhand with clock[custom_name=\"Heart\",lore=[\"one\"],custom_data={esc_item:\"heart\",n:3}]"
+      ],
+      "f:right": [
+        "execute store result score #3.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #3.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #3.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #3.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #3.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #3.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #3.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #3.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #3.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #3.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #3.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "item replace entity framer weapon.mainhand with cooked_chicken 5"
+      ],
+      "f:plate": [
+        "execute store result score #4.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #4.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #4.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #4.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #4.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #4.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #4.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #4.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #4.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #4.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #4.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "item replace entity framer weapon.mainhand with iron_sword[custom_data={k:7}]"
+      ],
+      "f:full": [
+        "execute store result score #5.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #5.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #5.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #5.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #5.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #5.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #5.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #5.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #5.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #5.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #5.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "item replace entity framer weapon.mainhand with stick 3"
+      ],
+      "f:turned": [
+        "execute store result score #6.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #6.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #6.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #6.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #6.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #6.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #6.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #6.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #6.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #6.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #6.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "execute as @e[type=item_frame,tag=plate] run data remove entity @s Item",
+        "execute store result score #7.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #7.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #7.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #7.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #7.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #7.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #7.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #7.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #7.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #7.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #7.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "item replace entity framer weapon.mainhand with cooked_chicken 4"
+      ],
+      "f:end": [
+        "execute store result score #8.plates t if entity @e[type=item_frame,tag=plate,nbt={Item:{}}]",
+        "execute store success score #8.gear.any t if items entity @e[type=item_frame,tag=gear,limit=1] contents *",
+        "execute store success score #8.gear.heart t if items entity @e[type=item_frame,tag=gear,limit=1] contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #8.gear.data t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item",
+        "execute store success score #8.gear.wrong t as @e[type=item_frame,tag=gear,limit=1] if data entity @s Item unless items entity @s contents clock[custom_data~{esc_item:\"heart\"}]",
+        "execute store success score #8.gear.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{esc_item:\"heart\"}}}}]",
+        "execute store success score #8.a.chicken t if items entity @e[type=item_frame,tag=plate_a,limit=1] contents cooked_chicken",
+        "execute store result score #8.a.count t run data get entity @e[type=item_frame,tag=plate_a,limit=1] Item.count",
+        "execute store success score #8.b.empty t unless items entity @e[type=item_frame,tag=plate_b,limit=1] contents *",
+        "execute store result score #8.b.k t run data get entity @e[type=item_frame,tag=plate_b,limit=1] Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #8.b.sword t if items entity @e[type=item_frame,tag=plate_b,limit=1] contents iron_sword[custom_data={k:7}]",
+        "kill @e[tag=esc]",
+        "execute store result score #left t if entity @e[type=item_frame]",
+        "execute store result score #drops t if entity @e[type=item]"
+      ]
+    }
+  }
+}

@@ -30,19 +30,11 @@ const itemDiagnostics = new Map([
   ["drop_chances", "Bedrock has no per-entity equipment drop chance API"],
   ["DisabledSlots", "Bedrock has no Java armor stand DisabledSlots bitmask"],
 ]);
-const droppedItemWriteReason = "Bedrock cannot write an item stack in place or preserve identity and pickup delay by respawning it";
+const itemWriteReason = "Bedrock cannot write the stack of a dropped item in place, nor put an item into a frame";
 
 export function itemPathKey(path: readonly NbtPathNode[] | undefined): string | undefined {
   const first = path?.[0];
   if (first?.kind === "key" && (itemKeys.has(first.key) || legacyEquipmentSlots.has(first.key))) return first.key;
-}
-
-export function unsupportedItemTarget(path: readonly NbtPathNode[] | undefined, target: ArgumentValue | undefined): string | undefined {
-  if (itemPathKey(path) !== "Item" || target?.kind !== "selector") return;
-  if (target.selector.arguments.some(({key, value, negated}) => key === "type" && !negated && value.kind === "resource"
-    && /^(?:minecraft:)?(?:glow_)?item_frame$/.test(value.id))) {
-    return "Bedrock represents item frames as blocks and exposes no frame Item component";
-  }
 }
 
 const uuidName = /^[0-9a-f]{1,8}-[0-9a-f]{1,4}-[0-9a-f]{1,4}-[0-9a-f]{1,4}-[0-9a-f]{1,12}$/i;
@@ -152,7 +144,7 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
   const [first, second, ...rest] = path ?? [];
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return itemDiagnostics.get(first.key);
   const item = itemPathKey(path);
-  if (item === "Item") return remove && !second ? undefined : droppedItemWriteReason;
+  if (item === "Item") return remove && !second ? undefined : itemWriteReason;
   if (item && legacyEquipmentSlots.has(item) && remove) return "removing a legacy equipment list or its elements is unsupported";
   if (item === "SelectedItem" || item === "EnderItems") return "Java player NBT cannot be modified";
   if (item) return itemComponentProblem(path!);
@@ -162,7 +154,7 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
     if (remove && first.key === "variant") return "variant: removing a painting's variant is unsupported";
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, supported inventory entries and dropped Item";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, supported inventory entries and the Item of dropped items and frames";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
     return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, painting variant, and supported equipment and inventory paths";
   }

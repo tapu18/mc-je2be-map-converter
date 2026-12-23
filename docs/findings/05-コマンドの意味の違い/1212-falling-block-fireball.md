@@ -6,7 +6,7 @@ Java 26.3 と BDS 1.26.70.3 で測った。値は [`poc/summon-falling`](../../.
 | --- | --- |
 | `falling_block` | 中身のブロックを入れたストラクチャーで出し、着地とダメージをランタイムが Java の規則で行う |
 | `fireball` | BE の定義を、召喚できるようにした写しに置き換えて出す |
-| `item_frame`・`glow_item_frame` | 召喚しない。変換レポートに理由を出す（#1222） |
+| `item_frame`・`glow_item_frame` | #1222 で召喚できるようにした（[召喚した額縁](../04-Script-API/1222-summoned-frames.md)） |
 
 ## 落下ブロック
 
@@ -42,4 +42,4 @@ Java 26.3 と BDS 1.26.70.3 で測った。値は [`poc/summon-falling`](../../.
 BE の額縁はブロックで、同じ場所にエンティティはない。タグを付けられず、セレクタで選べない。
 `minecraft:inventory` 部品もないが、`Block.getItemStack(1, true)` は中のアイテムを返す（説明に `(+DATA)` が付く）。
 
-配布マップの `summon item_frame` 8 行はすべてタグ付きで、後の行がタグで選んで中身を調べる。ブロックを置くだけでは動かないので、召喚は成功させない。
+配布マップの `summon item_frame` 8 行はすべてタグ付きで、後の行がタグで選んで中身を調べる。ブロックを置くだけでは動かない。#1222 で、ブロックと専用エンティティを組にして再現した（[召喚した額縁](../04-Script-API/1222-summoned-frames.md)）。

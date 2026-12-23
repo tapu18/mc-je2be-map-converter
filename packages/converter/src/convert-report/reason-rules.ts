@@ -15,6 +15,10 @@ const EQUIPMENT_TARGET_REMEDY = "JSON レポートの詳細で読める対象を
 const SELECTOR_NAME_TARGET = /^name=: the runtime cannot read the Java name of /;
 const SELECTOR_NAME_TARGET_MESSAGE = "セレクタの name= が、村人の職業・ボートの木材・落下中のブロック・落ちているポーションなど、データで変わる Java の名前と一致し得る。これらの名前は読めず、CustomName のないそのエンティティが候補にあると命令が失敗する";
 const SELECTOR_NAME_TARGET_REMEDY = "Java 側で name= の代わりに tag= で選ぶ。ほかの種類に付けた名前で選んでいる場合は type= を付ける";
+/** frameSelectorWarnings の文（#1222） */
+const FRAME_SELECTOR = /^type=item_frame: only frames that summon created /;
+const FRAME_SELECTOR_MESSAGE = "セレクタの type=item_frame・type=glow_item_frame は、コマンドで召喚した額縁だけを選ぶ。BE の額縁はブロックのため、ワールドに保存されていた額縁とプレイヤーが置いた額縁は選ばれない";
+const FRAME_SELECTOR_REMEDY = "対象がすべて summon で作った額縁なら不要。保存された額縁を選んでいる場合は、Java 側で同じ位置に summon で作り直す";
 const CLICK_TARGET_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。モブが対象なら、攻撃対象を明示的に管理する";
 const CLICK_ATTACKER_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する";
 export const CUSTOM_DIMENSION_REMEDY = "Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す";
@@ -142,6 +146,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "CHAIN_ENTITY_EQUIPMENT_TARGET", pattern: EQUIPMENT_TARGET, message: `チェーンの ${EQUIPMENT_TARGET_MESSAGE}`, remedy: EQUIPMENT_TARGET_REMEDY },
     { code: "CHAIN_SELECTOR_NAME_TARGET", pattern: SELECTOR_NAME_TARGET, message: `チェーンの${SELECTOR_NAME_TARGET_MESSAGE}`, remedy: SELECTOR_NAME_TARGET_REMEDY },
+    { code: "CHAIN_FRAME_SELECTOR", pattern: FRAME_SELECTOR, message: `チェーンの${FRAME_SELECTOR_MESSAGE}`, remedy: FRAME_SELECTOR_REMEDY },
     { code: "CHAIN_ENTITY_NBT", pattern: /^unsupported entity NBT: /, message: "エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う" },
     { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name だけ" },
     ...runtimeCommandRules("CHAIN", "BE に任せるとランタイムの状態とずれるため任せない"),
@@ -195,6 +200,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_EXECUTE_STEP", pattern: /^execute step unsupported$/, message: "関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当するサブコマンドを確認する" },
     { code: "DP_ENTITY_EQUIPMENT_TARGET", pattern: /^entity equipment target unchecked$/, message: `関数の行の ${EQUIPMENT_TARGET_MESSAGE}`, remedy: EQUIPMENT_TARGET_REMEDY },
     { code: "DP_SELECTOR_NAME_TARGET", pattern: /^selector name unchecked$/, message: `関数の行の${SELECTOR_NAME_TARGET_MESSAGE}`, remedy: SELECTOR_NAME_TARGET_REMEDY },
+    { code: "DP_FRAME_SELECTOR", pattern: /^selector frame unchecked$/, message: `関数の行の${FRAME_SELECTOR_MESSAGE}`, remedy: FRAME_SELECTOR_REMEDY },
     { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },
     { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
     // error の文に当てる。当たらなければ reason で次の汎用の規則に落とす（runtimeCommandRule）。

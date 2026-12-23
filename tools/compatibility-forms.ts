@@ -36,7 +36,7 @@ const namedAlternatives: Record<string, string[]> = { integrity: ["0.5"], delta:
   // Cycles with nbt_path, so that the fourth pair reads container items into an entity's list and the sixth an entity field into container items.
   sourcePath: ["Tags", "Pos[0]", "Items[0].count", "Items[0].count", "Items[0].count", "Pos[0]"], timemarker: ["minecraft:day", "a:b"] };
 const registryAlternatives: Record<string, string[]> = {
-  "minecraft:entity_type": ["minecraft:item_frame"], "minecraft:mob_effect": ["minecraft:luck"], "minecraft:recipe": ["a:b"],
+  "minecraft:entity_type": ["minecraft:illusioner"], "minecraft:mob_effect": ["minecraft:luck"], "minecraft:recipe": ["a:b"],
 };
 
 function probes(path: Path): { text: string; changed: string[] }[] {
@@ -73,7 +73,6 @@ const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   scoreObjective: "この評価基準・数値書式に未対応",
   item: "このアイテム・条件・修飾子に未対応",
   summonType: "この種類を召喚できない",
-  summonItemFrame: "この種類を召喚できない",
 };
 /** Development wording that does not help a reader. */
 const trim = (message: string) => message.replace(/（仮想 NBT 層 #\d+ の後）$/, "").replace(/(サウンドカテゴリ) .*?を指定/, "$1を指定").replace(/^(BE に対応のないパーティクル) .*/, "$1");

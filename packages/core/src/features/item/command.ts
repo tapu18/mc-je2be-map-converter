@@ -45,10 +45,12 @@ const slotGroups = new Map([
   ["weapon", ["weapon.mainhand", "weapon.offhand"]], ["armor", ["armor.head", "armor.chest", "armor.legs", "armor.feet"]],
 ]);
 
-function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot: ParsedNode | undefined): Target | undefined {
+/** `contents`, the only slot of a frame or a dropped item, can be read but not written (#1222). */
+function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot: ParsedNode | undefined, reads = false): Target | undefined {
   if (!node || slot?.value?.kind !== "word") return;
   const block = kind?.name === "block";
   if (block ? node.value?.kind !== "coordinates" : kind?.name !== "entity" || !entityTarget(node.value)) return;
+  if (reads && !block && slot.value.value === "contents") return {block, argument: node, slots: ["contents"]};
   const name = slot.value.value === "weapon" ? "weapon.mainhand" : slot.value.value;
   const [group, index] = name.split(".");
   const groupSlots = slotGroups.get(group!);
@@ -105,7 +107,7 @@ function plan(ir: CommandIR): Plan | string | undefined {
     return typeof spec === "string" ? spec : {kind: "replace", to, source: spec.stack, warnings: spec.warnings};
   }
   if (fifth?.name === "from" && command.nodes.length === 8) {
-    const source = target(sixth, seventh, eighth);
+    const source = target(sixth, seventh, eighth, true);
     if (source?.slots.length === 1) return {kind: "replace", to, source};
   }
   return "item replace from は修飾子のない単一の取得元スロットに対応";
@@ -145,7 +147,7 @@ function resolve(state: RuntimeState, context: ExecutionContext, source: string,
 
 export function countItems(state: RuntimeState, context: ExecutionContext, source: string, nodes: ParsedNode[]): ExecutionResult {
   const [ , kind, input, slots, argument] = nodes;
-  const from = target(kind, input, slots);
+  const from = target(kind, input, slots, true);
   const predicate = argument?.value;
   if (!from || predicate?.kind !== "itemPredicate") return fail("unsupported items target or slots");
   const rejection = itemPredicateRejection(predicate);
@@ -157,7 +159,7 @@ export function countItems(state: RuntimeState, context: ExecutionContext, sourc
 
 export function itemConditionRejection(nodes: ParsedNode[], mappings?: MappingLookup): string | undefined {
   const [, kind, input, slots, argument] = nodes;
-  if (!target(kind, input, slots) || argument?.value?.kind !== "itemPredicate") return "items の対象・スロットが未対応";
+  if (!target(kind, input, slots, true) || argument?.value?.kind !== "itemPredicate") return "items の対象・スロットが未対応";
   return itemPredicateRejection(argument.value) ?? mappingRejection(argument.value.id, mappings);
 }
 
