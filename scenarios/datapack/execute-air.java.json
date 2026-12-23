@@ -1,0 +1,52 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#door_same_all_unless": 0,
+        "#cave_unless_cave_air": 0,
+        "#air_air_masked": 0,
+        "#void_unless_void_air": 0,
+        "#air_unless_cave_air": 1,
+        "#branch_if": 1,
+        "#after_clear": 1,
+        "#cave_air_all_unless": 1,
+        "#door_diff_all": 0,
+        "#cave_air_all": 0,
+        "#branch_unless_stone": 1,
+        "#air_air_masked_unless": 0,
+        "#stone_unless_air": 1,
+        "#door_same_masked": 1,
+        "#void_if_cave_air": 0,
+        "#void_unless_air": 1,
+        "#cave_unless_air": 1,
+        "#air_unless_void_air": 1,
+        "#void_unless_cave_air": 1,
+        "#door_same_all": 3,
+        "#void_if_void_air": 1,
+        "#cave_if_air": 0,
+        "#stone_if_cave_air": 0,
+        "#air_air_all_unless": 0,
+        "#door_same_masked_unless": 0,
+        "#stone_unless_cave_air": 1,
+        "#air_unless_air": 0,
+        "#cave_air_masked_unless": 1,
+        "#door_diff_masked": 1,
+        "#air_air_all": 1,
+        "#air_if_cave_air": 0,
+        "#cave_if_cave_air": 1,
+        "#air_if_void_air": 0,
+        "#cave_if_void_air": 0,
+        "#void_if_air": 0,
+        "#stone_if_air": 0,
+        "#stone_if_void_air": 0,
+        "#cave_unless_void_air": 1,
+        "#cave_air_masked": 0,
+        "#door_diff_all_unless": 1,
+        "#door_diff_masked_unless": 0,
+        "#stone_unless_void_air": 1,
+        "#air_if_air": 1
+      }
+    }
+  }
+}
