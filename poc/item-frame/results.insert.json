@@ -1,0 +1,423 @@
+{
+ "component": "undefined",
+ "empty": {
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  }
+ },
+ "stackable": {
+  "used": true,
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:clock",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "before",
+    "minecraft:frame",
+    true,
+    {
+     "type": "minecraft:clock",
+     "name": "Heart",
+     "lore": [
+      "one",
+      "two"
+     ],
+     "properties": {}
+    },
+    "minecraft:frame"
+   ],
+   [
+    "after",
+    "minecraft:frame",
+    true,
+    null,
+    {
+     "type": "minecraft:clock",
+     "name": "Heart",
+     "lore": [
+      "one",
+      "two"
+     ],
+     "properties": {}
+    },
+    "minecraft:clock"
+   ]
+  ]
+ },
+ "single": {
+  "used": true,
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:iron_sword",
+   "lore": [
+    "(+DATA)"
+   ],
+   "damage": 0,
+   "properties": {}
+  },
+  "events": [
+   [
+    "before",
+    "minecraft:frame",
+    true,
+    {
+     "type": "minecraft:iron_sword",
+     "name": "Blade",
+     "lore": [],
+     "damage": 7,
+     "properties": {
+      "probe:data": "kept"
+     }
+    },
+    "minecraft:frame"
+   ],
+   [
+    "after",
+    "minecraft:frame",
+    true,
+    null,
+    {
+     "type": "minecraft:iron_sword",
+     "name": "Blade",
+     "lore": [],
+     "damage": 7,
+     "properties": {
+      "probe:data": "kept"
+     }
+    },
+    "minecraft:iron_sword"
+   ]
+  ]
+ },
+ "rotate": {
+  "used": true,
+  "left": {
+   "type": "minecraft:apple",
+   "lore": [],
+   "properties": {}
+  },
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:clock",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "before",
+    "minecraft:frame",
+    true,
+    {
+     "type": "minecraft:apple",
+     "lore": [],
+     "properties": {}
+    },
+    "minecraft:clock"
+   ],
+   [
+    "after",
+    "minecraft:frame",
+    true,
+    {
+     "type": "minecraft:apple",
+     "lore": [],
+     "properties": {}
+    },
+    {
+     "type": "minecraft:apple",
+     "lore": [],
+     "properties": {}
+    },
+    "minecraft:clock"
+   ]
+  ]
+ },
+ "glowEmpty": {
+  "block": "minecraft:glow_frame",
+  "stack": {
+   "type": "minecraft:glow_frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  }
+ },
+ "glow": {
+  "used": true,
+  "left": {
+   "type": "minecraft:clock",
+   "lore": [],
+   "properties": {}
+  },
+  "block": "minecraft:glow_frame",
+  "stack": {
+   "type": "minecraft:clock",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "before",
+    "minecraft:glow_frame",
+    true,
+    {
+     "type": "minecraft:clock",
+     "lore": [],
+     "properties": {}
+    },
+    "minecraft:glow_frame"
+   ],
+   [
+    "after",
+    "minecraft:glow_frame",
+    true,
+    {
+     "type": "minecraft:clock",
+     "lore": [],
+     "properties": {}
+    },
+    {
+     "type": "minecraft:clock",
+     "lore": [],
+     "properties": {}
+    },
+    "minecraft:clock"
+   ]
+  ]
+ },
+ "adventure": {
+  "used": true,
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:clock",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "before",
+    "minecraft:frame",
+    true,
+    {
+     "type": "minecraft:clock",
+     "name": "Heart",
+     "lore": [
+      "one",
+      "two"
+     ],
+     "properties": {}
+    },
+    "minecraft:frame"
+   ],
+   [
+    "after",
+    "minecraft:frame",
+    true,
+    null,
+    {
+     "type": "minecraft:clock",
+     "name": "Heart",
+     "lore": [
+      "one",
+      "two"
+     ],
+     "properties": {}
+    },
+    "minecraft:clock"
+   ]
+  ]
+ },
+ "copied": {
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:clock",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  }
+ },
+ "copiedLater": {
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:clock",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  }
+ },
+ "samePermutation": {
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:clock",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  }
+ },
+ "emptied": {
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  }
+ },
+ "emptiedLater": {
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  }
+ },
+ "emptiedDrops": [],
+ "hit1.4": {
+  "did": true,
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "hit",
+    "minecraft:frame",
+    "minecraft:frame"
+   ],
+   [
+    "hit",
+    "minecraft:frame",
+    "minecraft:frame"
+   ]
+  ],
+  "drops": [
+   {
+    "type": "minecraft:clock",
+    "name": "Heart",
+    "lore": [
+     "one",
+     "two"
+    ],
+    "properties": {}
+   }
+  ]
+ },
+ "hit2.4": {
+  "did": true,
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "hit",
+    "minecraft:frame",
+    "minecraft:frame"
+   ]
+  ],
+  "drops": []
+ },
+ "hit1.6": {
+  "did": true,
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "hit",
+    "minecraft:frame",
+    "minecraft:frame"
+   ],
+   [
+    "hit",
+    "minecraft:frame",
+    "minecraft:frame"
+   ]
+  ],
+  "drops": [
+   {
+    "type": "minecraft:iron_sword",
+    "name": "Blade",
+    "lore": [],
+    "damage": 7,
+    "properties": {
+     "probe:data": "kept"
+    }
+   }
+  ]
+ },
+ "hit2.6": {
+  "did": true,
+  "block": "minecraft:frame",
+  "stack": {
+   "type": "minecraft:frame",
+   "lore": [
+    "(+DATA)"
+   ],
+   "properties": {}
+  },
+  "events": [
+   [
+    "hit",
+    "minecraft:frame",
+    "minecraft:frame"
+   ]
+  ],
+  "drops": []
+ },
+ "unsupported": [
+  "minecraft:air",
+  "minecraft:frame"
+ ],
+ "unsupportedLater": [
+  "minecraft:air",
+  "minecraft:air",
+  [
+   {
+    "type": "minecraft:frame",
+    "lore": [],
+    "properties": {}
+   },
+   {
+    "type": "minecraft:frame",
+    "lore": [],
+    "properties": {}
+   }
+  ]
+ ]
+}

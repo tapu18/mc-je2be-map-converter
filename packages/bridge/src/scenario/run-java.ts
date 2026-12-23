@@ -8,7 +8,7 @@ import { loadScenarioDatapack, startScenarioJava, type ScenarioJavaVersion } fro
 import { observeJavaEffects } from "./effects.ts";
 import { normalizeJava } from "./normalize.ts";
 import { observeJavaPlayers, observeJavaWorldSpawn } from "./players.ts";
-import type { Action, NormalizedState, Observe, Scenario, Vec3 } from "./types.ts";
+import type { Action, Face, NormalizedState, Observe, Scenario, Vec3 } from "./types.ts";
 
 /** Java のコマンドの応答のうち、失敗を表すもの */
 const JAVA_ERROR = /Unknown or incomplete command|Incorrect argument|<--\[HERE\]|Unknown (function|objective|scoreboard objective)|Expected /;
@@ -33,6 +33,12 @@ export async function javaTicks(java: JavaServer, n: number): Promise<void> {
 /** Java 側の input の成否を一時的に置く storage。play の後に観測するだけで、変換には入らない */
 const INPUT_STORAGE = "je2be_scenario:input";
 
+/** The middle of a thin thing whose front looks to `face`, from the corner of its block. */
+export function facePoint(face: Face): { x: number; y: number; z: number } {
+  const at = { down: ["y", 0.97], up: ["y", 0.03], north: ["z", 0.97], south: ["z", 0.03], west: ["x", 0.97], east: ["x", 0.03] } as const;
+  return { x: 0.5, y: 0.5, z: 0.5, [at[face][0]]: at[face][1] };
+}
+
 export async function javaAction(java: JavaServer, a: Action, log: string[], inputs?: boolean[]): Promise<void> {
   if ("input" in a) {
     if (!inputs) throw new ScenarioError("input is only supported in play");
@@ -54,6 +60,11 @@ export async function javaAction(java: JavaServer, a: Action, log: string[], inp
     if (!at) throw new ScenarioError(`java: interact ${tag}: ${pos}`);
     const res = await java.rightClickFakePlayer(player, [Number(at[1]), Number(at[2]) + 0.5, Number(at[3])]);
     log.push(`> ${player} use once on ${tag} at ${at.slice(1).join(" ")}\n${res}`);
+  } else if ("useOn" in a) {
+    if (!inputs) throw new ScenarioError("useOn is only supported in play");
+    const { player, block, face } = a.useOn, inFace = facePoint(face);
+    const res = await java.rightClickFakePlayer(player, [block[0] + inFace.x, block[1] + inFace.y, block[2] + inFace.z]);
+    log.push(`> ${player} use once on ${block.join(" ")} ${face}\n${res}`);
   } else if ("run" in a) {
     const res = await java.exec(a.run);
     log.push(`> ${a.run}\n${res}`);
