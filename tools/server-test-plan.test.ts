@@ -187,7 +187,7 @@ describe("server-test matrix", () => {
     for (const path of ["packages/core/src/index.ts", "packages/converter/src/cli.ts", "packages/runtime-host/src/main.ts", "tools/setup-servers.ts", "docs/compatibility.jsonl"]) {
       expect(select([path]), path).toEqual(normal);
     }
-    for (const path of ["tools/servers.json", "packages/bridge/src/java.ts", "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts", ".github/workflows/ci.yml", "poc/shared/new.ts"]) {
+    for (const path of ["tools/servers.json", "packages/converter/src/bedrock-target.ts", "packages/bridge/src/java.ts", "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts", ".github/workflows/ci.yml", "poc/shared/new.ts"]) {
       expect(select([path]), path).toEqual(full);
     }
     // 夜間・手動実行と、差分を取得できないとき
@@ -203,11 +203,13 @@ describe("server-test matrix", () => {
   });
 
   it("lists only PoCs that never run product code as measurements", () => {
+    const versionConstant = /^import \{ SCRIPT_API_VERSION \} from "@je2be\/converter";$/m;
     // テストと、そこから名前で参照する同じ PoC のファイル（import と、esbuild で束ねる probe.ts など）をたどる
     const productUses = (path: string, seen = new Set<string>()): string[] => {
       if (seen.has(path)) return [];
       seen.add(path);
-      const source = readFileSync(join(repoRoot, path), "utf8");
+      // パックの依存に書く固定版の定数だけは読んでよい（#1278）。変更は measurementBasis が拾う
+      const source = readFileSync(join(repoRoot, path), "utf8").replace(versionConstant, "");
       const uses = source.match(/@je2be\/(?:core|converter|runtime-host)|packages\/(?:core|converter|runtime-host)|convertWorld|buildConvertedWorld|runBedrock/g) ?? [];
       const next = [...source.matchAll(/["'`]([\w./-]+\.[jt]s)["'`]/g)].flatMap(([, name]) => {
         const target = join(dirname(path), name!);
@@ -222,7 +224,7 @@ describe("server-test matrix", () => {
     expect(real.measurement!.filter((path) => !benchmarks.includes(path)).flatMap((path) => productUses(path))).toEqual([]);
     for (const path of benchmarks) expect(new Set(productUses(path))).toEqual(new Set([`${path}: @je2be/core`]));
     // 製品のコードを動かす PoC は通常の全件に残る。probe.ts だけが製品のコードを読むものも見つける
-    for (const path of ["poc/copper-golem/bedrock.servers.test.ts", "poc/crafting-recipes/tier3-craft-list.servers.test.ts",
+    for (const path of ["poc/item-frame/bedrock.servers.test.ts", "poc/crafting-recipes/tier3-craft-list.servers.test.ts",
       "poc/state-commit-cost/commit-cost.servers.test.ts", "poc/chiseled-bookshelf/bedrock.servers.test.ts"]) {
       expect(productUses(path), path).not.toEqual([]);
       expect(real.misc).toContain(path);
@@ -308,5 +310,28 @@ describe("server-test matrix", () => {
     expect(isolated.flatMap(({ files }) => files)).toEqual([bridge, scenarioSuite]);
     expect(isolated.flatMap(({ scenarios }) => scenarios)).toEqual(["scores/a"]);
     expect(() => planServerTests(groups, ["scores/a"], undefined, true, { ...quarantine, files: { missing: 108 } })).toThrow(/Invalid quarantine entry/);
+  });
+
+  it("keeps the repository's quarantined entries out of the normal jobs and in the isolated ones", () => {
+    const quarantine = JSON.parse(readFileSync(join(repoRoot, "tools/server-test-quarantine.json"), "utf8")) as { files: Record<string, number>; scenarios: Record<string, number> };
+    // 変更と無関係な PR を落とし続けた揺れ（#1278）。解除は追跡 Issue の完了条件
+    expect(quarantine).toMatchObject({ files: { "poc/copper-golem/bedrock.servers.test.ts": 1189 }, scenarios: { "datapack/decorated-pot": 1230 } });
+    const real = assign();
+    const scenarios = loadScenarios().map(({ id }) => id);
+    const ids = loadPlaytestScenarios().map(({ id }) => id);
+    for (const nightly of [false, true]) {
+      const jobs = planServerTests(real, scenarios, undefined, nightly, quarantine, ids);
+      const normal = jobs.filter((job) => !job.quarantine);
+      const isolated = jobs.filter((job) => job.quarantine);
+      for (const path of Object.keys(quarantine.files)) {
+        expect(normal.flatMap(({ files }) => files)).not.toContain(path);
+        expect(isolated.flatMap(({ files }) => files).includes(path)).toBe(nightly);
+      }
+      for (const id of Object.keys(quarantine.scenarios)) {
+        expect(normal.flatMap(({ scenarios }) => scenarios)).not.toContain(id);
+        expect(isolated.flatMap(({ scenarios }) => scenarios).includes(id)).toBe(nightly);
+      }
+      if (!nightly) expect(isolated).toEqual([]);
+    }
   });
 });

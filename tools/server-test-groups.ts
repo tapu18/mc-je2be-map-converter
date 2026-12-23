@@ -14,6 +14,7 @@ const root = join(dirname(fileURLToPath(import.meta.url)), "..");
  * Java 版・BDS そのものの挙動や負荷を測るだけで、製品のコード（core・converter・runtime-host）を動かさない PoC（#1215）。
  * 製品の変更では結果が変わらないので、選ぶ条件を server-test-plan.ts で分ける。
  * 載せてよいかは server-test-plan.test.ts が確かめる。載せていない PoC は通常の全件に入る。
+ * パックの依存に書く SCRIPT_API_VERSION（@je2be/converter の固定版の定数）だけは読んでよい。版の変更は計測の前提として扱う（#1278）。
  */
 export const MEASUREMENT_TESTS = [
   "poc/advancement-triggers/bedrock.servers.test.ts",
@@ -27,6 +28,8 @@ export const MEASUREMENT_TESTS = [
   "poc/container-lock/java.servers.test.ts",
   "poc/container-loot-table/java.servers.test.ts",
   "poc/coordinates/coordinates.servers.test.ts",
+  "poc/copper-golem/bedrock.servers.test.ts",
+  "poc/copper-golem/equipment.servers.test.ts",
   "poc/copper-golem/java.servers.test.ts",
   "poc/damage/damage.servers.test.ts",
   "poc/damage/java.servers.test.ts",
