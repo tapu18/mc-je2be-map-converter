@@ -79,6 +79,13 @@ do not include a license file; their copyright notice is the one in `index.d.ts`
 The notices for the third-party material in `typescript` are in `node_modules/typescript/NOTICE.txt`.
 This repository does not modify or redistribute the package.
 
+## Worlds used with permission
+
+Some Minecraft worlds are used to develop this project with their authors' permission. The authors retain their
+copyright. These worlds, and any converted output, rewrites, or excerpts of them, are not covered by this
+repository's MIT License. The world files are not included in this repository. The works and the scope of each
+permission are listed in [docs/world-permissions.md](docs/world-permissions.md) (in Japanese).
+
 ## MIT License text
 
 This text applies to Chunker, `@minecraft/server`, `@minecraft/server-ui`, `adm-zip`, `esbuild`, and `fflate`, each

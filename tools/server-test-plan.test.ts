@@ -315,7 +315,7 @@ describe("server-test matrix", () => {
   it("keeps the repository's quarantined entries out of the normal jobs and in the isolated ones", () => {
     const quarantine = JSON.parse(readFileSync(join(repoRoot, "tools/server-test-quarantine.json"), "utf8")) as { files: Record<string, number>; scenarios: Record<string, number> };
     // 変更と無関係な PR を落とし続けた揺れ（#1278）。解除は追跡 Issue の完了条件
-    expect(quarantine).toMatchObject({ files: { "poc/copper-golem/bedrock.servers.test.ts": 1189 }, scenarios: { "datapack/decorated-pot": 1230 } });
+    expect(quarantine).toMatchObject({ files: {}, scenarios: { "datapack/decorated-pot": 1230 } });
     const real = assign();
     const scenarios = loadScenarios().map(({ id }) => id);
     const ids = loadPlaytestScenarios().map(({ id }) => id);
