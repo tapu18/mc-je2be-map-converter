@@ -1,5 +1,5 @@
 // #6: 地形変換器 Chunker が、コマンドブロック・エンティティ・スコア・storage をどこまで運ぶか。
-// Java 26.3 でテストワールドを作り、Chunker で BE 1.26.60 形式に変換し、BDS で読み込んで比べる。
+// Java 26.3 でテストワールドを作り、Chunker で既定の形式（bedrock-target.ts）に変換し、BDS で読み込んで比べる。
 // 結果は poc/terrain-converter/results.chunker.json に書き出す（根拠としてコミットする）。
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -124,7 +124,7 @@ describe("chunker", () => {
       results.bedrockScoresAfter3s = after.result?.find((o) => o.objective === "t")?.scores.map((s) => ({ participant: s.participant, score: s.score }));
       results.contentLog = bds.log.filter((l) => /ERROR|WARN/.test(l) && !l.includes("JE2BE_"));
 
-      // ---- 実測で確かめた事実（Chunker 1.21.0、Java 26.3 → BE 1.26.60 形式） ----
+      // ---- 実測で確かめた事実（最初は Chunker 1.21.0 の 1.26.60 形式で測った。固定版は results.chunker.json の chunker） ----
       // コマンドブロックの種類・向き・条件付きは運ばれる
       const cb = (x: number, y: number, z: number): unknown => (results.bedrockBlocks as { pos: number[]; type: string; states: unknown }[]).find((b) => b.pos.join() === [x, y, z].join());
       expect(cb(5, Y, 1)).toMatchObject({ type: "minecraft:chain_command_block", states: { facing_direction: 3, conditional_bit: false } });

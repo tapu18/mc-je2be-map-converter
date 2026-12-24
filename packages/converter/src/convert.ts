@@ -40,7 +40,7 @@ export interface ConvertOptions {
   java: string;
   /** Chunker の CLI の jar */
   chunkerJar: string;
-  /** Chunker の出力形式（既定 BEDROCK_R26_60） */
+  /** Chunker の出力形式（既定 BEDROCK_R26_70） */
   format?: string;
   /** コマンドの書き換えに使う文法・対応表。省略するとコマンドを書き換えない */
   rewrite?: RewriteResources;
