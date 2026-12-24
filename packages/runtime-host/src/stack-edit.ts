@@ -120,6 +120,8 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
 
     const after = child(root, "Item");
     if (after?.type !== "compound") return {changed};
+    // Java reads a stack of air as no item.
+    if (["minecraft:air", "air"].includes(child(after, "id")?.value as string)) return {changed};
     if (fresh) return {changed, stack: stackFor(nbt.compound(Object.fromEntries(after.value)), json, blocks)};
     const origin = nbtOrigin(after) as ItemStack | undefined;
     // A stack read from elsewhere has no name and lore in its NBT.

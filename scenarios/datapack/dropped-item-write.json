@@ -22,6 +22,7 @@
         "summon item 6.5 -58 10.5 {Tags:[\"it\",\"i\"],Item:{id:\"minecraft:apple\",count:1}}",
         "summon item 14.5 -58 10.5 {Tags:[\"it\",\"o\",\"o1\"],Item:{id:\"minecraft:apple\",count:1}}",
         "summon item 18.5 -58 10.5 {Tags:[\"it\",\"o\",\"o2\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 22.5 -58 10.5 {Tags:[\"it\",\"j\"],Item:{id:\"minecraft:apple\",count:1}}",
         "scoreboard players set @e[type=item] held 7",
         "data modify storage t:o a.uuid set from entity @e[tag=a,limit=1] UUID",
         "schedule function t:write 5t"
@@ -33,6 +34,8 @@
         "execute as @e[tag=b] run function t:replace",
         "execute store success score #c.air t run item replace entity @e[tag=c,limit=1] contents with air",
         "execute store success score #d.empty t run data modify entity @e[tag=d,limit=1] Item set value {}",
+        "execute store success score #j.air t run data modify entity @e[tag=j,limit=1] Item.id set value \"minecraft:air\"",
+        "execute store success score #j.same t if entity @e[tag=j]",
         "execute store success score #e.slot t run item replace entity @e[tag=e,limit=1] container.0 with emerald 3",
         "execute as @e[tag=f] run function t:fields",
         "execute store success score #g.zero t run data modify entity @e[tag=g,limit=1] Item.count set value 0",

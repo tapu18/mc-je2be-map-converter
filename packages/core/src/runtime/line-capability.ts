@@ -159,7 +159,7 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
 }
 
 /** The entity whose stack a level of a line writes through `data`, `execute store`, `item replace` or `loot replace`. */
-function writtenItemTargets(line: CommandIR): {step?: ExecuteStep; target: ParsedNode}[] {
+function writtenItemTargets(line: CommandIR): {step?: ExecuteStep; target: ParsedNode; /** The slot exists on other entities too. */ shared?: boolean}[] {
   const isItem = (path: ParsedNode | undefined) => path?.value?.kind === "nbtPath" && itemPathKey(path.value.path) === "Item";
   const targets = line.context.flatMap(step => step.kind === "store" && step.nodes[1]?.name === "entity" && isItem(step.nodes[3]) ? [{step, target: step.nodes[2]!}] : []);
   const {name, nodes = []} = line.command ?? {}, [operation, kind, target, argument] = nodes;
@@ -169,8 +169,8 @@ function writtenItemTargets(line: CommandIR): {step?: ExecuteStep; target: Parse
     // Removing the whole item removes the entity, or empties a frame.
     : operation?.name === "remove" ? isItem(argument) && argument?.value?.kind === "nbtPath" && argument.value.path.length > 1
     : operation?.name === "merge" && argument?.value?.kind === "nbt" && argument.value.value.type === "compound" && argument.value.value.value.has("Item")
-    : (name === "item" || name === "loot") && operation?.name === "replace" && slot === "contents";
-  return writes ? [...targets, {target}] : targets;
+    : (name === "item" || name === "loot") && operation?.name === "replace" && (slot === "contents" || slot === "container.0");
+  return writes ? [...targets, {target, shared: slot === "container.0"}] : targets;
 }
 
 export const itemWriteUnchecked = "Item: the runtime writes the stack of dropped items only; the line fails for item frames";
@@ -187,8 +187,9 @@ export function itemWriteWarnings(ir: CommandIR): string[] {
   let self: string | undefined;
   for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
     const written = writtenItemTargets(line);
-    const check = ({target}: {target: ParsedNode}) => {
-      warnings.add((open(target) ? undefined : targetEntityType(target.value, self)) === "minecraft:item" ? itemWriteReplaces : itemWriteUnchecked);
+    const check = ({target, shared}: {target: ParsedNode; shared?: boolean}) => {
+      if ((open(target) ? undefined : targetEntityType(target.value, self)) === "minecraft:item") warnings.add(itemWriteReplaces);
+      else if (!shared) warnings.add(itemWriteUnchecked);
     };
     for (const step of line.context) {
       written.filter(write => write.step === step).forEach(check);
