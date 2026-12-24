@@ -77,7 +77,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: inRestoreOrder(entities), nativeCommands, chains, itemIds,
-    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(recipes && {recipes: recipes.known}),
+    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(commands.includes("BlockState") && {fallingBlocks: true as const}), ...(recipes && {recipes: recipes.known}),
     ...(savedForceload.length && {savedForceload}),
     ...(maxBlockModifications !== undefined && {maxBlockModifications}),
     ...(modelIds.length && {displayModels: modelIds}),

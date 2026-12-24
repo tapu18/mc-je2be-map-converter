@@ -137,7 +137,7 @@ function prepareLine(source: string, ctx: RewriteContext, grammarVersion: string
   const sign = prepareBlockPlacement(ir, ctx);
   prepareBlockPredicates(ir, ctx.mappings);
   prepareItemBlocks(ir, ctx.mappings);
-  prepareFallingBlocks(ir, ctx);
+  prepareFallingBlocks(ir, ctx, grammarVersion);
   // Without the placement the runtime would delegate a plain sign, so the step carries no command and fails (#760).
   return sign && "reason" in sign ? { reason: sign.reason, skippable: !consumes } : { ir };
 }

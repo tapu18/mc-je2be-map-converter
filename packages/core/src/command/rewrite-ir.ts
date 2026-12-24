@@ -593,7 +593,7 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
   ctx = {...ctx, delegated};
   setIrTextFormat(ir, ctx.parser.options.textFormat);
   prepareItemBlocks(ir, ctx.mappings);
-  prepareFallingBlocks(ir, ctx);
+  prepareFallingBlocks(ir, ctx, ctx.sourceVersion ?? ctx.parser.options.version);
   const item = itemCommandRejection(ir, ctx.mappings);
   if (item) return {status: "unsupported", issues: [{severity: "unsupported", message: item}]};
   const sign = compileSignPlacement(ir.command, ctx);

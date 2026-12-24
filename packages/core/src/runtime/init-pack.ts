@@ -107,6 +107,8 @@ export interface InitPackData {
   macroBlocks?: RuntimeBlockTable;
   /** Facings of buttons and levers that Bedrock loses, when conditions of this world test them (#1341). */
   rememberedBlocks?: RememberedBlocks;
+  /** Whether conditions of this world compare the block of falling blocks, which the pack then follows (#1423). */
+  fallingBlocks?: true;
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
   recipes?: RecipeTable;
   savedForceload?: SavedForceloadArea[];
@@ -116,7 +118,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "fallingBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

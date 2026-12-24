@@ -8,6 +8,7 @@ import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
 import { readExperience, writeExperience } from "./experience.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
+import { readFallingBlock } from "./falling-blocks.ts";
 import { withRememberedFacing } from "./remembered-blocks.ts";
 import { writingBlock } from "./written-blocks.ts";
 import { forgetSavedLoot } from "./saved-loot.ts";
@@ -319,6 +320,15 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         return entity?.isValid ? readEntityField(entity, key) : undefined;
       });
       return result.ok ? result.value : undefined;
+    },
+    readFallingBlock: id => {
+      const result = attempt(() => {
+        const entity = currentEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        if (entity.typeId !== "minecraft:falling_block") return;
+        return readFallingBlock(entity) ?? {error: "unsupported entity NBT: Bedrock does not say which block is falling, and nothing the pack followed fell here"};
+      });
+      return result.ok ? result.value : {error: result.error.message};
     },
     readDisplayNbt: id => {
       const result = attempt(() => {
