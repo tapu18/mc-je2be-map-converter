@@ -36,6 +36,10 @@ entities:[${[
   entity("1.25d,1.0d,0.75d", 'id:"minecraft:marker",Tags:["room","mark"],Rotation:[30f,0f]'),
   entity("1.5d,1.03125d,1.5d", 'id:"minecraft:item_frame",Tags:["room"],Facing:1b,Item:{id:"minecraft:stone",count:1}'),
 ]}]}`;
+/** Bedrock's `page` counts spreads of two pages (#1265). */
+const books = `{DataVersion:4671,size:[4,1,1],palette:[{Name:"minecraft:lectern",Properties:{facing:"north",has_book:"true",powered:"false"}}],entities:[],
+blocks:[${[0, 1, 2, 3].map(page => block([page, 0, 0], 0, `id:"minecraft:lectern",Page:${page},Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:{raw:"T"},author:"A",pages:[{raw:"1"},{raw:"2"},{raw:"3"},{raw:"4"}]}}}`))}]}`;
+const booksAt = [24, -60, 24] as const, bookPositions = [24, 25, 26, 27].map(x => `${x} -58 24`);
 /** LOAD blocks. `far` puts its room into a chunk that Bedrock has not loaded. */
 const loads = {
   half: {at: [24, -60, 8], rotation: "CLOCKWISE_180", posX: 0},
@@ -77,20 +81,24 @@ it("restores the contents of rotated rooms so that clicks, books and late chunks
     try {
       const generated = join(java.worldDirectory, "generated/probe/structure");
       mkdirSync(generated, {recursive: true});
-      writeFileSync(join(generated, "room.nbt"), gzipSync(writeNbt({name: "", tag: readSnbtCompound(new StringReader(template))}, "java")));
+      for (const [name, snbt] of [["room", template], ["books", books]] as const) {
+        writeFileSync(join(generated, `${name}.nbt`), gzipSync(writeNbt({name: "", tag: readSnbtCompound(new StringReader(snbt))}, "java")));
+      }
       await java.exec("tick freeze");
       for (const {at, rotation, posX} of Object.values(loads)) {
         expect(await java.exec(`setblock ${at.join(" ")} structure_block[mode=load]{mode:"LOAD",name:"probe:room",posX:${posX},posY:2,posZ:0,sizeX:5,sizeY:3,sizeZ:3,rotation:"${rotation}",ignoreEntities:0b}`)).toContain("Changed the block");
       }
+      expect(await java.exec(`setblock ${booksAt.join(" ")} structure_block[mode=load]{mode:"LOAD",name:"probe:books",posX:0,posY:2,posZ:0,sizeX:4,sizeY:1,sizeZ:1}`)).toContain("Changed the block");
       // The converted world is the one before any room was loaded. A saved forceload would load the far chunk in Bedrock too.
       await java.exec("forceload remove all");
       await java.dump({});
       cpSync(java.worldDirectory, source, {recursive: true});
       await java.exec("forceload add 0 0 63 63");
-      for (const pos of [[8, -60, 8], [24, -60, 8], [8, -60, 24], [56, -60, 24]] as const) await waitForJavaChunk(java, "minecraft:overworld", [...pos]);
-      for (const load of Object.values(loads)) await java.exec(`setblock ${power(load)} redstone_block`);
+      for (const pos of [[8, -60, 8], [24, -60, 8], [8, -60, 24], booksAt, [56, -60, 24]] as const) await waitForJavaChunk(java, "minecraft:overworld", [...pos]);
+      for (const load of [...Object.values(loads), {at: booksAt}]) await java.exec(`setblock ${power(load)} redstone_block`);
       expect(await java.exec("execute if entity @e[tag=room]")).toContain("Count: 12");
       clicks = await javaClicks(java);
+      for (const [page, pos] of bookPositions.entries()) expect(await java.exec(`data get block ${pos} Page`)).toMatch(new RegExp(`: ${page}$`));
       javaBook = await java.exec("data get block 24 -58 8");
       expect(await java.exec("execute if items block 56 -58 26 container.5 apple")).toContain("Count: 3");
     } finally { await java.stop(); }
@@ -143,7 +151,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
     try {
       await bds.waitForLog(line => line.includes(INIT_LOG_MARK), 30_000, "init pack");
       await waitBedrockTicks(bds, 40);
-      for (const load of Object.values(loads)) await cmd(`setblock ${power(load)} redstone_block`);
+      for (const load of [...Object.values(loads), {at: booksAt}]) await cmd(`setblock ${power(load)} redstone_block`);
       await waitBedrockTicks(bds, 10);
       const hits = await probe("clicks") as boolean[];
       expect(clicks.map((c, i) => ({...c, hit: hits[i]}))).toEqual(clicks);
@@ -161,7 +169,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
       let far: any;
       for (let i = 0; i < 40 && (far = await probe("far")).pending; i++) await waitBedrockTicks(bds, 10);
       expect(far).toEqual({pending: 0, item: ["minecraft:apple", 3], entities: ["je2be:interaction", "je2be:interaction", "je2be:marker"]});
-      for (const [name, pos] of [["half_lectern", "24 -58 8"], ["half_pot", "22 -58 8"], ["half_loot", "20 -58 8"], ["far_lectern", "56 -58 24"]]) await cmd(`structure save je2be:${name} ${pos} ${pos} false disk true`);
+      for (const [name, pos] of [["half_lectern", "24 -58 8"], ["half_pot", "22 -58 8"], ["half_loot", "20 -58 8"], ["far_lectern", "56 -58 24"], ...bookPositions.map((pos, page) => [`book_${page}`, pos])]) await cmd(`structure save je2be:${name} ${pos} ${pos} false disk true`);
     } finally { await bds.stop(); }
     const db = join(paths.bedrockServer, "worlds/je2be-test/db");
     const saved = (name: string) => {
@@ -169,9 +177,10 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
       for (const key of ["structure", "palette", "default", "block_position_data", "0", "block_entity_data"]) tag = child(tag, key);
       return nbtToPlain(tag!) as Record<string, any>;
     };
+    expect([0, 1, 2, 3].map(page => saved(`book_${page}`).page)).toEqual([0, 0, 1, 1]);
     for (const name of ["half_lectern", "far_lectern"]) {
       const lectern = saved(name);
-      expect(lectern).toMatchObject({id: "Lectern", hasBook: 1, page: 1, totalPages: 3, book: {Name: "minecraft:written_book", tag: {title: "T", author: "A"}}});
+      expect(lectern).toMatchObject({id: "Lectern", hasBook: 1, page: 0, totalPages: 3, book: {Name: "minecraft:written_book", tag: {title: "T", author: "A"}}});
       expect(lectern.book.tag.pages.map((p: {text: string}) => JSON.parse(p.text).rawtext[0].text)).toEqual(["one", "two / three", "four"]);
     }
     expect(saved("half_pot")).toMatchObject({id: "DecoratedPot", item: {Name: "minecraft:stone", Count: 5}});

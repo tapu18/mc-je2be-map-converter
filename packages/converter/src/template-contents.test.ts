@@ -56,8 +56,10 @@ it("keeps the lock of a large chest with the offset of its other half, and repor
 
 it("puts the book of a lectern and the item of a pot into the structure", () => {
   const book = read("lectern", '{Page:1,Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:{raw:"T"},author:"A",pages:[{raw:"one"},{raw:{translate:"%s / %s",with:["two","three"]}}]}}}}');
-  expect(book.saved).toMatchObject({id: "Lectern", hasBook: 1, page: 1, totalPages: 2});
+  expect(book.saved).toMatchObject({id: "Lectern", hasBook: 1, page: 0, totalPages: 2});
   expect(JSON.stringify(book.saved)).toContain("two / three");
+  const pages = [0, 1, 2, 3].map(page => read("lectern", `{Page:${page},Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:{raw:"T"},author:"A",pages:[{raw:"1"},{raw:"2"},{raw:"3"},{raw:"4"}]}}}}`).saved);
+  expect(pages).toMatchObject([{page: 0}, {page: 0}, {page: 1}, {page: 1}]);
   const pot = read("decorated_pot", '{item:{id:"minecraft:stone",count:5},sherds:{back:"minecraft:brick"}}');
   expect(pot.saved).toMatchObject({id: "DecoratedPot", item: {Name: "minecraft:stone", Count: 5}});
   expect(pot.issues).toEqual([{kind: "approximated", reason: expect.stringContaining("sherds")}]);
