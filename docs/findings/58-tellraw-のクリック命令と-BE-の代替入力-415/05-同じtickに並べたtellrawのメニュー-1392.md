@@ -18,6 +18,8 @@ Java はオフラインクライアントで3行のパケットを受け取り�
 
 根拠：`packages/runtime-host/src/click-menu.servers.test.ts`、入力 `packages/bridge/src/scenario/runtime-host/click.ts` の `menuDatapack`、Java の記録 `click-menu.java.json`。直す前の値は、同じテストを修正前の `click-forms.ts` で1回実行した出力。
 
+直した後、`click-menu.servers.test.ts` と `click-forms.servers.test.ts` を続けて3回実行し、いずれも成功した。
+
 ### フォームの形
 
 固定版の `node_modules/@minecraft/server-ui/index.d.ts` の `ActionFormData` には、ボタンの数の上限の記載がない。そのため、選択肢が多くてもページに分けず1つのフォームに並べる。
