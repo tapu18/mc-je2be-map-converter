@@ -19,6 +19,14 @@ function sorted<T>(record: Record<string, T>): Record<string, T> {
   return Object.fromEntries(Object.entries(record).sort(([a], [b]) => a < b ? -1 : a > b ? 1 : 0));
 }
 
+/**
+ * Item IDs that Bedrock reads as another item than Geyser means. Bedrock turns `light_block` into `light_block_0`,
+ * but a Java `light` item without `block_state` places level 15 (#1357, measured by poc/give-light and scenarios/convert/give-light).
+ */
+const itemCorrections: ReadonlyMap<string, {from: string; to: string}> = new Map([
+  ["minecraft:light", {from: "minecraft:light_block", to: "minecraft:light_block_15"}],
+]);
+
 /** NBT の配列位置は JE の状態 ID。Geyser BlockMappings / BlockEntry の固定版に従う。 */
 export function normalizeGeyserMappings(root: NbtCompound, items: unknown, javaReport: unknown): Pick<MappingTables, "blocks" | "items"> {
   const list = root.value.get("bedrock_mappings");
@@ -65,7 +73,9 @@ export function normalizeGeyserMappings(root: NbtCompound, items: unknown, javaR
     const row = object(value, id);
     const data = row.bedrock_data;
     if (data !== undefined && (typeof data !== "number" || !Number.isSafeInteger(data) || data < 0)) throw new Error(`invalid item data: ${id}`);
-    normalizedItems.push({ javaId: identifier(id), bedrockId: identifier(row.bedrock_identifier), ...(data === undefined ? {} : { data: data as number }) });
+    const source = identifier(row.bedrock_identifier), correction = itemCorrections.get(id);
+    const bedrockId = correction?.from === source ? correction.to : source;
+    normalizedItems.push({ javaId: identifier(id), bedrockId, ...(data === undefined ? {} : { data: data as number }) });
   }
   blocks.sort((a, b) => {
     const ka = blockStateKey(a.java), kb = blockStateKey(b.java);

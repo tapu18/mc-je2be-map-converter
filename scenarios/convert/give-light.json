@@ -1,0 +1,160 @@
+{
+  "description": "ID だけの give・item replace で渡した light を、clear・if items・データの読み取りと、置いたブロックの明るさで Java と照合する。BE は light_block を明るさ 0 の light_block_0 として渡す（#1357）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "fill 0 -60 0 12 -60 12 stone",
+    "setblock 2 -59 9 barrel{Items:[{Slot:0b,id:\"minecraft:light\",count:3}]}"
+  ],
+  "players": [
+    "Lamp"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -59,
+            11
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function probe:start",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            5,
+            -59,
+            11
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function probe:replace",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            8,
+            -59,
+            11
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function probe:check",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            11,
+            -59,
+            11
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function probe:barrel",
+          "alwaysActive": false
+        }
+      ]
+    }
+  ],
+  "datapack": {
+    "functions": {
+      "probe:start": [
+        "tp Lamp 6.5 -59 6.5",
+        "clear Lamp",
+        "execute store success score give r run give Lamp light 2",
+        "execute store result score held r if items entity Lamp container.* light",
+        "execute store success score exact r if items entity Lamp hotbar.0 light[count=2]",
+        "execute store success score query r run clear Lamp light 0",
+        "execute store success score clear_one r run clear Lamp light 1",
+        "execute store result score one_left r if items entity Lamp container.* light",
+        "execute store success score clear_all r run clear Lamp minecraft:light",
+        "execute store success score empty r unless items entity Lamp container.* *",
+        "give Lamp light",
+        "item replace entity Lamp hotbar.1 with light 3",
+        "execute store result score both r if items entity Lamp hotbar.* light",
+        "execute store result score cleared_data r run clear Lamp light[count=3]"
+      ],
+      "probe:replace": [
+        "item replace entity Lamp hotbar.0 with light"
+      ],
+      "probe:check": [
+        "execute store success score given_15 r if block 6 -59 4 light[level=15]",
+        "execute store success score given_0 r if block 6 -59 4 light[level=0]",
+        "execute store success score replaced_15 r if block 8 -59 6 light[level=15]",
+        "execute store success score replaced_0 r if block 8 -59 6 light[level=0]",
+        "execute store result score after r if items entity Lamp container.* light"
+      ],
+      "probe:barrel": [
+        "execute store result score barrel r if items block 2 -59 9 container.* light"
+      ]
+    }
+  },
+  "play": [
+    {
+      "run": "gamemode survival Lamp"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 2 -58 11 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "useOn": {
+        "player": "Lamp",
+        "block": [
+          6,
+          -59,
+          4
+        ],
+        "face": "up"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 5 -58 11 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "useOn": {
+        "player": "Lamp",
+        "block": [
+          8,
+          -59,
+          6
+        ],
+        "face": "up"
+      }
+    },
+    {
+      "ticks": 12
+    },
+    {
+      "run": "setblock 8 -58 11 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 11 -58 11 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "requiredObservations": [
+    "scores.r"
+  ]
+}
