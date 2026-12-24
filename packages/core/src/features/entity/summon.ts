@@ -28,6 +28,12 @@ export function summonBoat(javaId: string): {type: string; oak: boolean} | undef
 }
 export const boatWarning = "ボートの木の種類は再現せず、オークのボートになる";
 export const boatApproximation = `summon NBT 近似キー: id (${boatWarning})`;
+/** The NBT of a summon that cannot be read: the command fails. The converter has a report rule for the list (#1301). */
+export const summonShapeErrors = {
+  compound: "summon NBT must be a compound",
+  tags: "summon Tags requires nonempty strings shorter than 256 characters",
+  rotation: "summon Rotation requires two finite numbers",
+} as const;
 export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string[]}) | {error: string} | undefined {
   if (ir.command?.name !== "summon") return;
   const nodes = ir.command.nodes;
@@ -41,15 +47,15 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   const boat = summonBoat(entity.id);
   const type = boat?.type ?? bedrockEntityType(entity.id);
   if (!type || UNSUMMONABLE.has(entity.id) && !other) return {error: noBedrockSummon(entity.id)};
-  if (source.type !== "compound") return {error: "summon NBT must be a compound"};
+  if (source.type !== "compound") return {error: summonShapeErrors.compound};
   const tags = source.value.get("Tags");
   const rotation = source.value.get("Rotation");
   if (tags && (tags.type !== "list" || tags.value.some(tag => tag.type !== "string" || !tag.value.length || tag.value.length >= 256))) {
-    return {error: "summon Tags requires nonempty strings shorter than 256 characters"};
+    return {error: summonShapeErrors.tags};
   }
   if (rotation && (rotation.type !== "list" || rotation.value.length !== 2
     || rotation.value.some(tag => !["float", "double", "int", "short", "byte"].includes(tag.type) || !Number.isFinite(tag.value)))) {
-    return {error: "summon Rotation requires two finite numbers"};
+    return {error: summonShapeErrors.rotation};
   }
   const own = other ? prepareSpecialSummon(ir, entity.id, source) : undefined;
   if (own && "error" in own) return own;
