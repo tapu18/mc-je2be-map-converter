@@ -1,0 +1,92 @@
+{
+  "description": "summon の NBT に Pos を書いても、コマンドの座標に召喚する。text のセレクタの distance の基準も見る（#1358）。",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "summon armor_stand 0 0 0 {UUID:[I;1358,0,0,1],CustomName:\"Origin\",Tags:[\"anchor\"],NoGravity:1b}",
+    "summon armor_stand 40.5 -40 40.5 {UUID:[I;1358,0,0,2],CustomName:\"Nbt\",Tags:[\"anchor\"],NoGravity:1b}",
+    "summon armor_stand 8.5 -50 24.5 {UUID:[I;1358,0,0,3],CustomName:\"Command\",Tags:[\"anchor\"],NoGravity:1b}"
+  ],
+  "actions": [
+    {
+      "run": "summon marker 8.5 -50 8.5 {Tags:[\"marker\"],Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon marker 10.5 -50 8.5 {Tags:[\"marker_ints\"],Pos:[40,-40,40]}"
+    },
+    {
+      "run": "execute positioned 12.5 -50 8.5 run summon marker ~ ~1 ~ {Tags:[\"marker_relative\"],Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon interaction 14.5 -50 8.5 {Tags:[\"interaction\"],Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon text_display 16.5 -50 8.5 {Tags:[\"text_display\"],text:\"Text\",Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon item_display 18.5 -50 8.5 {Tags:[\"item_display\"],item:{id:\"minecraft:apple\",count:1},Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon block_display 20.5 -50 8.5 {Tags:[\"block_display\"],block_state:{id:\"minecraft:stone\"},Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon armor_stand 22.5 -50 8.5 {Tags:[\"armor_stand\"],NoGravity:1b,Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon text_display 8.5 -50 24.5 {Tags:[\"text_at_pos\"],text:{selector:\"@e[tag=anchor,distance=..2]\"},Pos:[40.5d,-40d,40.5d]}"
+    },
+    {
+      "run": "summon text_display 8.5 -50 24.5 {Tags:[\"text_without_pos\"],text:{selector:\"@e[tag=anchor,distance=..2]\"}}"
+    },
+    {
+      "run": "data modify storage probe:summon_pos marker set from entity @e[tag=marker,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos marker_ints set from entity @e[tag=marker_ints,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos marker_relative set from entity @e[tag=marker_relative,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos interaction set from entity @e[tag=interaction,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos text_display set from entity @e[tag=text_display,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos item_display set from entity @e[tag=item_display,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos block_display set from entity @e[tag=block_display,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos armor_stand set from entity @e[tag=armor_stand,limit=1] Pos"
+    },
+    {
+      "run": "data modify storage probe:summon_pos text_at_pos set from entity @e[tag=text_at_pos,limit=1] text"
+    },
+    {
+      "run": "data modify storage probe:summon_pos text_without_pos set from entity @e[tag=text_without_pos,limit=1] text"
+    }
+  ],
+  "datapack": {
+    "functions": {}
+  },
+  "bedrockRuntime": "actions",
+  "observe": {
+    "storage": [
+      "probe:summon_pos"
+    ]
+  },
+  "requiredObservations": [
+    "storage.probe:summon_pos.marker",
+    "storage.probe:summon_pos.marker_ints",
+    "storage.probe:summon_pos.marker_relative",
+    "storage.probe:summon_pos.interaction",
+    "storage.probe:summon_pos.text_display",
+    "storage.probe:summon_pos.item_display",
+    "storage.probe:summon_pos.block_display",
+    "storage.probe:summon_pos.armor_stand",
+    "storage.probe:summon_pos.text_at_pos",
+    "storage.probe:summon_pos.text_without_pos"
+  ]
+}
