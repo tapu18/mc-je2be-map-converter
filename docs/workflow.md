@@ -130,7 +130,7 @@ PR の CI に成功した head へ main を取り込んだだけの更新では�
 
 判定は「実機テストの選択」ジョブ（`tools/server-test-plan.ts` の `mergeOnlyUpdate`）が行い、省いた理由と検証済みの親の SHA・CI の実行をログと summary に出す。省いた実行でも `servers / result` は成功し、`tools/wait-pr-ci.sh` と管理プログラムのマージ条件を通る。判定のため、このジョブは履歴を全部取得する（ファイルの中身は必要なときだけ取る `blob:none`）。
 
-利用者向けの変換の経路を Windows・macOS で通す `Converter OS`（`converter-os.yml`、#929）は、対象のパスを変えた PR では `windows-latest` だけを流し、`macos-latest` は対象のパスを変えた main への push、夜間（毎日 03:47 JST）、手動実行で流す。macOS ランナーの割り当て待ちで PR が最長 485 分止まったため（#1293）。macOS だけで壊れる変更は、マージ後に main・夜間の実行で見つけて直す。管理プログラムの base CI の監視（下記「base の CI 失敗を見つけたら」）は今は `ci.yml` だけを見るため、`Converter OS` の失敗を拾う経路は #1296 で足す。それまでは PM 巡回が `gh run list --workflow converter-os.yml --branch main` で確かめる。
+利用者向けの変換の経路を Windows・macOS で通す `Converter OS`（`converter-os.yml`、#929）は、対象のパスを変えた PR では `windows-latest` だけを流し、`macos-latest` は対象のパスを変えた main への push、夜間（毎日 03:47 JST）、手動実行で流す。macOS ランナーの割り当て待ちで PR が最長 485 分止まったため（#1293）。macOS だけで壊れる変更は、マージ後に main・夜間の実行で見つけて直す。main・夜間の失敗は、管理プログラムが再実行し、直らなければ Issue にする（下記「base の CI 失敗を見つけたら」、#1296）。
 
 PR の実機テストはマージ結果と base SHA の差分から `tools/server-test-plan.ts` が選ぶ。
 
@@ -221,14 +221,17 @@ gh run list --workflow version-canary.yml --limit 10
 
 ### base の CI 失敗を見つけたら
 
-main の push CI（`check`）と、定期・夜間の全件は扱いが違う（#1343。詳しくは [agent-runner.md](agent-runner.md)）。どちらも管理プログラムが失敗ジョブを 1 回再実行し、再実行後も失敗すれば復旧 Issue を作る。
+管理プログラムは、main の push CI（`check`）、定期・夜間の全件、`Converter OS`（push と夜間）を見る。扱いは違う（#1343、#1296。詳しくは [agent-runner.md](agent-runner.md)）。どれも失敗ジョブを 1 回再実行し、再実行後も失敗すれば復旧 Issue を作る。
 
 | 失敗 | 自動マージ | 復旧 Issue の題 |
 | --- | --- | --- |
 | push の `check` | 止める。復旧の PR だけを通す | `agent-runner base CI run <run ID>` |
 | 定期・夜間の全件（`quarantine-*` 以外） | 止めない | `agent-runner full CI run <run ID>: <落ちたテスト>` |
+| `Converter OS`（`converter-os.yml`） | 止めない | `agent-runner Converter OS run <run ID>`。ランナー未割り当ては試行 5 回まで再実行し、別の題にする（[agent-runner.md](agent-runner.md#converter-os-の監視)） |
 
 全件の復旧 Issue は `priority:high` で、落ちたテスト名と、最後に成功した全件からのコミットの範囲を載せる。同じテストの失敗が続く間は、開いている Issue へコメントで追記し、新しく落ちたテストの分だけ Issue を作る。直す PR には `ci:full` を付けるか、落ちたテストを手元で流して確かめる。
+
+`Converter OS` の修正は、PR のチェックが Windows だけなので、`gh workflow run converter-os.yml --ref <ブランチ>` で macOS も流して確かめる。
 
 worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in:title"` で開いた Issue を探し、あればそこへ実測を書き足す。なければ起票してよいが、**題に run ID を含める**。管理プログラムは題に run ID を含む開いた Issue を復旧 Issue として再利用するため、二重起票にならない（#797 と #799、#807）。本文だけに run ID を書いた Issue は再利用されない。
 

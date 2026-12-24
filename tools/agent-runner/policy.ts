@@ -180,9 +180,9 @@ export function mainlineConclusion(jobs: { name: string; conclusion: string | nu
 
 // Runs are newest first and belong to one branch. A newer push can supersede a
 // cancellation even while its own CI is still pending.
-export function latestBaseRun(runs: WorkflowRun[]): WorkflowRun | undefined {
-  const latestBase = runs.findIndex(run => isBaseEvent(run.event));
-  return runs.find((run, index) => isBaseEvent(run.event) && run.status === 'completed' &&
+export function latestBaseRun(runs: WorkflowRun[], counts: (event: string) => boolean = isBaseEvent): WorkflowRun | undefined {
+  const latestBase = runs.findIndex(run => counts(run.event));
+  return runs.find((run, index) => counts(run.event) && run.status === 'completed' &&
     (run.conclusion !== 'cancelled' || index === latestBase));
 }
 

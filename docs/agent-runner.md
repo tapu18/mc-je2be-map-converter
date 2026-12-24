@@ -251,6 +251,20 @@ base が赤の間は、失敗した run のコミットが引き続き base の�
 
 この方式では、文書以外の PR がマージされるたびに、マージ待ちの他の PR は base を取り込んで CI をやり直す。取り込んだだけの head では CI が `check` だけを流し、実機テストを省く（第 1 親の PR の CI が成功し、ツリーが自動マージの結果と一致する場合。[workflow.md](workflow.md#ci-の時間予算と実行範囲)、#1330）。実機テストでしか出ない失敗は、main の定期の全件で見つけ、上記の監視が復旧 Issue にする（マージは止めない）。待ち時間は延びるが、マージ後に base の `check` が赤くなると全 PR の自動マージが止まり、復旧 Issue と修正 PR が必要になるため、こちらを選ぶ。一時的なマージ木を手元で `npm run check` する方式は、実機テストを含まず、管理プログラムの巡回を長く止めるため採らない。GitHub の Merge Queue やブランチ保護の「最新の base を要求」は所有者のリポジトリ設定で、管理プログラムの対象外。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
 
+### Converter OS の監視
+
+自動マージが有効な場合は、巡回時に base の `Converter OS`（`.github/workflows/converter-os.yml`）の push 実行と夜間の schedule 実行も確認する（#1296）。最新の完了結果を使い、`cancelled` は、より新しい push または schedule 実行がある場合だけ飛ばす。対象のパスを変えた push でしか流れないため、base の先端のコミットの実行でなくても対象にする。
+
+| 失敗の種類 | 管理プログラムの動き |
+| --- | --- |
+| 失敗したジョブがすべてランナー未割り当て（判定は上記「CI の待ちとマージ」の PR と同じ） | 失敗ジョブを再実行する。試行が5回目に達しても割り当たらなければ、題が `agent-runner Converter OS ランナー未割り当て run <run ID>` の Issue を作る。worker にはランナーを用意できないため `status:*` を付けず、PM が扱いを決める |
+| それ以外（ステップが始まってからの失敗など） | 失敗ジョブを1回だけ再実行する。その後の試行も失敗すれば、題が `agent-runner Converter OS run <run ID>` の復旧 Issue を `status:ready`・`priority:high`・`type:bug` で作る |
+
+- **`Converter OS` の失敗・実行中・確認のエラーでは、自動マージを止めない。** macOS ランナーの割り当て待ちは数時間続くことがあり（#1293）、製品と関係のない PR まで止まるため。PR が対象のパスを変えていれば、`convert / windows-latest` の成功は PR のチェックとしてマージの条件に入る。
+- マージが続くので、同じ原因で後の実行も失敗しうる。題に run ID を含む開いた Issue、または同じ種類の開いた Issue があれば、新しく作らずにその Issue へ実行の URL を書き足す。1つの実行の報告は1回だけで、Issue を閉じた後に同じ実行を再び報告しない。
+- より新しい実行や再実行が終わっていない間は、その結果を待つ。このワークフローは同じイベントの進行中の実行を取り消す設定（`cancel-in-progress`）なので、古い実行を再実行すると新しい実行を取り消してしまうため。
+- 同じ試行への再実行の要求は状態ファイルに記録し、15分以内は再要求しない。
+
 ### 保留と再開
 
 `needs-approval` は Issue・PR のどちらにあっても保留する。承認コメントの自然言語判定は行わない。人が承認コメントを書き、該当する Issue / PR の `needs-approval` を外して再開させる。`status:blocked` / `status:paused` も再開時に解除する。積み上げた PR は base が違う間は自動マージしない。最初の版では積み上げの base 変更・ブランチ削除は自動化しない。
@@ -275,6 +289,7 @@ worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on
 | `github.ts` | `git`・`gh` の呼び出し、claim と collaborator の確認、着手候補 |
 | `base-ci.ts` | base の push CI の監視・再実行・復旧 Issue、マージ直前の安全確認 |
 | `full-ci.ts` | 定期・夜間の全件の監視・再実行・復旧 Issue（マージは止めない） |
+| `converter-os.ts` | base の `Converter OS` の監視・再実行・Issue（マージは止めない） |
 | `limits.ts` | 使用量の上限・起動失敗による CLI ごとの見送り |
 | `manager.ts`・`manager-run.ts` | PM 巡回の判定と起動 |
 | `unblock.ts` | 未着手 Issue の依存解除 |
