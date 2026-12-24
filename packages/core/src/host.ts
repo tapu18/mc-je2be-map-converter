@@ -5,6 +5,7 @@ export type { ItemBlocks, NbtPathNode, TextFormat } from "./command/arguments.ts
 export { facings, loadedFacing, lostFacingFilter, rememberedFacing, type BlockValue, type HorizontalFacing, type FacingList, type RememberedBlocks } from "./features/block/remembered.ts";
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
+export { movingBlockKey, movingPistonOffset, movingStructureId, type MovingBlockTable } from "./features/block_nbt/moving-piston-keys.ts";
 export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";
 export type { LoadBlock, LoadBlockTable, TemplateMirror, TemplateRotation } from "./features/block_nbt/load-block.ts";
 export { templatePosition, templateStructure, templateYaw } from "./features/block_nbt/template-contents.ts";

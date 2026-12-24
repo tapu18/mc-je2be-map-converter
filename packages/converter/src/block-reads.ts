@@ -1,4 +1,4 @@
-import { bedrockIdsReading, compactBlockReads, deserializeCommandIR, lostFacingFilter, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
+import { comparedMovingBlock, bedrockIdsReading, compactBlockReads, deserializeCommandIR, lostFacingFilter, movingBlockKey, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
 
 type Macro = CommandIR["macro"];
 type LocationTest = {blocks?: unknown; bedrock?: unknown};
@@ -62,6 +62,16 @@ export function lostFacingBlocks(values: readonly unknown[]): Set<string> {
     },
   });
   return ids;
+}
+
+/** The blocks that conditions compare with what a piston moves (#1420). */
+export function comparedMovingBlocks(values: readonly unknown[]): string[] {
+  const ids = new Set<string>();
+  visitRuntimeData(values, {
+    mayMatch: serialized => serialized.includes(movingBlockKey),
+    step(step) { const id = comparedMovingBlock(step); if (id) ids.add(id); },
+  });
+  return [...ids].sort();
 }
 
 /**

@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type ArgumentValue, type CommandIR,
 } from "@je2be/core";
 import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
@@ -177,12 +177,13 @@ function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader,
 }
 
 /** Resolve what the runtime needs from the mappings. Returns the sign or container the line places, if any. */
-function prepareLine({ rewrite, nativeContext, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
+function prepareLine({ rewrite, nativeContext, grammar, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
   if (nativeContext) for (const error of prepareClickText(ir, nativeContext)) diagnostics.push({...site, reason: "click event unsupported", error});
   const placement = nativeContext && prepareBlockPlacement(ir, nativeContext);
   if (rewrite) {
     prepareBlockPredicates(ir, rewrite.mappings);
     prepareItemBlocks(ir, rewrite.mappings);
+    prepareMovingBlocks(ir, rewrite.mappings, grammar.version);
     if (nativeContext) prepareFallingBlocks(ir, nativeContext);
   }
   if (placement && "placement" in placement) for (const error of placement.warnings) {

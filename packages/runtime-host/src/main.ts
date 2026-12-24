@@ -39,6 +39,7 @@ import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTempla
 import { BossbarDisplay } from "./bossbars.ts";
 import { tickSpectators } from "./spectators.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
+import { setMovingBlocks, trackPistons } from "./moving-pistons.ts";
 import { trackBlockEvents } from "./written-blocks.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
@@ -66,6 +67,7 @@ registerSignClicks(() => session, startup);
 registerContainerLocks(new Map(data.itemIds));
 registerSavedLoot();
 trackBlockEvents();
+trackPistons();
 world.afterEvents.worldLoad.subscribe(() => {
   // Ordinary converted packs have no observer.
   const {smoke} = probeHooks;
@@ -78,6 +80,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   restoreBlockLimit(properties, data.maxBlockModifications);
   setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
   setRememberedBlocks(data.rememberedBlocks && new RememberedBlockRegistry(data.rememberedBlocks, storedFacings(), properties.set));
+  setMovingBlocks(data.movingBlocks ?? []);
   setSavedLoot(data.savedLoot ?? [], storedSavedLoot(), properties.set);
   setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
   setTemplateContents(data.templateContents ?? [], storedTemplateLoads(), properties.set);

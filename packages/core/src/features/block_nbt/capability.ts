@@ -11,12 +11,16 @@ import { equipmentTargetRejection, unsupportedEntityPath } from "../entity_nbt/v
 import { componentStackSpec, lossWarnings, type Losses } from "../item/components.ts";
 import { loadBlockKeys } from "./load-block.ts";
 import { lockRejection } from "./lock.ts";
+import { movingBlockKey, movingPistonValues } from "./moving-piston-keys.ts";
 
 /** Item components the host reads back from a Bedrock stack, including the stored Java item_name. */
 const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data", "minecraft:item_name"]);
 const writtenBook = "minecraft:written_book_content";
-/** Single values of a block root. `is_waxed` belongs to signs and the rest to LOAD structure blocks. */
-const rootKeys = new Set<string>(["x", "y", "z", "is_waxed", ...loadBlockKeys]);
+/**
+ * Single values of a block root. `is_waxed` belongs to signs, those of moving pistons are only read (#1420), and the rest to
+ * LOAD structure blocks. No Java block has `block_state`, which maps confuse with `blockState`: it never matches.
+ */
+const rootKeys = new Set<string>(["x", "y", "z", "is_waxed", "block_state", movingBlockKey, ...movingPistonValues, ...loadBlockKeys]);
 /** Keys that commands can write: those of a container, and the name of a LOAD structure block. */
 const writableKeys = new Set(["Items", "lock", "name"]);
 const stackKeys = new Set(["id", "count", "Slot", "components"]);
@@ -66,7 +70,8 @@ function rootFilter(filter: NbtTag, access: Access = "read"): string | undefined
     } else if (key === "item") {
       const reason = stackFilter(value, access);
       if (reason) return reason;
-    } else if (key !== "lock" && !rootKeys.has(key)) return `block key ${key} is not exposed`;
+    } else if (key === "blockState") return "blockState is compared only by the name of a block that Bedrock can tell apart, outside macro lines";
+    else if (key !== "lock" && !rootKeys.has(key)) return `block key ${key} is not exposed`;
   }
 }
 

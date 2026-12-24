@@ -2,7 +2,7 @@ import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { ChainAssessment, unsupportedChainStep, type ChainDeferral, type Consumer } from "./chain-assessment.ts";
 import {
-  commandBlockBehind, commandBlockLinks, normalizeCommandIR, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, rewriteCommand, serializeCommandIR, setIrTextFormat, toCommandIR,
+  commandBlockBehind, commandBlockLinks, normalizeCommandIR, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, rewriteCommand, serializeCommandIR, setIrTextFormat, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -137,6 +137,7 @@ function prepareLine(source: string, ctx: RewriteContext, grammarVersion: string
   const sign = prepareBlockPlacement(ir, ctx);
   prepareBlockPredicates(ir, ctx.mappings);
   prepareItemBlocks(ir, ctx.mappings);
+  prepareMovingBlocks(ir, ctx.mappings, grammarVersion);
   prepareFallingBlocks(ir, ctx);
   // Without the placement the runtime would delegate a plain sign, so the step carries no command and fails (#760).
   return sign && "reason" in sign ? { reason: sign.reason, skippable: !consumes } : { ir };
