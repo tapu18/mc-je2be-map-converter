@@ -1,5 +1,5 @@
 import { actionsJob, checkSucceeded, latestChecks } from './checks.ts';
-import { canMerge, checksFailed, failures, hasLabel, headRun, missingCiMaxRestarts, missingCiTooLong, needsWorkerNow, runnerNotAcquired, unacquiredRunnerMaxAttempt, waitsForCi } from './policy.ts';
+import { canMerge, checksFailed, failures, hasLabel, headRun, missingCiMaxRestarts, missingCiTooLong, needsWorkerNow, runnerNotAcquired, unacquiredRunnerMaxAttempt, waitsForCi, waitsForManualRun } from './policy.ts';
 import type { Issue, JobDetails, PullRequest } from './policy.ts';
 import type { BaseCi } from './base-ci.ts';
 import type { Context } from './context.ts';
@@ -12,7 +12,7 @@ import type { Worker } from './worker.ts';
  * `launch` is true when the task still needs a worker, with the open PR to hand over if there is one.
  */
 export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, github: GitHub, { save }: Pick<Store, 'save'>, baseCi: BaseCi, { stopTask }: Pick<Worker, 'stopTask'>) {
-  const { api, ciRuns, comment, gh, hasMarker, issue, prs, status } = github;
+  const { api, ciRuns, comment, gh, hasMarker, issue, manualRuns, prs, status } = github;
   /**
    * When every failed check is a job GitHub never assigned a runner (#1245), rerun those jobs instead of
    * launching a worker whose only move is the same rerun. Returns false to hand the PR to a worker as before:
@@ -148,6 +148,10 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
       // the result is there, or when CI never registers (a run takes a moment to appear after a push).
       if (pr.isDraft && (ciRunning || (unregistered && !needsWorkerNow(pr) && !missingCiTooLong(task.missingPrCi)))) {
         log(`#${task.issue} PR #${pr.number} draft の CI 待ち（${ciRunning ? '実行中' : '登録待ち'}）。完了後に worker を起動します`);
+        return { launch: false };
+      }
+      if (pr.isDraft && waitsForManualRun(pr, await manualRuns(pr))) {
+        log(`#${task.issue} PR #${pr.number} draft の手動実行（workflow_dispatch）待ち。完了後に worker を起動します`);
         return { launch: false };
       }
       if (!pr.isDraft && !needsWorkerNow(pr) && (ciRunning || !checksFailed(pr))) {
