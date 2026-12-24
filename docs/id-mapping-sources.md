@@ -15,7 +15,7 @@ ID・ブロックステートの対応と変換に必要な情報を使う。検
 | [HiveGamesOSS/Chunker](https://github.com/HiveGamesOSS/Chunker/tree/50aaf6d82e8b68929279161b790d95fdddfe0a40) | 1.21.0、`50aaf6d82e8b68929279161b790d95fdddfe0a40` | 既に採用済みの地形変換器。対応は版別の Java 実装にある |
 | [kbinani/je2be-core](https://github.com/kbinani/je2be-core/tree/8dfc4de1ba5c7f72e804abea8663380c0dbd5680) | `8dfc4de1ba5c7f72e804abea8663380c0dbd5680` | 比較用。C++ のブロック・アイテム・エンティティ変換実装がある |
 
-本プロジェクトの検証対象は `tools/servers.json` の JE 26.3 / BDS 1.26.70.3。
+本プロジェクトの検証対象は `tools/servers.json` の JE 26.3 / BDS 1.26.71.1。
 Geyser の BE 1.26.70 と同一バージョンではないので、そのまま適合済みとは扱わない。
 旧 JE 1.20.5 以降についても、現行の表だけで網羅できるという確認はしていない。
 
