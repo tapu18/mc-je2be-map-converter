@@ -72,7 +72,8 @@ async function recordJava(java: JavaServer, source: string) {
   const passes = async (condition: string) => (await run(`execute if ${condition}`)).includes("Test passed");
   const score = async (holder: string, objective: string) => Number(/has (-?\d+)/.exec(await run(`scoreboard players get ${holder} ${objective}`))?.[1] ?? 0);
   for (const objective of ["tmp", "item", "eaten"]) await run(`scoreboard objectives add ${objective} dummy`);
-  for (const command of ["gamerule limited_crafting true", "gamerule block_drops false", "difficulty easy", `setblock ${at(table)} crafting_table`, `setblock ${at(pots.moon)} decorated_pot`, `setblock ${at(pots.sun)} decorated_pot`,
+  // 変換後のワールドで湧いたモブが擬似プレイヤーを倒すと、その後の操作がすべて届かなくなる（#1262）。
+  for (const command of ["gamerule spawn_mobs false", "gamerule limited_crafting true", "gamerule block_drops false", "difficulty easy", `setblock ${at(table)} crafting_table`, `setblock ${at(pots.moon)} decorated_pot`, `setblock ${at(pots.sun)} decorated_pot`,
     `setblock ${at(stone)} stone`, `setblock ${at(smooth)} smooth_stone`, `setblock ${at(birch)} birch_planks`, `setblock ${at(oak)} oak_planks`,
     ...Object.entries(pots).map(([name, pos]) => `summon marker ${pos[0]! + 0.5} ${pos[1]} ${pos[2]! + 0.5} {Tags:["pot.${name}"]}`)]) await run(command);
   await java.dump({});
@@ -191,6 +192,26 @@ const until = async (done, ticks) => { for (let i = 0; i < ticks && !done(); i++
 // 擬似プレイヤーの操作は、前の操作から8 tick 後では届かなかった。20 tick 空ける。
 const acted = new Map();
 const ready = async (...all) => { await until(() => all.every(p => system.currentTick - (acted.get(p.id) ?? -20) >= 20), 20); for (const p of all) acted.set(p.id, system.currentTick); };
+// 届いた操作と、倒されたプレイヤー（操作が届かなくなる）を記録する。
+const arrivals = new Map(), deaths = new Map();
+const arrive = player => arrivals.set(player.id, (arrivals.get(player.id) ?? 0) + 1);
+world.beforeEvents.playerInteractWithBlock.subscribe(({player}) => { arrive(player); });
+world.afterEvents.itemUse.subscribe(({source}) => arrive(source));
+world.afterEvents.entityDie.subscribe(({deadEntity, damageSource}) => deaths.set(deadEntity.id, damageSource.cause + " " + damageSource.damagingEntity?.typeId), {entityTypes: ["minecraft:player"]});
+const state = p => p.isValid ? JSON.stringify({name: p.name, tick: system.currentTick, died: deaths.get(p.id), health: p.getComponent("minecraft:health")?.currentValue, at: p.location, slot: p.selectedSlotIndex, items: counts(p)}) : "left the game";
+/** 全員に操作させ、届いたことを確かめる。届かなかった人だけ、間隔を空けてやり直す */
+async function act(all, operate) {
+  const before = new Map(all.map(p => [p, arrivals.get(p.id) ?? 0]));
+  const missing = () => all.filter(p => (arrivals.get(p.id) ?? 0) === before.get(p));
+  for (let tries = 1; missing().length; tries++) {
+    const rest = missing(), dead = rest.find(p => deaths.has(p.id));
+    if (dead || tries > 5) throw Error("operation did not arrive: " + rest.map(state).join(" "));
+    if (tries > 1) out({retry: tries, players: rest.map(state)});
+    await ready(...rest);
+    for (const p of rest) operate(p);
+    await until(() => !missing().length, 10);
+  }
+}
 const touch = player => player.useItemOnBlock(new ItemStack("minecraft:stick"), pos(spots.table), Direction.South);
 async function spawn(name) {
   const p = spawnSimulatedPlayer({x: 4.5, y: -60, z: 6.5, dimension: dim()}, name, GameMode.Adventure);
@@ -200,9 +221,9 @@ async function spawn(name) {
 /** 手持ちを空けたスロットで作業台を使い、フォームの返事まで待つ */
 async function craft(player, label, reply = choose(label)) {
   answer = reply; player.teleport({x: 4.5, y: -60, z: 6.5}); player.selectedSlotIndex = 8;
-  await system.waitTicks(2); await ready(player);
+  await system.waitTicks(2);
   const before = forms.length;
-  touch(player);
+  await act([player], touch);
   await system.waitTicks(6);
   answer = cancel;
   return forms.slice(before);
@@ -232,7 +253,7 @@ const steps = {
     for (const {id} of recipes) learn(id);
     await system.waitTicks(3);
     const make = async id => { const r = recipes.find(one => one.id === id); give(p, r.materials); await craft(p, r.label); };
-    const use = async (p1, top) => { p.teleport({x: p1[0] + .5, y: -60, z: 6.5}); p.lookAtBlock(pos(p1), LookDuration.Instant); await system.waitTicks(3); await ready(p); p.useItemInSlotOnBlock(0, pos(p1), top ? Direction.Up : Direction.South, {x: .5, y: top ? 1 : .5, z: top ? .5 : 1}); await system.waitTicks(5); };
+    const use = async (p1, top) => { p.teleport({x: p1[0] + .5, y: -60, z: 6.5}); p.lookAtBlock(pos(p1), LookDuration.Instant); await system.waitTicks(3); await act([p], () => p.useItemInSlotOnBlock(0, pos(p1), top ? Direction.Up : Direction.South, {x: .5, y: top ? 1 : .5, z: top ? .5 : 1})); await system.waitTicks(5); };
     const check = () => { call("t3:check"); return score("seals", "tmp"); };
     give(p, [{item: "minecraft:iron_ingot", count: 1}]); p.selectedSlotIndex = 0; await use(spots.pots.moon, false);
     result.seals.push(check());
@@ -246,7 +267,8 @@ const steps = {
     await make("stew"); select(p, s => s.typeId === "minecraft:beetroot_soup");
     const hunger = p.getComponent("minecraft:player.hunger"), before = hunger.currentValue;
     await system.waitTicks(8);
-    await ready(p); const held = hunger.currentValue, accepted = p.useItemInSlot(0);
+    const held = hunger.currentValue; let accepted;
+    await act([p], () => { accepted = p.useItemInSlot(0); });
     await until(() => score(p.name, "eaten"), 60); p.stopUsingItem(); await system.waitTicks(2);
     result.eaten = score(p.name, "eaten"); result.resistance = !!p.getEffect("fire_resistance");
     out({step: "eat", result: {before, held, accepted, left: counts(p)}});
@@ -262,17 +284,16 @@ const steps = {
     // 2人が同じ tick に選ぶ。材料と結果は、それぞれの持ち物で動く。
     const replies = []; answer = () => new Promise(resolve => replies.push(resolve));
     for (const p of [a, b]) { p.teleport({x: 4.5, y: -60, z: 6.5}); p.selectedSlotIndex = 8; }
-    await system.waitTicks(2); await ready(a, b);
-    for (const p of [a, b]) touch(p);
+    await system.waitTicks(2); await act([a, b], touch);
     await system.waitTicks(4);
     // 連打しても、開いている一覧は1人1つ。
-    const opened = forms.length; for (let i = 0; i < 3; i++) { await ready(a); touch(a); } await system.waitTicks(4);
+    const opened = forms.length; for (let i = 0; i < 3; i++) await act([a], touch); await system.waitTicks(4);
     result.mashed = forms.length - opened;
     for (const reply of replies) reply({canceled: false, selection: 0});
     await system.waitTicks(4); answer = cancel;
     result.together = [counts(a), counts(b)];
     // 一覧を開いている間に、材料を失う・剥奪される・離れる・退出する
-    const during = async (p, change) => { give(p, moon.materials); await system.waitTicks(1); let reply; const r = craft(p, "", () => new Promise(resolve => { reply = resolve; })); await until(() => reply, 60); await change(); reply({canceled: false, selection: 0}); await r; await system.waitTicks(2); return p.isValid ? counts(p) : "left"; };
+    const during = async (p, change) => { give(p, moon.materials); await system.waitTicks(1); let reply; const opened = await craft(p, "", () => new Promise(resolve => { reply = resolve; })); if (!reply) throw Error("the list did not open: " + JSON.stringify(opened) + " " + state(p)); await change(); reply({canceled: false, selection: 0}); await system.waitTicks(2); return p.isValid ? counts(p) : "left"; };
     result.lost = await during(a, () => give(a, moon.materials.slice(1)));
     result.revoked = await during(a, () => { call("t3:forget"); });
     learn("moon"); await system.waitTicks(3);
@@ -290,7 +311,7 @@ const steps = {
     sweep();
     // 作業台のない場所では、2x2 のレシピだけを材料から開ける。
     give(a, moon.materials); a.teleport({x: 12.5, y: -60, z: 20.5}); a.selectedSlotIndex = 0; a.lookAtLocation({x: 12.5, y: -50, z: 20.5}, LookDuration.Instant); await system.waitTicks(3);
-    const before = forms.length; answer = choose(moon.label); await ready(a); a.useItemInSlot(0); await system.waitTicks(5); answer = cancel;
+    const before = forms.length; answer = choose(moon.label); await act([a], () => a.useItemInSlot(0)); await system.waitTicks(5); answer = cancel;
     result.hand = {labels: forms.slice(before).map(f => f.labels.map(l => l.split("\\n")[0])), left: counts(a)};
     // 一覧を開いたまま退出しても、ほかのプレイヤーと次の処理は続く。
     result.left = await during(b, async () => { b.disconnect(); await system.waitTicks(2); });
