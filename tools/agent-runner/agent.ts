@@ -199,7 +199,7 @@ export function workerPrompt({ task, item, repo, root, base, pr }: {
         'ローカルで確かめられる完了条件を満たすか、時間切れまで続けてください。区切りの記録は続けるための手段であり、終了する理由ではありません。CI の完了だけは待たずに終了します（下記）。',
         '依存や判断を待つ場合は、待つ Issue を本文に Depends on: #番号 で記載し、根拠と再開手順をコメントして status:blocked にしてください（status:in-progress は外す。例: gh issue edit <番号> --add-label status:blocked --remove-label status:in-progress）。所有者の判断が必要な Issue に限り needs-approval を付けてください。PM の範囲の問いは needs-approval を付けずに Issue を作り、その Issue を依存先にしてください。依存以外の阻害要因は本文に独立した Blocked: <理由> 行で記録してください。',
         'node tools/agent-runner/prepare.ts で準備を確認してください。準備済みの手順は省き、本題から始めます。未準備または入力が変わった手順は実行します。その後、実装・適切な検証・コミット・push・PR作成まで進めてください。',
-        `配布マップの原本は ${join(root, 'sample-map')}（git管理外）にあります。必要なら読み取り用に参照し、原本を変更・GitHubへ公開しないでください。`,
+        `実マップが必要なら、許諾台帳（docs/world-permissions.md）に登録した作品だけを使ってください。本体は ${join(root, 'worlds')}（git管理外）にあります。読み取り用に参照し、原本の変更や、本体・変換結果のコミット・公開はしないでください。Issue・PR・文書への引用は台帳の「運用」の範囲に収めてください。調査用の配布マップ ${join(root, 'sample-map')} は、Issue の本文が使うと明示したときだけ読んでください（#1309）。`,
         'PR本文に Closes #' + task.issue + ' を記載。既存PRがあれば修正してください。ローカルで確かめられる完了条件を検証できるまでdraftにしてください。',
         'npm run check と関連する実サーバーテストをローカルで通し、完了条件を満たしたら push して PR を ready にし、進捗を Issue に書いて終了してください。CI の完了は待たないでください（tools/wait-pr-ci.sh や gh run watch を使わない）。完了条件の「CI が通る」は管理プログラムがマージ条件として確かめ、CI が失敗すれば失敗したジョブを添えて worker を起動し直します。',
         'CI の結果を見ないと満たせない完了条件（CI 上の実測など）がある場合だけ、PR を draft のままにし、その理由と CI の完了後に確かめる手順を Issue に書いて終了してください。CI の完了後に再び起動されます。',

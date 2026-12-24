@@ -204,19 +204,20 @@ JE2BE_ACCEPTANCE_ARTIFACTS=/tmp/je2be-89-client \
 
 ### 所有者に渡すワールド一式（#1277）
 
-所有者の実クライアント確認（#421 代表マップ、#901 配布マップ 2 本、#1096 独自クラフト）に渡す `.mcworld` を、1 つのディレクトリにまとめて作る。
-作った後に 4 つとも BDS で起動し、渡すファイルそのものでパックの初期化・`#minecraft:load`・600 tick が止まらないことを確かめる。
+所有者の実クライアント確認（#421 代表マップ、#48 許諾作品、#1096 独自クラフト）に渡す `.mcworld` を、1 つのディレクトリにまとめて作る。
+作った後にすべて BDS で起動し、渡すファイルそのものでパックの初期化・`#minecraft:load`・600 tick が止まらないことを確かめる。
 観測はプレイヤーなしと、擬似プレイヤー 1 人を初期スポーンに入れた回の 2 回（#1300）。
 
 準備済みの worktree（`npm run setup:servers`・`setup:mappings`・`setup:grammars`・`build:pack` 済み）で、最新の main から実行する。
 
 ```sh
 npm run handoff:worlds -- \
-  --map map-01=<map-01 の配布ZIP> \
-  --map map-03=<map-03 の配布ZIP> --rewrites map-03=$HOME/.local/share/silkport/rewrites/map-03/rewrites
+  --map rewind-satellite=<worlds/ にある配布ZIP> \
+  --rewrites rewind-satellite=$HOME/.local/share/silkport/rewrites/rewind-satellite/rewrites
 ```
 
-- 仮名と原本の対応は `sample-map/map-names.md`（git 管理外）。配布マップの原本は読むだけで、変更しない
+- `--map` には[許諾台帳](world-permissions.md)に登録した作品を渡す。例の `rewind-satellite` は「巻き戻しサテライト」（作者 Sukyakura）に付けた仮名。書き直しがなければ `--rewrites` を省く。原本は読むだけで、変更しない
+- 調査用の配布マップ（`sample-map/`）は渡さない（#1309）。以前は `map-01`・`map-03` を渡していた
 - 出力先は既定で `~/.local/share/silkport/handoff/<日付>-<コミット>/`（リポジトリの外。`--out` で変えられる。既にあればエラー）。未コミットの変更があると末尾に `-dirty` が付く
 - 書き直し（Tier3）は、このホストの `~/.local/share/silkport/rewrites/<仮名>/rewrites` にある。作品の本文を含むため、リポジトリに入れない。作り直し方は #901 のコメント
 - 2026-12-23 の実行では約 8 分かかった。実サーバーのロック（`server-tests.lock`）を取るため、ほかの実サーバーテストとは同時に動かない
@@ -226,7 +227,7 @@ npm run handoff:worlds -- \
 1. `poc/crafting-recipes/converted-world.servers.test.ts` を `JE2BE_ACCEPTANCE_ARTIFACTS=<出力先>` 付きで流す。Java で記録し BDS で照合したのと同じ Java ワールドを、CLI で `crafting-recipes.mcworld` にする（一覧での名前は `je2be crafting recipes`）
 2. 代表マップを `representative-map/main.ts --export` で `representative-map.mcworld` にする
 3. `--map` の各ワールドを `convert:world` と同じ CLI で `<仮名>.mcworld` にする。`--rewrites` を付けた仮名は書き直しを取り込む
-4. 4 つを展開して、`smoke:corpus` と同じ観測（初期化パックに観測を足し、load 後 600 tick）で BDS を起動する。各ワールドを 2 回：プレイヤーなしと、プレイヤーあり（下の「2 つの回」）
+4. すべてのワールドを展開して、`smoke:corpus` と同じ観測（初期化パックに観測を足し、load 後 600 tick）で BDS を起動する。各ワールドを 2 回：プレイヤーなしと、プレイヤーあり（下の「2 つの回」）
 
 出力先にできるもの：
 
@@ -257,7 +258,7 @@ npm run handoff:worlds -- \
 - 計測の仕組み（関数の開始・分岐・`runTick` の時間）は観測のパックが入れるフックで、変換して渡すパックではフックが空のまま（`packages/runtime-host/src/probe-hooks.ts`）
 
 所有者は Windows のエクスプローラーで `\\wsl$\<ディストリビューション名>\home\<ユーザー>\.local\share\silkport\handoff\<日付>-<コミット>\` を開き、`.mcworld` をダブルクリックして取り込む（上の「確認用ファイルの作り方」と同じ経路）。
-エージェントは Windows 側（ダウンロードフォルダなど）へコピーしない。場所・コミット・`handoff.md` の結果を #901・#421・#1096 にコメントする。
+エージェントは Windows 側（ダウンロードフォルダなど）へコピーしない。場所・コミット・`handoff.md` の結果を #901・#421・#1096（許諾作品は #48）にコメントする。
 確認項目は #901 の本文（ワールドごと・遊ぶ順）にまとめる。
 
 ### 代表マップの通しプレイ（#421）

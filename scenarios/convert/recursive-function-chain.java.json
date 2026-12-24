@@ -1,0 +1,29 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#inner_seen": 4,
+        "#success": 4,
+        "#result": 4,
+        "#steps": 5,
+        "#after_success": 1,
+        "#returned": 5,
+        "#fail": 4,
+        "#done": 1,
+        "#stored": 4
+      }
+    },
+    "blocks": {
+      "3,-58,10": "minecraft:air",
+      "4,-58,10": "minecraft:gold_block",
+      "5,-58,10": "minecraft:gold_block",
+      "6,-58,10": "minecraft:gold_block",
+      "7,-58,10": "minecraft:gold_block",
+      "8,-58,10": "minecraft:gold_block",
+      "9,-58,10": "minecraft:diamond_block",
+      "10,-58,10": "minecraft:air",
+      "11,-58,10": "minecraft:air"
+    }
+  }
+}
