@@ -1,5 +1,5 @@
 import { visitSerializedCommands } from "./serialized-commands.ts";
-import { blockReadNeeds, blockReadTable, namedBlockTags } from "./block-reads.ts";
+import { blockReadNeeds, blockReadTable, comparedMovingBlocks, namedBlockTags } from "./block-reads.ts";
 import { localPathRemover } from "./local-paths.ts";
 import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
@@ -9,7 +9,7 @@ import { LecternStructures } from "./lectern-structures.ts";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { isSupportedCriterion, loadDatapacks, RuntimeState, serializeStorage, type Datapacks, type MappingTables, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeChain, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
+import { isSupportedCriterion, loadDatapacks, movingBlockStates, RuntimeState, serializeStorage, type Datapacks, type MappingTables, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeChain, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
 import { unavailableTemplates } from "./load-blocks.ts";
 import { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION } from "./bedrock-target.ts";
 import { runChunker } from "./chunker-process.ts";
@@ -312,13 +312,14 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       // The runtime also reads the blocks that a `fill` or `clone` selects by their remembered facing.
       if (remembered && needs !== "all") for (const [id] of remembered.types) needs.add(id);
       const blockStates = hasRuntime && mappings ? blockReadTable(mappings.blockReadMappings(), needs) : undefined;
+      const movingBlocks = mappings ? comparedMovingBlocks(runtimeData).map(id => ({id, states: movingBlockStates(id, mappings)!})) : [];
       if (remembered && datapacks.templates) {
         const structures = datapacks.templates.facings(new Set(remembered.types.map(([id]) => id)));
         if (structures.length) remembered.structures = structures;
       }
       displayCommands = writeInitPack(outDir, {
         objectives, entities, datapacks: datapackData, storageData: JSON.stringify(storageEntries), nativeCommands: datapacks.nativeCommands,
-        ...(runtimeChains && {chains: runtimeChains}), items, lecterns, ...(blockStates && {blockStates}), ...(datapacks.macroBlocks && {macroBlocks: datapacks.macroBlocks}), ...(remembered && {rememberedBlocks: remembered}),
+        ...(runtimeChains && {chains: runtimeChains}), items, lecterns, ...(blockStates && {blockStates}), ...(datapacks.macroBlocks && {macroBlocks: datapacks.macroBlocks}), ...(remembered && {rememberedBlocks: remembered}), movingBlocks,
         signClicks, savedForceload: forceload.areas, ...(datapacks.templates && {templates: datapacks.templates.assets}), containerLocks,
         ...(loadBlocks.length && {loads: {loadBlocks, structureTemplates, ...(templateContents.length && {templateContents})}}),
         ...(datapacks.recipes && {recipes: datapacks.recipes}), rewrites, ...(maxBlockModifications !== undefined && {maxBlockModifications}), ...(savedLoot && {loot: savedLoot}),
