@@ -1,5 +1,5 @@
 // 分野ごとの規則と、変換の JSON の reason・issues の分類。
-import { boatWarning, bossbarDisplayLoss, damageCauseLoss, damageTypeUnsupported, mannequinReasons, spectateViewLoss, type initialEntityKeys } from "@je2be/core";
+import { boatWarning, bossbarDisplayLoss, damageCauseLoss, damageTypeUnsupported, mannequinReasons, spectateViewLoss, summonShapeErrors, type initialEntityKeys } from "@je2be/core";
 import { SAVED_FORCELOAD_LIMITS } from "../saved-forceload.ts";
 import { JAPANESE, UNDECIDED } from "./text.ts";
 import type { Rule, WarningArea } from "./types.ts";
@@ -133,6 +133,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CMD_MANNEQUIN_NBT", pattern: /^mannequin /, message: "mannequin の姿勢または装備の一部を近似する" },
     { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "CMD_SUMMON_NBT_APPROXIMATED", pattern: /^summon NBT 近似キー:/, message: "召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する" },
+    { code: "CMD_SUMMON_INVALID", pattern: new RegExp(`^(?:${Object.values(summonShapeErrors).join("|")})$`), message: "召喚の NBT の形を読み取れない（空または 256 文字以上のタグ、数値 2 個でない Rotation など）。命令は失敗し、召喚されない", remedy: "Java 側で、空のタグや長すぎるタグを消し、Rotation を数値 2 個にする" },
     { code: "CMD_SUMMON_BOAT", pattern: new RegExp(`^${boatWarning}$`), message: "召喚するボートの木の種類を再現せず、オークのボートにする" },
     // 表示エンティティの召喚（core の features/entity/rewrite.ts と display.ts の displayWarnings、#461・#714）
     { code: "CMD_DISPLAY_RUNTIME", pattern: /^display summon uses runtime initialization$/, message: "表示エンティティの召喚は BE のコマンド 1 個に書き換えず、ランタイムで初期化する", remedy: "チェーンの警告を確認し、チェーンをランタイムで実行できる形にする" },

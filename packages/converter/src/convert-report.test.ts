@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { attributeSupport, bossbarDisplayLoss, CommandParser, compileMacroTemplate, damageCauseLoss, displayWarnings, equipmentReasons, initialEntityKeys, initialStateWarning, mannequinReasons, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss } from "@je2be/core";
+import { attributeSupport, bossbarDisplayLoss, CommandParser, compileMacroTemplate, damageCauseLoss, displayWarnings, equipmentReasons, initialEntityKeys, initialStateWarning, mannequinReasons, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss, summonShapeErrors } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -491,6 +491,10 @@ describe("mannequin と装備の理由（#1301）", () => {
     }
     for (const w of classify(own)) expect(w.code, w.detail).toMatch(/^ENTITY_(MANNEQUIN_|EQUIPMENT$)/);
     expect(classify([mannequinReasons.profile, mannequinReasons.attribute]).map(w => w.code)).toEqual(["ENTITY_MANNEQUIN_SKIN", "ENTITY_MANNEQUIN_ATTRIBUTE"]);
+  });
+
+  it("読み取れない召喚の NBT の理由は全部 CMD_SUMMON_INVALID になる", () => {
+    for (const reason of Object.values(summonShapeErrors)) expect(classifyReason("command_block", reason)?.code, reason).toBe("CMD_SUMMON_INVALID");
   });
 
   it("保存された mannequin の変換が返す理由は一覧にある", () => {
