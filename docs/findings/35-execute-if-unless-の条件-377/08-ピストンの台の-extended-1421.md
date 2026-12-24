@@ -28,3 +28,7 @@ Java 26.3、BDS 1.26.71.1。`piston`・`sticky_piston` の `extended` は BE の
 - 途中：伸びる間は `extended` のどちらかが必ず成立し、縮む間にどちらも成立せず、`piston` の条件も成立しない tick がある
 
 根拠は [シナリオ](../../../scenarios/convert/piston-extended.json) と Java の正解データ（`.java.json`）。
+
+## 許諾作品での確認
+
+「巻き戻しサテライト ver1.4」（作者 Sukyakura）の変換では、`#push:special/piston[extended=…]` の警告 `DP_BLOCK_TAG_AMBIGUOUS` が 42 件から 0 件になり、ほかの警告は変わらなかった。変換のレポートで、変更前後を比べた。BDS での動作は未実施。

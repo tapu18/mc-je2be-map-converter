@@ -96,3 +96,15 @@ it("drops a tag that names chain since Java 1.21.9, as Java does", () => {
   expect(tags.members("t:sea")).toBeUndefined();
   expect(tags.rejection(condition("t:sea"))).toMatch(/^unsupported block tag: #t:sea \(.*minecraft:chain\)$/);
 });
+
+it("names the states that Bedrock loses in a tag condition (#1421)", () => {
+  const leaves = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [],
+    blocks: ["1", "2"].map(distance => ({java: {id: "minecraft:oak_leaves", states: {distance}}, bedrock: {id: "minecraft:oak_leaves", states: {}}})),
+  });
+  const tags = new BlockTags(() => ({tags: new Map([["t:leaves", ["minecraft:oak_leaves"]]]), missing: new Map(), absentIsEmpty: false}), leaves);
+  const ir = condition("t:leaves");
+  expect(tags.warnings(ir)).toEqual([]);
+  Object.assign(ir.context[0]!.nodes[2]!.value!, {states: {distance: "1"}});
+  expect(tags.warnings(ir)).toEqual(["ambiguous block tag: #t:leaves (状態の違いが残らない BE のブロック: minecraft:oak_leaves（distance）)"]);
+});
