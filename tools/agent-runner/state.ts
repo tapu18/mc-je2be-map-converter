@@ -40,6 +40,11 @@ export interface State {
   codeWarning?: string;
   startupCode?: string[];
   baseRecovery?: Record<number, { rerunRequested?: true; issue?: number }>;
+  /**
+   * Recovery of failed Converter OS runs on the base by run ID (#1296): the last rerun request, the attempt
+   * whose started steps failed first, and the issue that reports the run.
+   */
+  converterRecovery?: Record<number, { requested?: { attempt: number; at: number }; failedAttempt?: number; issue?: number }>;
   /** Last self-update decision: why it was skipped, or the code it switched to. */
   selfUpdate?: { at: number; base?: string; blocked?: string[]; from?: string[]; to?: string[] };
 }
