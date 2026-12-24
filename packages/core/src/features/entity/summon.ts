@@ -20,6 +20,12 @@ export interface SummonInitial { type: string; tags: string[]; rotation: Rotatio
 export const noBedrockSummon = (type: string): string =>
   `BE に対応のない召喚エンティティ ${type}`;
 
+/** Why a summon without NBT is left to the runtime although Bedrock's own command accepts the type. */
+export function runtimeSummonReason(type: string): string | undefined {
+  if (summonedBabyChance.has(type)) return "BE では幼体が無作為に混ざる種類の summon はランタイムで扱う";
+  if (type === "minecraft:wandering_trader") return "BE では連れのラマが付く行商人の summon はランタイムで扱う";
+}
+
 /** Java has one type per wood. Bedrock's summon always makes an oak one. */
 export function summonBoat(javaId: string): {type: string; oak: boolean} | undefined {
   const [, wood, chest, kind] = /^minecraft:([a-z_]+?)_(chest_)?(boat|raft)$/.exec(javaId) ?? [];
@@ -35,8 +41,8 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   const initial = nodes.find(node => node.value?.kind === "nbt")?.value;
   if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id)) return;
   const other = isSpecialSummon(entity.id);
-  // Without NBT, Bedrock's own command does unless it spawns babies where Java does not (#1029).
-  if (initial?.kind !== "nbt" && !other && !summonedBabyChance.has(entity.id)) return;
+  // Without NBT, Bedrock's own command does unless it adds babies (#1029) or a trader's llamas (#1305) that Java does not.
+  if (initial?.kind !== "nbt" && !other && !runtimeSummonReason(entity.id)) return;
   const source = initial?.kind === "nbt" ? initial.value : nbt.compound({});
   const boat = summonBoat(entity.id);
   const type = boat?.type ?? bedrockEntityType(entity.id);
