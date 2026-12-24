@@ -60,7 +60,7 @@ trackAttributes();
 trackStopped();
 trackDamage();
 trackDisplays(data.displayModels);
-registerScoreCriteria(() => session, startup);
+registerScoreCriteria(() => session, startup, data.minedBlocks);
 registerInteractions();
 trackBookshelves();
 registerAdvancementTriggers(() => session, startup);
