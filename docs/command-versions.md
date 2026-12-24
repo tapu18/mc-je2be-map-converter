@@ -141,6 +141,10 @@ node tools/parse-corpus.ts /tmp/commands.jsonl --java
 | `setworldspawn 0 64 0 ~15` | 受理 | 受理 | 拒否 | 拒否 |
 | `setworldspawn 0 64 0 90 0` | 拒否 | 拒否 | 受理 | 受理 |
 
+ブロック `minecraft:chain` は 1.21.9 で `minecraft:iron_chain` に改名された（1.20.4〜26.3 の各版でデータ生成した `blocks.json` で確認。
+状態は両方とも `axis`・`waterlogged`）。1.20.4 にあって 26.3 にないブロックはこれだけ。変換器は旧版のコマンドのブロック引数を
+新しい名前に直して読む（`normalize-1-21-9.ts`、#1379）。タグの JSON とアイテムの引数は直していない。
+
 テキスト形式の境目は安定リリース1.21.4と1.21.5で確認した。`textFormatFor` は
 DataVersion 4325、パック形式71を境にする。スナップショットでの最初の導入版は対象外。
 JSON 指定時は JSON の文字列・配列・複合値の終端を読み、JSON 構文を検証してから
