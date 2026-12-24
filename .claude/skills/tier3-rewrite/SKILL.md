@@ -58,6 +58,8 @@ jq '.datapacks.diagnostics' "$WORK/before.mcworld.report.json"
 jq '[.commands.chains[]? | select(.status == "unsupported" or .skipped)]' "$WORK/before.mcworld.report.json"
 ```
 
+未対応のチェーンの `stops.lines` は、チェーンを止める行（関数の ID・行番号・理由）の一覧である。`reason` は最初の1件だけなので、チェーンを動かすには `stops.lines` の行をすべて直す。2件目以降は見込みで、直した後に変換し直して確かめる。`stops.total` が一覧の行数より多いときは、一覧に出ていない行がある。
+
 出力の `what` と `command` は作品の本文である。件数が多いときは、先に `code` だけを数えて絞る。
 
 ## 3. 1件を選ぶ

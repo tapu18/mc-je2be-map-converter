@@ -68,7 +68,11 @@ export type ChainAssessmentOptions = {
   omittedFunctions?: ReadonlySet<string> | undefined;
   /** A lone block has no rest of the chain to keep, so a line that cannot run rejects it instead of being skipped. */
   single: boolean;
+  /** Told each function line that stops the chain. The lines after it are then followed too, instead of ending the judgement (#1385). */
+  onStop?: ((stop: FunctionStop) => void) | undefined;
 };
+/** `line` is the 1-based line of the function file. */
+export type FunctionStop = { function: string; line: number; reason: string };
 
 /**
  * Follows the lines of one chain in execution order, through the functions they call, and collects what BE runs for it
@@ -304,7 +308,10 @@ export class ChainAssessment {
     if ("reason" in lectern) return this.skip(lectern.reason, frame);
     const version = frame.origin === "block" ? this.options.grammarVersion : irGrammarVersion(ir);
     if (version !== lecternJavaVersion) return this.skip("本入り書見台の変換は Java 26.3 のコマンドに対応", frame);
-    if (frame.origin === "block") lecterns.add(lectern.book);
+    if (frame.origin === "block") {
+      // Listing the stops of a rejected chain must not add structures to the pack.
+      if (!this.options.onStop) lecterns.add(lectern.book);
+    }
     else if (!lecterns.ids.has(JSON.stringify(lectern.book))) {
       return this.skip("本入り書見台の構造が対象の Java 文法から生成されていない", frame);
     }
@@ -406,9 +413,13 @@ export class ChainAssessment {
       const call = JSON.stringify([id, frame.consumes, frame.executor, this.rewardDepth > 0, entities, blocks]);
       if (this.followed.has(call)) return;
       this.followed.add(call);
-      for (const line of lines) {
+      for (const [index, line] of lines.entries()) {
         const reason = this.assess(line, frame);
-        if (reason) return reason;
+        if (!reason) continue;
+        const { onStop, functions } = this.options;
+        if (!onStop) return reason;
+        const read = functions.functions.read(id);
+        onStop({ function: id, line: (read?.ok ? read.numbers?.[index] : undefined) ?? index + 1, reason });
       }
       if (!this.recursive.has(id)) return;
     }

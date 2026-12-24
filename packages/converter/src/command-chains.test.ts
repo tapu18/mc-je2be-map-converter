@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, readAdvancementDefinition, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import { expect, it } from "vitest";
-import { compileRuntimeChain, deferredBedrock, deferredReads, deferredNbt, deferredRepeatOrder, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
+import { chainStopLimit, chainStopNote, compileRuntimeChain, deferredBedrock, deferredReads, deferredNbt, deferredRepeatOrder, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { anyState } from "./chain-hazards.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
 import { fixedJavaDataVersion, fixedJavaVersion } from "./java-grammars.ts";
@@ -1219,6 +1219,78 @@ it("gives the runtime the chains that place a button whose facing a condition na
     const without = convert("face=floor");
     expect(without.remembered).toBeUndefined();
     expect(without.chains[2]).toEqual(["native", expect.anything()]);
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it("lists every line that stops an unsupported chain, where the reason is only the first (#1385)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-stops-"));
+  try {
+    mkdirSync(join(dir, "region"));
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({ Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }) }) }, "java")));
+    const tree = structuredClone(readTree);
+    const children = tree.children!;
+    children.function = { type: "literal", children: { name: { type: "argument", parser: "minecraft:function", executable: true } } };
+    children.execute!.children!.store = { type: "literal", children: { result: { type: "literal", children: { score: { type: "literal", children: {
+      targets: { type: "argument", parser: "minecraft:score_holder", properties: { amount: "multiple" }, children: {
+        objective: { type: "argument", parser: "minecraft:objective", redirect: ["execute"] },
+      } },
+    } } } } } };
+    const commandsJson = join(dir, "commands.json"), blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    const mappings = new MappingLookup({ schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [], items: [] });
+    const parser = new CommandParser(tree, { textFormat: "snbt" });
+    const encode = (source: string) => {
+      const parsed = parser.parse(source);
+      if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+      return serializeCommandIR({ grammarVersion: fixedJavaVersion, textFormat: "snbt", ir: toCommandIR(source, parsed.nodes) });
+    };
+    const score = "scoreboard players set #a flag 1", stored = "execute store result score #s flag run ";
+    const functions = (sources: Record<string, string[]>) => Object.fromEntries(Object.entries(sources).map(([id, lines]) => [id, lines.map(encode)]));
+    const omitted = (id: string) => `呼び出し先の関数が変換から除外されている: ${id}`;
+    const convert = (first: string) => {
+      writeRegion(join(dir, "region"), 0, [
+        { x: 0, z: 0, command: first, facing: "south" },
+        { x: 0, z: 1, command: "function t:sub", facing: "south", chain: true },
+        { x: 0, z: 2, command: `${stored}function t:gone`, facing: "south", chain: true },
+      ]);
+      return prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, {
+        nativeCommands: [[`${stored}say hi`, "say hi"]], omittedFunctions: new Set(["t:gone", "t:left"]),
+        datapacks: { schemaVersion: 1, packs: [{ tags: {},
+          functions: functions({
+            "t:main": [score, `${stored}say hi`, "function t:sub", `${stored}function t:gone`],
+            // Reached twice, and calls itself.
+            "t:sub": [`${stored}function t:left`, "function t:sub", score],
+            "t:long": [...Array.from({ length: chainStopLimit + 20 }, () => `${stored}say hi`), "function t:sub"],
+          }),
+          // Comments and blank lines leave gaps.
+          functionLines: { "t:main": [[0, 2], [2, 7]] },
+        }] },
+      }).report.chains;
+    };
+    const at = (z: number) => ({ dimension: "minecraft:overworld", pos: [0, 0, z] });
+    const [chain, ...others] = convert("function t:main");
+    expect(others).toEqual([]);
+    expect(chain).toEqual({
+      head: at(0), blocks: [[0, 0, 0], [0, 0, 1], [0, 0, 2]], status: "unsupported", reason: delegatedResult, at: at(0),
+      stops: { note: chainStopNote, total: 4, lines: [
+        { at: at(0), function: "t:main", line: 3, reason: delegatedResult },
+        { at: at(0), function: "t:sub", line: 1, reason: omitted("t:left") },
+        { at: at(0), function: "t:main", line: 8, reason: omitted("t:gone") },
+        { at: at(2), reason: omitted("t:gone") },
+      ] },
+    });
+
+    // Past the limit, the list still has a line of each reason.
+    const { total, lines } = convert("function t:long")[0]!.stops!;
+    expect([total, lines.length]).toEqual([chainStopLimit + 22, chainStopLimit]);
+    expect(lines.slice(-3)).toEqual([
+      { at: at(0), function: "t:long", line: chainStopLimit - 2, reason: delegatedResult },
+      { at: at(0), function: "t:sub", line: 1, reason: omitted("t:left") },
+      { at: at(2), reason: omitted("t:gone") },
+    ]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

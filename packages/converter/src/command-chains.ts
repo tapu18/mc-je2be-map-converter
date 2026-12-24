@@ -24,8 +24,16 @@ export type ChainDecision = {
   skipped?: SkippedBlock[];
   /** Blocks that run, but fail for an executor the converter could not rule out (`execute on target|attacker`, #1064). */
   unresolved?: SkippedBlock[];
+  /** Every line that keeps an unsupported chain from running, where `reason` is only the first (#1385). Absent when the chain was rejected before its lines were judged. */
+  stops?: ChainStops;
 };
 export type SkippedBlock = { at: Site; reason: string };
+/** A line that stops a chain: the block's own command, or a line of a function that it reaches. */
+export type ChainStop = SkippedBlock & { function?: string; /** 1-based line of the function file. */ line?: number };
+/** `lines` has at most `chainStopLimit` of the `total` lines, in the order they were judged. */
+export type ChainStops = { note: string; total: number; lines: ChainStop[] };
+export const chainStopLimit = 100;
+export const chainStopNote = "見込み。2 件目以降は、前の行を読み飛ばして判定した結果で、前の行を直すと増減することがある";
 
 type ChainGroup = { blocks: NonemptyChain; reason?: string };
 
@@ -102,14 +110,14 @@ type ChainStep = RuntimeChain["blocks"][number];
 const siteOf = (block: CommandBlockInfo): Site => ({ dimension: block.dimension, pos: block.pos });
 
 /** A conditional block must read the success of the block that ran just before it. */
-function conditionalRejection(blocks: NonemptyChain): SkippedBlock | undefined {
+function* conditionalRejections(blocks: NonemptyChain): Generator<SkippedBlock> {
   for (const [index, block] of blocks.entries()) {
     const previous = blocks[index - 1];
     if (!previous || !block.conditional) continue;
     const at = siteOf(block);
     const behind = commandBlockBehind(block);
-    if (!behind?.every((v, axis) => v === previous.pos[axis])) return { at, reason: "条件付きブロックが実行順の直前以外の成否を参照する" };
-    if (index > 1 && !previous.auto) return { at, reason: "条件付きブロックがレッドストーン待ちのブロックに残る成否を参照する" };
+    if (!behind?.every((v, axis) => v === previous.pos[axis])) yield { at, reason: "条件付きブロックが実行順の直前以外の成否を参照する" };
+    else if (index > 1 && !previous.auto) yield { at, reason: "条件付きブロックがレッドストーン待ちのブロックに残る成否を参照する" };
   }
 }
 
@@ -141,7 +149,7 @@ function nativeLine(source: string, ir: CommandIR, ctx: RewriteContext): string 
   return translated.status === "rewritten" || translated.status === "unchanged" ? translated.command : undefined;
 }
 
-export function compileRuntimeChain(
+type ChainInput = [
   blocks: NonemptyChain,
   ctx: RewriteContext,
   grammarVersion: string,
@@ -151,24 +159,58 @@ export function compileRuntimeChain(
   lecterns?: LecternStructures,
   blockTags?: BlockTags,
   omittedFunctions?: ReadonlySet<string>,
+];
+
+export function compileRuntimeChain(...input: ChainInput): CompiledChain | SkippedBlock {
+  return judgeChain(input);
+}
+
+/** Every line that stops a chain `compileRuntimeChain` rejects. The first one is its reason. */
+export function chainStops(...input: ChainInput): ChainStops {
+  // Blocks and calls can reach a function line more than once.
+  const found = new Map<string, ChainStop>();
+  judgeChain(input, stop => {
+    const key = JSON.stringify([stop.function ?? stop.at, stop.line, stop.reason]);
+    if (!found.has(key)) found.set(key, stop);
+  });
+  const all = [...found.values()];
+  // A long list keeps a line of each reason before it repeats one.
+  const reasons = new Set<string>();
+  const firsts = all.filter(({ reason }) => !reasons.has(reason) && reasons.add(reason));
+  const kept = new Set([...firsts, ...all.filter(stop => !firsts.includes(stop))].slice(0, chainStopLimit));
+  return { note: chainStopNote, total: all.length, lines: all.filter(stop => kept.has(stop)) };
+}
+
+/** With `onStop`, a line that stops the chain is reported there and the judgement goes on. */
+function judgeChain(
+  [blocks, ctx, grammarVersion, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions]: ChainInput,
+  onStop?: (stop: ChainStop) => void,
 ): CompiledChain | SkippedBlock {
-  const conditional = conditionalRejection(blocks);
-  if (conditional) return conditional;
+  for (const conditional of conditionalRejections(blocks)) {
+    if (!onStop) return conditional;
+    onStop(conditional);
+  }
   const single = blocks.length < 2;
-  const assessment = new ChainAssessment({ ctx, grammarVersion, functions, datapackNative, lecterns, blockTags, omittedFunctions, single });
+  let current = siteOf(blocks[0]);
+  const assessment = new ChainAssessment({ ctx, grammarVersion, functions, datapackNative, lecterns, blockTags, omittedFunctions, single,
+    onStop: onStop && (stop => onStop({ at: current, ...stop })) });
   // Blocks that fail like a Java command failing at run time (#747). Only a chain with other blocks keeps them.
   const skipped: SkippedBlock[] = [];
   const unresolved: SkippedBlock[] = [];
   const steps: ChainStep[] = [];
   for (const [index, block] of blocks.entries()) {
-    const at = siteOf(block);
+    const at = current = siteOf(block);
     const step: ChainStep = { pos: block.pos, facing: block.facing!, conditional: block.conditional, auto: block.auto };
     const source = block.command.trim();
     if (!source) { steps.push(step); continue; }
     const consumes: Consumer = blocks[index + 1]?.conditional ? "success" : false;
     const line = prepareLine(source, ctx, grammarVersion, textFormat, consumes);
     if ("reason" in line) {
-      if (single || !line.skippable) return { at, reason: line.reason };
+      if (single || !line.skippable) {
+        if (!onStop) return { at, reason: line.reason };
+        onStop({ at, reason: line.reason });
+        continue;
+      }
       skipped.push({ at, reason: line.reason });
       steps.push(step);
       continue;
@@ -177,7 +219,11 @@ export function compileRuntimeChain(
     if (native !== undefined) assessment.delegateBlock(line.ir, consumes);
     else {
       const result = assessment.assessBlock(line.ir, consumes);
-      if (result.reason) return { at, reason: result.reason };
+      if (result.reason) {
+        if (!onStop) return { at, reason: result.reason };
+        onStop({ at, reason: result.reason });
+        continue;
+      }
       if (result.skipped !== undefined) skipped.push({ at, reason: result.skipped });
       else if (result.unresolved !== undefined) unresolved.push({ at, reason: result.unresolved });
     }
@@ -185,11 +231,16 @@ export function compileRuntimeChain(
       const command = serializeCommandIR({ grammarVersion, textFormat, ir: line.ir });
       steps.push({ ...step, command, ...(native === undefined ? {} : { native }) });
     } catch (error) {
-      return { at, reason: `変換済み IR をパックに格納できない: ${String(error)}` };
+      const stop: ChainStop = { at, reason: `変換済み IR をパックに格納できない: ${String(error)}` };
+      if (!onStop) return stop;
+      onStop(stop);
     }
   }
   // A chain whose every command fails would only hide that nothing runs.
-  if (skipped.length && skipped.length === blocks.filter(block => block.command.trim()).length) return skipped[0]!;
+  if (skipped.length && skipped.length === blocks.filter(block => block.command.trim()).length) {
+    if (onStop) skipped.forEach(onStop);
+    return skipped[0]!;
+  }
   const deferred = assessment.deferral;
   return {
     chain: { dimension: blocks[0].dimension, blocks: steps, nativeCommands: [...assessment.delegates], ...(deferred ? { deferred: true as const } : {}) },
