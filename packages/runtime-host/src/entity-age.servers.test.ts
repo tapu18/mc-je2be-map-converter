@@ -4,6 +4,7 @@ import {join} from "node:path";
 import {expect, it} from "vitest";
 import {CommandParser, toCommandIR, type CommandTreeNode} from "@je2be/core";
 import {BedrockServer, jsonLines, paths} from "@je2be/bridge";
+import {layFloorSource} from "../../bridge/src/poc-kit.ts";
 import {SCRIPT_API_VERSION} from "@je2be/converter";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -19,6 +20,7 @@ const lines = {
 const observer = `
 import {ItemStack, system, world} from "@minecraft/server";
 import {session} from "./main.js";
+${layFloorSource}
 const lines = JSON.parse(${JSON.stringify(JSON.stringify(Object.fromEntries(Object.entries(lines).map(([name, line]) => [name, ir(line)])), (_, value) => value instanceof Map ? {map: [...value]} : value))}, (_, value) => Array.isArray(value?.map) ? new Map(value.map) : value);
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
 const out = (kind, row) => console.warn("AGE_TEST " + JSON.stringify({kind, ...row}));
@@ -39,7 +41,7 @@ const mob = (tag, x, age) => {
 };
 const isBaby = tag => one(tag).map(entity => !!entity.getComponent("minecraft:is_baby"));
 async function first() {
-  dim().runCommand("fill 0 90 0 24 90 16 stone");
+  await layFloor(dim(), "fill 0 90 0 24 90 16 stone");
   out("objective", {result: run("objective")});
   const kept = item("kept", 2.5, [5780, -32768, true]);
   one("kept")[0].setDynamicProperty("je2be:pickup_delay", 32767);
@@ -164,6 +166,7 @@ it("extends, ends and restores the ages of items and mobs on BDS", async () => {
 const awayObserver = `
 import {ItemStack, system, world} from "@minecraft/server";
 import {session} from "./main.js";
+${layFloorSource}
 const writes = JSON.parse(${JSON.stringify(JSON.stringify(Array.from({length: 10}, (_, i) => [`cow${i}] run data modify entity @s Age set value -5000`, `drop${i}] run data modify entity @s PickupDelay set value 10000s`]).flat().map(line => ir(`execute as @e[tag=${line}`)), (_, value) => value instanceof Map ? {map: [...value]} : value))}, (_, value) => Array.isArray(value?.map) ? new Map(value.map) : value);
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
 const out = (kind, row) => console.warn("AWAY_TEST " + JSON.stringify({kind, ...row}));

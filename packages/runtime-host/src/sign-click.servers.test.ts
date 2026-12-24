@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths, rewriteResources } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { signClickKey, type SignClickTable } from "@je2be/core";
 import { JavaWorld, collectDatapacks, javaGrammarSources, loadRewriteContext, setupJavaGrammar, fixedJavaVersion, signClicksInChunk, writeInitPack } from "@je2be/converter";
 import { loadScenarioDatapack, startScenarioJava } from "../../bridge/src/scenario/datapack.ts";
@@ -83,6 +84,7 @@ it("matches Java's non-OP sign clicks: player executor, sign center, facing side
 import { Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import * as main from "./main.js";
+${layFloorSource}
 let started = false;
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
  if (id === "probe:restarted") return afterRestart();
@@ -92,7 +94,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   const session = main.session;
   if (!session) throw Error("runtime session did not start");
   const dim = world.getDimension("overworld");
-  dim.runCommand("fill 0 79 0 18 79 14 stone");
+  await layFloor(dim, "fill 0 79 0 18 79 14 stone");
   const call = id => ({source:"function "+id,context:[],command:{name:"function",nodes:[{kind:"argument",name:"name",parser:"minecraft:function",start:9,end:9+id.length,value:{kind:"resource",id,tag:false}}]}});
   const placed = session.execute(call("probe:place"));
   if (placed.status !== "executed") throw Error("place failed "+JSON.stringify(placed));

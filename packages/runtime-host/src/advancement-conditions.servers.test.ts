@@ -5,7 +5,7 @@ import { MappingLookup, parseSnbt, serializeStorage, type MappingTables, type Nb
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { writeInitPack, fixedJavaVersion, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
-import { jsonLines } from "../../bridge/src/poc-kit.ts";
+import { jsonLines, layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
 import { javaTicks } from "../../bridge/src/scenario/run.ts";
 import { combatTrials, conditionDatapack, conditionNames, drinkTrials, itemArgument, itemTrials } from "../../bridge/src/scenario/runtime-host/advancement-conditions.ts";
@@ -104,6 +104,7 @@ it("matches Java's combat triggers and item conditions in BDS (#667)", async () 
 import { GameMode, EntityDamageCause, ItemStack, system, world } from "@minecraft/server";
 import { LookDuration, spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session } from "./main.js";
+${layFloorSource}
 const names = ${JSON.stringify(conditionNames)};
 let started = false, count = 0;
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
@@ -112,11 +113,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   try {
     const dim = world.getDimension("overworld"), start = {x: 8.5, y: 80, z: 8.5};
     while (!session || !dim.isChunkLoaded(start)) await system.waitTicks(1);
-    // The floor spans four chunks, and a fill that touches an unloaded one places nothing without throwing: the mobs then fall away from the shots (#1336).
-    for (let t = 0; dim.runCommand("fill 0 79 0 20 79 20 stone").successCount === 0; t++) {
-      if (t === 400) throw Error("no floor: loaded chunks " + JSON.stringify([[0, 0], [16, 0], [0, 16], [16, 16]].map(([x, z]) => dim.isChunkLoaded({x, y: 79, z}))));
-      await system.waitTicks(1);
-    }
+    await layFloor(dim, "fill 0 79 0 20 79 20 stone");
     const stackOf = ({item, components}) => {
       const stack = new ItemStack("minecraft:" + item);
       if (components) stack.setDynamicProperty("je2be:item_components", components);

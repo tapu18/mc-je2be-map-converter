@@ -34,6 +34,26 @@ export async function waitForLog(log: readonly string[], pred: (line: string) =>
   }
 }
 
+// ---- パックのスクリプトに埋め込む関数 ----
+
+/**
+ * 床を敷く `fill` が効くまで毎 tick やり直す `layFloor(dimension, command)` のソース。`system` を import したスクリプトに埋め込む。
+ * 範囲に読めていないチャンクが1つでもあると、`fill` は例外を投げずに何も置かない（docs/findings/04-Script-API/1336-fill-partly-loaded.md）。
+ * すでに同じブロックで埋まった範囲でも成功数は 0 なので、まだ敷いていない床にだけ使う。
+ */
+export const layFloorSource = `
+async function layFloor(dimension, command) {
+  for (let t = 0; dimension.runCommand(command).successCount === 0; t++) {
+    if (t === 400) {
+      const [x0, y, z0, x1, , z1] = command.split(" ").slice(1, 7).map(Number), chunks = [];
+      for (let x = x0 >> 4; x <= x1 >> 4; x++) for (let z = z0 >> 4; z <= z1 >> 4; z++) chunks.push([x, z, dimension.isChunkLoaded({x: x * 16, y, z: z * 16})]);
+      throw Error("no floor: " + command + ", loaded chunks " + JSON.stringify(chunks));
+    }
+    await system.waitTicks(1);
+  }
+}
+`;
+
 // ---- tick ごとの集計 ----
 
 export interface TickMark {

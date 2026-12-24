@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { writeInitPack, fixedJavaVersion, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
@@ -89,6 +90,7 @@ it("matches Java trigger conditions, intermediate inventory, rewards and rejecte
 import { GameMode, EntityDamageCause, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session, dispatchAdvancement } from "./main.js";
+${layFloorSource}
 let started = false;
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   if (id !== "probe:triggers" || started) return;
@@ -97,7 +99,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     while (!session) await system.waitTicks(1);
     const dim = world.getDimension("overworld");
     while (!dim.isChunkLoaded({x: 8, y: 80, z: 8})) await system.waitTicks(1);
-    dim.runCommand("fill 5 79 5 16 79 16 stone");
+    await layFloor(dim, "fill 5 79 5 16 79 16 stone");
     const p = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "${bot}", GameMode.Survival);
     const inventory = p.getComponent("minecraft:inventory").container;
     const actual = [];

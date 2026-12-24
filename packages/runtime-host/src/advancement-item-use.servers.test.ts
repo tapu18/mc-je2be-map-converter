@@ -5,7 +5,7 @@ import { MappingLookup, parseSnbt, serializeStorage, type MappingTables, type Nb
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
 import { writeInitPack, fixedJavaVersion, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
-import { jsonLines } from "../../bridge/src/poc-kit.ts";
+import { jsonLines, layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
 import { javaTicks } from "../../bridge/src/scenario/run.ts";
 import { itemArgument } from "../../bridge/src/scenario/runtime-host/advancement-conditions.ts";
@@ -114,6 +114,7 @@ it("matches Java's totem, durability and block use triggers in BDS (#897)", asyn
 import { GameMode, EntityDamageCause, EquipmentSlot, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session } from "./main.js";
+${layFloorSource}
 const names = ${JSON.stringify(itemUseNames)};
 let started = false, count = 0, events = [], since = 0;
 // The stack must stay referenced while its component is read.
@@ -128,7 +129,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   try {
     const dim = world.getDimension("overworld"), start = {x: 8.5, y: 80, z: 8.5}, target = {x: 8, y: 80, z: 10};
     while (!session || !dim.isChunkLoaded(start)) await system.waitTicks(1);
-    dim.runCommand("fill 0 79 0 20 79 20 stone");
+    await layFloor(dim, "fill 0 79 0 20 79 20 stone");
     const stackOf = ({item, count, damage, last, components}) => {
       const stack = new ItemStack("minecraft:" + item, count);
       if (components) stack.setDynamicProperty("je2be:item_components", components);
