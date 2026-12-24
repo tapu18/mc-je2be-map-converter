@@ -3,12 +3,13 @@ import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { dimensionId, type EntityTransform, type ExecutionHost, type Position, type Rotation, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
-import { getNbtPath } from "../../runtime/nbt-path.ts";
+import { getNbtPath, matchesNbt } from "../../runtime/nbt-path.ts";
 import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
 import type { TextSource } from "../text/resolve.ts";
 import { isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, legacyItemFields, probedEquipmentTypes } from "./equipment.ts";
+import { itemPatternFields, matchesItemPattern, playerItemFields, unsupportedItemPattern } from "./item-pattern.ts";
 import { itemComponentProblem } from "./source-stacks.ts";
 import { entityFieldPath, entityFieldRejection, entityFields, entityFieldValue, isEntityField, updateEntityField, type EntityField, type EntityFieldUpdate, type EntityWrite } from "./fields.ts";
 
@@ -76,6 +77,14 @@ const probeShape = "a slot filter with a known id (and an int count) followed by
  * named type. A `warning` is for an unknown type: the line runs, and fails when the target is not one that reads it.
  */
 export function equipmentReadProblem(path: readonly NbtPathNode[] | undefined, type: string | undefined): {rejection: string} | {warning: string} | undefined {
+  const [root, ...rest] = path ?? [];
+  if (root?.kind === "filter" && root.filter.type === "compound") {
+    const field = [...root.filter.value.keys()].find(key => playerItemFields.has(key));
+    if (field && type && type !== "minecraft:player") return {rejection: `${field === "equipment" ? field : "Inventory"} of ${type} cannot be compared in a root filter`};
+    const problem = equipmentReadProblem(rest, type);
+    if (problem || field !== "equipment" || type) return problem;
+    return {warning: "equipment: the runtime reads this path only when the target is a player; the line fails for other entities"};
+  }
   const readers = path && equipmentReaders(path);
   if (!readers) return;
   const {field, player, probed} = readers;
@@ -307,13 +316,17 @@ export function writeVirtualEntity(
 export function unsupportedEntityCondition(path: readonly NbtPathNode[]): string | undefined {
   const [first, ...rest] = path;
   if (first?.kind !== "filter" || first.filter.type !== "compound") return unsupportedEntityPath(path);
-  for (const key of first.filter.value.keys()) {
+  for (const [key, tag] of first.filter.value) {
+    if (itemPatternFields.has(key)) {
+      const problem = unsupportedItemPattern(key, tag);
+      if (problem) return `the root filter ${problem}`;
+      continue;
+    }
     const field = [{kind: "key", key}] as const;
-    if (itemPathKey(field)) return `${key}: start the condition path with the item field`;
+    if (itemPathKey(field)) return `the root filter cannot read ${key}`;
     const reason = unsupportedEntityPath(field, key);
     if (reason) return reason;
   }
-  if (itemPathKey(rest)) return "start the condition path with the item field";
   if (rest.length) return unsupportedEntityPath(rest);
 }
 
@@ -325,15 +338,27 @@ export function matchVirtualEntityPath(host: ExecutionHost | undefined, entity: 
     ?? {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
   const [first, ...rest] = path;
   if (first?.kind === "filter" && first.filter.type === "compound") {
-    const root = nbt.compound({});
-    const keys = new Set(first.filter.value.keys());
-    if (rest[0]?.kind === "key") keys.add(rest[0].key);
+    const root = nbt.compound({}), fields = nbt.compound({}), items: [string, NbtTag][] = [];
+    for (const [key, tag] of first.filter.value) {
+      if (itemPatternFields.has(key)) items.push([key, tag]);
+      else fields.value.set(key, tag);
+    }
+    const itemRest = itemPathKey(rest) !== undefined;
+    const keys = new Set(fields.value.keys());
+    if (rest[0]?.kind === "key" && !itemRest) keys.add(rest[0].key);
     for (const key of keys) {
       const value = rootValue(host, entity, key as VirtualKey, textFormat);
       if (value.ok) root.value.set(key, value.value);
       else if (value.error !== "no elements match the path") return value;
     }
-    return {ok: true, values: getNbtPath(root, path)};
+    if (!matchesNbt(root, fields)) return {ok: true, values: []};
+    // The host compares each stack, as for `nbt=` selectors (#1424).
+    for (const [key, tag] of items) {
+      const matched = matchesItemPattern(host, entity, key, tag);
+      if (typeof matched === "string") return {ok: false, error: matched};
+      if (!matched) return {ok: true, values: []};
+    }
+    return itemRest ? matchVirtualEntityPath(host, entity, rest, textFormat) : {ok: true, values: getNbtPath(root, rest)};
   }
   if (first?.kind !== "key" || !(virtualEntityKeys as readonly string[]).includes(first.key)) return {ok: false, error: "unsupported entity NBT path"};
   const root = rootValue(host, entity, first.key as VirtualKey, textFormat);
