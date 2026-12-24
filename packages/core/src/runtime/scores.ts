@@ -29,9 +29,27 @@ export function isSupportedCriterion(criterion: string | undefined): boolean {
   return criterion === "dummy" || criterion === "trigger" || eventCriterion(criterion) !== undefined;
 }
 
+/**
+ * What changed since a `ScoreWatch` was last read: each changed key with its value at that time (#1365). A key may have
+ * returned to that value.
+ */
+export class ScoreChanges {
+  /** The labels of the objectives added, removed or relabelled; undefined for one that did not exist. */
+  readonly labels = new Map<string, string | undefined>();
+  readonly scores = new Map<string, Map<string, number | undefined>>();
+  readonly slots = new Map<string, string | undefined>();
+}
+
+/** Collects the changes of a scoreboard until `stop`. Watches are independent of each other. */
+export interface ScoreWatch {
+  /** The changes since the previous call, or undefined without any. */
+  take(): ScoreChanges | undefined;
+  stop(): void;
+}
+
 /** Runtime-owned Java scoreboard state. Values are signed 32-bit integers. */
 export class Scoreboard {
-  // Writes go through the methods below so that revision and the per-objective change marks stay complete (#573).
+  // Writes go through the methods below so that the watches and the per-objective change marks stay complete (#573).
   readonly #objectives = new Map<string, Map<string, number>>();
   readonly #triggers = new Map<string, Set<string>>();
   readonly #eventCriteria = new Map<string, EventCriterion>();
@@ -45,17 +63,43 @@ export class Scoreboard {
   get displayNames(): ReadonlyMap<string, string> { return this.#displayNames; }
   get displaySlots(): ReadonlyMap<string, string> { return this.#displaySlots; }
   get playerNames(): ReadonlyMap<string, ReadonlyMap<string, string>> { return this.#playerNames; }
-  /**
-   * Counts every change through the methods below, so a host can skip comparing copies when nothing changed (#770).
-   * Not part of the state's value.
-   */
-  #revision = 0;
-  get revision(): number { return this.#revision; }
+  /** The changes each watch has not taken yet. Not part of the state's value. */
+  readonly #watches = new Set<{changes: ScoreChanges | undefined}>();
+  /** Collect what changes from now on, so a host can project only that (#1365). */
+  watch(): ScoreWatch {
+    const entry: {changes: ScoreChanges | undefined} = {changes: undefined};
+    this.#watches.add(entry);
+    return {
+      take: () => { const {changes} = entry; entry.changes = undefined; return changes; },
+      stop: () => { this.#watches.delete(entry); },
+    };
+  }
+  // Call these before the change. Only the first value since the last `take` counts.
+  #recordScore(holder: string, objective: string): void {
+    for (const entry of this.#watches) {
+      const {scores} = entry.changes ??= new ScoreChanges();
+      let holders = scores.get(objective);
+      if (!holders) scores.set(objective, holders = new Map());
+      if (!holders.has(holder)) holders.set(holder, this.get(holder, objective));
+    }
+  }
+  #recordLabel(objective: string): void {
+    for (const entry of this.#watches) {
+      const {labels} = entry.changes ??= new ScoreChanges();
+      if (!labels.has(objective)) labels.set(objective, this.#objectives.has(objective) ? this.#displayNames.get(objective) ?? objective : undefined);
+    }
+  }
+  #recordSlot(slot: string): void {
+    for (const entry of this.#watches) {
+      const {slots} = entry.changes ??= new ScoreChanges();
+      if (!slots.has(slot)) slots.set(slot, this.#displaySlots.get(slot));
+    }
+  }
   /** Objectives changed since the last takeChanged (added, removed, or any of their data). Not part of the state's value. */
   #changed = new Set<string>();
   /** Return the objectives changed since the previous call and start a new set (#573). */
   takeChanged(): ReadonlySet<string> { const changed = this.#changed; this.#changed = new Set(); return changed; }
-  #mark(objective: string): void { this.#revision++; this.#changed.add(objective); }
+  #mark(objective: string): void { this.#changed.add(objective); }
 
   /** The holders Java's `*` names: everyone with a score in any objective (datapack/score-wildcard). Java iterates in another order, which is not reproduced. */
   trackedHolders(): string[] {
@@ -67,6 +111,7 @@ export class Scoreboard {
   addObjective(name: string, criterion?: string, displayName = name): boolean {
     if (this.#objectives.has(name)) return false;
     this.#mark(name);
+    this.#recordLabel(name);
     this.#objectives.set(name, new Map());
     this.#displayNames.set(name, displayName);
     this.#playerNames.set(name, new Map());
@@ -78,9 +123,15 @@ export class Scoreboard {
 
   removeObjective(name: string): boolean {
     this.#mark(name);
+    const scores = this.#objectives.get(name);
+    if (scores) {
+      this.#recordLabel(name);
+      // The objective may come back, with other holders, before the changes are taken.
+      if (this.#watches.size) for (const holder of scores.keys()) this.#recordScore(holder, name);
+    }
     this.#displayNames.delete(name);
     this.#playerNames.delete(name);
-    for (const [slot, id] of this.#displaySlots) if (id === name) this.#displaySlots.delete(slot);
+    for (const [slot, id] of this.#displaySlots) if (id === name) { this.#recordSlot(slot); this.#displaySlots.delete(slot); }
     this.#triggers.delete(name);
     this.#eventCriteria.delete(name);
     return this.#objectives.delete(name);
@@ -91,6 +142,7 @@ export class Scoreboard {
     const scores = this.#objectives.get(objective);
     if (!scores || !Number.isInteger(value) || value < -2147483648 || value > 2147483647) return false;
     if (scores.get(holder) === value) return true;
+    this.#recordScore(holder, objective);
     scores.set(holder, value);
     this.#mark(objective);
     return true;
@@ -98,21 +150,29 @@ export class Scoreboard {
 
   /** Remove only the holder's value in the objective, keeping its display name and trigger flag. */
   removeScore(holder: string, objective: string): boolean {
-    if (!this.#objectives.get(objective)?.delete(holder)) return false;
+    if (!this.#deleteScore(holder, objective)) return false;
     this.#mark(objective);
     return true;
+  }
+
+  #deleteScore(holder: string, objective: string): boolean {
+    const scores = this.#objectives.get(objective);
+    if (!scores?.has(holder)) return false;
+    this.#recordScore(holder, objective);
+    return scores.delete(holder);
   }
 
   setDisplaySlot(slot: string, objective: string | undefined): void {
     const previous = this.#displaySlots.get(slot);
     if (previous !== undefined) this.#changed.add(previous);
     if (objective !== undefined) this.#changed.add(objective);
-    this.#revision++;
+    this.#recordSlot(slot);
     if (objective === undefined) this.#displaySlots.delete(slot); else this.#displaySlots.set(slot, objective);
   }
 
   setDisplayName(objective: string, label: string): void {
     this.#mark(objective);
+    if (this.#objectives.has(objective)) this.#recordLabel(objective);
     this.#displayNames.set(objective, label);
   }
 
@@ -136,15 +196,14 @@ export class Scoreboard {
 
   /** Remove the holder's scores and return how many were removed. Java reports success either way. */
   reset(holder: string, objective?: string): number {
-    this.#revision++;
     if (objective !== undefined) {
       if (this.#objectives.has(objective)) this.#mark(objective);
-      this.#playerNames.get(objective)?.delete(holder); this.#triggers.get(objective)?.delete(holder); return this.#objectives.get(objective)?.delete(holder) ? 1 : 0;
+      this.#playerNames.get(objective)?.delete(holder); this.#triggers.get(objective)?.delete(holder); return this.#deleteScore(holder, objective) ? 1 : 0;
     }
     for (const [id, names] of this.#playerNames) if (names.delete(holder)) this.#mark(id);
     for (const [id, enabled] of this.#triggers) if (enabled.delete(holder)) this.#mark(id);
     let count = 0;
-    for (const [id, scores] of this.#objectives) if (scores.delete(holder)) { count++; this.#mark(id); }
+    for (const id of this.#objectives.keys()) if (this.#deleteScore(holder, id)) { count++; this.#mark(id); }
     return count;
   }
 
