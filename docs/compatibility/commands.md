@@ -193,11 +193,17 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 | 草ブロック、ポドゾル、菌糸 | `snowy` |
 | 焚き火、魂の焚き火 | `signal_fire` |
 | ピストン、粘着ピストン | `extended` |
-| ピストンの頭、動いているピストン | `short`、`facing`・`type` |
+| 動いているピストン | `facing`・`type` |
 | 竹、マングローブの芽 | `stage` |
 | 銅のゴーレム像 | `copper_golem_pose` |
 | 飾り壺、ジュークボックス、ツタ | `cracked`、`has_record`、`up` |
 | 音符ブロック、テストブロック | `note`・`instrument`、`mode` |
+
+**ピストンの頭の `short`**：BE の頭は、いつも `short=false` とみなす。
+
+- Java では、ピストンの伸縮の間も `short=true` はコマンドから見えない（[実測](../findings/35-execute-if-unless-の条件-377/07-ピストンの頭の-short-1414.md)）。`short=false` を名指しする条件は、書かない条件と同じ結果になる。
+- `short=true` になるのは、作品のコマンドや構造物が `short=true` の頭を置いたときだけ。BE では、その頭も `short=false` と判定するので、Java と結果が違う。
+- `short=true` を名指しする `if` はいつも失敗し、`unless` は読み込み済みの位置でいつも成立する。変換レポートは下の警告を出す。`fill … replace` と `clone … filtered` の `short=true` は未対応として報告する。
 
 書見台の `has_book` も BE の状態にはないが、ランタイムが中身から読んで判定する。
 

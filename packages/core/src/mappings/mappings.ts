@@ -92,10 +92,16 @@ const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id ==
   && Object.entries(a.bedrock.states).every(([k, v]) => !Object.hasOwn(b.bedrock.states, k) || b.bedrock.states[k] === v)
   && ["waterlogged", "has_book"].every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
 
+/**
+ * BE から読み戻すときに候補にしない Java の状態。ピストンの頭の `short` は BE に残らない。Java では伸縮の間も
+ * コマンドから `short=true` が見えないため（piston-head-short.servers.test.ts）、BE の頭は `short=false` とみなす（#1414）。
+ */
+const neverRead = ({ id, states }: JavaBlockState): boolean => id === "minecraft:piston_head" && states.short === "true";
+
 /** mapped は表に行があるという意味であり、挙動が等価という判定ではない。 */
 export class MappingLookup {
   private blocks = new Map<string, BlockMapping>();
-  /** 条件の照合に使う行（predicateBlocks で差し替えた後） */
+  /** 条件の照合に使う行（predicateBlocks で差し替え、neverRead を除いた後） */
   private rowsByJava = new Map<string, BlockMapping[]>();
   private rowsByBedrock = new Map<string, BlockMapping[]>();
   private properties = new Map<string, string[]>();
@@ -120,8 +126,10 @@ export class MappingLookup {
       if (this.blocks.has(key)) throw new Error(`duplicate Java block state: ${key}`);
       this.blocks.set(key, row);
       const match = predicate.get(key) ?? row;
-      this.rowsByJava.set(row.java.id, [...(this.rowsByJava.get(row.java.id) ?? []), match]);
-      this.rowsByBedrock.set(match.bedrock.id, [...(this.rowsByBedrock.get(match.bedrock.id) ?? []), match]);
+      if (!neverRead(row.java)) {
+        this.rowsByJava.set(row.java.id, [...(this.rowsByJava.get(row.java.id) ?? []), match]);
+        this.rowsByBedrock.set(match.bedrock.id, [...(this.rowsByBedrock.get(match.bedrock.id) ?? []), match]);
+      }
       const props = Object.keys(row.java.states).sort();
       const previous = this.properties.get(row.java.id);
       if (previous && JSON.stringify(previous) !== JSON.stringify(props)) throw new Error(`inconsistent properties: ${row.java.id}`);
@@ -284,6 +292,7 @@ export class MappingLookup {
 
   /** 条件の状態のうち、BE で失われ、ランタイムの逆引きでも条件に一致するか決められないものの名前（#1341） */
   lostConditionStates(id: string, states: Record<string, string>): string[] {
+    if (neverRead({ id, states })) return ["short"];
     const rows = this.rowsByJava.get(id) ?? [];
     const wanted = (r: BlockMapping) => Object.entries(states).every(([k, v]) => r.java.states[k] === v);
     const matches = rows.filter(wanted), others = rows.filter((r) => !wanted(r));
