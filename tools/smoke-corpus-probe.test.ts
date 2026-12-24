@@ -27,7 +27,7 @@ it("counts failures by private path alias, phase and code until the requested ti
       charged: (branches: number) => void;
       tickTag: () => void;
       repeat: () => void;
-    }; tick?: {runStart: () => void; runEnd: () => void}} = {};
+    }; tick?: {runStart: () => void; runEnd: () => void; committed: () => void}} = {};
     let now = 0, currentTick = 100;
     // Host operations: a container read of 5 ms and a tag-hinted enumeration of 2 ms, called from example:a.
     const host = {
