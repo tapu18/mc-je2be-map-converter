@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { convertWorld, DEFAULT_CHUNKER_FORMAT } from "@je2be/converter";
@@ -7,6 +7,7 @@ import { BedrockServer } from "./bedrock.ts";
 import { JavaServer } from "./java.ts";
 import { paths } from "./paths.ts";
 
+const config = JSON.parse(readFileSync(new URL("../../../tools/servers.json", import.meta.url), "utf8")) as { chunker: { version: string } };
 const x = 4096;
 const z = -4096;
 const pos = [x, -60, z];
@@ -33,7 +34,7 @@ it("restores Java's saved forceload after Chunker drops it, including on BDS res
   } finally { await java.stop(); }
 
   const work = mkdtempSync(join(paths.servers, "saved-forceload-"));
-  const chunkerJar = join(paths.servers, "tools", "chunker-cli-1.21.0.jar");
+  const chunkerJar = join(paths.servers, "tools", `chunker-cli-${config.chunker.version}.jar`);
   try {
     const baseline = join(work, "baseline");
     execFileSync(paths.java, ["-jar", chunkerJar, "-i", source, "-f", DEFAULT_CHUNKER_FORMAT, "-o", baseline], { timeout: 120_000 });
