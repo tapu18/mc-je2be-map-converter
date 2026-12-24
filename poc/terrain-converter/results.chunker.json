@@ -1,5 +1,5 @@
 {
-  "chunker": "1.21.0",
+  "chunker": "1.22.1",
   "javaScores": [
     {
       "objective": "t",
@@ -97,13 +97,13 @@
     }
   ],
   "conversion": {
-    "ms": 1261,
+    "ms": 1572,
     "logTail": [
-      "83.93%",
+      "91.47%",
       "Compacting world, this may take a while...",
       "Finished compacting world.",
       "100.00%",
-      "Conversion complete! Took 0h 0m 0s 720ms"
+      "Conversion complete! Took 0h 0m 0s 944ms"
     ]
   },
   "bedrockBlocks": [
@@ -117,7 +117,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -129,7 +130,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -141,7 +143,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -153,7 +156,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -165,7 +169,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -177,7 +182,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": true
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -189,7 +195,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -201,7 +208,8 @@
       "states": {
         "facing_direction": 1,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -213,7 +221,8 @@
       "states": {
         "facing_direction": 1,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     },
     {
       "pos": [
@@ -225,7 +234,8 @@
       "states": {
         "facing_direction": 3,
         "conditional_bit": false
-      }
+      },
+      "waterlogged": false
     }
   ],
   "bedrockScoresAtLoad": [],
@@ -237,6 +247,14 @@
       "score": 62
     },
     {
+      "participant": "r_up_tail",
+      "score": 62
+    },
+    {
+      "participant": "r_up_head",
+      "score": 62
+    },
+    {
       "participant": "r_chain_tail",
       "score": 62
     },
@@ -245,15 +263,7 @@
       "score": 62
     },
     {
-      "participant": "r_up_head",
-      "score": 62
-    },
-    {
       "participant": "r_repeat",
-      "score": 62
-    },
-    {
-      "participant": "r_up_tail",
       "score": 62
     },
     {
