@@ -60,6 +60,8 @@ it("counts failures by private path alias, phase and code until the requested ti
       now += 18 + i * 40;
       currentTick++;
       probeHooks.tick!.runEnd();
+      now += 5;
+      probeHooks.tick!.committed();
       smoke.functionStarted("example:a");
       smoke.charged(3 + i);
       smoke.tickTag();
@@ -80,7 +82,7 @@ it("counts failures by private path alias, phase and code until the requested ti
       "reason tick FUNCTION_PREPARATION macro_arguments 2 0",
       "reason tick COMMAND_FAILED no_block_mapping 1 1", "reason tick COMMAND_FAILED unloaded_position 1 1",
       "stats " + JSON.stringify({functions: 2, started: {startup: 0, load: 1, tick: 2}, advancements: {defined: 0, completed: 0},
-        runTick: {ticks: 2, median: 30, p95: 70, max: 70, over50: 1}, maxBranches: 4, window: {ms: 100, ticks: 2},
+        runTick: {ticks: 2, median: 30, p95: 70, max: 70, over50: 1}, withCommit: {ticks: 2, median: 35, p95: 75, max: 75, over50: 1}, maxBranches: 4, window: {ms: 110, ticks: 2},
         stages: {"execute>host:readBlockNbt": [20, 4], "execute>host:entities": [4, 2], "execute": [24, 2]},
         hostByFunction: {"fn-1 readBlockNbt": [20, 4], "fn-1 entities[tags]": [4, 2]}, blockNbtBlocks: {sum: 2, max: 1}}),
       "done 2 1 57",
