@@ -3,7 +3,7 @@ import type { RuntimeSession } from "./host.ts";
 import type { ExecutionLimits } from "./session.ts";
 import { runAdvancementTick } from "./advancement-triggers.ts";
 import { probeHooks } from "./probe-hooks.ts";
-import { loadDeadline, loadExecutionBudget, throwOnBudget, tickDeadline } from "./tick-budget.ts";
+import { loadDeadline, throwOnBudget, tickDeadline } from "./tick-budget.ts";
 
 export interface Scheduler {
   runInterval(callback: () => void, ticks: number): number;
@@ -36,7 +36,7 @@ export function runFunctionTag(runtime: RuntimeSession, id: string, limits?: Exe
 
 /** Run `#minecraft:load` within the startup limits. `start` is when the script turn began, which the watchdog measures. */
 export function runLoad(runtime: RuntimeSession, start: number, now: () => number = Date.now): void {
-  runFunctionTag(runtime, "minecraft:load", {budget: loadExecutionBudget, timeExpired: loadDeadline(start, now)});
+  runFunctionTag(runtime, "minecraft:load", {timeExpired: loadDeadline(start, now)});
 }
 
 /** Run one game tick of the runtime: pending scores, queued chains, tick tag, then schedule. */

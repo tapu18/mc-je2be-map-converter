@@ -62,7 +62,7 @@ it("compares reasons with the previous run, but not with a report that had none"
 it("reports tick times of both runs and breaks down only the slow ones (#1302)", () => {
   const result = report([]), row = result.works[0]!.worlds[0]!;
   const stats = (median: number): NonNullable<Observation["stats"]> => ({
-    functions: 1, started: {startup: 0, load: 0, tick: 1}, advancements: {defined: 0, completed: 0}, maxBranches: 1, branchBudget: 250,
+    functions: 1, started: {startup: 0, load: 0, tick: 1}, advancements: {defined: 0, completed: 0}, maxBranches: 1, branchBudget: 10000,
     runTick: {ticks: 10, median, p95: median + 5, max: median + 9, over50: median > 50 ? 10 : 0},
     withCommit: {ticks: 10, median: median + 1, p95: median + 6, max: median + 10, over50: median > 50 ? 10 : 0},
     window: {ms: 1000, ticks: 10},

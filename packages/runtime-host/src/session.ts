@@ -13,7 +13,7 @@ import { rememberedWrite } from "./remembered-blocks.ts";
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
-import { budgetFailure, tickDeadline } from "./tick-budget.ts";
+import { budgetFailure, throwOnBudget, tickDeadline } from "./tick-budget.ts";
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
 
@@ -143,7 +143,7 @@ function resolvedLocals(command: NonNullable<CommandIR["command"]>, native: stri
   return {written: native.replace(/\^\S* \^\S* \^\S*/g, () => positions[next++ % positions.length]!)};
 }
 
-/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`. */
+/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`; without either, `tickDeadline` from the call. */
 export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
 
 const known = (result: CommandResult): ExecutionResult => "status" in result ? {success: false, error: "unknown native result"} : result;
@@ -176,7 +176,11 @@ export class RuntimeSession {
   private chainCommands: ReadonlyMap<string, string> | undefined;
   private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
   /** Inside `executeWritable`: what projects the scores changed so far before a native command. */
-  private writing: { flush: () => Projection; beforeNative: Parameters<typeof executeCommand>[4]; timeExpired: (() => boolean) | undefined } | undefined;
+  private writing: {
+    flush: () => Projection; beforeNative: Parameters<typeof executeCommand>[4]; timeExpired: () => boolean;
+    /** A budget stop inside a Bedrock implementation, which cannot pass it on. It stops the execution around it (#1364). */
+    overrun?: CommandResult;
+  } | undefined;
   private rewriteDepth = 0;
   /** Chains moved to the writable phase (#93 decision 2), in launch order. */
   private queuedChains: { run: () => void; order?: ChainOrder }[] = [];
@@ -256,7 +260,12 @@ export class RuntimeSession {
         if (this.rewriteDepth >= REWRITE_DEPTH) throw Error(`more than ${REWRITE_DEPTH} nested calls between Bedrock implementations and functions`);
         this.rewriteDepth++;
         try {
-          if (this.writing) return known(executeCommand(this.state, functionCall(id), undefined, context, this.writing.beforeNative, false, this.writing.timeExpired));
+          const {writing} = this;
+          if (writing) {
+            const result = executeCommand(this.state, functionCall(id), undefined, context, writing.beforeNative, false, writing.timeExpired);
+            if (budgetFailure(result) !== undefined) writing.overrun ??= result;
+            return known(result);
+          }
           // From an event handler or interval of `Rewrite.start`: the budgets of a function launched directly (#1109, #1173).
           const ir = functionCall(id);
           const run = this.execute(ir, context, undefined, {timeExpired: tickDeadline(Date.now())});
@@ -288,7 +297,7 @@ export class RuntimeSession {
     const forms = new ClickForms(this, options.clickForm);
     state.host.showClickText = (ir, context) => {
       if (this.restricted) {
-        this.queueChain(() => { this.execute(ir, context); });
+        this.queueChain(() => { this.executeQueued(ir, context); });
         return {success: true, result: 1};
       }
       return forms.display(ir, context);
@@ -477,7 +486,7 @@ export class RuntimeSession {
   }
 
   /** Evaluate during a custom command, leaving score projection for the next writable tick. */
-  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired?: () => boolean): CommandResult {
+  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired: () => boolean = tickDeadline(Date.now())): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
@@ -505,6 +514,11 @@ export class RuntimeSession {
     try { return this.executeWritable(ir, context, limits); }
     finally { this.chainCommands = undefined; }
   }
+  /** Run a queued command in the tick, whose failure nobody waits for. An exceeded budget still stops the tick. */
+  executeQueued(ir: CommandIR, context: ExecutionContext): void {
+    const run = this.execute(ir, context);
+    if (run.status === "executed") throwOnBudget(ir.source, run.core);
+  }
   private executeWritable(ir: CommandIR, context?: ExecutionContext, limits?: ExecutionLimits) {
     const scores = this.state.scores;
     let before = snapshot(this.state);
@@ -522,16 +536,18 @@ export class RuntimeSession {
       return projection;
     };
     const outer = this.writing;
-    const writing = this.writing = {
-      flush, timeExpired: this.timeExpired ?? limits?.timeExpired,
+    const expired = this.timeExpired ?? limits?.timeExpired ?? tickDeadline(Date.now());
+    const writing: NonNullable<RuntimeSession["writing"]> = this.writing = {
+      flush, timeExpired: () => writing.overrun !== undefined || expired(),
       beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
         : {success: false, error: "score projection failed before native command"},
-    } satisfies NonNullable<RuntimeSession["writing"]>;
+    };
     let core: ReturnType<typeof executeCommand>;
     try { core = executeCommand(this.state, ir, limits?.budget, context, writing.beforeNative, false, writing.timeExpired); }
     finally { this.writing = outer; }
     projection = flush();
     if ("status" in core) this.unknownNative = true;
+    core = writing.overrun ?? core;
     return { status: "executed" as const, core, projection };
   }
 }

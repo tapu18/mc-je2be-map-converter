@@ -85,7 +85,7 @@ export function registerLauncher(getSession: () => RuntimeSession | undefined, g
     }
     if (!chain && session.state.bedrockFunctions.has(id)) {
       // A Bedrock implementation may change the world, which a command callback cannot (#1152).
-      const queued = session.queueChain(() => { session.execute(functionCall(id), context); });
+      const queued = session.queueChain(() => { session.executeQueued(functionCall(id), context); });
       return failure(queued ? "runtime cannot run the function now" : `${id} runs after this tick's command blocks`);
     }
     const result = chain ? runChain(session, id, chain, context) : runFunction(session, id, context);

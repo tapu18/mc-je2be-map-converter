@@ -87,16 +87,16 @@ it("measures converted synthetic tick functions and verifies effects and persist
   const hangThresholdMs = Number(properties.match(/^script-watchdog-hang-threshold=(\d+)/m)?.[1] ?? 10000);
   const results = {date: new Date().toISOString(), environment: {bedrock: servers.bedrock.version, javaGrammar: grammar.version, scriptApi: SCRIPT_API_VERSION, node: process.version, os: `${platform()} ${release()}`, cpu: cpus()[0]?.model, logicalCpus: cpus().length, memoryBytes: totalmem(), revision: execFileSync("git", ["rev-parse", "HEAD"], {encoding: "utf8"}).trim(), persistence573: "after"}, method: {timerResolutionMs: 1, mix, profiling: true, recording, hangThresholdMs, fullWorkloadBranches: 200000, defaultBranches: defaultExecutionBudget.branches, tickTimeBudgetMs, bundleSha256: createHash("sha256").update(readFileSync(join(pack, "scripts/main.js"))).digest("hex")}, runs: [] as Record<string, unknown>[], warnings: [] as string[]};
   let bds: BedrockServer | undefined;
-  // One branch for the tick tag and one per selected entity of each of the ten as lines.
-  const nearLimit = Math.floor((defaultExecutionBudget.branches - 1) / 10);
   const workload = (lines: number, entities: number, modes: Mode[]) => ({lines, entities, modes});
   const cases = [
-    workload(50, nearLimit, ["default"]),
-    workload(50, nearLimit + 1, ["default"]),
+    // 241 and 251 branches: either side of the limit before #1364. Both complete.
+    workload(50, 24, ["default"]),
+    workload(50, 25, ["default"]),
     ...(recording
       ? [0, 50, 200].flatMap(entities => [50, 200, 800].map(lines => workload(lines, entities,
         lines === 800 && entities === 200 ? ["default", "guarded", "extended"] : ["default", "extended"])))
-      : [workload(50, 0, ["default"])]),
+      // 32,001 branches: stopped by the branch limit or, on a slower machine, by the deadline.
+      : [workload(50, 0, ["default"]), workload(800, 200, ["default"])]),
   ];
   try {
     bds = await BedrockServer.start({behaviorPacks: [pack]});
@@ -117,14 +117,15 @@ it("measures converted synthetic tick functions and verifies effects and persist
         expect(logs.filter(line => line.includes("TICK_ERROR"))).toEqual([]);
         const verified = decode("TICK_DONE ")[0];
         expect(verified).toMatchObject({id, ok: true, entities});
-        if (mode === "default") expect(verified.completed).toBe(!exceedsBudget);
+        // 200 lines with 200 entities run close to the deadline, so only the light workloads must complete.
+        if (mode === "default" && (exceedsBudget || lines * entities <= 1250)) expect(verified.completed).toBe(!exceedsBudget);
         const samples: Sample[] = decode("TICK_SAMPLES ").flatMap(row => row.samples);
         expect(samples).toHaveLength(sampling.samples);
         expect(samples.every(s => s.gap === 1)).toBe(true);
         if (mode === "extended" || verified.completed) {
           expect(verified.completed).toBe(true);
           expect(samples.every(s => s.nativeCalls === lines / 5 && s.selectorCalls === lines / 5 * (1 + 2 * entities))).toBe(true);
-        } else expect(verified.coreError).toContain(mode === "guarded" ? "time budget exceeded" : "branch budget exceeded");
+        } else expect(verified.coreError).toMatch(mode === "guarded" ? /time budget exceeded/ : /(?:branch|time) budget exceeded/);
         expect(samples.every(s => s.totalMs === s.selectorMs! + s.nativeMs! + s.coreMs! + s.hostMs! + s.commitMs! && s.coreMs! >= 0 && s.hostMs! >= 0)).toBe(true);
         const metrics = Object.fromEntries(["totalMs", "selectorMs", "nativeMs", "coreMs", "hostMs", "commitMs", "intervalMs", "beforeNativeMs", "prepareMs", "routeMs", "executeNativeMs"].map(key => [key, stats(samples.map(s => s[key]!))]));
         const run = {id, lines, entities, sampling, startLoad, metrics, samples, verified};

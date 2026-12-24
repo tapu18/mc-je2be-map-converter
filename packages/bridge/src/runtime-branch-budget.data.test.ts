@@ -62,3 +62,18 @@ it("names the function line whose fan-out exceeded the budget", () => {
   expect(executeCommand(state, parse("function #minecraft:tick"), budget(40))).toEqual({success: false, error: "branch budget exceeded",
     budget: {limit: "branches", origin: {function: "test:tick", line: 2}, source: line, instructions: 3, branches: 41, depth: 1}});
 });
+
+it("stops between the branches of one line once the deadline passes (#1364)", () => {
+  // Creating the branches is quick; what each one runs is slow: 1 ms per score or block read.
+  for (const [slow, source] of [["score", line], ["block", line.replace("run scoreboard", "if block ~ ~ ~ minecraft:stone run scoreboard")]] as const) {
+    const state = runtime(100);
+    let elapsed = 0;
+    const {scores, host} = state;
+    const change = scores.change.bind(scores), readBlock = host!.readBlock!;
+    if (slow === "score") scores.change = (...args) => { elapsed++; return change(...args); };
+    else host!.readBlock = (...args) => { elapsed++; return readBlock(...args); };
+    expect(executeCommand(state, parse(source), undefined, undefined, undefined, false, () => elapsed >= 10)).toMatchObject({
+      error: "time budget exceeded", budget: {limit: "time", source, instructions: 1, branches: 100}});
+    expect(elapsed).toBe(10);
+  }
+});

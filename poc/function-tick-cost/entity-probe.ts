@@ -224,7 +224,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       try {
         resetEntityProfile();
         const start = Date.now();
-        runTick(session);
+        runTick(session, () => false);
         const commitStart = Date.now();
         commitState(properties, state);
         const end = Date.now();
