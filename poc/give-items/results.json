@@ -1,6 +1,6 @@
 {
   "items": 1606,
-  "given": 1602,
+  "given": 1603,
   "books": {
     "new ItemStack(written_book)": [
       {
@@ -63,12 +63,6 @@
       "id": "minecraft:air",
       "data": 0,
       "outcome": "missing"
-    },
-    {
-      "id": "minecraft:light_block",
-      "data": 0,
-      "outcome": "missing",
-      "detail": "minecraft:light_block_0"
     },
     {
       "id": "minecraft:unknown",
