@@ -56,3 +56,29 @@ it("reports a legacy clear name and an overflowing border time at their original
     ok: true, ir: { command: { nodes: [expect.anything(), expect.anything(), { value: { kind: "time", ticks: 2_147_483_520 } }] } },
   });
 });
+
+it("renames the chain block at the 1.21.9 boundary, in conditions and in nested commands", () => {
+  const block = (kind: string): CommandTreeNode => literal({ block: literal({ pos: argument("minecraft:block_pos", { block: argument(kind) }) }) });
+  const predicate = block("minecraft:block_predicate").children!.block!;
+  predicate.children!.pos!.children!.block!.redirect = ["execute"];
+  const parser = new CommandParser({ type: "root", children: {
+    execute: literal({ if: literal({ block: predicate }), unless: literal({ block: predicate }), run: { type: "literal" } }),
+    return: literal({ run: { type: "literal" } }),
+    setblock: literal({ pos: argument("minecraft:block_pos", { block: argument("minecraft:block_state") }) }),
+  } }, { textFormat: "json" });
+  const read = (source: string) => {
+    const result = parser.parse(source);
+    if (!result.ok) throw new Error(JSON.stringify(result.error));
+    return toCommandIR(source, result.nodes);
+  };
+  const ids = (source: string, version: string) => {
+    const result = normalizeCommandIR(read(source), version);
+    return [...JSON.stringify(result).matchAll(/"kind":"block","id":"([^"]+)"/g)].map(match => match[1]);
+  };
+  const line = "execute if block ~ ~ ~ minecraft:chain[axis=x] unless block ~ ~ ~ chain run return run setblock ~ ~ ~ minecraft:chain[axis=y]";
+  expect(ids(line, "1.20.4")).toEqual(Array(3).fill("minecraft:iron_chain"));
+  expect(ids(line, "1.21.8")).toEqual(Array(3).fill("minecraft:iron_chain"));
+  // Java 1.21.9 has no such block, and a tag keeps its own name.
+  expect(ids(line, "1.21.9")).toEqual(Array(3).fill("minecraft:chain"));
+  expect(ids("execute if block ~ ~ ~ #minecraft:chain", "1.20.4")).toEqual(["minecraft:chain"]);
+});

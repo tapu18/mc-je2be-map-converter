@@ -22,7 +22,7 @@ export { bedrockTemplate, structureName, templateMirror, templateRotation, type 
 export { templatePosition, templateStructure, templateYaw, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplateFrameStructures, type TemplatePainting } from "./features/block_nbt/template-contents.ts";
 export { frameAngles, frameLooks, frameSelectorWarnings, isFrameType, type FrameSpec } from "./features/entity/frame.ts";
 export { fireball, isSpecialSummon, prepareFallingBlocks, summonStructures, summonsType } from "./features/entity/special-summon.ts";
-export { boatWarning, summonBoat, summonInitial as prepareSummon, type SummonInitial } from "./features/entity/summon.ts";
+export { boatWarning, summonBoat, summonShapeErrors, summonInitial as prepareSummon, type SummonInitial } from "./features/entity/summon.ts";
 export { bedrockMotif, paintingSize, paintingStructures, paintingVariantIds, type PaintingFacing } from "./features/entity/painting.ts";
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
 
@@ -90,7 +90,7 @@ export { interactionSizeEvent, interactionNbtFields } from "./features/entity/in
 
 export * from "./features/entity/initial-state.ts";
 export { canStopType, noAiTypes, noAiTypeRejection } from "./features/entity/no-ai.ts";
-export { mannequinType, mannequinJavaType } from "./features/entity/mannequin.ts";
+export { mannequinReasons, mannequinType, mannequinJavaType } from "./features/entity/mannequin.ts";
 export { naturalBabyState, startsAsBaby, summonedBabyChance } from "./features/entity/babies.ts";
 export { noAiRejection } from "./features/entity_nbt/fields.ts";
 

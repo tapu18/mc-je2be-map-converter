@@ -394,6 +394,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   placeTemplate?: RewriteContext["placeTemplate"];
   recipes?: RecipeTable;
   functionSites?: FunctionSites;
+  omittedFunctions?: ReadonlySet<string>;
   /** The entities of the world and its structures, with their tags. */
   savedEntities?: () => Iterable<TaggedEntity>;
 }): { report: CommandRewriteReport; executorLines: Diagnostic[]; runtimeChains: Record<string, RuntimeChain>; signClicks: SignClickTable; containerLocks: ContainerLockTable; loadBlocks: LoadBlockTable; placedItems: PlacedItemReport; itemRestores: PlacedItemRestore[]; savedBlocks: SavedBlocks } {
@@ -413,7 +414,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const chains: ChainDecision[] = [];
   const runtimeChains: Record<string, RuntimeChain> = {};
   const functions = new RuntimeState();
-  const functionSites = runtime?.functionSites, savedEntities = runtime?.savedEntities;
+  const omittedFunctions = runtime?.omittedFunctions, functionSites = runtime?.functionSites, savedEntities = runtime?.savedEntities;
   let invalidPack = false;
   let packUnavailable = "ランタイムパックを生成しない呼び出し";
   if (runtime) {
@@ -519,7 +520,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     // Bedrock would run these, but only the runtime sees a pulse within one tick (#1048).
     const pulse = !unsupported && !group.reason && loadBlocks.length ? group.blocks.find(block => powersLoadBlock(block.command)) : undefined;
     const pulsed = pulse && grammar && runtime && runtimeDimensions.includes(first.dimension)
-      ? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags) : undefined;
+      ? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions) : undefined;
     const runsPulse = pulsed && !("reason" in pulsed) && !pulsed.skipped.length;
     if (pulse && !runsPulse) loadIssues.push({kind: "trigger", where: `${pulse.dimension} ${pulse.pos.join(" ")}`, subject: pulse.command,
       reason: pulsed && "reason" in pulsed ? pulsed.reason : "チェーンをランタイムで実行できない"});
@@ -535,7 +536,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     } else if (!runtimeDimensions.includes(first.dimension)) {
       chains.push({ head, blocks: sites, status: "unsupported", reason: "ランタイムで未対応のディメンション" });
     } else {
-      const result = pulsed ?? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags);
+      const result = pulsed ?? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions);
       if ("reason" in result) {
         chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at });
         continue;
@@ -550,7 +551,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   }
   if (grammar && runtime) {
     const deferral = new DeferredChains(groups, chains, compiled, grammar.ctx.parser, functions,
-      chain => compileRuntimeChain(chain, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags));
+      chain => compileRuntimeChain(chain, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions));
     deferral.pullSharedState(deferredSeeds);
     deferral.deferSharedRepeaters(orderedRepeaters(world, groups, chains), chainsReadOutside(blocks, groups, chains, comparators));
   }

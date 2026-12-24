@@ -12,7 +12,7 @@ import {
 import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions, namesBlock } from "./world.ts";
 import { getNbtPath, matchesNbt } from "./nbt-path.ts";
 import { setNbtPath } from "./nbt-mutation.ts";
-import { isNoResult, type Frame, type Outcome, type RuntimeState } from "./command.ts";
+import { isNoResult, UNKNOWN_FUNCTION, type Frame, type Outcome, type RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
 import { equipmentTargetRejection, matchVirtualEntityPath, targetEntityType, unsupportedEntityCondition, unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
@@ -165,7 +165,7 @@ const conditions = new Map<string, Compile>([
       const blockPath = path.value.path;
       if (blockStepRejection(step)) return;
       return condition(step, function* (state, context, _depth, source) {
-        const root = readBlockRoot(state, context, id, source);
+        const root = readBlockRoot(state, context, id, source, true);
         if ("success" in root) return root;
         const count = getNbtPath(root, blockPath).length;
         return step.kind === "if" ? count || false : count !== 0;
@@ -209,12 +209,14 @@ const conditions = new Map<string, Compile>([
     if (!node || target?.kind !== "resource") return;
     return condition(step, function* (state, context, depth, source) {
       const names = target.tag ? state.functionTags.get(target.id) : [target.id];
-      if (!names || names.some(name => !state.functions.has(name))) return {success: false, error: "unknown function"};
+      if (!names || names.some(name => !state.functions.has(name))) return {success: false, error: UNKNOWN_FUNCTION};
       for (const id of names) {
         const ir = {source, context: [], command: {name: "function", nodes: [{...node, value: {...target, id, tag: false}}]}};
         const result = yield {kind: "command", ir, depth, context};
         if (!result.success && result.error.startsWith("unsupported")) return result;
         if (result.success && result.explicitReturn === true && result.result !== 0) return true;
+        // Java drops the rest of the test with the function: no other function runs, and neither `if` nor `unless` goes on.
+        if (result.abandoned) return {success: false, error: "condition failed"};
       }
       return false;
     });
@@ -247,7 +249,7 @@ const conditions = new Map<string, Compile>([
       if (matches.length === 0) return false;
       if (matches.length !== candidates.length) return ambiguousBlock;
       if (!block.nbt) return true;
-      const data = host.readBlockNbt?.(context.dimension, at) ?? matches[0]?.nbt;
+      const data = host.readBlockNbt?.(context.dimension, at, true) ?? matches[0]?.nbt;
       if (data && "success" in data) return data;
       return !!data && matchesNbt(data, block.nbt);
     }, true));
@@ -359,9 +361,10 @@ export function entityStorePathRejection(step: ExecuteStep): string | undefined 
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
   const first = path.path[0];
+  // A number can replace neither a whole vector nor the whole custom data.
   const reason = unsupportedEntityWrite(path.path) ?? (first?.kind !== "key" || (
-    !isDisplayField(first.key) && !scalarFields.has(first.key) && (!["Pos", "Rotation", "Motion"].includes(first.key) || path.path.length === 1)
-  ) ? "numeric stores need a vector component or a numeric field" : undefined);
+    !isDisplayField(first.key) && !scalarFields.has(first.key) && (!["Pos", "Rotation", "Motion", "data"].includes(first.key) || path.path.length === 1)
+  ) ? "numeric stores need a vector component, a numeric field or a path inside data" : undefined);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }
 
@@ -575,6 +578,6 @@ export function compileModifier(step: ExecuteStep, host?: ExecutionHost, textFor
 }
 
 export function applyStores(branch: ExecuteBranch, outcome: Outcome): void {
-  if (isNoResult(outcome)) return;
+  if (isNoResult(outcome) || outcome.abandoned) return;
   for (let i = branch.stores.length - 1; i >= 0; i--) branch.stores[i]!(outcome);
 }
