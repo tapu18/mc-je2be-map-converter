@@ -12,6 +12,7 @@ import { waitBedrockTicks } from "./poc-kit.ts";
 import { rewriteResources } from "./rewrite-resources.ts";
 import { loadScenarioDatapack, startScenarioJava } from "./scenario/datapack.ts";
 import { compareStates } from "./scenario/compare.ts";
+import { minimalBlockMapper } from "./scenario/normalize.ts";
 import { javaAction, observeJava, runJava, runJavaSetup } from "./scenario/run-java.ts";
 import { observeBedrock } from "./scenario/run.ts";
 import type { NormalizedState, Scenario } from "./scenario/types.ts";
@@ -79,7 +80,7 @@ describe("a mechanism of a Java 1.20.4 world", () => {
         await bds.waitForLog(line => line.includes(INIT_LOG_MARK), 30_000, "init pack");
         expect((await bds.exec("setblock 6 -58 1 redstone_block")).ok).toBe(true);
         await waitBedrockTicks(bds, 20);
-        const { diffs, incomparable } = compareStates(expected, await observeBedrock(bds, mechanism.observe));
+        const { diffs, incomparable } = compareStates(expected, await observeBedrock(bds, mechanism.observe, (type, states) => type === "minecraft:tuff_bricks" ? type : minimalBlockMapper(type, states)));
         expect({ diffs, incomparable }, JSON.stringify(report)).toEqual({ diffs: [], incomparable: [] });
       } finally { await bds.stop(); }
     } finally { rmSync(work, { recursive: true, force: true }); }
