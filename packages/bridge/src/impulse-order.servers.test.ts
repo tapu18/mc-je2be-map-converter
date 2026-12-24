@@ -94,3 +94,24 @@ it("runs impulse blocks around a lever and its attached block in Java's two upda
     await java.stop();
   }
 }, 600_000);
+
+it("powers the impulse blocks around the attached block with a set button on BDS but not on Java (#1437)", async () => {
+  // 壁のボタンは N に付ける。N の西・東・下・上のインパルスは、ボタン自身とは隣り合わない
+  const pressed: PlaytestButton = { label: "attached", pos: [20, -55, 20], facing: "south" };
+  const attached = add(pressed.pos, [0, 0, -1]);
+  const north = directions.filter(([name]) => name === "N");
+  const around = directions.filter(([name]) => ["W", "E", "D", "U"].includes(name)).map(([name, facing, offset]) => [`${name}2`, facing, offset] as typeof directions[number]);
+  const blocks: Action = { commandBlocks: [...recorders("b", pressed.pos, north, "#seq"), ...recorders("b", attached, around, "#seq")] };
+  const press = (block: string): Action[] => [blocks, { run: `setblock ${pressed.pos.join(" ")} ${block}` }, { ticks: 10 }];
+  const s: Scenario = {
+    id: "set-button-attached", description: "押した状態のボタンを setblock で置き、付いたブロックの隣のインパルスが動くかを見る",
+    setup: ["scoreboard objectives add order dummy"], actions: press(javaButton(pressed, true)),
+    bedrock: { actions: press(bedrockButton(pressed, true)) }, observe: { scores: ["order"] },
+  };
+  const ran = (scores: Record<string, number> | undefined) => ["N", ...around.map(([name]) => name)].filter((name) => scores?.[`b${name}`] !== undefined);
+  const java = ran((await runJava(s)).state.scores?.order);
+  const bedrock = ran((await runBedrock(s)).state.scores?.order);
+  console.log(`set button: ${JSON.stringify({ java, bedrock })}`);
+  expect(java).toEqual(["N"]);
+  expect(bedrock).toEqual(["N", "W2", "E2", "D2", "U2"]);
+}, 600_000);
