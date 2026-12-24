@@ -1,5 +1,5 @@
 import { readdirSync, readFileSync } from "node:fs";
-import { attributeSupport, bossbarDisplayLoss, CommandParser, compileMacroTemplate, damageCauseLoss, displayWarnings, initialEntityKeys, initialStateWarning, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss } from "@je2be/core";
+import { attributeSupport, bossbarDisplayLoss, CommandParser, compileMacroTemplate, damageCauseLoss, displayWarnings, equipmentReasons, initialEntityKeys, initialStateWarning, mannequinReasons, nbt, prepareEntityInitialState, rewriteSelectorString, runtimeCommandRejection, serializeCommandIR, toCommandIR, type CommandTreeNode, type InitialStateIssue, type NbtTag, spectateViewLoss, summonShapeErrors } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
@@ -474,6 +474,41 @@ describe("エンティティの初期状態の理由（#665）", () => {
     for (const [i, w] of warnings.entries()) {
       expect(w).toMatchObject({ code: all[i]!.approximation ? "CMD_SUMMON_NBT_APPROXIMATED" : "CMD_SUMMON_NBT", severity: "caution" });
     }
+  });
+});
+
+describe("mannequin と装備の理由（#1301）", () => {
+  // core が返しうる理由の一覧そのもの。返す値の型がこの一覧に限るため、理由を足すとここを通る。
+  const own = Object.values(mannequinReasons);
+  const reasons = [...own, ...Object.values(equipmentReasons).map(reason => reason("minecraft:stick"))];
+  const classify = (list: string[]) => collectWarnings({ ...empty, entities: { scheduled: 1, skipped: [],
+    fields: list.map(reason => ({ type: "minecraft:mannequin", dimension: "minecraft:overworld", pos: { x: 0, y: 64, z: 0 }, field: "x", reason })) } });
+
+  it("一覧の理由は全部、日本語の警告コードになる", () => {
+    const warnings = classify(reasons);
+    expect(warnings.map(w => w.detail)).toEqual(reasons);
+    for (const w of warnings) {
+      expect(["UNCLASSIFIED", "ENTITY_FIELD"], w.detail).not.toContain(w.code);
+      expect(isJapanese(w.message)).toBe(true);
+    }
+    for (const w of classify(own)) expect(w.code, w.detail).toMatch(/^ENTITY_(MANNEQUIN_|EQUIPMENT$)/);
+    expect(classify([mannequinReasons.profile, mannequinReasons.attribute]).map(w => w.code)).toEqual(["ENTITY_MANNEQUIN_SKIN", "ENTITY_MANNEQUIN_ATTRIBUTE"]);
+  });
+
+  it("読み取れない召喚の NBT の理由は全部 CMD_SUMMON_INVALID になる", () => {
+    for (const reason of Object.values(summonShapeErrors)) expect(classifyReason("command_block", reason)?.code, reason).toBe("CMD_SUMMON_INVALID");
+  });
+
+  it("保存された mannequin の変換が返す理由は一覧にある", () => {
+    const text = nbt.string("x"), items = (value: NbtTag) => nbt.compound({ equipment: value });
+    const sources = [
+      nbt.compound({ pose: text, attributes: nbt.list("compound", [nbt.compound({ id: nbt.string("minecraft:armor") }), nbt.compound({ id: nbt.string("minecraft:scale"), base: nbt.double(3) })]), profile: nbt.compound({}) }),
+      nbt.compound({ attributes: text }), items(text), items(nbt.compound({ head: text, mainhand: nbt.compound({}) })),
+      items(nbt.compound({ mainhand: nbt.compound({ id: nbt.string("minecraft:stick"), count: nbt.int(1), components: nbt.compound({ "minecraft:damage": nbt.int(1), "minecraft:custom_name": text }) }) })),
+      items(nbt.compound({ mainhand: nbt.compound({ id: nbt.string("demo:stick"), count: nbt.int(1) }) })),
+    ];
+    const seen = new Set(sources.flatMap(source => prepareEntityInitialState("minecraft:mannequin", source).issues.map(issue => issue.reason)));
+    expect(seen).toEqual(new Set([...own, equipmentReasons.extraData("minecraft:stick"), equipmentReasons.slotOrCount("demo:stick")]));
   });
 });
 
