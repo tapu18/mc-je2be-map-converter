@@ -12,7 +12,16 @@ export interface Task {
   totalAttempts?: number;
   phase: 'claiming' | 'working' | 'review' | 'blocked' | 'done';
   error?: string;
-  missingPrCi?: { headSha: string; since: number };
+  /** The open PR's head has no pull_request CI run. Deleted once one is registered. */
+  missingPrCi?: {
+    headSha: string;
+    since: number;
+    pr?: number;
+    /** Attempts to start the CI (#1291). Kept when an update-branch of ours changes the head, so retries stay bounded. */
+    restarts?: { how: 'update' | 'reopen'; at: number }[];
+    /** Set before closing the PR to reopen it; a PR found closed meanwhile is reopened instead of ending the task. */
+    reopening?: true;
+  };
   /** Reruns requested for PR CI runs whose failed jobs never got a runner (#1245): run ID → attempt that failed and when. */
   runnerReruns?: Record<string, { attempt: number; at: number }>;
   /** Set once the worktree and branches are removed; done tasks stay so the issue is not claimed again. */
