@@ -23,7 +23,7 @@ function rewrite(source: string, ctx: RewriteContext, terminalOnly: boolean): Re
   let ir = toCommandIR(source, parsed.nodes);
   const sourceVersion = ctx.sourceVersion ?? ctx.parser.options.version;
   if (sourceVersion) {
-    const normalized = normalizeCommandIR(ir, sourceVersion);
+    const normalized = normalizeCommandIR(ir, sourceVersion, ctx.blockDefaults);
     if (!normalized.ok) {
       const { reason, start, end } = normalized;
       return { status: "unsupported", issues: [{ severity: "unsupported", message: `${reason}（${start}–${end}文字目）` }] };

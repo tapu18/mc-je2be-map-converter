@@ -12,6 +12,7 @@ import { normalize26_3DisplayBlockState } from "./normalize-26-3-display.ts";
 import { normalize26_3Schedule } from "./normalize-schedule-26-3.ts";
 import { isEarlierJavaRelease } from "./java-release.ts";
 import type { CommandIR } from "./parser.ts";
+import type { BlockDefaults } from "../java/world.ts";
 
 export type CommandNormalization = { ok: true; ir: CommandIR } | { ok: false; reason: string; start: number; end: number };
 
@@ -19,7 +20,7 @@ export type CommandNormalization = { ok: true; ir: CommandIR } | { ok: false; re
 const boundaries: readonly {
   from: string;
   to: string;
-  apply: (ir: CommandIR) => CommandIR | CommandNormalization;
+  apply: (ir: CommandIR, blockDefaults?: BlockDefaults) => CommandIR | CommandNormalization;
 }[] = [
   { from: "1.20.4", to: "1.20.5", apply: normalize1_20_5ItemsAndText },
   { from: "1.20.6", to: "1.21", apply: normalize1_21Attribute },
@@ -30,17 +31,17 @@ const boundaries: readonly {
   { from: "1.21.10", to: "1.21.11", apply: normalize1_21_11Worldborder },
   { from: "1.21.11", to: "26.1", apply: ir => normalize26_1NbtText(normalize26_1Time(ir)) },
   { from: "26.1", to: "26.2", apply: normalize26_2TeamColor },
-  { from: "26.2", to: "26.3", apply: ir => {
-    const display = normalize26_3DisplayBlockState(ir);
+  { from: "26.2", to: "26.3", apply: (ir, blockDefaults) => {
+    const display = normalize26_3DisplayBlockState(ir, blockDefaults);
     return display.ok ? normalize26_3Schedule(normalize26_3DataArgumentNames(display.ir)) : display;
   } },
 ];
 
-/** 元の版でパースした IR に、26.3 までの境界を順に適用する。位置と source は元の入力を指す。 */
-export function normalizeCommandIR(ir: CommandIR, sourceVersion: string): CommandNormalization {
+/** 元の版でパースした IR に、26.3 までの境界を順に適用する。位置と source は元の入力を指す。`blockDefaults` は表示エンティティのブロックの省いた状態を補う（#1419）。 */
+export function normalizeCommandIR(ir: CommandIR, sourceVersion: string, blockDefaults?: BlockDefaults): CommandNormalization {
   for (const { from, to, apply } of boundaries) {
     if (!isEarlierJavaRelease(sourceVersion, to)) continue;
-    const result = apply(ir);
+    const result = apply(ir, blockDefaults);
     if ("ok" in result) {
       if (!result.ok) return { ...result, reason: `${from} → ${to}: ${result.reason}` };
       ir = result.ir;

@@ -129,7 +129,7 @@ function prepareLine(source: string, ctx: RewriteContext, grammarVersion: string
   // Java fails only this block and runs the rest of the chain (scenario convert/chain-skipped-blocks). A step
   // without a command fails the same way, so a following conditional block can consume it (#760).
   if (!parsed.ok) return { reason: `Java コマンドを解析できない: ${parsed.error.message}`, skippable: true };
-  const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion);
+  const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion, ctx.blockDefaults);
   if (!normalized.ok) return { reason: normalized.reason, skippable: false };
   const { ir } = normalized;
   setIrTextFormat(ir, textFormat);
