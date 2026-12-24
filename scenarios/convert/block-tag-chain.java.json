@@ -1,0 +1,16 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "tag": {
+        "after": 1,
+        "function_unless": 1,
+        "unless": 1,
+        "nested": 1,
+        "function": 1,
+        "vanilla": 1,
+        "air": 1
+      }
+    }
+  }
+}

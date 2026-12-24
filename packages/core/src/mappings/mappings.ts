@@ -257,6 +257,27 @@ export class MappingLookup {
     return unique ? target : undefined;
   }
 
+  /**
+   * タグの条件（どれかの Java ブロックで、指定した状態だけを比べる）を、BE のブロックの逆引きで判定できない組み合わせ（#1275）。
+   * `ambiguous` は、条件に一致する Java の状態と一致しない状態が同じ BE の状態になる BE の ID。`unmapped` は対応表にない Java の ID。
+   * 逆引きが BE の状態の外から読む waterlogged と has_book の違いは見分けられる。
+   */
+  blockTagProblems(ids: readonly string[], states: Record<string, string> = {}): { ambiguous: string[]; unmapped: string[] } {
+    const members = new Set(ids);
+    if (ids.some(isAirId)) for (const id of airIds) members.add(id);
+    const wanted = (r: BlockMapping) => members.has(r.java.id) && Object.entries(states).every(([k, v]) => r.java.states[k] === v);
+    const ambiguous: string[] = [];
+    for (const bedrockId of new Set(ids.flatMap((id) => (this.rowsByJava.get(id) ?? []).map((r) => r.bedrock.id)))) {
+      const rows = this.rowsByBedrock.get(bedrockId)!;
+      const matches = rows.filter(wanted), others = rows.filter((r) => !wanted(r));
+      const together = (a: BlockMapping, b: BlockMapping) =>
+        Object.entries(a.bedrock.states).every(([k, v]) => !Object.hasOwn(b.bedrock.states, k) || b.bedrock.states[k] === v)
+        && ["waterlogged", "has_book"].every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
+      if (matches.some((r) => others.some((other) => together(r, other)))) ambiguous.push(bedrockId);
+    }
+    return { ambiguous, unmapped: ids.filter((id) => !this.properties.has(id)) };
+  }
+
   sound(id: string): string | undefined {
     return this.sounds.get(id);
   }
