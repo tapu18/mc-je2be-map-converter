@@ -8,8 +8,9 @@ import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { assign, MEASUREMENT_TESTS } from "./server-test-groups.ts";
 import { traceImports } from "./import-trace.ts";
 import {
-  balance, changedPaths, estimateSeconds, includesQuarantine, JAVA_SCENARIO_SOURCES, javaScenarioBasis, javaScenarioChanges, javaScenarioRuns,
-  maxServerJobs, planServerTests, previousPushVerified, selectableChanges, type DurationTable,
+  balance, changedPaths, estimateRunSeconds, estimateSeconds, hasFullLabel, includesQuarantine, JAVA_SCENARIO_SOURCES, javaScenarioBasis, javaScenarioChanges,
+  javaScenarioRuns, lastFullRunHead, maxServerJobs, maxTargetSeconds, nightlyCron, planServerTests, scheduledParallel, selectChanges, setupSeconds, SMOKE,
+  type DurationTable, type Trigger,
 } from "./server-test-plan.ts";
 
 const scenarioSuite = "packages/bridge/src/scenario/scenarios.servers.test.ts";
@@ -59,12 +60,13 @@ describe("server-test matrix", () => {
       rmSync(dir, { recursive: true, force: true });
     }
   });
-  it("includes quarantine on schedule or explicit manual request only", () => {
-    expect(includesQuarantine("schedule", undefined)).toBe(true);
-    expect(includesQuarantine("workflow_dispatch", "true")).toBe(true);
-    expect(includesQuarantine("workflow_dispatch", "false")).toBe(false);
-    expect(includesQuarantine("pull_request", "true")).toBe(false);
-    expect(includesQuarantine("push", undefined)).toBe(false);
+  it("includes quarantine on the nightly schedule or explicit manual request only", () => {
+    expect(includesQuarantine("schedule", undefined, nightlyCron)).toBe(true);
+    expect(includesQuarantine("schedule", undefined, "23 0,3,6,9,12,15,21 * * *")).toBe(false);
+    expect(includesQuarantine("workflow_dispatch", "true", undefined)).toBe(true);
+    expect(includesQuarantine("workflow_dispatch", "false", undefined)).toBe(false);
+    expect(includesQuarantine("pull_request", "true", undefined)).toBe(false);
+    expect(includesQuarantine("push", undefined, undefined)).toBe(false);
   });
   it("selects the changed scenario and the test files for one PoC family across groups", () => {
     const jobs = planServerTests(groups, ["scores/a", "scores/ab"], [
@@ -74,21 +76,125 @@ describe("server-test matrix", () => {
     expect(jobs.flatMap(({ scenarios }) => scenarios)).toEqual(["scores/a"]);
   });
 
-  it("skips docs-only changes and selects everything for shared or unknown paths", () => {
+  it("skips docs-only changes and selects everything for the test harness or an unknown diff", () => {
     expect(planServerTests(groups, ["scores/a"], ["docs/workflow.md", "README.md"], false, empty)).toEqual([]);
-    for (const changed of [undefined, ["packages/core/src/index.ts"], [".github/workflows/ci.yml"], ["poc/shared/new.ts"]]) {
+    for (const changed of [undefined, ["tools/servers.json"], [".github/workflows/ci.yml"], ["poc/shared/new.ts"]]) {
       const jobs = planServerTests(groups, ["scores/a"], changed, false, empty);
       expect(jobs.flatMap(({ files }) => files)).toEqual([bridge, scenarioSuite, dimension, launcher, performance]);
     }
   });
 
-  it("runs server tests for data files under docs/ even alongside Markdown", () => {
-    const report = "packages/bridge/src/block-placement-report.servers.test.ts";
-    const testGroups = { ...groups, bridge: [bridge, report] };
-    const select = (changed: string[]) => planServerTests(testGroups, ["scores/a"], changed, false, empty).flatMap(({ files }) => files);
-    expect(select(["docs/compatibility.jsonl"])).toContain(report);
-    expect(select(["docs/workflow.md", "docs/compatibility.jsonl"])).toContain(report);
-    expect(select(["docs/workflow.md", "docs/compatibility/README.md"])).toEqual([]);
+  describe("pull requests (#1343)", () => {
+    const [cli, map, bundle, host, persistence] = SMOKE.files as [string, string, string, string, string];
+    const other = "packages/runtime-host/src/other.servers.test.ts";
+    const playtest = "packages/bridge/src/playtest.servers.test.ts";
+    const measured = "poc/vanilla/a.servers.test.ts";
+    const prGroups = { scenarios: [scenarioSuite], playtest: [playtest], bridge: [bridge, cli, map, bundle, host, persistence, other], misc: [launcher], measurement: [measured] };
+    const ids = ["scores/a", ...SMOKE.scenarios];
+    const plan = (changed: string[], quarantine: { files: Record<string, number>; scenarios: Record<string, number> } = empty) =>
+      planServerTests(prGroups, ids, changed, false, quarantine, [...SMOKE.playtests, "convert/other"], estimates, changed);
+
+    it("runs one smoke job instead of everything for product, shared and data files", () => {
+      for (const path of ["packages/core/src/index.ts", "packages/converter/src/cli.ts", "tools/setup-servers.ts", "package-lock.json",
+        "docs/compatibility.jsonl", "scenarios/tier3/bedrock-rewrite.ts", "packages/bridge/src/bedrock.test.ts", "packages/bridge/src/deleted.servers.test.ts"]) {
+        const jobs = plan([path, "docs/workflow.md"]);
+        expect(jobs.map(({ name, group }) => [name, group]), path).toEqual([["smoke", "smoke"]]);
+        expect(jobs[0]!.files).toEqual([...SMOKE.files, scenarioSuite, playtest].sort());
+        expect([jobs[0]!.scenarios, jobs[0]!.playtests]).toEqual([[...SMOKE.scenarios].sort(), SMOKE.playtests]);
+      }
+    });
+
+    it("runs a changed server test itself, without the smoke when nothing shared changed", () => {
+      expect(plan([bridge]).map(({ name, files }) => [name, files])).toEqual([["mixed-1", [bridge]]]);
+      expect(plan([host])[0]).toMatchObject({ name: "mixed-1", files: [host] });
+      // スイートのファイルを変えたら、その ID をすべて流す
+      expect(plan([playtest]).flatMap(({ playtests }) => playtests).sort()).toEqual(["convert/other", ...SMOKE.playtests].sort());
+      expect(plan([scenarioSuite]).flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
+      expect(javaScenarioRuns(ids, [scenarioSuite], new Set(ids))).toBeUndefined();
+    });
+
+    it("adds changed tests beside the smoke without running anything twice", () => {
+      const jobs = plan(["packages/core/src/index.ts", other, host, "scenarios/scores/a.json", `scenarios/${SMOKE.scenarios[0]}.json`, "poc/launcher/a.txt"]);
+      expect(jobs.map(({ name }) => name)).toEqual(["smoke", "mixed-1"]);
+      expect(jobs[1]).toMatchObject({ files: [scenarioSuite, other, launcher].sort(), scenarios: ["scores/a"], playtests: [] });
+      expect(jobs[0]!.files).toContain(host);
+    });
+
+    it("runs everything, measurements included, for the server versions and the test harness", () => {
+      for (const path of ["tools/servers.json", ".github/workflows/ci.yml", "packages/bridge/src/java.ts", "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts"]) {
+        const jobs = plan([path]);
+        expect(jobs.some(({ group }) => group === "smoke"), path).toBe(false);
+        expect(new Set(jobs.flatMap(({ files }) => files)), path).toEqual(new Set(Object.values(prGroups).flat()));
+        expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
+      }
+    });
+
+    it("leaves quarantined entries out of the smoke", () => {
+      const jobs = plan(["packages/core/src/index.ts"], { files: { [host]: 108 }, scenarios: { [SMOKE.scenarios[0]!]: 108 } });
+      expect(jobs).toHaveLength(1);
+      expect(jobs[0]!.files).not.toContain(host);
+      expect(jobs[0]!.scenarios).toEqual(SMOKE.scenarios.slice(1).sort());
+    });
+
+    it("names existing tests in the smoke and fits it into five minutes with its setup", () => {
+      const real = assign();
+      const scenarios = loadScenarios().map(({ id }) => id), playtests = loadPlaytestScenarios().map(({ id }) => id);
+      for (const file of SMOKE.files) expect(real.bridge).toContain(file);
+      expect(scenarios).toEqual(expect.arrayContaining(SMOKE.scenarios));
+      expect(playtests).toEqual(expect.arrayContaining(SMOKE.playtests));
+      const change = ["packages/converter/src/cli.ts"];
+      const jobs = planServerTests(real, scenarios, change, false, empty, playtests);
+      expect(jobs.map(({ name }) => name)).toEqual(["smoke"]);
+      // Java の照合を省けない場合の見積もりでも収める
+      expect(setupSeconds + estimateSeconds(jobs[0]!)).toBeLessThanOrEqual(5 * 60);
+    });
+  });
+
+  describe("triggers (#1343)", () => {
+    const measured = "poc/vanilla/a.servers.test.ts";
+    const testGroups = { ...groups, measurement: [measured] };
+    const normal = [bridge, scenarioSuite, dimension, launcher, performance].sort();
+    const run = (trigger: Trigger) => {
+      const { changed, measurementChanges } = selectChanges(trigger);
+      return planServerTests(testGroups, ["scores/a"], changed, false, empty, [], estimates, measurementChanges).flatMap(({ files }) => files).sort();
+    };
+    const periodic = "23 0,3,6,9,12,15,21 * * *";
+
+    it("runs everything on a pull request labelled ci:full, measurements by the diff only", () => {
+      expect(run({ event: "pull_request", diff: ["packages/core/src/index.ts"], full: true })).toEqual(normal);
+      expect(run({ event: "pull_request", diff: ["docs/workflow.md"], full: true })).toEqual(normal);
+      expect(run({ event: "pull_request", diff: ["poc/vanilla/results.json"], full: true })).toEqual([...normal, measured].sort());
+      expect(run({ event: "pull_request", diff: ["docs/workflow.md"] })).toEqual([]);
+      expect(run({ event: "pull_request", diff: undefined })).toEqual([...normal, measured].sort());
+    });
+
+    it("runs only check on push", () => {
+      expect(run({ event: "push" })).toEqual([]);
+      expect(run({ event: "push", diff: ["tools/servers.json"] })).toEqual([]);
+    });
+
+    it("runs everything but measurements periodically, unless only Markdown changed since the last green full run", () => {
+      const schedule = (sinceFull: string[] | undefined) => run({ event: "schedule", cron: periodic, sinceFull });
+      expect(schedule(undefined)).toEqual(normal);
+      expect(schedule(["packages/core/src/index.ts"])).toEqual(normal);
+      expect(schedule(["docs/workflow.md", "docs/compatibility.jsonl"])).toEqual(normal);
+      expect(schedule(["docs/workflow.md", "README.md"])).toEqual([]);
+      expect(schedule([])).toEqual([]);
+    });
+
+    it("runs everything with measurements nightly and manually even without changes", () => {
+      for (const trigger of [{ event: "schedule", cron: nightlyCron }, { event: "workflow_dispatch" }]) {
+        expect(run({ ...trigger, sinceFull: [], diff: [] })).toEqual([...normal, measured].sort());
+      }
+    });
+
+    it("keeps the workflow's schedules, label and parallelism in step with the plan", () => {
+      const workflow = readFileSync(join(repoRoot, ".github/workflows/ci.yml"), "utf8");
+      expect([...workflow.matchAll(/- cron: "(.+)"/g)].map(([, cron]) => cron)).toEqual([nightlyCron, periodic]);
+      expect(workflow).toContain(`max-parallel: \${{ github.event_name == 'schedule' && ${scheduledParallel} || 20 }}`);
+      expect(workflow).toContain("SCHEDULE: ${{ github.event.schedule }}");
+      expect(workflow).toContain("PR_NUMBER: ${{ github.event.pull_request.number }}");
+    });
   });
 
   it("shards 150 scenarios without omitting or duplicating any IDs", () => {
@@ -145,12 +251,19 @@ describe("server-test matrix", () => {
     expect(planServerTests({ ...groups, misc: files }, [], undefined, false, empty, [], table).flatMap((job) => job.files)).toEqual(expect.arrayContaining(files));
   });
 
+  it("adds jobs beyond the runner limit instead of stretching a job past its timeout (#1343)", () => {
+    const ids = Array.from({ length: 900 }, (_, i) => `scores/${i}`);
+    const jobs = planServerTests(groups, ids, undefined, false, empty, [], estimates);
+    expect(jobs.length).toBeGreaterThan(maxServerJobs);
+    expect(Math.max(...jobs.map((job) => estimateSeconds(job, estimates)))).toBeLessThanOrEqual(maxTargetSeconds + 30);
+    expect(jobs.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...ids].sort());
+  });
+
   it("plans unknown bridge files using the default estimate without omissions", () => {
     const files = Array.from({ length: 41 }, (_, i) => `packages/bridge/src/test-${String(i).padStart(2, "0")}.servers.test.ts`);
     const grammar = "packages/bridge/src/versioned-grammar.servers.test.ts";
     const testGroups = { ...groups, grammar: [grammar], bridge: files };
-    const changed = ["packages/core/src/index.ts"];
-    const jobs = planServerTests(testGroups, ["scores/a"], changed, false, empty, [], estimates);
+    const jobs = planServerTests(testGroups, ["scores/a"], undefined, false, empty, [], estimates);
     expect(jobs.flatMap((job) => job.files).filter((path) => files.includes(path)).sort()).toEqual(files);
     expect(jobs.filter((job) => job.files.includes(grammar)).map(({ name, group, files }) => [name, group, files])).toEqual([["grammar-1", "grammar", [grammar]]]);
   });
@@ -198,9 +311,6 @@ describe("server-test matrix", () => {
     expect(jobs.map(({ name, files }) => [name, files])).toEqual([["mixed-1", [files[0], files[3]]], ["mixed-2", [files[1], files[2]]]]);
   });
 
-  /** 製品のコードだけを変えたときの選択。計測専用の PoC を除く全件になる */
-  const productChange = ["packages/core/src/index.ts"];
-
   it("selects measurement PoCs by their own directory, the servers and the test harness, not by product changes", () => {
     const measured = "poc/vanilla/a.servers.test.ts";
     const product = "poc/vanilla/product.servers.test.ts";
@@ -210,7 +320,7 @@ describe("server-test matrix", () => {
     const normal = [bridge, scenarioSuite, launcher, product].sort();
     const full = [...normal, measured].sort();
     for (const path of ["packages/core/src/index.ts", "packages/converter/src/cli.ts", "packages/runtime-host/src/main.ts", "tools/setup-servers.ts", "docs/compatibility.jsonl"]) {
-      expect(select([path]), path).toEqual(normal);
+      expect(select([path]), path).not.toContain(measured);
     }
     for (const path of ["tools/servers.json", "packages/converter/src/bedrock-target.ts", "packages/bridge/src/java.ts", "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts", ".github/workflows/ci.yml", "poc/shared/new.ts"]) {
       expect(select([path]), path).toEqual(full);
@@ -218,13 +328,13 @@ describe("server-test matrix", () => {
     // 夜間・手動実行と、差分を取得できないとき
     expect(select(undefined)).toEqual(full);
     expect(select(["poc/vanilla/results.json"])).toEqual([measured, product]);
-    expect(select(["poc/vanilla/results.json", "packages/core/src/index.ts"])).toEqual(full);
+    expect(select(["poc/vanilla/results.json", "packages/core/src/index.ts"])).toEqual([measured, product]);
     expect(select(["docs/workflow.md"])).toEqual([]);
     expect(select(["scenarios/scores/a.json"])).toEqual([scenarioSuite]);
-    // push は通常のテストを全件にし、計測は差分で選ぶ
-    const push = (...changed: string[]) => planServerTests(testGroups, ["scores/a"], undefined, false, empty, [], estimates, changed).flatMap(({ files }) => files).sort();
-    expect(push("packages/core/src/index.ts")).toEqual(normal);
-    expect(push("tools/servers.json")).toEqual(full);
+    // 通常のテストを全件にし、計測は差分で選ぶ（ci:full）
+    const labelled = (...changed: string[]) => planServerTests(testGroups, ["scores/a"], undefined, false, empty, [], estimates, changed).flatMap(({ files }) => files).sort();
+    expect(labelled("packages/core/src/index.ts")).toEqual(normal);
+    expect(labelled("tools/servers.json")).toEqual(full);
   });
 
   it("lists only PoCs that never run product code as measurements", () => {
@@ -256,24 +366,27 @@ describe("server-test matrix", () => {
     }
   });
 
-  it("fits the repository's full run into one wave, each job within the 12-minute target", () => {
+  it("finishes the repository's periodic full run well before the next one, each job within its timeout (#1343)", () => {
     const real = assign();
     const ids = loadPlaytestScenarios().map(({ id }) => id);
     const scenarios = loadScenarios().map(({ id }) => id);
-    const jobs = planServerTests(real, scenarios, productChange, false, empty, ids);
-    expect(jobs.length).toBeLessThanOrEqual(maxServerJobs);
-    // ジョブの準備は CI の実測で 22〜46 秒。余裕を見て 60 秒とする（docs/workflow.md の「CI の時間予算」）
-    const over = jobs.filter((job) => estimateSeconds(job) + 60 > 12 * 60).map((job) => `${job.name}: ${estimateSeconds(job)}s`);
-    expect(over, "見積もりが 12 分目安を超えた。所要時間表を更新し、テストの短縮か枠の見直しを Issue で相談する").toEqual([]);
+    const { changed, measurementChanges } = selectChanges({ event: "schedule", cron: "periodic" });
+    const jobs = planServerTests(real, scenarios, changed, false, empty, ids, undefined, measurementChanges);
     expect(jobs.flatMap((job) => job.scenarios).sort()).toEqual([...scenarios].sort());
     expect(jobs.flatMap((job) => job.playtests).sort()).toEqual([...ids].sort());
     expect([...new Set(jobs.flatMap((job) => job.files))].sort()).toEqual(
       Object.entries(real).filter(([group]) => group !== "measurement").flatMap(([, paths]) => paths).sort());
-    // 計測専用の PoC も加えた全件（夜間、サーバーの版上げ、検証基盤の変更）は、PR の予算 15 分に収める
+    // 夜間・手動と、サーバーの版上げ・検証基盤を変えた PR は計測専用の PoC も加える
     const everything = planServerTests(real, scenarios, undefined, false, empty, ids);
-    expect(everything.length).toBeLessThanOrEqual(maxServerJobs);
-    expect(everything.filter((job) => estimateSeconds(job) + 60 > 15 * 60).map(({ name }) => name)).toEqual([]);
     expect([...new Set(everything.flatMap((job) => job.files))].sort()).toEqual(Object.values(real).flat().sort());
+    for (const plan of [jobs, everything]) {
+      // 定期の間隔 3 時間の半分。残りは失敗ジョブの再実行と、ほかの実行とのランナーの取り合いに空ける
+      expect(estimateRunSeconds(plan, scheduledParallel), "定期の全件が長すぎる。所要時間表を更新し、テストの短縮か間隔・並列数の見直しを Issue で相談する")
+        .toBeLessThanOrEqual(3 * 3600 / 2);
+      // 見積もりからのずれは実測で最大 1.21 倍（#1226）。ジョブの打ち切りは 20 分
+      const over = plan.filter((job) => estimateSeconds(job) * 1.21 + setupSeconds > 20 * 60).map((job) => `${job.name}: ${estimateSeconds(job)}s`);
+      expect(over, "1 ジョブが打ち切りの 20 分を超えうる。長いテストのファイルを分ける").toEqual([]);
+    }
     // ID を渡さずにスイートを走らせると全件が動くため、ファイルと ID は必ず組にする
     for (const job of jobs) {
       expect(job.files.includes(real.scenarios![0]!)).toBe(job.scenarios.length > 0);
@@ -281,33 +394,34 @@ describe("server-test matrix", () => {
     }
   });
 
-  it("skips server tests on push only for docs-only changes after a verified push", () => {
-    const plan = (event: string, diff: string[] | undefined, verified: boolean) =>
-      planServerTests(groups, ["scores/a"], selectableChanges(event, diff, verified), false, empty).flatMap(({ files }) => files);
-    const full = [bridge, scenarioSuite, dimension, launcher, performance];
-    const docs = ["docs/workflow.md", "README.md"];
-    expect(plan("push", docs, true)).toEqual([]);
-    expect(plan("push", docs, false)).toEqual(full);
-    expect(plan("push", undefined, true)).toEqual(full);
-    for (const path of ["packages/core/src/index.ts", "docs/compatibility.jsonl", "scenarios/scores/a.json", "poc/launcher/a.txt"]) {
-      expect(plan("push", [...docs, path], true)).toEqual(full);
-    }
-    for (const event of ["schedule", "workflow_dispatch"]) expect(plan(event, docs, true)).toEqual(full);
-    expect(plan("pull_request", docs, false)).toEqual([]);
-    expect(plan("pull_request", ["scenarios/scores/a.json"], false)).toEqual([scenarioSuite]);
+  it("estimates a run by filling the parallel slots in order", () => {
+    const jobs = planServerTests({ scenarios: [scenarioSuite], misc: ["a", "b", "c"].map((name) => `poc/${name}/${name}.servers.test.ts`) }, [], undefined, false, empty, [],
+      { ...estimates, targetSeconds: 60 });
+    expect(jobs).toHaveLength(3);
+    expect([1, 2, 3].map((parallel) => estimateRunSeconds(jobs, parallel, estimates))).toEqual([360, 240, 120]);
   });
 
-  it("treats the previous push as verified only when its CI succeeded", async () => {
+  it("compares with the last full run only when the newest finished one succeeded", async () => {
     const env = { GITHUB_API_URL: "https://api.github.com", GITHUB_REPOSITORY: "owner/repo", GITHUB_TOKEN: "token" };
-    const base = "a".repeat(40);
-    const answer = (...conclusions: (string | null)[]) => ({ ok: true, json: async () => ({ workflow_runs: conclusions.map((conclusion) => ({ conclusion })) }) });
-    const fetcher = vi.fn().mockResolvedValueOnce(answer("success")).mockResolvedValueOnce(answer("cancelled"))
-      .mockResolvedValueOnce(answer(null)).mockResolvedValueOnce(answer()).mockResolvedValueOnce({ ok: false, status: 403 });
+    const answer = (...conclusions: string[]) => ({ ok: true, json: async () => ({
+      workflow_runs: conclusions.map((conclusion, index) => ({ id: 9 - index, head_sha: String(index).repeat(40), conclusion })) }) });
+    const fetcher = vi.fn().mockResolvedValueOnce(answer("success", "failure")).mockResolvedValueOnce(answer("cancelled", "success"))
+      .mockResolvedValueOnce(answer("failure", "success")).mockResolvedValueOnce(answer()).mockResolvedValueOnce({ ok: false, status: 403 });
     vi.stubGlobal("fetch", fetcher);
-    const results: boolean[] = [];
-    for (let i = 0; i < 5; i++) results.push(await previousPushVerified(base, env));
-    expect(results).toEqual([true, false, false, false, false]);
-    expect(fetcher.mock.calls[0]![0]).toContain(`event=push&branch=main&head_sha=${base}`);
+    const heads: (string | undefined)[] = [];
+    for (let i = 0; i < 5; i++) heads.push(await lastFullRunHead(env));
+    expect(heads).toEqual(["0".repeat(40), "1".repeat(40), undefined, undefined, undefined]);
+    expect(fetcher.mock.calls[0]![0]).toContain("ci.yml/runs?event=schedule&branch=main&status=completed");
+  });
+
+  it("reads the current ci:full label and runs everything when it cannot", async () => {
+    const env = { GITHUB_API_URL: "https://api.github.com", GITHUB_REPOSITORY: "owner/repo", GITHUB_TOKEN: "token" };
+    const labels = (...names: string[]) => ({ ok: true, json: async () => names.map((name) => ({ name })) });
+    const fetcher = vi.fn().mockResolvedValueOnce(labels("type:infra", "ci:full")).mockResolvedValueOnce(labels("type:infra")).mockResolvedValueOnce({ ok: false, status: 403 });
+    vi.stubGlobal("fetch", fetcher);
+    expect([await hasFullLabel("12", env), await hasFullLabel("12", env), await hasFullLabel("12", env), await hasFullLabel(undefined, env)]).toEqual([true, false, true, true]);
+    expect(fetcher).toHaveBeenCalledTimes(3);
+    expect(fetcher.mock.calls[0]![0]).toContain("/issues/12/labels");
   });
 
   it("balances durations deterministically and isolates long or explicitly solo files", () => {
@@ -360,48 +474,56 @@ describe("server-test matrix", () => {
 });
 
 describe("scenario Java checks on pull requests (#1331)", () => {
-  const ids = ["scores/a", "scores/b", "scores/new"];
-  const goldens = new Set(["scores/a", "scores/b"]);
+  // a と b はスモークのシナリオ。new は正解データがない
+  const [a, b] = SMOKE.scenarios as [string, string];
+  const ids = [a, b, "scores/new"].sort();
+  const goldens = new Set([a, b]);
   const product = "packages/converter/src/cli.ts";
-  /** シナリオの全件（BE）と、Java を省く ID */
-  const plan = (event: string, diff: string[] | undefined) => {
-    const jobs = planServerTests(groups, ids, selectableChanges(event, diff, false), false, empty, [], estimates, diff,
-      javaScenarioRuns(ids, javaScenarioChanges(event, diff), goldens));
+  /** 選んだシナリオ（BE）と、Java を省く ID */
+  const plan = (event: string, diff: string[] | undefined, full = false) => {
+    const { changed, measurementChanges } = selectChanges({ event, diff, full, cron: "periodic" });
+    const jobs = planServerTests(groups, ids, changed, false, empty, [], estimates, measurementChanges,
+      javaScenarioRuns(ids, javaScenarioChanges(event, diff, full), goldens));
     return { scenarios: jobs.flatMap(({ scenarios }) => scenarios).sort(), skipJava: jobs.flatMap(({ skipJava }) => skipJava).sort() };
   };
 
-  it("skips Java for unchanged scenarios with golden data when only product code outside the Java side changes", () => {
+  it("skips Java for unchanged smoke scenarios when only product code outside the Java side changes", () => {
     for (const path of [product, "packages/runtime-host/src/main.ts", "packages/core/src/runtime/command-chain.ts", "scenarios/tier3/bedrock-rewrite.ts", "docs/compatibility.jsonl"]) {
-      expect(plan("pull_request", [path]), path).toEqual({ scenarios: ids, skipJava: ["scores/a", "scores/b"] });
+      expect(plan("pull_request", [path]), path).toEqual({ scenarios: [a, b], skipJava: [a, b] });
     }
   });
 
   it("runs Java only for the scenarios whose definition or golden data changed", () => {
-    expect(plan("pull_request", [product, "scenarios/scores/a.json"])).toEqual({ scenarios: ids, skipJava: ["scores/b"] });
-    expect(plan("pull_request", [product, "scenarios/scores/b.java.json"])).toEqual({ scenarios: ids, skipJava: ["scores/a"] });
+    expect(plan("pull_request", [product, `scenarios/${a}.json`])).toEqual({ scenarios: [a, b], skipJava: [b] });
+    expect(plan("pull_request", [product, `scenarios/${b}.java.json`])).toEqual({ scenarios: [a, b], skipJava: [a] });
     // シナリオだけの変更は、そのシナリオだけを両方流す
-    expect(plan("pull_request", ["scenarios/scores/a.json"])).toEqual({ scenarios: ["scores/a"], skipJava: [] });
+    expect(plan("pull_request", [`scenarios/${a}.json`])).toEqual({ scenarios: [a], skipJava: [] });
     // 削除した正解データも変更として拾う（BE も CI で失敗する）
-    expect(javaScenarioRuns(ids, [product, "scenarios/scores/b.java.json"], new Set(["scores/a"]))).toEqual(new Set(["scores/b", "scores/new"]));
+    expect(javaScenarioRuns(ids, [product, `scenarios/${b}.java.json`], new Set([a]))).toEqual(new Set([b, "scores/new"]));
   });
 
   it("runs Java for scenarios without golden data so that CI fails", () => {
     expect(javaScenarioRuns(ids, [product], goldens)).toEqual(new Set(["scores/new"]));
   });
 
-  it("runs every Java check when the servers, the test harness or the Java side's product code changes", () => {
+  it("runs every selected Java check when the servers, the test harness or the Java side's product code changes", () => {
     for (const path of ["tools/servers.json", ".github/workflows/ci.yml", "packages/bridge/src/java.ts", "packages/bridge/src/scenario/run-java.ts",
-      "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts", "packages/converter/src/bedrock-target.ts",
-      "packages/core/src/nbt/nbt.ts", "packages/core/src/command/snbt.ts", "packages/converter/src/java-world.ts", "tools/setup-servers.ts",
-      "package-lock.json", "vitest.servers.config.ts"]) {
+      "packages/bridge-pack/src/main.ts", "tools/server-test-plan.ts", "packages/converter/src/bedrock-target.ts"]) {
       expect(javaScenarioBasis(path), path).toBe(true);
       expect(plan("pull_request", [product, path]), path).toEqual({ scenarios: ids, skipJava: [] });
     }
+    // Java 側が使う製品のコードと実行の設定は、スモークの Java の照合も流す
+    for (const path of ["packages/core/src/nbt/nbt.ts", "packages/core/src/command/snbt.ts", "packages/converter/src/java-world.ts", "tools/setup-servers.ts",
+      "package-lock.json", "vitest.servers.config.ts"]) {
+      expect(javaScenarioBasis(path), path).toBe(true);
+      expect(plan("pull_request", [product, path]), path).toEqual({ scenarios: [a, b], skipJava: [] });
+    }
   });
 
-  it("runs every Java check when the diff is unavailable, on push to main, nightly and manual runs", () => {
+  it("runs every Java check when the diff is unavailable, with ci:full, on scheduled and manual runs", () => {
     expect(plan("pull_request", undefined)).toEqual({ scenarios: ids, skipJava: [] });
-    for (const event of ["push", "schedule", "workflow_dispatch"]) {
+    expect(plan("pull_request", [product], true)).toEqual({ scenarios: ids, skipJava: [] });
+    for (const event of ["schedule", "workflow_dispatch"]) {
       expect(javaScenarioChanges(event, [product]), event).toBeUndefined();
       expect(plan(event, [product]), event).toEqual({ scenarios: ids, skipJava: [] });
     }
@@ -452,19 +574,16 @@ describe("scenario Java checks on pull requests (#1331)", () => {
     }
   });
 
-  it("reduces the repository's planned runner time for a product-only PR without dropping BE checks", () => {
+  it("reduces the repository's planned runner time for a product-only PR to the smoke job (#1343)", () => {
     const real = assign();
     const scenarios = loadScenarios();
     const scenarioIds = scenarios.map(({ id }) => id);
     const playtests = loadPlaytestScenarios().map(({ id }) => id);
     const javaRuns = javaScenarioRuns(scenarioIds, [product], new Set(scenarios.filter((s) => readGolden(s)).map(({ id }) => id)));
-    const full = planServerTests(real, scenarioIds, [product], false, empty, playtests);
-    const skipped = planServerTests(real, scenarioIds, [product], false, empty, playtests, undefined, [product], javaRuns);
-    const total = (jobs: typeof full) => jobs.reduce((sum, job) => sum + estimateSeconds(job), 0);
-    expect(skipped.flatMap(({ scenarios }) => scenarios).sort()).toEqual([...scenarioIds].sort());
-    expect(skipped.flatMap(({ skipJava }) => skipJava).length).toBeGreaterThan(scenarioIds.length * 0.9);
-    for (const job of skipped) expect(job.skipJava.every((id) => job.scenarios.includes(id))).toBe(true);
-    expect(total(skipped)).toBeLessThan(total(full) - 0.9 * scenarioIds.length * 12);
-    expect(skipped.length).toBeLessThanOrEqual(full.length);
+    const full = planServerTests(real, scenarioIds, undefined, false, empty, playtests, undefined, []);
+    const smoke = planServerTests(real, scenarioIds, [product], false, empty, playtests, undefined, [product], javaRuns);
+    expect(smoke).toHaveLength(1);
+    expect(smoke[0]!.skipJava).toEqual([...SMOKE.scenarios].sort());
+    expect(estimateRunSeconds(smoke, 1)).toBeLessThan(estimateRunSeconds(full, 1) / 20);
   });
 });
