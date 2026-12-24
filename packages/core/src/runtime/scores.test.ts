@@ -1,20 +1,24 @@
 import { expect, it } from "vitest";
 import { Scoreboard } from "./scores.ts";
 
-it("スコアボードの変更だけが revision を進める (#770)", () => {
+it("変わったキーと、取り出した時点の値だけを watch に記録する (#770, #1365)", () => {
   const scores = new Scoreboard();
-  const step = (change: () => unknown) => { const before = scores.revision; change(); return scores.revision - before; };
-  expect(step(() => scores.addObjective("a"))).toBe(1);
-  expect(step(() => scores.addObjective("a"))).toBe(0);
-  expect(step(() => scores.set("x", "a", 1))).toBe(1);
-  expect(step(() => scores.set("x", "missing", 1))).toBe(0);
-  expect(step(() => scores.get("x", "a"))).toBe(0);
-  expect(step(() => scores.change("x", "a", 2))).toBe(1);
-  expect(step(() => scores.operation("x", "a", "+=", "y", "a"))).toBeGreaterThan(0);
-  expect(step(() => scores.setDisplaySlot("sidebar", "a"))).toBe(1);
-  expect(step(() => scores.setDisplayName("a", "A"))).toBe(1);
-  expect(step(() => scores.reset("x"))).toBeGreaterThan(0);
-  expect(step(() => scores.removeObjective("a"))).toBe(1);
+  const watch = scores.watch(), late = scores.watch();
+  const take = (from = watch) => { const changes = from.take(); return changes && {labels: [...changes.labels], scores: [...changes.scores].map(([id, holders]) => [id, [...holders]]), slots: [...changes.slots]}; };
+  const only = (changes: Partial<NonNullable<ReturnType<typeof take>>>) => ({labels: [], scores: [], slots: [], ...changes});
+  expect(take()).toBeUndefined();
+  scores.addObjective("a"); expect(take()).toEqual(only({labels: [["a", undefined]]}));
+  scores.addObjective("a"); scores.set("x", "missing", 1); scores.reset("x"); scores.removeObjective("missing"); expect(take()).toBeUndefined();
+  scores.set("x", "a", 1); scores.change("x", "a", 2); expect(take()).toEqual(only({scores: [["a", [["x", undefined]]]]}));
+  scores.set("x", "a", 3); scores.get("x", "a"); expect(take()).toBeUndefined();
+  scores.operation("x", "a", "><", "y", "a"); expect(take()).toEqual(only({scores: [["a", [["y", undefined], ["x", 3]]]]}));
+  scores.removeScore("x", "a"); expect(take()).toEqual(only({scores: [["a", [["x", 0]]]]}));
+  scores.setDisplaySlot("sidebar", "a"); expect(take()).toEqual(only({slots: [["sidebar", undefined]]}));
+  scores.setDisplayName("a", "A"); scores.setDisplayName("a", "B"); expect(take()).toEqual(only({labels: [["a", "a"]]}));
+  scores.removeObjective("a"); expect(take()).toEqual({labels: [["a", "B"]], scores: [["a", [["y", 3]]]], slots: [["sidebar", "a"]]});
+  // Another watch keeps its own changes, from before all of the above.
+  expect(take(late)).toEqual({labels: [["a", undefined]], scores: [["a", [["x", undefined], ["y", undefined]]]], slots: [["sidebar", undefined]]});
+  watch.stop(); scores.addObjective("b"); expect(take()).toBeUndefined();
 });
 
 it("どれかの objective にスコアを持つ保持者だけを * の対象にする (#1060)", () => {
