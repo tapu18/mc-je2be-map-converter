@@ -67,3 +67,4 @@ if (flags.includes("--summary")) {
 } else {
   console.log(JSON.stringify(x, null, 2));
 }
+// CI の計測用の変更（#1343）。マージしない
