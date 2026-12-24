@@ -75,6 +75,9 @@ Java 26.3 / 1.21 / 1.20.6 の実サーバーでは、広い `min_format`/`max_fo
 丸めは診断する。ブロック・エンティティの既知の
 アイテム位置からカスタムフィールドを読む NBT パスは、`tag.<field>` から
 `components."minecraft:custom_data".<field>` に変わる。コマンド storage のパスはそのまま使う。
+書き込みのパスも同じ形に直し、`tag.display.Name`・`tag.display.Lore` は `components` の
+`minecraft:custom_name`・`minecraft:lore` にする（#1418、範囲は
+[アイテム](compatibility/items-and-text.md#旧アイテム-tag-への書き込み)）。
 JSON テキストの `show_item` は、文字列と真偽値の型を保持できるカスタムデータを
 `contents.tag` から `contents.components` に移す。
 
