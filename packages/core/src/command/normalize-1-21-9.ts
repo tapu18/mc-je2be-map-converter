@@ -16,14 +16,24 @@ export function normalize1_21_9SpawnRotation(ir: CommandIR): CommandIR {
   return { ...ir, command: { ...command, nodes, ...(command.run ? { run: normalize1_21_9SpawnRotation(command.run) } : {}) } };
 }
 
-/** 1.21.8 → 1.21.9: ブロック `chain` が `iron_chain` に改名された。状態の構成は同じ（各版の blocks.json、#1379）。 */
-export function normalize1_21_9ChainBlock(ir: CommandIR): CommandIR {
-  const rename = (node: ParsedNode): ParsedNode => node.value?.kind === "block" && !node.value.tag && node.value.id === "minecraft:chain"
-    ? { ...node, value: { ...node.value, id: "minecraft:iron_chain" } } : node;
+/** The ID since Java 1.21.9 of a block or item that an earlier release names. */
+export const renamed1_21_9Chain = (id: string): string => id === "minecraft:chain" ? "minecraft:iron_chain" : id;
+
+/**
+ * 1.21.8 → 1.21.9: ブロックとアイテムの `chain` が `iron_chain` に改名された。ブロックの状態の構成は同じ
+ * （各版の blocks.json と registries.json、#1379、#1401）。
+ */
+export function normalize1_21_9Chain(ir: CommandIR): CommandIR {
+  const rename = (node: ParsedNode): ParsedNode => {
+    const { value } = node;
+    if (value?.kind !== "block" && value?.kind !== "item" && value?.kind !== "itemPredicate" || value.tag) return node;
+    const id = renamed1_21_9Chain(value.id);
+    return id === value.id ? node : { ...node, value: { ...value, id } };
+  };
   const { command } = ir;
   return {
     ...ir,
     context: ir.context.map(step => ({ ...step, nodes: step.nodes.map(rename) })),
-    ...(command && { command: { ...command, nodes: command.nodes.map(rename), ...(command.run ? { run: normalize1_21_9ChainBlock(command.run) } : {}) } }),
+    ...(command && { command: { ...command, nodes: command.nodes.map(rename), ...(command.run ? { run: normalize1_21_9Chain(command.run) } : {}) } }),
   };
 }

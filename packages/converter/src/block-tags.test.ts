@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AdmZip from "adm-zip";
-import { MappingLookup, type CommandIR } from "@je2be/core";
+import { executeCommand, MappingLookup, RuntimeState, type CommandIR, type ExecutionHost } from "@je2be/core";
 import { afterEach, beforeEach, expect, it } from "vitest";
 import { BlockTags, readBlockTags } from "./block-tags.ts";
 import { readRegistryTag } from "./entity-type-tags.ts";
@@ -22,7 +22,14 @@ const condition = (id: string): CommandIR => ({source: `execute if block ~ ~ ~ #
   {kind: "argument", name: "block", start: 0, end: 0, value: {kind: "block", id, states: {}, tag: true}},
 ]}]} as unknown as CommandIR);
 
-function load(version: string, dataVersion: number) {
+/** `condition` with a position that the runtime can evaluate. */
+function atOrigin(id: string): CommandIR {
+  const ir = condition(id), zero = {kind: "absolute", value: 0} as const;
+  ir.context[0]!.nodes[1]!.value = {kind: "coordinates", coordinates: [zero, zero, zero]};
+  return ir;
+}
+
+function load(version: string, dataVersion: number, chain = "chain") {
   const current = dataVersion >= 3953, directory = current ? "block" : "blocks";
   const reports = join(dir, "reports");
   mkdirSync(reports);
@@ -32,7 +39,7 @@ function load(version: string, dataVersion: number) {
     source: {version, functionDirectory: current ? "function" : "functions", url: "", sha1: ""},
   };
   writeFileSync(join(reports, "registries.json"), JSON.stringify({"minecraft:block": {entries: Object.fromEntries(
-    ["stone", "dirt", "kelp", "kelp_plant", "chain"].map(id => [`minecraft:${id}`, {}]))}}));
+    ["stone", "dirt", "kelp", "kelp_plant", chain].map(id => [`minecraft:${id}`, {}]))}}));
   const vanilla = new AdmZip();
   vanilla.addFile(`data/minecraft/tags/${directory}/ground.json`, Buffer.from('{"values":["dirt"]}'));
   const bundle = new AdmZip();
@@ -58,7 +65,7 @@ it("merges vanilla and pack tags and reports undefined and ambiguous ones", () =
   expect(tags.warnings(condition("t:nested"))).toEqual([]);
   expect(tags.rejection(condition("t:broken"))).toMatch(/^unsupported block tag: #t:broken \(.*minecraft:grass\)$/);
   expect(tags.rejection(condition("t:none"))).toMatch(/^unsupported block tag: #t:none /);
-  expect(tags.warnings(condition("t:sea"))).toEqual([expect.stringMatching(/^ambiguous block tag: #t:sea \(.*minecraft:kelp \/ .*minecraft:chain\)$/)]);
+  expect(tags.warnings(condition("t:sea"))).toEqual([expect.stringMatching(/^ambiguous block tag: #t:sea \(.*minecraft:kelp \/ .*minecraft:iron_chain\)$/)]);
 });
 
 it("gives an undefined tag no blocks before Java 1.21.2, as Java does", () => {
@@ -69,4 +76,23 @@ it("gives an undefined tag no blocks before Java 1.21.2, as Java does", () => {
     expect(tags.rejection(condition(id))).toBeUndefined();
     expect(tags.warnings(condition(id))).toEqual([]);
   }
+});
+
+it("matches an iron_chain block with a tag that names chain before Java 1.21.9 (#1401)", () => {
+  const matches = (tags: BlockTags, id: string) => {
+    const state = new RuntimeState();
+    state.blockTags.set("t:sea", tags.members("t:sea") ?? []);
+    state.host = {readBlock: () => ({id, states: {axis: "y", waterlogged: "false"}})} as unknown as ExecutionHost;
+    return executeCommand(state, atOrigin("t:sea")).success;
+  };
+  const old = load("1.21.8", 4440);
+  expect(old.members("t:sea")).toEqual(["minecraft:kelp_plant", "minecraft:iron_chain"]);
+  expect(matches(old, "minecraft:iron_chain")).toBe(true);
+  expect(matches(old, "minecraft:stone")).toBe(false);
+});
+
+it("drops a tag that names chain since Java 1.21.9, as Java does", () => {
+  const tags = load("1.21.9", 4554, "iron_chain");
+  expect(tags.members("t:sea")).toBeUndefined();
+  expect(tags.rejection(condition("t:sea"))).toMatch(/^unsupported block tag: #t:sea \(.*minecraft:chain\)$/);
 });
