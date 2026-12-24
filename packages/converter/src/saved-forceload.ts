@@ -1,3 +1,4 @@
+import { localPathRemover } from "./local-paths.ts";
 import { blockEntities, child, chunkEntities, type SavedForceloadArea } from "@je2be/core";
 import { relative } from "node:path";
 import { BEDROCK_DIMENSIONS, type ChunkPosition, type JavaWorld } from "./java-world.ts";
@@ -209,8 +210,9 @@ export function planSavedForceload(
 
 export function collectSavedForceload(source: JavaWorld): ReturnType<typeof planSavedForceload> {
   const errors: SavedForceloadReport["errors"] = [];
+  const withoutWorld = localPathRemover([source.dir]);
   const chunks = source.forcedChunks((dimension, file, error) => {
-    errors.push({dimension, file: relative(source.dir, file), reason: String(error)});
+    errors.push({dimension, file: relative(source.dir, file), reason: withoutWorld(String(error))});
   });
   const plan = planSavedForceload(chunks, (dimension, {x, z}) => {
     const terrain = source.chunk(dimension, x, z);
