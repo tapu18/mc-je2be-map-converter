@@ -114,6 +114,17 @@ describe("mapping lookup", () => {
     expect(lookup.blockTagProblems(ids("leaves"), { distance: "1" })).toEqual({ ambiguous: ["minecraft:leaves"], unmapped: [] });
   });
 
+  it("reads every piston head as not short, and still places a short one (#1414)", () => {
+    const head = (type: string, short: string) => ({ java: { id: "minecraft:piston_head", states: { short, type } }, bedrock: { id: `minecraft:${type}_arm`, states: { facing_direction: 1 } } });
+    const lookup = new MappingLookup({ ...tables(), blocks: ["normal", "sticky"].flatMap((type) => ["true", "false"].map((short) => head(type, short))) });
+    expect(Object.values(lookup.blockReadMappings()).flat().map(([, , states]) => states.short)).toEqual(["false", "false"]);
+    expect(lookup.runtimeBlockPredicate("minecraft:piston_head", { type: "sticky", short: "false" })).toEqual({ id: "minecraft:sticky_arm", states: { facing_direction: 1 } });
+    expect(lookup.lostConditionStates("minecraft:piston_head", { short: "false" })).toEqual([]);
+    expect(lookup.runtimeBlockPredicate("minecraft:piston_head", { type: "sticky", short: "true" })).toBeUndefined();
+    expect(lookup.lostConditionStates("minecraft:piston_head", { short: "true" })).toEqual(["short"]);
+    expect(lookup.block("minecraft:piston_head", { type: "sticky", short: "true" })).toMatchObject({ status: "mapped", target: { id: "minecraft:sticky_arm" } });
+  });
+
   it("keeps item data and distinguishes variants while reporting shared targets", () => {
     const lookup = new MappingLookup(tables());
     expect(lookup.item("minecraft:arrow")).toMatchObject({ sharedBy: 2, verification: "unverified" });
