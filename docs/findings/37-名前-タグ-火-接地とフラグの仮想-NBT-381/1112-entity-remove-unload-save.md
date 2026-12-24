@@ -12,4 +12,4 @@ BDS 1.26.70.3。[entity-age の PoC](../../../poc/entity-age/entity-age.servers.
 
 - [#970 の記録](970-entity-age.md)の「その中で書いた動的プロパティは保存された」は、アンロードについては常には成り立たない。
 
-`early` を書いた15回は、すべて `early` も `beforeEvents.entityRemove` で書いた値も残っていた。値が失われた回で `early` が残るかは、まだ観測していない（#1267）。
+`early` を書いた15回は、すべて `early` も `beforeEvents.entityRemove` で書いた値も残っていた。値が失われた個体に何が残るかは [#1267](1267-unload-save-loss.md) で測った。
