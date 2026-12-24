@@ -29,6 +29,10 @@ const versionUpgrade: Rule = {
   code: "CMD_VERSION_UPGRADE", pattern: /^\d[\d.]* → \d[\d.]*: /,
   message: "旧版の書き方を新しい版の形に正確に直せない", remedy: "Java 側で対象の版の書き方に直す",
 };
+const functionVersionUpgrade: Rule = {
+  ...versionUpgrade, message: "関数の行の旧版の書き方を新しい版の形に正確に直せない。関数は同梱したが、この行だけが実行時に失敗し、関数の残りは動く",
+  remedy: "Java 側で対象の版の書き方に直す。行が return を含むなら、条件が成り立っても関数がそこで終わらない場合があるので先に直す",
+};
 
 type UnsupportedInitialKey = { [K in keyof typeof initialEntityKeys]: typeof initialEntityKeys[K] extends "unsupported" ? K : never }[keyof typeof initialEntityKeys];
 /** 保存エンティティ・召喚の初期状態（core の initialEntityKeys）で再現しないキーの日本語名。NoAI は歩くモブの一部（core の noAiTypes）だけ再現する（#1179、#1295）。キーを足すと型で落ちる。 */
@@ -257,7 +261,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_REWRITE_CHANGED", pattern: /^native rewrite changed$/, message: "関数の行を BE のコマンドに書き換えたが、意味や見た目が変わり得る" },
     { code: "DP_NATIVE_VERSION_CONFLICT", pattern: /^native rewrite differs across grammar versions$/, message: "同じ関数の行が、パックの版ごとに違う BE のコマンドになるため委譲しない。関数は同梱したが、この行は実行時に失敗する" },
     { code: "DP_MACRO_ARGUMENT_TYPE", pattern: /^macro argument type (\S+) is unsupported or requires an ID mapping/, summary: "マクロの値が入る引数の型が、ID の対応表での変換を必要とするか未対応", message: (m) => `マクロの値が入る引数の型（${m[1]}）は、値を ID の対応表で変換する必要があるか未対応` },
-    versionUpgrade,
+    functionVersionUpgrade,
     { code: "DP_UNSUPPORTED", pattern: JAPANESE, message: "関数の行を変換できず、この関数を同梱していない" },
   ],
   entity: [

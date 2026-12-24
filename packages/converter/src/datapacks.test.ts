@@ -235,7 +235,8 @@ it("selects 1.20.4 for a saved world and its legacy data pack", () => {
       expect.anything(), { value: { kind: "item", components: [{ key: "minecraft:custom_data" }] } },
     ] } } } });
     if (decoded.ok) expect(decoded.document.ir.command?.nodes[1]?.value).not.toHaveProperty("legacyTag");
-    expect(result.packs[0]!.functions["demo:unsupported"]).toBeUndefined();
+    // Java reads the line, so the function stays and only this line fails (#1384).
+    expect(result.packs[0]!.functions["demo:unsupported"]).toHaveLength(1);
     expect(result.report.diagnostics).toEqual([{
       pack: "old", path: "data/demo/functions/unsupported.mcfunction:1",
       reason: expect.stringContaining("1.20.4 → 1.20.5"), start: 10, end: 28, command: "give @s stick{HideFlags:1}",
@@ -668,6 +669,35 @@ it("keeps 1.20.4 functions with particle options and runs their other lines (#11
     ]}});
     expect(unsupportedLine).toHaveBeenCalledTimes(particles.length + 1);
     expect(ran).toEqual(["say", ...particles.map(() => "particle"), "say"]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("keeps functions with lines that have no current form, and fails only those lines (#1384)", () => {
+  const old = "give @s stick{HideFlags:1}";
+  const world = packWorld([["old", 26, "functions", {
+    "a.mcfunction": `say\n${old}\nsay\nfunction demo:returns\nsay\n`,
+    "returns.mcfunction": `return run ${old}\nsay\n`,
+    "invalid.mcfunction": `say\n${old}\ninvalid\n`,
+  }]], 3700);
+  try {
+    const result = collectDatapacks(world);
+    expect(Object.keys(result.packs[0]!.functions).sort()).toEqual(["demo:a", "demo:returns"]);
+    expect([...result.omittedFunctions]).toEqual(["demo:invalid"]);
+    const unsupportedLine = vi.fn(), runNative = vi.fn(() => ({success: true as const, result: 1}));
+    const state = new RuntimeState({entities: () => [], readBlock: () => undefined, unsupportedLine, runNative});
+    loadDatapacks(state, {schemaVersion: 1, packs: result.packs});
+    const source = "function demo:a";
+    executeCommand(state, {source, context: [], command: {name: "function", nodes: [
+      {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id: "demo:a", tag: false}},
+    ]}});
+    // `return run` ends its function even though its command fails.
+    expect(runNative).toHaveBeenCalledTimes(3);
+    expect(unsupportedLine.mock.calls).toEqual([
+      ["unsupported execute step", old, {function: "demo:a", line: 2}],
+      ["unsupported execute step", `return run ${old}`, {function: "demo:returns", line: 1}],
+    ]);
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
+    expect(warnings.find(({where}) => where?.includes("/a.mcfunction:2"))).toMatchObject({code: "CMD_VERSION_UPGRADE", what: old, message: expect.stringContaining("この行だけが実行時に失敗し、関数の残りは動く")});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

@@ -1,13 +1,15 @@
 import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  achievableAdvancements, blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep,
+  achievableAdvancements, blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep, unconvertedOutcomes,
   volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
 
 /** BE reports only `successCount`, not Java's result value. */
 export const delegatedResult = "BE に任せた命令の結果の値（execute store result など）を後ろの命令が使う。BE では成否の数しか得られない";
+/** A function line in an old form that the converter could not bring to the current version (#1384). */
+export const unconvertedOutcome = "呼び出し先の関数に、新しい版の形に直せない旧版の行があり、その行の結果（execute store の書き込み先か、return で終わる関数の戻り値）を静的に判定できない";
 /**
  * In the launcher callback, delegated commands run at the next writable phase, so a later runtime read would see the
  * world before them (#364). A chain whose runtime reads entities after a delegation moves whole to the writable phase,
@@ -168,6 +170,9 @@ export class ChainAssessment {
 
   private assess(ir: CommandIR, frame: Frame): string | undefined {
     const { mappings } = this.options.ctx;
+    // The line fails alone (#1384). Only what it stores, or whether and with what it ends its function, stays unknown.
+    const unknown = unconvertedOutcomes(ir);
+    if (unknown) return unknown.has("store") || unknown.has("return") && frame.consumes ? unconvertedOutcome : undefined;
     // A store consumes the line's outcome even when the caller does not.
     const own: Frame = ir.context.some(step => step.kind === "store") ? { ...frame, consumes: "result" } : frame;
     if (ir.macro) {

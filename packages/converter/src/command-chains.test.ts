@@ -2,8 +2,9 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, readAdvancementDefinition, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandTreeNode, type NbtTag } from "@je2be/core";
+import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, readAdvancementDefinition, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandIR, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import { expect, it } from "vitest";
+import { unconvertedOutcome } from "./chain-assessment.ts";
 import { compileRuntimeChain, deferredBedrock, deferredReads, deferredNbt, deferredRepeatOrder, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
 import { anyState } from "./chain-hazards.ts";
 import { prepareWorldCommands } from "./command-rewrite.ts";
@@ -936,6 +937,54 @@ it("keeps a chain whose functions call a missing function or store numbers in en
   // The runtime writes a number inside the custom data, but not in place of all of it.
   expect(compile("function t:data")).toMatchObject({deferred: "nbt", skipped: []});
   expect(compile("function t:whole")).toMatchObject({reason: expect.stringMatching(/^unsupported entity NBT: numeric stores need/)});
+});
+
+it("keeps a chain whose functions have lines without a current form unless a later step needs their outcome (#1384)", () => {
+  const tree = structuredClone(readTree);
+  tree.children!.execute!.children!.store = {type: "literal", children: {result: {type: "literal", children: {score: {type: "literal", children: {
+    targets: {type: "argument", parser: "minecraft:score_holder", properties: {amount: "multiple"}, children: {
+      objective: {type: "argument", parser: "minecraft:objective", redirect: ["execute"]},
+    }},
+  }}}}}};
+  tree.children!.execute!.children!.if!.children!.function = {type: "literal", children: {name: {type: "argument", parser: "minecraft:function", redirect: ["execute"]}}};
+  const parser = new CommandParser(tree, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const parse = (source: string) => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+    return toCommandIR(source, parsed.nodes);
+  };
+  const score = "scoreboard players set #a flag 1", stored = "execute store result score #s flag run ";
+  // The shape that `unconvertedLine` gives a rejected line, with the outcomes it leaves unknown.
+  const lost = (...outcomes: string[]): CommandIR => ({source: "old", context: [{kind: "unconverted", nodes: outcomes.map(name => ({kind: "literal", name, start: 0, end: 3}))}]});
+  const functions = new RuntimeState();
+  functions.functions.set("t:plain", [lost(), parse(score)]);
+  functions.functions.set("t:returns", [lost("return"), parse(score)]);
+  functions.functions.set("t:return_run", [{source: "old", context: [], command: {name: "return", nodes: [], run: lost("return")}}]);
+  functions.functions.set("t:stores", [lost("store"), parse(score)]);
+  functions.functions.set("t:reads", [parse(`${stored}function t:returns`)]);
+  const at = (z: number) => ({dimension: "minecraft:overworld", pos: [0, 0, z] as [number, number, number]});
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
+    ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
+    conditional: command.startsWith("?"), auto: true, trackOutput: false, command: command.replace(/^\?/, ""),
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", functions, new Map());
+
+  const rejected = {at: at(0), reason: unconvertedOutcome};
+  // Nothing uses what the lines return.
+  for (const id of ["t:plain", "t:returns", "t:return_run"]) expect(compile(`function ${id}`), id).toMatchObject({deferred: false, skipped: []});
+  // A line that cannot end its function does not change what the function returns.
+  expect(compile("function t:plain", `?${score}`)).toMatchObject({deferred: false, skipped: []});
+  expect(compile(`${stored}function t:plain`)).toMatchObject({deferred: false, skipped: []});
+  for (const id of ["t:returns", "t:return_run"]) {
+    expect(compile(`function ${id}`, `?${score}`), id).toEqual(rejected);
+    expect(compile(`${stored}function ${id}`), id).toEqual(rejected);
+    expect(compile(`execute if function ${id} run ${score}`), id).toEqual(rejected);
+  }
+  expect(compile("function t:reads")).toEqual(rejected);
+  // The score keeps its old value, which later lines may read.
+  expect(compile("function t:stores")).toEqual(rejected);
 });
 
 it("follows functions that call themselves and rejects only the outcomes the runtime cannot tell (#1340)", () => {
