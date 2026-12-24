@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { collectWarnings, convertWorld, DEFAULT_CHUNKER_FORMAT } from "@je2be/converter";
@@ -8,7 +8,8 @@ import { JavaServer } from "./java.ts";
 import { paths } from "./paths.ts";
 import { withSimulatedPlayer } from "./simulated-player.ts";
 
-const chunkerJar = join(paths.servers, "tools", "chunker-cli-1.21.0.jar");
+const config = JSON.parse(readFileSync(new URL("../../../tools/servers.json", import.meta.url), "utf8")) as { chunker: { version: string } };
+const chunkerJar = join(paths.servers, "tools", `chunker-cli-${config.chunker.version}.jar`);
 
 async function count(bds: BedrockServer, command: string): Promise<number> {
   const reply = await bds.exec(command);
