@@ -1,13 +1,11 @@
 import { actionsJob, checkSucceeded, latestChecks } from './checks.ts';
-import { canMerge, checksFailed, failures, hasLabel, headRun, needsWorkerNow, runnerNotAcquired, unacquiredRunnerMaxAttempt, waitsForCi } from './policy.ts';
+import { canMerge, checksFailed, failures, hasLabel, headRun, missingCiMaxRestarts, missingCiTooLong, needsWorkerNow, runnerNotAcquired, unacquiredRunnerMaxAttempt, waitsForCi } from './policy.ts';
 import type { Issue, JobDetails, PullRequest } from './policy.ts';
 import type { BaseCi } from './base-ci.ts';
 import type { Context } from './context.ts';
 import type { GitHub } from './github.ts';
 import type { Store, Task } from './state.ts';
 import type { Worker } from './worker.ts';
-
-const missingTooLong = (task: Task) => Date.now() - (task.missingPrCi?.since ?? Date.now()) >= 15 * 60_000;
 
 /**
  * Returns a function that moves a task's PR forward: waits for CI or approval, merges, or holds the task.
@@ -63,6 +61,38 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
     if (!requests.length) log(`#${task.issue} PR #${pr.number} ランナー未割り当てで失敗したジョブの再実行待ち`);
     return true;
   };
+  /**
+   * Starts the pull_request CI GitHub never registered for this head (#1291): merge the base into the branch
+   * if it is behind, otherwise close and reopen the PR. An update that did not help is followed by a reopen.
+   */
+  const restartCi = async (task: Task, item: Issue, pr: PullRequest) => {
+    const missing = task.missingPrCi!;
+    const restarts = missing.restarts ??= [];
+    let how: 'update' | 'reopen' = 'reopen';
+    if (restarts.at(-1)?.how !== 'update') {
+      const { behind_by } = await api<{ behind_by: number }>(`repos/${config.repo}/compare/${encodeURIComponent(pr.baseRefName)}...${pr.headRefOid}`);
+      if (behind_by > 0) how = 'update';
+    }
+    // Persist before invoking gh: a lost response can still mean the request was accepted.
+    restarts.push({ how, at: Date.now() });
+    if (how === 'reopen') missing.reopening = true;
+    await save();
+    const action = how === 'update' ? `${pr.baseRefName} を取り込み（gh pr update-branch）` : 'PR を閉じて開き直し';
+    try {
+      if (how === 'update') await gh(['pr', 'update-branch', String(pr.number)]);
+      else {
+        await gh(['pr', 'close', String(pr.number)]);
+        await gh(['pr', 'reopen', String(pr.number)]);
+      }
+    } catch (error) {
+      log(`#${task.issue} PR #${pr.number} の CI を起こし直せません（${action}、${restarts.length}/${missingCiMaxRestarts} 回目）: ${String(error)}`);
+      return;
+    }
+    const reason = `PR #${pr.number} head ${pr.headRefOid} に pull_request の CI が15分以上登録されないため、${action}、CI を起こし直しました（${restarts.length}/${missingCiMaxRestarts} 回目）。`;
+    log(`#${task.issue} ${reason}`);
+    const marker = `<!-- agent-runner-pr-ci-restart:${pr.number}:${pr.headRefOid} -->`;
+    if (!await hasMarker(item, marker)) await comment(task.issue, `${marker}\n${reason}`);
+  };
   return async (task: Task, item: Issue): Promise<{ launch: boolean; pr?: PullRequest | undefined }> => {
     const pulls = await prs(task);
     if (pulls.some(pr => pr.state === 'MERGED')) {
@@ -76,13 +106,25 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
       const runs = await ciRuns(pr);
       const unregistered = !headRun(pr, runs);
       if (unregistered) {
-        if (task.missingPrCi?.headSha !== pr.headRefOid) {
-          task.missingPrCi = { headSha: pr.headRefOid, since: Date.now() };
+        const previous = task.missingPrCi;
+        if (previous?.headSha !== pr.headRefOid) {
+          const restarts = previous?.restarts?.at(-1)?.how === 'update' ? previous.restarts : undefined;
+          task.missingPrCi = { headSha: pr.headRefOid, since: Date.now(), pr: pr.number, ...(restarts && { restarts }) };
+          await save();
+        } else if (previous.reopening || previous.pr === undefined) {
+          previous.pr = pr.number;
+          delete previous.reopening; // The PR is open again; a later close is someone's decision.
           await save();
         }
-        if (!pr.isDraft && missingTooLong(task)) {
+        // Conflicts and failed checks go to a worker below; its push starts the CI.
+        const stuck = !pr.isDraft && !needsWorkerNow(pr) && !checksFailed(pr) && missingCiTooLong(task.missingPrCi);
+        if (stuck && (task.missingPrCi!.restarts?.length ?? 0) < missingCiMaxRestarts) {
+          // Either way of restarting tests the PR merged into the base, so a red base would only fail it.
+          if (config.autoMerge && baseCi.blocks(item.number)) log(`#${task.issue} PR #${pr.number} の CI が未登録。${config.base} の CI の復旧後に起こし直します`);
+          else await restartCi(task, item, pr);
+        } else if (stuck) {
           const marker = `<!-- agent-runner-missing-pr-ci:${pr.number}:${pr.headRefOid} -->`;
-          const reason = `PR #${pr.number} head ${pr.headRefOid} に pull_request の CI が観測開始から15分以上登録されていません。workflow_dispatch の成功はマージ条件を満たしません。登録されない原因は未確認です。担当 worker または所有者は Actions を確認し、必要なら PR を閉じて開き直して pull_request の CI を起動し、tools/wait-pr-ci.sh ${pr.number} で確認してください。`;
+          const reason = `PR #${pr.number} head ${pr.headRefOid} に pull_request の CI が15分以上登録されず、管理プログラムが${missingCiMaxRestarts}回起こし直しても復旧しません。workflow_dispatch の成功はマージ条件を満たしません。登録されない原因は未確認です。担当 worker または所有者は Actions を確認し、必要なら PR を閉じて開き直して pull_request の CI を起動し、tools/wait-pr-ci.sh ${pr.number} で確認してください。`;
           log(`#${task.issue} ${reason}`);
           if (!await hasMarker(item, marker)) await comment(task.issue, `${marker}\n${reason}`);
         }
@@ -104,7 +146,7 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
       const ciRunning = waitsForCi(pr, runs);
       // A draft has work left, but its worker may have exited to wait for CI. Launch it again only once
       // the result is there, or when CI never registers (a run takes a moment to appear after a push).
-      if (pr.isDraft && (ciRunning || (unregistered && !needsWorkerNow(pr) && !missingTooLong(task)))) {
+      if (pr.isDraft && (ciRunning || (unregistered && !needsWorkerNow(pr) && !missingCiTooLong(task.missingPrCi)))) {
         log(`#${task.issue} PR #${pr.number} draft の CI 待ち（${ciRunning ? '実行中' : '登録待ち'}）。完了後に worker を起動します`);
         return { launch: false };
       }
@@ -116,6 +158,18 @@ export function createReview({ config, log }: Pick<Context, 'config' | 'log'>, g
         return { launch: false };
       }
       if (!pr.isDraft && !needsWorkerNow(pr) && checksFailed(pr) && await rerunUnacquired(task, pr)) return { launch: false };
+    } else if (task.missingPrCi?.reopening && pulls.some(pr => pr.number === task.missingPrCi!.pr)) {
+      // We closed it to restart its CI, but the reopen failed or was interrupted. Try once more.
+      const { pr: number } = task.missingPrCi;
+      delete task.missingPrCi.reopening;
+      await save();
+      try {
+        await gh(['pr', 'reopen', String(number)]);
+        log(`#${task.issue} CI を起こし直すために閉じた PR #${number} を開き直しました`);
+      } catch (error) {
+        await stopTask(task, `CI を起こし直すために閉じた PR #${number} を開き直せません。手動で開き直してください: ${String(error)}`);
+      }
+      return { launch: false };
     } else if (pulls.length) {
       await stopTask(task, 'PRがマージされずに閉じられました');
       return { launch: false };

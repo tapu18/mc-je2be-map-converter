@@ -170,7 +170,8 @@ export function managerPrompt(repo: string, base: string, milestone: string | un
 1. 見つけた問題と、作った Issue・コメントのリンク（1件1〜2行。根拠の要点を添える）
 2. 人の判断が必要なもの（なければ「なし」）
 3. 扱った観点と、調べきれず次回に回したもの（次回の巡回が続きから始められるように）
-4. 基本の整備で変えたこと${instructions ? `\n\n## 追加の指示\n${instructions}` : ''}`;
+4. 基本の整備で変えたこと
+5. 止まっている PR（この指示の末尾に一覧があるときだけ。原因と、所有者が行う復旧の操作を添える）${instructions ? `\n\n## 追加の指示\n${instructions}` : ''}`;
 }
 
 export async function managerReport(logfile: string): Promise<string> {

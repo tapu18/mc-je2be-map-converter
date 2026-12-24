@@ -1,6 +1,6 @@
 import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
-import { world, type Entity, type EntityQueryOptions, type Player } from "@minecraft/server";
+import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
 import type { BlockReads } from "./block-reads.ts";
@@ -15,6 +15,7 @@ import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initia
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { settleFrame } from "./frames.ts";
 import { settlePainting } from "./paintings.ts";
+import type { EntityRoster } from "./entity-roster.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby, removeRiders, spawnAged } from "./mob-age.ts";
 import { withoutLlamas } from "./trader-llamas.ts";
@@ -30,7 +31,6 @@ import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts"
 import type { SessionOptions } from "./session.ts";
 import { spawnSpecial } from "./special-summon.ts";
 import { placeSign } from "./sign-placement.ts";
-import { sortBySpawnOrder } from "./spawn-order.ts";
 import { spectate } from "./spectators.ts";
 import { lookedAtEntity } from "./view.ts";
 
@@ -39,7 +39,7 @@ import { lookedAtEntity } from "./view.ts";
 /** Bedrock replaces what spawnEntity makes of the old IDs a tick later, without its tags and properties (#1029). */
 const scriptTypes = new Map([["minecraft:villager", "minecraft:villager_v2"], ["minecraft:zombie_villager", "minecraft:zombie_villager_v2"]]);
 
-export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined, scores: RuntimeState["scores"], reads: BlockReads): ExecutionHost {
+export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined, scores: RuntimeState["scores"], reads: BlockReads, roster: EntityRoster): ExecutionHost {
   const itemIds = new Map(options.itemIds ?? []);
   const items = entityItems(itemIds);
   const containers = blockNbt(itemIds);
@@ -277,23 +277,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return (world.gameRules as unknown as Record<string, boolean | number | undefined>)[property];
     },
     keepGameRule: (id, value) => { if (id === BLOCK_LIMIT_RULE) changeBlockLimit(value); },
-    // Java lists @e in the order entities joined the world; getEntities() does not (#736).
-    // With a hint, BE leaves out the rest before any is wrapped: its filter keeps entities with every tag, as the selection
-    // does, and players are the only entities Java's type maps from BE's player (#1281).
-    entities: hint => dimensions.flatMap(dimension => {
-      const query: EntityQueryOptions = {};
-      if (hint?.tags.length) query.tags = [...hint.tags];
-      if (hint?.playersOnly) query.type = "minecraft:player";
-      const source = world.getDimension(dimension);
-      // Read each ID once: the wrapper keeps it for the sort and the selector.
-      const loaded = source.getEntities(query).flatMap(entity => {
-        // BE answers a player query with the players of every dimension (#1281).
-        if (query.type && entity.dimension.id !== source.id) return [];
-        const id = entity.id;
-        return isDying(id) ? [] : [runtimeEntity(entity, dimension, undefined, id)];
-      });
-      return sortBySpawnOrder(loaded, entity => entity.id);
-    }),
+    entities: hint => roster.select(hint),
     entityById: id => {
       if (isDying(id)) return undefined;
       const result = attempt(() => {

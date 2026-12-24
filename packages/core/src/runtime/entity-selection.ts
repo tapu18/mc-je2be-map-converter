@@ -89,7 +89,10 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
   } else {
     // Narrow the enumeration to what the filter below requires anyway (#1281).
     const tags = args.flatMap(({key, value, negated}) => key === "tag" && value.kind === "string" && value.value && !negated ? [value.value] : []);
-    entities = host?.entities(playersOnly || tags.length ? {tags, playersOnly} : undefined) ?? [];
+    const type = args.flatMap(({key, value, negated}) => key === "type" && value.kind === "resource" && !value.tag && !negated ? [value.id] : [])[0];
+    const players = playersOnly || type === "minecraft:player";
+    entities = host?.entities(players || tags.length || type !== undefined
+      ? {tags, playersOnly: players, ...(type !== undefined && !players && {type})} : undefined) ?? [];
   }
   const origin = [...context.position] as Position;
   let worldLimited = false;
