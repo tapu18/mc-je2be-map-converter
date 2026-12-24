@@ -93,7 +93,8 @@ export function balance(items: Item[], table: DurationTable): Item[][] {
   }
   return [...ordered.filter(isSolo).map(({ item }) => [item]), ...bins.map((bin) => bin.items)];
 }
-type Quarantine = { files: Record<string, number>; scenarios: Record<string, number> };
+/** scenarios と playtests は同じ ID でも別々に隔離する（#1441） */
+type Quarantine = { files: Record<string, number>; scenarios: Record<string, number>; playtests?: Record<string, number> };
 /** skipJava は scenarios のうち Java の照合を省く ID（JE2BE_SCENARIO_SKIP_JAVA）。BE の照合は scenarios の全件 */
 export type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; skipJava: string[]; playtests: string[]; quarantine: boolean };
 
@@ -232,9 +233,11 @@ export function planServerTests(
   if (scenarioFiles?.length !== 1) throw new Error("Expected one scenario suite");
   if (groups.playtest?.length && !playtests.length) throw new Error("Expected playtest scenario IDs");
   const files = Object.entries(groups).filter(([group]) => group !== "scenarios");
+  const isolatedPlaytests = quarantine.playtests ?? {};
   for (const [entries, known] of [
     [quarantine.files, files.flatMap(([, paths]) => paths)],
     [quarantine.scenarios, scenarios],
+    [isolatedPlaytests, playtests],
   ] as const) {
     for (const [id, issue] of Object.entries(entries)) {
       if (!known.includes(id) || !Number.isSafeInteger(issue) || issue < 1) {
@@ -272,8 +275,8 @@ export function planServerTests(
   };
   const build = (isolated: boolean, table: DurationTable): ServerJob[] => {
     const candidates: Item[] = files.flatMap(([group, paths]) => paths
-      .filter((path) => Object.hasOwn(quarantine.files, path) === isolated)
-      .flatMap((path) => group === "playtest" ? playtests.map((id) => ({ group, path, id })) : [{ group, path }]));
+      .flatMap((path): Item[] => group === "playtest" ? playtests.map((id) => ({ group, path, id })) : [{ group, path }]))
+      .filter(({ path, id }) => (Object.hasOwn(quarantine.files, path) || (id !== undefined && Object.hasOwn(isolatedPlaytests, id))) === isolated);
     candidates.push(...scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated)
       .map((id) => ({ group: "scenarios", path: scenarioFiles[0]!, id, skipJava: javaRuns !== undefined && !javaRuns.has(id) })));
     const smokeItems = isolated ? [] : candidates.filter(smokeItem);
