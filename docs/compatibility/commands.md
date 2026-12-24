@@ -33,7 +33,7 @@
 | `execute (as\|at) <targets>` | ○ |  |
 | `execute (facing\|rotated) …` | ○ |  |
 | `execute (if\|unless) biome <pos> <biome>` | ○ |  |
-| `execute (if\|unless) block <pos> <block>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックのタグ・高さマップを条件に使えない |
+| `execute (if\|unless) block <pos> <block>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックのタグを条件に使えない |
 | `execute (if\|unless) blocks <start> <end> <destination> (all\|masked)` | ○ |  |
 | `execute (if\|unless) data block <source> <path>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `execute (if\|unless) data entity <source> <path>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
@@ -51,7 +51,7 @@
 | `execute on (attacker\|target)` | △ | `interaction` だけ。`target` は最後に右クリック、`attacker` は最後に左クリックしたプレイヤーを選ぶ。モブの攻撃対象・最後の攻撃者は選べず、その行は失敗する |
 | `execute on (controller\|leasher\|origin\|owner\|passengers\|vehicle)` | ○ |  |
 | `execute positioned as <targets>` | ○ |  |
-| `execute positioned over <heightmap>` | × | ブロックのタグ・高さマップを条件に使えない |
+| `execute positioned over <heightmap>` | × | 高さマップを条件に使えない |
 | `execute positioned <pos>` | ○ |  |
 | `execute store (result\|success) block <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応。看板のワックス状態（`is_waxed`）と容器の `Items` だけ |
 | `execute store (result\|success) bossbar <id> (max\|value)` | ○ |  |
