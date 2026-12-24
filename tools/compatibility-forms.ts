@@ -65,7 +65,6 @@ const reasonText: Partial<Record<keyof typeof runtimeReasons, string>> = {
   entityNbt: "エンティティの NBT のこの読み書きに未対応",
   blockNbt: "このブロック NBT に未対応",
   containerNbt: "このブロック NBT に未対応",
-  blockTag: "ブロックのタグを条件に使えない",
   blockRead: "高さマップを条件に使えない",
   blockArguments: "ブロックの NBT 全体はマクロの引数にできない",
   execute: "この修飾句・条件をランタイムが実行できない",

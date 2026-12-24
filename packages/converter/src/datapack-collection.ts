@@ -1,4 +1,4 @@
-import type { AdvancementDefinition, BlockDefaults, CommandParser, LineJumps, LootTable, MappingLookup, Predicate, RewriteContext } from "@je2be/core";
+import type { AdvancementDefinition, BlockDefaults, CommandIR, CommandParser, LineJumps, LootTable, MappingLookup, Predicate, RewriteContext } from "@je2be/core";
 import type { Diagnostic } from "./datapack-diagnostics.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import type { ConvertedRecipes, RecipeSource } from "./recipes.ts";
@@ -16,7 +16,10 @@ export type NativeLine = {line: string; path: string; start: number; end: number
 export function newCollection() {
   return {
     packs: [] as CollectedPack[],
-    entityTypePacks: [] as {name: string; entityTypeTags: Record<string, unknown>}[],
+    /** The registry tags of each pack, in the pack order that `packOrder` indexes. */
+    tagPacks: [] as {name: string; entityTypeTags: Record<string, unknown>; blockTags: Record<string, unknown>}[],
+    /** Lines with block conditions, whose tags resolve once every pack is read (#1275). */
+    blockTagSites: [] as {pack: string; path: string; command: string; ir: CommandIR}[],
     diagnostics: [] as Diagnostic[],
     functionSites: new Map<string, {pack: string; path: string}>(),
     predicateSites: [] as {pack: string; path: string; id: string}[],
@@ -52,6 +55,7 @@ export type PackReader = {
   parser: CommandParser;
   pack: CollectedPack;
   entityTypeTags: Record<string, unknown>;
+  blockTags: Record<string, unknown>;
   collection: DatapackCollection;
   rewrite: DatapackRewrite | undefined;
   nativeContext: (RewriteContext & {sourceVersion: string; blockDefaults: BlockDefaults; mappings: MappingLookup}) | undefined;

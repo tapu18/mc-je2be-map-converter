@@ -33,7 +33,7 @@
 | `execute (as\|at) <targets>` | ○ |  |
 | `execute (facing\|rotated) …` | ○ |  |
 | `execute (if\|unless) biome <pos> <biome>` | ○ |  |
-| `execute (if\|unless) block <pos> <block>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックのタグを条件に使えない |
+| `execute (if\|unless) block <pos> <block>` | ○ |  |
 | `execute (if\|unless) blocks <start> <end> <destination> (all\|masked)` | ○ |  |
 | `execute (if\|unless) data block <source> <path>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応 |
 | `execute (if\|unless) data entity <source> <path>` | △ | 受け付ける値の例: `Tags`、`Pos[0]`。受け付けない理由: エンティティの NBT のこの読み書きに未対応 |
@@ -153,6 +153,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `scoreboard players display name` | 別名は保存するが、画面には元の保持者名が出る | [実測](../findings/05-コマンドの意味の違い/386-score-display-runtime.md) |
 | `scoreboard objectives add`（統計の基準） | [対応する評価基準](#スコアの評価基準)だけ。ほかの基準の目的は作れず、行が失敗する | [実測](../findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) |
 | `scoreboard players operation` | 割り算と余りの丸め方、桁あふれは BE のコマンドと Java で違うが、ランタイムが Java の結果に合わせる | [実測](../findings/05-コマンドの意味の違い/01-コマンドの意味の違い.md) |
+| `execute if block`（ブロックタグ） | バニラとデータパックのタグを、変換元の Java の版で解決して使う。タグの中と外の Java ブロックが BE で同じブロックになるとき（`kelp` と `kelp_plant`、`flower_pot` と植木鉢の植物など）は判定できず、`if` も `unless` も失敗する。変換レポートの `DP_BLOCK_TAG_AMBIGUOUS` などに出す | [実測](../findings/35-execute-if-unless-の条件-377/05-ブロックタグの条件-1275.md) |
 | `execute if block`・`blocks`（空気） | BE の空気は1種類なので、`air`・`cave_air`・`void_air` を同じ空気とみなす | [実測](../findings/35-execute-if-unless-の条件-377/04-空気の条件-1223.md) |
 | `execute if biome`・`loaded` | 読み込み範囲の境界は Java と比べていない | [実測](../findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md) |
 | `execute on controller` | プレイヤーが乗った場合は Java と比べていない | [実測](../findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md) |

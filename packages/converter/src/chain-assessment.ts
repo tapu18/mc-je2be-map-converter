@@ -1,3 +1,4 @@
+import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
   achievableAdvancements, blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep,
@@ -61,6 +62,8 @@ export type ChainAssessmentOptions = {
   functions: RuntimeState;
   datapackNative: ReadonlyMap<string, string>;
   lecterns?: LecternStructures | undefined;
+  /** Without them, the block tags of conditions are not checked (#1275). */
+  blockTags?: BlockTags | undefined;
   /** A lone block has no rest of the chain to keep, so a line that cannot run rejects it instead of being skipped. */
   single: boolean;
 };
@@ -181,6 +184,10 @@ export class ChainAssessment {
     if (condition) return condition;
     const unsupported = unsupportedChainStep(ir);
     if (unsupported) return this.skip(`ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd(), own);
+    const tag = this.options.blockTags?.rejection(ir);
+    if (tag) return this.skip(tag, own);
+    // A function line's ambiguous tag is in the data pack report.
+    if (!frame.stack.size) this.blockUnresolved ??= this.options.blockTags?.warnings(ir)[0];
     // Predicate resources can hide block/entity reads behind references. Evaluate the whole chain in the writable
     // phase, so native writes earlier in the chain (or an earlier fork) are visible through those resources.
     if (predicateReferences(ir).length) this.deferred = true;

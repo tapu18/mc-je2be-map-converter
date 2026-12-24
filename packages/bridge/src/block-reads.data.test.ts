@@ -4,7 +4,7 @@ import {
   blockReadLookup, CommandParser, executeCommand, initPackDataModule, MappingLookup, OTHER_JAVA_BLOCK, prepareBlockPredicates, readPredicate,
   RuntimeState, serializeCommandIR, toCommandIR, type Block, type BlockReadTable, type CommandTreeNode, type ExecutionHost, type MappingTables,
 } from "@je2be/core";
-import { blockReadNeeds, blockReadTable } from "@je2be/converter";
+import { blockReadNeeds, blockReadTable, namedBlockTags } from "@je2be/converter";
 import { paths } from "./paths.ts";
 
 // #1069: scripts/data.js carries only the reverse block rows that the runtime's conditions can read, in a compact form.
@@ -37,9 +37,11 @@ it("finds the Java blocks that conditions read back", () => {
   expect(blockReadNeeds([packOf("execute if block 0 0 0 oak_slab[waterlogged=true] run say x", "execute unless block 0 0 0 chest{Items:[]} run say x")]))
     .toEqual(new Set(["minecraft:oak_slab", "minecraft:chest"]));
   expect(blockReadNeeds([{chain: [prepared("return run execute if block 0 0 0 oak_stairs[waterlogged=true]")]}])).toEqual(new Set(["minecraft:oak_stairs"]));
-  for (const line of ["execute if blocks 0 0 0 1 1 1 5 5 5 all run say x", "execute if block 0 0 0 #minecraft:stairs run say x"]) {
-    expect(blockReadNeeds([packOf(line)]), line).toBe("all");
-  }
+  expect(blockReadNeeds([packOf("execute if blocks 0 0 0 1 1 1 5 5 5 all run say x")])).toBe("all");
+  // A block tag reads its own blocks only (#1275). An unknown tag fails unread, and an empty one still reads the position.
+  const tagged = [packOf("execute if block 0 0 0 #demo:few run say x", "return run execute unless block 0 0 0 #demo:empty", "execute if block 0 0 0 #demo:unknown run say x", "fill 0 0 0 1 1 1 air replace #logs")];
+  expect(namedBlockTags(tagged)).toEqual(new Set(["demo:few", "demo:empty", "demo:unknown"]));
+  expect(blockReadNeeds(tagged, tag => ({"demo:few": ["minecraft:stone", "minecraft:oak_log"], "demo:empty": []})[tag])).toEqual(new Set(["minecraft:stone", "minecraft:oak_log", "minecraft:air"]));
   // With the tables, location predicates use matchBlock. Without them, they read the block back.
   const location = {condition: "minecraft:location_check", predicate: {block: {blocks: ["minecraft:air", "minecraft:stone"]}}};
   expect(blockReadNeeds([{predicates: {"demo:p": readPredicate(location, mappings)}}])).toEqual(new Set());

@@ -89,6 +89,8 @@ export class RuntimeState {
   /** Functions the host runs with a Bedrock implementation (#1152). `functions` also has them, without lines. */
   readonly bedrockFunctions = new Set<string>();
   entityTypeTags: EntityTypeTags | undefined;
+  /** The Java blocks of each block tag that a condition names (#1275). */
+  readonly blockTags = new Map<string, readonly string[]>();
   /** Compiled execute modifiers of executed lines (#648). Not saved. */
   readonly preparedLines: PreparedLines = new WeakMap();
   host: ExecutionHost | undefined;
