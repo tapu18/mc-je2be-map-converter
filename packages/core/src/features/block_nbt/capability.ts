@@ -242,9 +242,15 @@ export function functionBlockArgumentRejection(command: CommandIR["command"]): s
   return reason && prefix + reason;
 }
 
+/** `if|unless block` that names what a piston moves: the host places blocks to compare it (#1420). */
+function comparesMovingBlock(step: ExecuteStep): boolean {
+  const pattern = blockPredicateNbt(step);
+  return pattern?.type === "compound" && pattern.value.has(movingBlockKey);
+}
+
 /** Block NBT reads and writes use the Script API in the writable phase, after preceding delegated commands. */
 export function blockNbtNeedsWritablePhase(ir: CommandIR): boolean {
-  return blockNbtForm(ir)?.status === "runtime" || ir.context.some(isBlockDataStep);
+  return blockNbtForm(ir)?.status === "runtime" || ir.context.some(step => isBlockDataStep(step) || comparesMovingBlock(step));
 }
 
 type Check = {mappings: MappingLookup; json: boolean; losses?: Losses};

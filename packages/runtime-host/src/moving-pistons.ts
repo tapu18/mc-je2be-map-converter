@@ -21,7 +21,7 @@ export function setMovingBlocks(blocks: MovingBlockTable): void { table = blocks
 
 type Move = {piston: Vector3; facing: number; extending: boolean};
 /** What this tick's reads found, by dimension and position. */
-const moves = new Map<string, Move>(), carried = new Map<string, string | undefined>();
+const moves = new Map<string, Move>(), carried = new Map<string, string | undefined | UnreadableMovingBlock>();
 let readTick = -1;
 /** The tick in which each piston started. */
 const started = new Map<string, number>();
@@ -101,8 +101,12 @@ export function movingPistonRoot(block: Block): NbtCompound {
     if (!moves.has(key)) findMoves(block);
     const move = moves.get(key);
     if (!move) throw new UnreadableMovingBlock("no moving piston is attached to it");
-    if (!carried.has(key)) carried.set(key, identify(block, move));
+    if (!carried.has(key)) {
+      // Searching a closed world for room is slow, so a failure also holds for the tick.
+      try { carried.set(key, identify(block, move)); } catch (error) { carried.set(key, new UnreadableMovingBlock(error instanceof UnreadableMovingBlock ? error.message : String(error))); }
+    }
     const id = carried.get(key);
+    if (id instanceof UnreadableMovingBlock) throw id;
     return nbt.compound({
       ...(id !== undefined && {[movingBlockKey]: nbt.string(id)}),
       progress: nbt.float(started.get(keyOf(dimension, move.piston)) === tick - 1 ? 0.5 : 0),

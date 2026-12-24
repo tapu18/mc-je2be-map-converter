@@ -72,6 +72,7 @@ it("fails when no piston moves the block or there is no room to compare it", () 
   expect(() => read(10)).toThrow("no empty loaded places");
   expect(warn).toHaveBeenCalledTimes(2);
   // Without a block to compare, the directions need no room.
+  fake.tick++;
   setMovingBlocks([]);
   expect(read(10)).toEqual({extending: 1, facing: 5, progress: 0, source: 0});
 });

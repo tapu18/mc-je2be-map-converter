@@ -1,5 +1,5 @@
 {
-  "description": "動いているピストンの blockState・progress・extending・facing の条件（#1420）。6方向の押し出しと引き戻し、スライムで横に付いたブロック、向きのあるブロックを毎 tick 数え、位置の印で鉄ブロックを追う",
+  "description": "動いているピストンの blockState・progress・extending・facing の条件（#1420）。6方向の押し出しと引き戻し、スライムで横に付いたブロック、向きのあるブロックを毎 tick 数え、位置の印で鉄ブロックを追う。反復のコマンドブロックからも数える",
   "setup": [
     "scoreboard objectives add m dummy",
     "scoreboard objectives add at dummy",
@@ -228,6 +228,36 @@
           "facing": "south",
           "command": "function t:back",
           "alwaysActive": false
+        },
+        {
+          "pos": [
+            20,
+            -58,
+            56
+          ],
+          "kind": "repeat",
+          "facing": "south",
+          "command": "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add cb_block m 1"
+        },
+        {
+          "pos": [
+            22,
+            -58,
+            56
+          ],
+          "kind": "repeat",
+          "facing": "south",
+          "command": "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:5b} run scoreboard players add cb_half m 1"
+        },
+        {
+          "pos": [
+            24,
+            -58,
+            56
+          ],
+          "kind": "repeat",
+          "facing": "south",
+          "command": "execute if block 55 -50 10 moving_piston if data block 55 -50 10 {blockState:\"minecraft:iron_block\",progress:0.0f} run scoreboard players add cb_data m 1"
         }
       ]
     },
