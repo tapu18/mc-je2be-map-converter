@@ -887,6 +887,61 @@ it("fails what neither the runtime nor BE can run instead of rejecting the chain
   expect(compile(write, "")).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
 });
 
+it("follows functions that call themselves and rejects only the outcomes the runtime cannot tell (#1340)", () => {
+  const tree = structuredClone(readTree);
+  tree.children!.execute!.children!.store = {type: "literal", children: {result: {type: "literal", children: {score: {type: "literal", children: {
+    targets: {type: "argument", parser: "minecraft:score_holder", properties: {amount: "multiple"}, children: {
+      objective: {type: "argument", parser: "minecraft:objective", redirect: ["execute"]},
+    }},
+  }}}}}};
+  const parser = new CommandParser(tree, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const parse = (source: string) => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+    return toCommandIR(source, parsed.nodes);
+  };
+  const say = "say delegated", summon = "summon minecraft:armor_stand 1 2 3";
+  const score = "scoreboard players set #a flag 1", read = "scoreboard players set @e[type=armor_stand] flag 0";
+  const again = (id: string) => `execute if entity @e[tag=go] run function ${id}`;
+  const functions = new RuntimeState();
+  const define = (id: string, ...lines: string[]) => functions.functions.set(id, lines.map(parse));
+  define("t:scores", score, again("t:scores"));
+  define("t:say", say, again("t:say"));
+  define("t:unwritten", read, "function t:unwritten");
+  // The inner call summons before the outer call reads.
+  define("t:unwound", "function t:unwound", read, summon);
+  define("t:ping", "function t:pong", summon);
+  define("t:pong", "function t:ping", read);
+  define("t:stored", say, "execute store result score #s flag run function t:stored");
+  define("t:macro", again("t:macro"));
+  functions.functions.get("t:macro")!.push({...parse(score), macro: {version: fixedJavaVersion, textFormat: "snbt", arguments: []}});
+  // Every function calls every other one, so following each path would not end.
+  const mesh = Array.from({length: 24}, (_, index) => `t:mesh${index}`);
+  for (const id of mesh) define(id, ...mesh.map(again));
+  const native = new Map([[say, say], [summon, summon]]);
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
+    dimension: "minecraft:overworld", pos: [0, 0, z], kind: z ? "chain" : "impulse", facing: "south",
+    conditional: command.startsWith("?"), auto: true, trackOutput: false, command: command.replace(/^\?/, ""),
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", functions, native);
+
+  for (const id of ["t:scores", "t:say", "t:unwritten", "t:mesh0"]) expect(compile(`function ${id}`), id).toMatchObject({deferred: false, skipped: []});
+  for (const id of ["t:unwound", "t:ping", "t:pong"]) expect(compile(`function ${id}`), id).toMatchObject({deferred: "reads"});
+  expect(compile("function t:macro")).toMatchObject({deferred: "macro"});
+
+  // The runtime knows the outcome of its own commands, and BE reports a delegated success in the writable phase.
+  const conditional = "?scoreboard players set #ok flag 1";
+  expect(compile("function t:scores", conditional)).toMatchObject({deferred: false, skipped: []});
+  expect(compile("function t:say", conditional)).toMatchObject({deferred: "success", skipped: []});
+  expect(compile("execute store result score #s flag run function t:scores")).toMatchObject({deferred: false, skipped: []});
+  // Neither knows a delegated result or what a macro line returns. The inner call consumes more than the outer one.
+  expect(compile("execute store result score #s flag run function t:say")).toMatchObject({reason: delegatedResult});
+  expect(compile("function t:stored")).toMatchObject({reason: delegatedResult});
+  expect(compile("function t:macro", conditional)).toMatchObject({reason: expect.stringMatching(/^呼び出し先のマクロ命令の結果/)});
+});
+
 it("skips unsupported runtime-owned commands instead of delegating them to BE (#771)", () => {
   const tree = structuredClone(readTree);
   tree.children!.scoreboard!.children!.players!.children!.list = {type: "literal", children: {target: {
