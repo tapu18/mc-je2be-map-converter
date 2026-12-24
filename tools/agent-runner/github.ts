@@ -1,4 +1,4 @@
-import { activeClaims, dependencies, hasLabel, isBaseEvent, mainlineConclusion } from './policy.ts';
+import { activeClaims, dependencies, hasLabel, isBaseEvent } from './policy.ts';
 import type { Issue, PullRequest, WorkflowRun } from './policy.ts';
 import { command, CommandError } from './process.ts';
 import type { Context } from './context.ts';
@@ -15,26 +15,14 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
   const prs = (task: Task) => json<PullRequest[]>(['pr', 'list', '--head', task.branch, '--state', 'all', '--json',
     'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,reviewDecision,labels,closingIssuesReferences,statusCheckRollup']);
   const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
-  // Push and nightly schedule runs on the base, newest first. A failed schedule run is judged by
-  // its mainline jobs so that quarantine-* failures alone do not make the base red (#1086).
-  const baseRuns = async () => {
-    const runs = (await json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--limit', '100', '--json', 'databaseId,attempt,headSha,event,status,conclusion']))
-      .filter(run => isBaseEvent(run.event));
-    for (const run of runs) {
-      if (run.status !== 'completed') continue;
-      if (run.event === 'schedule' && run.conclusion === 'failure' && run.databaseId !== undefined) {
-        const { jobs } = await json<{ jobs: { name: string; conclusion: string | null }[] }>(['run', 'view', String(run.databaseId), '--json', 'jobs']);
-        run.conclusion = mainlineConclusion(jobs);
-      }
-      // Only the newest completed run that is not cancelled decides; older ones need no lookup.
-      if (run.conclusion !== 'cancelled') break;
-    }
-    return runs;
-  };
+  // Push runs on the base, newest first. Scheduled full runs are watched by full-ci.ts (#1343).
+  const baseRuns = async () => (await json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'push', '--limit', '100', '--json', 'databaseId,attempt,headSha,event,status,conclusion']))
+    .filter(run => isBaseEvent(run.event));
   // Runs of the OS check on the base, newest first. Only watched by converter-os.ts; it does not decide merges (#1296).
   const converterRuns = () => json<WorkflowRun[]>(['run', 'list', '--workflow', 'converter-os.yml', '--branch', config.base, '--limit', '50', '--json', 'databaseId,attempt,headSha,event,status,conclusion']);
   const git = (args: string[]) => command('git', args, { cwd: root, signal });
   const api = async <T>(path: string, ...args: string[]): Promise<T> => JSON.parse(await command('gh', ['api', path, ...args], { cwd: root, signal })) as T;
+  const jobLog = (id: number) => command('gh', ['api', `repos/${config.repo}/actions/jobs/${id}/logs`], { cwd: root, signal });
   // Reuse membership decisions within one poll, then recheck on the next poll.
   const collaborators = new Map<string, boolean>();
   const isTrusted = async (comment: Issue['comments'][number]) => {
@@ -87,7 +75,7 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
     await gh(['issue', 'edit', String(number), '--add-label', next, ...remove.flatMap(name => ['--remove-label', name])]);
   };
   const comment = (number: number, body: string) => gh(['issue', 'comment', String(number), '--body', body]);
-  return { gh, git, api, json, issue, prs, ciRuns, baseRuns, converterRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
+  return { gh, git, api, jobLog, json, issue, prs, ciRuns, baseRuns, converterRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
     /** Call once per poll so membership changes take effect. */
     forgetCollaborators: () => collaborators.clear() };
 }

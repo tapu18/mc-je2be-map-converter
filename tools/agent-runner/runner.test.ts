@@ -28,7 +28,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; /** Converter OS runs on main, and the jobs of a run from the Actions API. */ converterRuns?: WorkflowRun[]; converterJobs?: Record<string, object[]>; baseJobs?: Record<string, { name: string; conclusion: string | null }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }> } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; fullRuns?: (WorkflowRun & { createdAt: string })[]; /** Converter OS runs on main, and the jobs of a run from the Actions API. */ converterRuns?: WorkflowRun[]; converterJobs?: Record<string, object[]>; jobLogs?: Record<string, string>; baseJobs?: Record<string, { name: string; conclusion: string | null; databaseId?: number; url?: string }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }> } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -79,7 +79,7 @@ if (tool === 'git') {
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
   else if (args[0] === 'run' && args[1] === 'list' && value('--workflow') === 'converter-os.yml') out(d.converterRuns ?? []);
-  else if (args[0] === 'run' && args[1] === 'list') out(value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
+  else if (args[0] === 'run' && args[1] === 'list') out(value('--event') === 'schedule' ? (d.fullRuns ?? []) : value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'run' && args[1] === 'view') out({ jobs: (d.baseJobs ?? {})[args[2]] ?? [] });
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
   else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => pr.headRefName === value('--head')));
@@ -94,6 +94,7 @@ if (tool === 'git') {
   else if (args[0] === 'api' && /^repos\/owner\/repo\/check-runs\/\d+\/annotations$/.test(args[1])) out(d.jobs[args[1].split('/').at(-2)].annotations);
   else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/runs\/\d+\/jobs\?/.test(args[1])) out({ jobs: d.converterJobs[args[1].split('/').at(-2)] });
   else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/runs\/\d+$/.test(args[1])) out(d.actionRuns[args[1].split('/').at(-1)]);
+  else if (args[0] === 'api' && /\/actions\/jobs\/\d+\/logs$/.test(args[1])) out((d.jobLogs ?? {})[args[1].split('/').at(-2)] ?? '');
   else if (args[0] === 'api' && args[1].includes('labels=status%3Ablocked')) {
     const blocked = d.issues.filter(i => has(i, 'status:blocked') && i.state === 'OPEN');
     out([blocked.slice(0, 1), blocked.slice(1)]);
@@ -117,7 +118,7 @@ if (tool === 'git') {
   else if (args[0] === 'issue') {
     const item = d.issues.find(i => i.number === Number(args[2]));
     if (args[1] === 'list' && args.includes('--search')) {
-      out(d.issues.filter(i => i.title.includes(value('--search').split(' ')[0]) && i.state === 'OPEN'));
+      out(d.issues.filter(i => i.title.includes(value('--search').startsWith('"') ? value('--search').split('"')[1] : value('--search').split(' ')[0]) && (value('--state') === 'all' || i.state === 'OPEN')));
     }
     else if (args[1] === 'list') out(d.issues.filter(i => has(i, 'status:ready') && i.state === 'OPEN' && (!args.includes('--milestone') || i.milestone?.title === value('--milestone'))));
     else if (args[1] === 'view') out(item);
@@ -689,7 +690,6 @@ it('hands a job that started steps, or a mixed failure, to a worker as before (#
   expect(reruns(data.calls)).toHaveLength(0);
   expect(workerLaunches(data.calls)).toHaveLength(3);
 }, 30_000);
-
 it('recovers a failed Converter OS run on the base without stopping merges (#1296)', async () => {
   const f = await fixture();
   await f.run();
@@ -715,57 +715,45 @@ it('recovers a failed Converter OS run on the base without stopping merges (#129
   expect(filed.comments[0]?.body).toMatch(/^claim:/); // Taken from the ready queue.
 }, 25_000);
 
-it('reruns and files a nightly schedule run whose mainline jobs failed, and resumes after a newer push succeeds (#1086)', async () => {
+const checkJob = { name: 'check (型チェックとNodeのテスト)', conclusion: 'success' };
+it('keeps merging while a scheduled full run is red, reruns it once and files a recovery issue (#1343)', async () => {
   const f = await fixture();
   await f.run();
   await f.run();
-  const nightly: WorkflowRun = { ...failedBaseRun, databaseId: 50, event: 'schedule' };
-  const jobs = [
-    { name: 'check (型チェックとNodeのテスト)', conclusion: 'success' },
-    { name: 'servers / scenarios-6', conclusion: 'failure' },
-    { name: 'servers / result', conclusion: 'failure' },
-    { name: 'servers / quarantine-mixed-1', conclusion: 'success' },
-  ];
+  const nightly = { ...failedBaseRun, databaseId: 50, event: 'schedule', createdAt: '2026-12-24T00:00:00Z' };
   await f.update(d => {
-    d.baseRuns = [nightly, { ...failedBaseRun, databaseId: 41, conclusion: 'success' }];
-    d.baseJobs = { 50: jobs };
+    d.fullRuns = [nightly];
+    d.baseJobs = { 50: [checkJob, { name: 'servers / mixed-6', conclusion: 'failure', databaseId: 60, url: 'https://github.com/owner/repo/actions/runs/50/job/60' },
+      { name: 'servers / result', conclusion: 'failure' }] };
+    d.jobLogs = { 60: ' FAIL  poc/a/a.servers.test.ts > keeps working (initial run, 1st retry)\n' };
     d.prs[0]!.statusCheckRollup = greenChecks;
   });
   await f.run();
   const rerun = await f.load();
-  expect(rerun.calls.filter(call => call[1] === 'run' && call[2] === 'rerun'))
-    .toEqual([['gh', 'run', 'rerun', '50', '--failed', '--repo', 'owner/repo']]);
-  expect(merges(rerun.calls)).toHaveLength(0);
+  expect(reruns(rerun.calls)).toEqual([['gh', 'run', 'rerun', '50', '--failed', '--repo', 'owner/repo']]);
+  expect(merges(rerun.calls)).toHaveLength(1);
 
-  await f.update(d => { d.baseRuns = [{ ...nightly, attempt: 2 }]; d.baseJobs = { 50: jobs }; });
+  await f.update(d => { d.fullRuns = [{ ...nightly, attempt: 2 }]; });
   await f.run();
-  const filed = await f.load();
-  const repair = filed.issues.find(item => item.title === 'agent-runner base CI run 50');
-  expect(repair?.body).toContain('/actions/runs/50');
-  expect(repair?.body).toContain('schedule CI');
-  expect(merges(filed.calls)).toHaveLength(0);
-
-  await f.update(d => { d.baseRuns = [{ ...failedBaseRun, databaseId: 51, conclusion: 'success' }, { ...nightly, attempt: 2 }]; });
   await f.run();
-  expect(merges((await f.load()).calls)).toHaveLength(1);
+  const filed = (await f.load()).issues.filter(item => item.title.startsWith('agent-runner full CI run 50'));
+  expect(filed).toHaveLength(1);
+  expect(filed[0]!.title).toContain('poc/a/a.servers.test.ts > keeps working');
+  expect(filed[0]!.labels).toContainEqual({ name: 'priority:high' });
 }, 25_000);
 
-it('does not treat a nightly run whose only failures are quarantine-* jobs as a red base (#1086)', async () => {
+it('does not treat a full run whose only failures are quarantine-* jobs as red (#1086)', async () => {
   const f = await fixture();
   await f.run();
   await f.run();
   await f.update(d => {
-    d.baseRuns = [{ ...failedBaseRun, databaseId: 50, event: 'schedule' }];
-    d.baseJobs = { 50: [
-      { name: 'check (型チェックとNodeのテスト)', conclusion: 'success' },
-      { name: 'servers / result', conclusion: 'success' },
-      { name: 'servers / quarantine-mixed-1', conclusion: 'failure' },
-    ] };
+    d.fullRuns = [{ ...failedBaseRun, databaseId: 50, event: 'schedule', createdAt: '2026-12-24T00:00:00Z' }];
+    d.baseJobs = { 50: [checkJob, { name: 'servers / result', conclusion: 'success' }, { name: 'servers / quarantine-mixed-1', conclusion: 'failure' }] };
     d.prs[0]!.statusCheckRollup = greenChecks;
   });
   await f.run();
   const data = await f.load();
-  expect(data.calls.some(call => call[1] === 'run' && call[2] === 'rerun')).toBe(false);
+  expect(reruns(data.calls)).toHaveLength(0);
   expect(data.calls.some(call => call[1] === 'issue' && call[2] === 'create')).toBe(false);
   expect(merges(data.calls)).toHaveLength(1);
 }, 20_000);

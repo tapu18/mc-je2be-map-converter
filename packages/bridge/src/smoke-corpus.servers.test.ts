@@ -8,6 +8,11 @@ import { paths, repoRoot } from "./paths.ts";
 import { startScenarioJava } from "./scenario/datapack.ts";
 
 type Reasons = Record<string, Record<string, { events: number; lines: number }>>;
+interface Observed {
+  observationCompleted: boolean;
+  failureReasons: { tick: Reasons };
+  stats: Record<"runTick" | "withCommit", { ticks: number; median: number }>;
+}
 
 /** A made-up world whose tick function fails for a known set of reasons (#1283). */
 it("counts failures of a synthetic world by fixed reason in smoke:corpus", async () => {
@@ -35,12 +40,18 @@ it("counts failures of a synthetic world by fixed reason in smoke:corpus", async
     const input = join(work, "input"), out = join(work, "out");
     mkdirSync(input);
     writeWorldZip(join(work, "source"), join(input, "hidden_file.zip"));
-    execFileSync(process.execPath, [join(repoRoot, "tools/smoke-corpus.ts"), "--input", input, "--out", out, "--ticks", "60"],
+    execFileSync(process.execPath, [join(repoRoot, "tools/smoke-corpus.ts"), "--input", input, "--out", out, "--ticks", "60", "--player"],
       { cwd: repoRoot, stdio: "inherit", timeout: 280_000 });
     const json = readFileSync(join(out, "report.json"), "utf8"), markdown = readFileSync(join(out, "report.md"), "utf8");
-    const { works } = JSON.parse(json) as { works: { worlds: { bedrock: { observationCompleted: boolean; failureReasons: { tick: Reasons } } }[] }[] };
-    const bedrock = works[0]!.worlds[0]!.bedrock;
-    expect(bedrock.observationCompleted).toBe(true);
+    const { works } = JSON.parse(json) as { works: { worlds: { bedrock: Observed; bedrockPlayer: Observed & { player: { spawned: boolean } } }[] }[] };
+    const { bedrock, bedrockPlayer } = works[0]!.worlds[0]!;
+    expect(bedrockPlayer.player.spawned).toBe(true);
+    for (const run of [bedrock, bedrockPlayer]) {
+      expect(run.observationCompleted).toBe(true);
+      expect(run.stats.runTick.ticks).toBe(60);
+      expect(run.stats.withCommit.ticks).toBe(60);
+      expect(run.stats.withCommit.median).toBeGreaterThanOrEqual(run.stats.runTick.median);
+    }
     const lines = Object.fromEntries(Object.entries(bedrock.failureReasons.tick.COMMAND_FAILED ?? {}).map(([reason, count]) => [reason, count.lines]));
     expect(lines).toEqual({ unloaded_position: 1, no_block_mapping: 1, no_entity: 1 });
     expect(markdown).toContain("（`other`）：失敗行 0 / 3（0.0%）");

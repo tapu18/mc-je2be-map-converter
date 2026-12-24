@@ -3,7 +3,7 @@ import { basename } from "node:path";
 import { CommandParser, readPackFormatRange, runtimeBlockTable, selectCommandGrammar } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { BlockTags, readBlockTags } from "./block-tags.ts";
-import { checkBlockTags, checkReferences, reportNativeDelegation, resolveNativeDelegation, settleFunctionTags } from "./datapack-checks.ts";
+import { checkBlockTags, checkFunctionCalls, checkReferences, omittedFunctions, reportNativeDelegation, resolveNativeDelegation, settleFunctionTags } from "./datapack-checks.ts";
 import { newCollection, type CollectedPack, type DatapackCollection, type DatapackRewrite, type PackReader } from "./datapack-collection.ts";
 import { applyOverlays, applyPackFilter, readPackMetadata, type PackEntries } from "./datapack-metadata.ts";
 import { readPackFile, unreadResourceDirectory } from "./datapack-resources.ts";
@@ -38,11 +38,12 @@ export function collectDatapacks(world: string, rewrite?: DatapackRewrite) {
   const blockTags = new BlockTags(() => readBlockTags(context, inputs.worldGrammar, collection.tagPacks), rewrite?.mappings);
   checkBlockTags(blockTags, collection);
   checkReferences(collection);
+  checkFunctionCalls(collection);
   const nativeLines = reportNativeDelegation(native, collection);
 
   const { macroBlocks } = collection;
   return {
-    packs, templates, blockTags, functionSites: collection.functionSites, lootProblems: collection.lootProblems, ...(converted && {recipes: converted.recipes}),
+    packs, templates, blockTags, functionSites: collection.functionSites, omittedFunctions: omittedFunctions(collection), lootProblems: collection.lootProblems, ...(converted && {recipes: converted.recipes}),
     ...(entityTypeTags && {registryTags: {entity_type: entityTypeTags}}),
     nativeCommands: [...native.commands].filter((entry): entry is [string, string] => entry[1] !== null),
     ...(rewrite && macroBlocks.size ? { macroBlocks: runtimeBlockTable(macroBlocks.keys(), rewrite.mappings, id => macroBlocks.get(id)?.(id)) } : {}),
@@ -110,10 +111,12 @@ function openPack(name: string, metadata: unknown, { context, rewrite, templates
  * Nothing in the pack can be read: one diagnostic stands for all of it (#772). The empty entries keep
  * the pack order that `packOrder` indexes.
  */
-function skipPack(name: string, entries: PackEntries, { templates }: Inputs, { packs, tagPacks, omitted }: DatapackCollection): void {
+function skipPack(name: string, entries: PackEntries, { templates }: Inputs, { packs, tagPacks, omitted, unreadFunctions }: DatapackCollection): void {
   packs.push({ name, functions: {}, tags: {} });
   tagPacks.push({ name, entityTypeTags: {}, blockTags: {} });
   for (const key of entries.keys()) {
+    const [, namespace, path, tag] = /^data\/([^/]+)\/(?:functions?\/(.+)\.mcfunction|tags\/functions?\/(.+)\.json)$/.exec(key) ?? [];
+    if (path ?? tag) unreadFunctions.add(tag ? `#${namespace}:${tag}` : `${namespace}:${path}`);
     if (templates && templatePath.test(key)) continue;
     if (/^data\/[^/]+\/(?:predicates?|loot_tables?|advancements?|recipes?|tags\/(?:functions?|entity_types?|blocks?))\//.test(key)) continue;
     const directory = unreadResourceDirectory(key);

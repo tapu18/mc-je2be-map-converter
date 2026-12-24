@@ -8,7 +8,7 @@ import { canStopType, noAiTypeRejection } from "./no-ai.ts";
 import { javaEquipment, type EquipmentItem, type InitialStateIssue } from "./initial-equipment.ts";
 import { isMannequinInitialKey, mannequinInitialState, mannequinJavaType, type MannequinPose } from "./mannequin.ts";
 
-export { javaEquipment, type EquipmentItem, type InitialStateIssue } from "./initial-equipment.ts";
+export { equipmentReasons, javaEquipment, type EquipmentItem, type InitialStateIssue } from "./initial-equipment.ts";
 
 /** Shared by summon and saved-entity placement. Unsupported flags are never simulated by an inert property. */
 export const initialEntityKeys = {

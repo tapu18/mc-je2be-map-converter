@@ -195,14 +195,11 @@ describe('base merge safety', () => {
   it('blocks when the latest push was cancelled even with an older success', () => {
     expect(merges([cancelled, success], [], [])).toBe(false);
   });
-  it('treats the nightly schedule like a push: its mainline failure blocks, a newer success clears (#1086)', () => {
-    const nightly = { ...success, event: 'schedule' };
-    expect(merges([{ ...nightly, conclusion: 'failure' }, success], [], [])).toBe(false);
-    expect(merges([nightly, cancelled, success], [], [])).toBe(true);
-    expect(merges([success, { ...nightly, conclusion: 'failure' }], [], [])).toBe(true);
-    expect(merges([nightly, { ...success, conclusion: 'failure' }], [], [])).toBe(true);
-    // Manual runs (for example with include_quarantine) do not judge the base.
-    expect(latestBaseRun([{ ...success, event: 'workflow_dispatch', conclusion: 'failure' }, success])).toBe(success);
+  it('judges the base by its push CI only: a red scheduled full run does not block, a red push does (#1343)', () => {
+    const full = { ...success, event: 'schedule' };
+    expect(merges([{ ...full, conclusion: 'failure' }, success], [], [])).toBe(true);
+    expect(merges([full, { ...success, conclusion: 'failure' }], [], [])).toBe(false);
+    expect(merges([{ ...success, event: 'workflow_dispatch', conclusion: 'failure' }, success], [], [])).toBe(true);
   });
   it('judges a nightly run by its mainline jobs, not quarantine-* (#1086)', () => {
     const ok = (name: string) => ({ name, conclusion: 'success' });

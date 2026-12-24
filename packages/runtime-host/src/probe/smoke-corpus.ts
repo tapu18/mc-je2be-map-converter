@@ -15,7 +15,7 @@ let phase = "startup", ids: ReadonlyMap<string, number> = new Map(), remaining =
 let ended = false, tickTag = false, repeated = false;
 // What started and how long runTick took in the window (#1300).
 const started = new Set<string>(), startedBy = {startup: 0, load: 0, tick: 0};
-const runTicks: number[] = [];
+const runTicks: number[] = [], committedTicks: number[] = [];
 let runStart = 0, maxBranches = 0;
 // Real time and game ticks of the window, for its TPS (#1313).
 let windowStart: {ms: number; tick: number} | undefined, windowEnd: {ms: number; tick: number} | undefined;
@@ -47,14 +47,19 @@ function completedAdvancements(): Set<string> {
   return result;
 }
 
-function stats(): SmokeStats {
-  const sorted = [...runTicks].sort((a, b) => a - b);
+function tickTimes(times: readonly number[]): SmokeStats["runTick"] {
+  const sorted = [...times].sort((a, b) => a - b);
   const at = (q: number) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)]! : null;
+  return {ticks: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null, over50: sorted.filter(ms => ms > 50).length};
+}
+
+function stats(): SmokeStats {
   startedBy[phase as keyof typeof startedBy] = started.size;
   return {
     functions: ids.size, started: startedBy,
     advancements: {defined: session?.state.advancements.definitions.size ?? 0, completed: completedAdvancements().size},
-    runTick: {ticks: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null, over50: sorted.filter(ms => ms > 50).length},
+    runTick: tickTimes(runTicks),
+    withCommit: tickTimes(committedTicks),
     maxBranches,
     ...(windowStart && windowEnd && {window: {ms: windowEnd.ms - windowStart.ms, ticks: windowEnd.tick - windowStart.tick}}),
     stages: {...stages},
@@ -262,5 +267,5 @@ probeHooks.tick = {
     if (!ended) { nbtBlocksSum += nbtBlocks.size; nbtBlocksMax = Math.max(nbtBlocksMax, nbtBlocks.size); }
     nbtBlocks.clear();
   },
-  committed() {},
+  committed() { if (!ended) committedTicks.push(Date.now() - runStart); },
 };

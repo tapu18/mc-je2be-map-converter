@@ -1,4 +1,4 @@
-// PR の変更とテスト一覧から、実機テストの CI matrix を作る。
+// トリガーと PR の変更から、実機テストの CI matrix を作る。PR は変更したテストとスモーク、全件は main の定期実行（#1343）。
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";
 import { loadPlaytestScenarios, loadScenarios, readGolden } from "../packages/bridge/src/scenario/load.ts";
@@ -8,6 +8,33 @@ import { assign, GROUPS } from "./server-test-groups.ts";
 
 /** 通常の実機ジョブの上限。GitHub Actions の同時実行枠 20 から、並行する check の 1 本を引く（#958） */
 export const maxServerJobs = 19;
+/**
+ * maxServerJobs に収めるために 1 ジョブの目標秒数を引き上げる上限（#1343）。これを超える量はジョブの本数を増やして流す。
+ * 準備 60 秒と、見積もりからのずれの実測の最大 1.21 倍（#1226）を見込んでも、ジョブの打ち切り 20 分に収まる値
+ */
+export const maxTargetSeconds = 780;
+/** 定期の全件で同時に動かす実機ジョブ。枠 20 の残りを PR の check に空ける。ci.yml の max-parallel と同じ値 */
+export const scheduledParallel = 12;
+/** 夜間（計測専用の PoC と隔離中も流す）の cron。ci.yml の schedule のうち、これ以外は 3 時間ごとの定期の全件 */
+export const nightlyCron = "23 18 * * *";
+/** PR でも全件を流すラベル */
+export const fullLabel = "ci:full";
+
+/**
+ * 製品と共有のコードを変えた PR で流す、代表的な経路の小さなスモーク（#1343）。1 ジョブで、準備を含めて 5 分以内にする。
+ * 変換（CLI・代表マップ・データパック・チェーン）、BDS でのランタイムの起動・保存と再起動、ボタン操作を通す。
+ */
+export const SMOKE = {
+  files: [
+    "packages/bridge/src/convert-cli.servers.test.ts",
+    "packages/bridge/src/representative-map/smoke.servers.test.ts",
+    "packages/runtime-host/src/bundle.servers.test.ts",
+    "packages/runtime-host/src/host.servers.test.ts",
+    "packages/runtime-host/src/persistence.servers.test.ts",
+  ],
+  scenarios: ["convert/scores-chain", "datapack/entity-nbt-write", "datapack/execute-context"],
+  playtests: ["convert/gimmick-vault"],
+};
 /** シナリオ ID で分割するグループ。ほかのグループはファイル単位で分割する */
 export const idGroups = ["scenarios", "playtest"] as const;
 type IdGroup = typeof idGroups[number];
@@ -75,11 +102,12 @@ const pocFamily = (path: string) => /^poc\/([^/]+)\//.exec(path)?.[1];
 
 /**
  * 計測専用の PoC の前提（サーバーの版と検証基盤）。変わったら、過去の計測が今も成り立つかを確かめる（#1215）。
+ * PR ではこれが変わったときも全件を流す（#1343）。テストのファイル自身は前提ではなく、変わったテストだけを流す。
  * bedrock-target.ts は出力先 BE の固定版（SCRIPT_API_VERSION など）で、計測が読んでよい唯一の製品の定数（#1278）
  */
-const measurementBasis = (path: string) => path === "tools/servers.json" || path === ".github/workflows/ci.yml"
+const measurementBasis = (path: string) => !path.endsWith(".test.ts") && (path === "tools/servers.json" || path === ".github/workflows/ci.yml"
   || path === "packages/converter/src/bedrock-target.ts"
-  || ["packages/bridge/", "packages/bridge-pack/", "tools/server-test-"].some((prefix) => path.startsWith(prefix));
+  || ["packages/bridge/", "packages/bridge-pack/", "tools/server-test-"].some((prefix) => path.startsWith(prefix)));
 
 /**
  * シナリオの Java の照合が実行に使う製品のコード（#1331）。検証基盤（measurementBasis）のほかに、これが変わったら Java の照合を流す。
@@ -142,7 +170,7 @@ export const JAVA_SCENARIO_SOURCES = [
 ];
 
 /** Java の照合を動かす設定（依存の版、テストの実行設定）。import をたどっても見つからないもの */
-const javaScenarioConfig = ["package.json", "package-lock.json", "packages/core/package.json", "packages/converter/package.json",
+const javaScenarioConfig = [...GROUPS.scenarios!, "package.json", "package-lock.json", "packages/core/package.json", "packages/converter/package.json",
   "vitest.servers.config.ts", "tools/run-server-test-job.ts"];
 
 /** Java の照合の結果を変え得る変更か（#1331） */
@@ -158,8 +186,9 @@ export function javaScenarioRuns(ids: string[], changes: string[] | undefined, g
   return new Set(ids.filter((id) => !goldens.has(id) || changes.some((path) => scenarioId(path) === id)));
 }
 
-/** Java の照合の選択に使う変更。差分で省くのは PR だけで、main への push・夜間・手動実行は全件流す（#1331） */
-export const javaScenarioChanges = (event: string | undefined, diff: string[] | undefined) => event === "pull_request" ? diff : undefined;
+/** Java の照合の選択に使う変更。差分で省くのは PR だけで、定期・夜間・手動実行と ci:full の PR は全件流す（#1331） */
+export const javaScenarioChanges = (event: string | undefined, diff: string[] | undefined, full = false) =>
+  event === "pull_request" && !full ? diff : undefined;
 
 /** ジョブのテスト部分の見積もり秒数（準備は含まない） */
 export function estimateSeconds(job: ServerJob, table: DurationTable = durations): number {
@@ -171,9 +200,21 @@ export function estimateSeconds(job: ServerJob, table: DurationTable = durations
   ].reduce((sum, seconds) => sum + seconds, 0);
 }
 
+/** 見積もりのうち、ジョブの準備（チェックアウト、依存、サーバーの取得）。CI の実測は 22〜46 秒 */
+export const setupSeconds = 60;
+
+/** 実行全体の見積もり秒数。parallel 本の枠へ、空いた順にジョブを入れたときの最後の完了まで */
+export function estimateRunSeconds(jobs: ServerJob[], parallel: number, table: DurationTable = durations): number {
+  const slots = Array.from({ length: parallel }, () => 0);
+  for (const job of jobs) slots[slots.indexOf(Math.min(...slots))]! += setupSeconds + estimateSeconds(job, table);
+  return Math.max(...slots);
+}
+
 /**
  * changed は通常の実機テストの選択に使う変更、measurementChanges は計測専用の PoC（measurement グループ）の選択に使う変更。
- * どちらも undefined は全件。push は通常のテストを全件にしても、計測は差分で選ぶため分けて渡す。
+ * どちらも undefined は全件、空は何も選ばない。定期の全件と ci:full は通常のテストだけを全件にするため分けて渡す（selectChanges）。
+ * 差分で選ぶときは、変わったシナリオ・PoC・実機テストのファイル自身と、対応づけられない変更（製品や共有のコード）があればスモーク。
+ * サーバーの版と検証基盤（measurementBasis）と、PoC 間の共有の変更は全件。
  * javaRuns はシナリオの Java の照合を流す ID（javaScenarioRuns）。undefined は全件で、BE の照合はこれによらず流す。
  */
 export function planServerTests(
@@ -207,40 +248,47 @@ export function planServerTests(
     const family = pocFamily(path);
     return family !== undefined && families.has(family);
   };
-  // 明示的に対応づけられない変更は共有コードとして扱う。
-  // docs/ のデータ（compatibility.jsonl など）は実機テストが読むため、省くのは Markdown だけ（#822）。
-  const all = changed === undefined || changed.some((path) => !inertBaseChange(path) && !scenarioId(path) && !knownFamily(path));
+  const knownTest = (path: string) => Object.values(groups).some((paths) => paths.includes(path));
   // poc/ のうち、テストのあるディレクトリに対応しないものは PoC 間の共有とみなす。
-  const allMeasurements = measurementChanges === undefined
-    || measurementChanges.some((path) => measurementBasis(path) || (path.startsWith("poc/") && !inertBaseChange(path) && !knownFamily(path)));
+  const fullBasis = (path: string) => measurementBasis(path) || (path.startsWith("poc/") && !inertBaseChange(path) && !knownFamily(path));
+  const all = changed === undefined || changed.some(fullBasis);
+  const allMeasurements = measurementChanges === undefined || measurementChanges.some(fullBasis);
+  // 明示的に対応づけられない変更は共有コードとして扱い、スモークを流す。
+  // docs/ のデータ（compatibility.jsonl など）は実機テストが読むため、省くのは Markdown だけ（#822）。
+  const smoke = !all && changed.some((path) => !inertBaseChange(path) && !scenarioId(path) && !knownFamily(path) && !knownTest(path));
+  const smokeItem = ({ path, id }: Item) => smoke && (path === scenarioFiles[0] ? SMOKE.scenarios.includes(id!)
+    : id !== undefined ? SMOKE.playtests.includes(id) : SMOKE.files.includes(path));
   const selected = (group: string, path: string) => {
     const [every, edits] = group === "measurement" ? [allMeasurements, measurementChanges] : [all, changed];
     const family = pocFamily(path);
-    return every || (family !== undefined && edits!.some((edit) => pocFamily(edit) === family));
+    return every || edits!.includes(path) || (family !== undefined && edits!.some((edit) => pocFamily(edit) === family));
+  };
+  const jobOf = (name: string, group: string, shard: Item[], isolated: boolean): ServerJob => {
+    const idsOf = (suite: IdGroup, skipJava = false) => shard.flatMap((item) => item.group === suite && (!skipJava || item.skipJava) ? item.id! : []).sort();
+    return {
+      name, group, files: [...new Set(shard.map(({ path }) => path))].sort(),
+      scenarios: idsOf("scenarios"), skipJava: idsOf("scenarios", true), playtests: idsOf("playtest"), quarantine: isolated,
+    };
   };
   const build = (isolated: boolean, table: DurationTable): ServerJob[] => {
-    const items: Item[] = files.flatMap(([group, paths]) => paths
-      .filter((path) => Object.hasOwn(quarantine.files, path) === isolated && selected(group, path))
+    const candidates: Item[] = files.flatMap(([group, paths]) => paths
+      .filter((path) => Object.hasOwn(quarantine.files, path) === isolated)
       .flatMap((path) => group === "playtest" ? playtests.map((id) => ({ group, path, id })) : [{ group, path }]));
-    items.push(...scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated
-      && (all || changed?.some((path) => scenarioId(path) === id)))
+    candidates.push(...scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated)
       .map((id) => ({ group: "scenarios", path: scenarioFiles[0]!, id, skipJava: javaRuns !== undefined && !javaRuns.has(id) })));
+    const smokeItems = isolated ? [] : candidates.filter(smokeItem);
+    const items = candidates.filter((item) => !smokeItems.includes(item)
+      && (selected(item.group, item.path) || (item.group === "scenarios" && changed?.some((path) => scenarioId(path) === item.id))));
     // 版別文法は専用のキャッシュを使うため分ける。複数のジョブに散らすと、一部の版だけのキャッシュが保存される。
-    return ["mixed", "grammar"].flatMap((group) =>
-      balance(items.filter((item) => (item.group === "grammar") === (group === "grammar")), table).map((shard, index) => {
-        const idsOf = (suite: IdGroup, skipJava = false) => shard.flatMap((item) => item.group === suite && (!skipJava || item.skipJava) ? item.id! : []).sort();
-        return {
-          name: `${isolated ? "quarantine-" : ""}${group}-${index + 1}`, group, files: [...new Set(shard.map(({ path }) => path))].sort(),
-          scenarios: idsOf("scenarios"), skipJava: idsOf("scenarios", true), playtests: idsOf("playtest"), quarantine: isolated,
-        };
-      }));
+    return [...(smokeItems.length ? [jobOf("smoke", "smoke", smokeItems, false)] : []), ...["mixed", "grammar"].flatMap((group) =>
+      balance(items.filter((item) => (item.group === "grammar") === (group === "grammar")), table)
+        .map((shard, index) => jobOf(`${isolated ? "quarantine-" : ""}${group}-${index + 1}`, group, shard, isolated)))];
   };
-  // 上限に収まる最小の目標秒数を探す。単独のファイルだけで上限を超えるなら、そのまま実行する。
+  // 上限に収まる最小の目標秒数を探す。maxTargetSeconds でも収まらない量は、上限を超える本数のまま順に流す。
   let table = estimates;
   let jobs = build(false, table);
-  const total = jobs.reduce((sum, job) => sum + estimateSeconds(job, estimates), 0);
-  while (jobs.length > maxServerJobs && table.targetSeconds <= total) {
-    table = { ...table, targetSeconds: table.targetSeconds + 5 };
+  while (jobs.length > maxServerJobs && table.targetSeconds < maxTargetSeconds) {
+    table = { ...table, targetSeconds: Math.min(table.targetSeconds + 5, maxTargetSeconds) };
     jobs = build(false, table);
   }
   return nightly ? [...jobs, ...build(true, estimates)] : jobs;
@@ -258,31 +306,71 @@ export function changedPaths(base: string | undefined, cwd = repoRoot): string[]
   }
 }
 
-export function includesQuarantine(event: string | undefined, input: string | undefined): boolean {
-  return event === "schedule" || (event === "workflow_dispatch" && input === "true");
+/** 隔離中のテストを流すのは、夜間の実行と、明示した手動実行だけ */
+export function includesQuarantine(event: string | undefined, input: string | undefined, cron: string | undefined): boolean {
+  return (event === "schedule" && cron === nightlyCron) || (event === "workflow_dispatch" && input === "true");
+}
+
+export type Trigger = {
+  event: string | undefined;
+  /** schedule のときの cron（github.event.schedule） */
+  cron?: string | undefined;
+  /** PR の差分。取得できなければ undefined */
+  diff?: string[] | undefined;
+  /** PR に ci:full ラベルがある */
+  full?: boolean;
+  /** 前回成功した全件（lastFullRunHead）からの変更。成功した全件がないか、確かめられなければ undefined */
+  sinceFull?: string[] | undefined;
+};
+
+/** トリガーごとの選択（#1343）。planServerTests の changed と measurementChanges に渡す。undefined は全件、空は何も選ばない */
+export function selectChanges({ event, cron, diff, full = false, sinceFull }: Trigger): { changed: string[] | undefined; measurementChanges: string[] | undefined } {
+  const none: string[] = [];
+  if (event === "pull_request") return { changed: full ? undefined : diff, measurementChanges: diff };
+  // main への push は check だけ。実機テストは定期の全件が流す
+  if (event === "push") return { changed: none, measurementChanges: none };
+  if (event === "schedule" && cron !== nightlyCron) {
+    return { changed: sinceFull?.every(inertBaseChange) ? none : undefined, measurementChanges: none };
+  }
+  return { changed: undefined, measurementChanges: undefined };
+}
+
+async function githubApi(path: string, env: NodeJS.ProcessEnv): Promise<unknown> {
+  const response = await fetch(`${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/${path}`, {
+    headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json" },
+  });
+  if (!response.ok) throw new Error(`HTTP ${response.status}`);
+  return response.json();
 }
 
 /**
- * 実機テストの選択に使う変更。undefined は全件。
- * push は文書だけのときに限り省く。直前の push の CI が成功していなければ、取り消された未検証の変更が
- * 残り得るので全件にする（push CI は実行中には取り消されないが、待機中の実行は新しい push に置き換わる。#1330）。
+ * 直前に完了した main の定期・夜間の実行が成功していれば、その head の SHA。
+ * 変更がなくて実機テストを省いた実行の成功も、さらに前の成功と同じ内容なので認める。
+ * 直前の実行が失敗していれば、変更がなくても流し直すため undefined。取り消された実行は飛ばす。
  */
-export function selectableChanges(event: string | undefined, diff: string[] | undefined, previousVerified: boolean): string[] | undefined {
-  if (event === "pull_request") return diff;
-  return event === "push" && previousVerified && diff?.every(inertBaseChange) ? diff : undefined;
+export async function lastFullRunHead(env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
+  try {
+    const { workflow_runs: runs } = await githubApi("actions/workflows/ci.yml/runs?event=schedule&branch=main&status=completed&per_page=20", env) as
+      { workflow_runs: { id: number; head_sha: string; conclusion: string | null }[] };
+    const latest = runs.filter(({ conclusion }) => conclusion !== "cancelled").sort((a, b) => b.id - a.id)[0];
+    return latest?.conclusion === "success" ? latest.head_sha : undefined;
+  } catch (error) {
+    console.warn(`前回の全件を確認できなかったため、実機テストをすべて選択します。${error}`);
+    return undefined;
+  }
 }
 
-/** base を head とする push の CI が成功しているか。確かめられなければ false */
-export async function previousPushVerified(base: string, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
+/**
+ * PR に ci:full ラベルが今あるか。イベントに入っているラベルは再実行しても古いままなので、API で読む。
+ * 確かめられなければ全件を流す。
+ */
+export async function hasFullLabel(pr: string | undefined, env: NodeJS.ProcessEnv = process.env): Promise<boolean> {
   try {
-    const url = `${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=push&branch=main&head_sha=${base}`;
-    const response = await fetch(url, { headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json" } });
-    if (!response.ok) throw new Error(`HTTP ${response.status}`);
-    const { workflow_runs: runs } = await response.json() as { workflow_runs: { conclusion: string | null }[] };
-    return runs.some(({ conclusion }) => conclusion === "success");
+    if (!pr || !/^\d+$/.test(pr)) throw new Error("PR の番号が不明");
+    return (await githubApi(`issues/${pr}/labels?per_page=100`, env) as { name: string }[]).some(({ name }) => name === fullLabel);
   } catch (error) {
-    console.warn(`直前の push の CI を確認できなかったため、実機テストをすべて選択します。${error}`);
-    return false;
+    console.warn(`PR のラベルを確認できなかったため、実機テストをすべて選択します。${error}`);
+    return true;
   }
 }
 
@@ -305,8 +393,8 @@ const sha = (value: string | undefined): value is string => !!value && /^[a-f0-9
  * - head が親 2 つのマージコミットで、第 2 親が main（PR の base）の履歴にある
  * - head のツリーが両親の自動マージ（git merge-tree）の結果と一致する（衝突の解消や追加の編集がない）
  * - 第 1 親を head とする pull_request の CI が成功している（verify が実行の URL を返す）
- * 取り込んだ main の変更は main の push CI が検証し、PR の変更は第 1 親の CI が検証済みなので、
- * 合成で壊れうる `check` だけを流す。実機テストでしか出ない意味的競合はマージ後の main の push CI で見つける。
+ * PR の変更は第 1 親の CI が検証済みなので、合成で壊れうる `check` だけを流す。
+ * 実機テストでしか出ない失敗は、マージ後の main の定期の全件で見つける（#1343）。
  */
 export async function mergeOnlyUpdate(
   head: string | undefined, base: string | undefined, baseRef: string | undefined,
@@ -346,10 +434,7 @@ export async function mergeOnlyUpdate(
  * 実機テストをこの規則で省いた実行の成功も認める（その実行の第 1 親が検証済みのため）。
  */
 export async function pullRequestVerified(head: string, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
-  const url = `${env.GITHUB_API_URL}/repos/${env.GITHUB_REPOSITORY}/actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head}&per_page=100`;
-  const response = await fetch(url, { headers: { Authorization: `Bearer ${env.GITHUB_TOKEN}`, Accept: "application/vnd.github+json" } });
-  if (!response.ok) throw new Error(`HTTP ${response.status}`);
-  const { workflow_runs: runs } = await response.json() as {
+  const { workflow_runs: runs } = await githubApi(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head}&per_page=100`, env) as {
     workflow_runs: { id: number; head_sha: string; event: string; status: string; conclusion: string | null; html_url: string }[];
   };
   const latest = runs.filter((run) => run.head_sha === head && run.event === "pull_request").sort((a, b) => b.id - a.id)[0];
@@ -359,11 +444,14 @@ export async function pullRequestVerified(head: string, env: NodeJS.ProcessEnv =
 if (import.meta.main) {
   const event = process.env.GITHUB_EVENT_NAME;
   const base = process.env.BASE_SHA;
-  const diff = event === "pull_request" || event === "push" ? changedPaths(base) : undefined;
-  const verified = event === "push" && !!diff?.every(inertBaseChange) && await previousPushVerified(base!);
-  const changed = selectableChanges(event, diff, verified);
+  const cron = process.env.SCHEDULE;
+  const pullRequest = event === "pull_request";
+  const diff = pullRequest ? changedPaths(base) : undefined;
+  const full = pullRequest && await hasFullLabel(process.env.PR_NUMBER);
+  const lastFull = event === "schedule" && cron !== nightlyCron ? await lastFullRunHead() : undefined;
+  const { changed, measurementChanges } = selectChanges({ event, cron, diff, full, sinceFull: lastFull ? changedPaths(lastFull) : undefined });
   const quarantine = JSON.parse(readFileSync(new URL("./server-test-quarantine.json", import.meta.url), "utf8")) as Quarantine;
-  const includeQuarantine = includesQuarantine(event, process.env.INCLUDE_QUARANTINE);
+  const includeQuarantine = includesQuarantine(event, process.env.INCLUDE_QUARANTINE, cron);
   const groups = assign();
   const unmeasured = Object.entries(groups).filter(([group]) => !idGroups.some((id) => id === group))
     .flatMap(([, paths]) => paths).filter((path) => !durations.files[path]);
@@ -371,7 +459,7 @@ if (import.meta.main) {
     // 標準出力は matrix の JSON だけにする。Actions は標準エラーの注釈も読む。
     console.error(`::notice::${unmeasured.length} server test files use the default estimate. Update with: node tools/update-server-test-durations.ts <main run ID>... (${unmeasured.join(", ")})`);
   }
-  const merge = event === "pull_request"
+  const merge = pullRequest && !full
     ? await mergeOnlyUpdate(process.env.HEAD_SHA, base, process.env.BASE_REF, (parent) => pullRequestVerified(parent))
     : undefined;
   const report = (text: string) => {
@@ -383,11 +471,14 @@ if (import.meta.main) {
   } else if (merge) {
     report(`main を取り込んだだけの更新ではないため、通常どおり実機テストを選びます: ${merge.reason}`);
   }
+  if (full) report(`${fullLabel} ラベルがあるため、実機テストの全件を流します。`);
+  if (event === "push") report("main への push は check だけを流します。実機テストの全件は定期実行が流します（#1343）。");
+  if (lastFull && changed?.length === 0) report(`前回成功した全件（${lastFull}）から Markdown 以外の変更がないため、実機テストを省きました（#1343）。`);
   const scenarios = loadScenarios();
-  const javaRuns = javaScenarioRuns(scenarios.map(({ id }) => id), javaScenarioChanges(event, diff),
+  const javaRuns = javaScenarioRuns(scenarios.map(({ id }) => id), javaScenarioChanges(event, diff, full),
     new Set(scenarios.filter((s) => readGolden(s)).map(({ id }) => id)));
   const jobs = merge?.skip ? [] : planServerTests(groups, scenarios.map(({ id }) => id), changed, includeQuarantine, quarantine,
-    loadPlaytestScenarios().map(({ id }) => id), durations, diff, javaRuns);
+    loadPlaytestScenarios().map(({ id }) => id), durations, measurementChanges, javaRuns);
   const matrix = JSON.stringify({ include: jobs });
   console.log(matrix);
   if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${matrix}\nhas_jobs=${jobs.length > 0}\n`);
