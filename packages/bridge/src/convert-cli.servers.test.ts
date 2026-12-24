@@ -1,6 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from "node:fs";
+import { homedir } from "node:os";
 import { join, relative } from "node:path";
 import { expect, it } from "vitest";
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
@@ -68,6 +69,11 @@ it("converts a world directory and a distribution ZIP through the CLI without ch
     expect(report.limitations.length).toBeGreaterThan(0);
     expect(zipResult.markdown).toBe(`${archive}.report.md`);
     expect(readFileSync(zipResult.markdown, "utf8")).toContain("CMD_NOT_NATIVE");
+    // 変換した PC のパスを残さない（#1310）。
+    for (const file of [dirResult.report, dirResult.markdown, zipResult.report, zipResult.markdown]) {
+      const text = readFileSync(file, "utf8");
+      for (const parent of [work, repoRoot, homedir()]) expect(text).not.toContain(parent);
+    }
     const archiveHash = createHash("sha256").update(readFileSync(archive)).digest("hex");
     expect(() => invokeZip(distribution)).toThrow();
     expect(createHash("sha256").update(readFileSync(archive)).digest("hex")).toBe(archiveHash);
