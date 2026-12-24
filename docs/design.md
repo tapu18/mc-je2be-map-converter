@@ -379,6 +379,7 @@ M0 の結論（#11、2026-11-15 確定）：
 - 一時領域を読み込めず復元を延期した区画があっても、`#minecraft:load` と tick は始める（#653）。1区画の失敗でワールド全体を止めないため。欠けた体数と区画数をコンテンツログに警告し、次にワールドを開いたときに残りだけを配置する。それまで、その個体を前提にする `load` の処理は対象を見つけられない。
 - 復元の途中でワールドが落ちると、個体だけが保存されて進み具合が戻ることがある。再開時は Java の UUID で既存の個体を探し、二重に置かない。通常のエンティティは保存位置から動き得るため、読み込んだ領域ごとに種類単位で1回検索する（#857）。UUID のない個体は照合できない。
 - `scoreboard.dat` の目的変数（#855）のうち、`scoreboard objectives add` と同じ判定（core の `isSupportedCriterion`）で未対応の `CriteriaName` は、`dummy` として値を移し `SCORE_CRITERION_UNSUPPORTED`（要対応）を出す。`integer` 以外の `RenderType` は `SCORE_RENDER_TYPE_UNSUPPORTED`（注意）を出す。
+- 判定基準 `minecraft.mined:<ブロック>`（#1425）は `playerBreakBlock` で数える。変換器は、ワールドの目的変数と `scoreboard objectives add` が名指すブロックだけの BE → Java の逆引きを `scripts/data.js` の `minedBlocks` に書く。数える道具は Java で測った表（core の `mined-tools.ts`）で決め、BE で区別できないブロックは未対応として報告する。加算はコマンドブロックのチェーンの後、tick 関数の前に反映し、Java と同じく次の tick 関数が最初に読む。
 - `scoreboard.dat` の保存済みチーム（`data.Teams`、#642）は移さない。チームごとに名前・メンバー数・保存されている設定を `SCORE_TEAM_UNSUPPORTED`（要対応）として変換レポートに出す。移行は段階2で扱う（BE 対応の調査は #359）。
 - 省いた種類・属性と、復元対象に結び付かなかった UUID スコアを変換レポートに残す。初回の復元で起きたエラーはコンテンツログに残す。storage は次項の初期データとして復元する。
 - **ランタイムの初期状態（#94 承認、実装済み）**：変換器は Java の `command_storage_*.dat` を型付きで読み、版付き初期データを分割してパックへ埋め込む。ランタイムはスコア初期化と UUID 対応の順序を合わせて初期値を取り込み、検証後にスコアと storage の初回世代を確定する。初回世代の確定後に実行を許し、中断した未確定世代は捨てて再試行する。既存の確定状態を初期値で上書きしない。型付きの値と分割は `initial-storage.test.ts` と `initial-storage.servers.test.ts`、失敗後の再開と確定値の優先は `initialize.test.ts`、`load`・`tick` の起動順は `startup.servers.test.ts` で確認する。

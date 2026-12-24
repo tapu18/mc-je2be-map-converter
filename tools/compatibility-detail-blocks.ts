@@ -72,7 +72,7 @@ function commandBlocks(context: RewriteContext): Record<string, string> {
       `- **どの形も受け付けない**（実行すると失敗する）：${forms.filter(one => one.state === "no").map(name).join("、")}`,
     ].join("\n"),
     "command-forms": forms.filter(one => one.state !== "no").map(one => `### ${one.name}\n\n${formTable(one.rows, used)}`).join("\n\n"),
-    "score-criteria": `対応する評価基準：\`dummy\`、\`trigger\`、${list(Object.values(eventCriteria))}`,
+    "score-criteria": `対応する評価基準：\`dummy\`、\`trigger\`、${list(Object.values(eventCriteria))}、\`minecraft.mined:minecraft.<ブロック>\`（下の表のブロックを除く）`,
     "execute-forms": formTable(executeForms(context), used),
   };
   const unknown = Object.keys(formNotes).filter(form => !used.has(form));
