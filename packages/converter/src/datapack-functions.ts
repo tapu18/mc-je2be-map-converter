@@ -177,14 +177,14 @@ function parseLine({ parser, grammar, nativeContext, collection: { diagnostics }
 }
 
 /** Resolve what the runtime needs from the mappings. Returns the sign or container the line places, if any. */
-function prepareLine({ rewrite, nativeContext, grammar, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
+function prepareLine({ grammar, rewrite, nativeContext, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
   if (nativeContext) for (const error of prepareClickText(ir, nativeContext)) diagnostics.push({...site, reason: "click event unsupported", error});
   const placement = nativeContext && prepareBlockPlacement(ir, nativeContext);
   if (rewrite) {
     prepareBlockPredicates(ir, rewrite.mappings);
     prepareItemBlocks(ir, rewrite.mappings);
     prepareMovingBlocks(ir, rewrite.mappings, grammar.version);
-    if (nativeContext) prepareFallingBlocks(ir, nativeContext);
+    if (nativeContext) prepareFallingBlocks(ir, nativeContext, grammar.version);
   }
   if (placement && "placement" in placement) for (const error of placement.warnings) {
     diagnostics.push({...site, reason: placement.kind === "sign" ? "sign text approximated" : isItemLoss(error) ? approximationReason("item", error) : "container NBT approximated", error});

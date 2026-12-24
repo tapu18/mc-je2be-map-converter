@@ -80,7 +80,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: inRestoreOrder(entities), nativeCommands, chains, itemIds,
-    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(movingBlocks.length && {movingBlocks: movingBlocks.map(({id, states}): [string, number] => [id, states.length])}), ...(minedBlocks.length && {minedBlocks}), ...(recipes && {recipes: recipes.known}),
+    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(movingBlocks.length && {movingBlocks: movingBlocks.map(({id, states}): [string, number] => [id, states.length])}), ...(commands.includes("BlockState") && {fallingBlocks: true as const}), ...(minedBlocks.length && {minedBlocks}), ...(recipes && {recipes: recipes.known}),
     ...(savedForceload.length && {savedForceload}),
     ...(maxBlockModifications !== undefined && {maxBlockModifications}),
     ...(modelIds.length && {displayModels: modelIds}),

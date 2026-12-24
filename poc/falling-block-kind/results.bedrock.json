@@ -1,0 +1,7 @@
+{
+ "copy": {"placed":true,"killed":true,"items":[]},
+ "landed copy": {"block":"red_sand","withinThreeTicks":false},
+ "spawn 10 -18 4": {"cause":"Spawned","block":"air","above":"air","key":"entity.falling_block.name","name":"","components":[],"tags":[]},
+ "spawn 10 -19 4": {"cause":"Spawned","block":"air","above":"red_sand","key":"entity.falling_block.name","name":"","components":[],"tags":[]},
+ "spawn 4 -20 4": {"cause":"Spawned","block":"air","above":"air","key":"entity.falling_block.name","name":"","components":[],"tags":[]}
+}

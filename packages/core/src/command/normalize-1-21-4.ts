@@ -56,6 +56,13 @@ function normalizeStack(tag: NbtTag): NbtTag {
   return { type: "compound", value: new Map([...tag.value, ["components", { type: "compound", value }]]) };
 }
 
+/** The model numbers of the stacks a root filter compares (#1424). */
+function normalizeFilterStacks(filter: NbtCompound): NbtCompound {
+  const convert = (tag: NbtTag): NbtTag => tag.type === "list" ? { ...tag, value: tag.value.map(normalizeStack) } : normalizeStack(tag);
+  return { type: "compound", value: new Map([...legacyDisplayModelData(filter).value].map(([key, tag]) =>
+    [key, ["Item", "SelectedItem", "Inventory"].includes(key) ? convert(tag) : tag])) };
+}
+
 /** Convert the model number in the `item` of an item display in entity NBT. */
 export function legacyDisplayModelData<T extends NbtTag>(tag: T): T | NbtCompound {
   const item = tag.type === "compound" ? tag.value.get("item") : undefined;
@@ -70,7 +77,7 @@ function normalizeDisplayItem(nodes: ParsedNode[], index: number, owner: string)
   const value = nodes[index]?.value;
   if (value?.kind === "nbtPath" && nodes[index - 2]?.name === "entity") {
     const [root, ...rest] = value.path;
-    if (root?.kind === "filter" && root.compound) return { ...value, path: [{ ...root, filter: legacyDisplayModelData(root.filter) }, ...rest] };
+    if (root?.kind === "filter" && root.compound) return { ...value, path: [{ ...root, filter: root.filter.type === "compound" ? normalizeFilterStacks(root.filter) : root.filter }, ...rest] };
     if (!isModelPath(value.path)) return;
     const target = nodes[index]!.name === "targetPath";
     if (target ? !nodes.some(node => node.value?.kind === "nbt") : owner === "store") return "custom_model_data に入れる値が静的に決まらない";

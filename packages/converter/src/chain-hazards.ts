@@ -208,7 +208,11 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
       }
       if (head === "data") storage(step.nodes, () => false);
       if (head === "data" && isBlock(step.nodes[1]) || head === "block" && step.nodes.some(managedBlockNbt)) add("items", false);
-      if (head === "data" && isEntity(step.nodes[1])) entityTagAccess(pathAfter(step.nodes, 1), add, false);
+      if (head === "data" && isEntity(step.nodes[1])) {
+        const path = pathAfter(step.nodes, 1), root = path[0]?.kind === "filter" ? path[0].filter : undefined;
+        entityTagAccess(path, add, false);
+        if (root?.type === "compound" && selectorNbtReadsItems(root)) add("items", false);
+      }
       if (head === "items") add("items", false);
       if (head === "function" && step.nodes[1]?.value?.kind === "resource") calls(step.nodes[1].value.id, step.nodes[1].value.tag);
     }

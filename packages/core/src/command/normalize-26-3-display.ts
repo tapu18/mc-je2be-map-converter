@@ -1,8 +1,8 @@
 import { legacyDisplayBlockState } from "../features/entity/display-schema.ts";
 import type { BlockDefaults } from "../java/world.ts";
-import { nbt, type NbtTag } from "../nbt/nbt.ts";
+import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
 import type { ArgumentValue, NbtPathNode } from "./arguments.ts";
-import { normalizeArguments } from "./normalize-arguments.ts";
+import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
 
@@ -99,11 +99,18 @@ function normalizeData(nodes: ParsedNode[], index: number, owner: string, blockD
     : {...value, value: nbt.compound(new Map([...value.value.value, ["block_state", block]]))};
 }
 
+/** The `BlockState` of a falling block in `nbt=` (#1423). A form that has no counterpart stays, and the runtime refuses its `Name`. */
+function selectorFallingBlock(pattern: NbtCompound, blockDefaults?: BlockDefaults): NbtCompound {
+  const tested = pattern.value.get("BlockState"), block = tested && filteredBlockState(tested, blockDefaults);
+  return !block || typeof block === "string" ? pattern : nbt.compound(new Map([...pattern.value, ["BlockState", block]]));
+}
+
 /** 26.2 → 26.3: block displays (`block_state`) and falling blocks (`BlockState`, #1212) hold `{id, properties}` instead of `{Name, Properties}`. */
 export function normalize26_3DisplayBlockState(ir: CommandIR, blockDefaults?: BlockDefaults): CommandNormalization {
   return normalizeArguments(ir, (nodes, index, owner) => {
     const value = nodes[index]?.value;
     const kind = nodes[0]?.value;
+    if (value?.kind === "selector") return mapSelectorNbt(value, pattern => selectorFallingBlock(pattern, blockDefaults));
     if (owner !== "summon") return normalizeData(nodes, index, owner, blockDefaults);
     if (value?.kind !== "nbt" || value.value.type !== "compound"
       || kind?.kind !== "resource") return;

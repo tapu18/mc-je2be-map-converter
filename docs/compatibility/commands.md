@@ -88,6 +88,7 @@
 | `nbt`（`OnGround`） | ○ | ○ | × |  |
 | `nbt`（`fall_distance`・`FallDistance`） | ○ | ○ | × |  |
 | `nbt`（`SleepTimer`） | ○ | ○ | × |  |
+| `nbt`（`data`・`BlockState`・`active_effects`） | ○ | ○ | × | `marker` と `interaction` の `data`、[落下ブロックの種類](entities.md#落下ブロックの-blockstate)、効果の `id` だけ |
 | `nbt`（`SelectedItem`・`Item`） | ○ | ○ | × | `id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる |
 | `nbt`（プレイヤーの `Inventory`・`equipment`） | ○ | ○ | × | `@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ |
 | `nbt`（`Tags`） | × | × | × |  |
