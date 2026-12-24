@@ -47,7 +47,9 @@ function blockAt({x, y, z}: Vector3) {
   const at = `${x} ${y} ${z}`, block = blocks.get(at) ?? air;
   const items = {size: 27, emptySlotsCount: 27, getItem: () => undefined, setItem: () => { throw Error("written"); }};
   return {
-    typeId: block.typeId, isAir: block.typeId === "minecraft:air", x, y, z, location: {x, y, z}, dimension, permutation: {getState: () => undefined},
+    typeId: block.typeId, isAir: block.typeId === "minecraft:air", x, y, z, location: {x, y, z}, dimension, permutation: {
+      getState: () => undefined, getAllStates: () => Object.fromEntries([...block.state.matchAll(/"(\w+)"=(\d+)/g)].map(([, name, value]) => [name, Number(value)])),
+    },
     setPermutation: ({typeId, state}: FakeBlock) => set(at, {...typeId === block.typeId && block, typeId, state}), getComponent: (id: string) => block.typeId === "minecraft:barrel" && id === "minecraft:inventory" ? {container: items} : undefined,
   };
 }
@@ -157,6 +159,14 @@ it("keeps the clicks where Java keeps the sign, and copies them with clone", () 
   run("clone 0 0 0 0 0 0 3 0 0 replace move");
   set("0 0 0", sign());
   expect([clicked(0), clicked(3)]).toEqual([false, true]);
+});
+
+it("runs the side that faces the player after a command turned the sign (#1348)", () => {
+  setSignClickRegistry(new SignClickRegistry([[key(0), {...clicks, back: []}]], [], () => {}));
+  for (const [rotation, front] of [[8, false], [0, true], [7, false], [1, true]] as const) {
+    run(`${front ? "setblock 0 0 0" : "fill 0 0 0 0 0 0"} standing_sign ["ground_sign_direction"=${rotation}]`);
+    expect(clicked(0), String(rotation)).toBe(front);
+  }
 });
 
 it("restores the clicks of a world over the converted ones", () => {

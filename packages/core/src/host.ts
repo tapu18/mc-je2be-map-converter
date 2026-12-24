@@ -55,7 +55,7 @@ export type { TriggerOperation } from "./features/score/trigger-input.ts";
 export { clickText } from "./features/text/click.ts";
 export type { ClickChoice } from "./features/text/click.ts";
 export { toRawText } from "./features/text/rawtext.ts";
-export { signClickKey, signSideFacing } from "./features/text/sign-click-table.ts";
+export { bedrockSignFacing, signClickKey, signSideFacing } from "./features/text/sign-click-table.ts";
 export type { SignClickTable, SignClicks } from "./features/text/sign-click-table.ts";
 export type { SignPlacement } from "./features/text/sign.ts";
 export { child, entityUuid } from "./java/world.ts";

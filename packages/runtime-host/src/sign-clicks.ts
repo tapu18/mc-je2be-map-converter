@@ -1,5 +1,5 @@
 import { system, world, type Player, type Vector3 } from "@minecraft/server";
-import { deserializeCommandIR, dimensionId, signClickKey, signSideFacing, type ExecutionContext, type Position, type SignClicks, type SignClickTable } from "@je2be/core/host";
+import { bedrockSignFacing, deserializeCommandIR, dimensionId, signClickKey, signSideFacing, type ExecutionContext, type Position, type SignClicks, type SignClickTable } from "@je2be/core/host";
 import { followWrite } from "./block-writes.ts";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
@@ -94,7 +94,9 @@ export function registerSignClicks(session: () => RuntimeSession | undefined, st
     if (!clicks || block.typeId !== clicks.id) return;
     // Java uses the item first when the player sneaks with an item in hand.
     if (player.isSneaking && event.itemStack) return;
-    const lines = clicks[signSideFacing(clicks, position, [player.location.x, player.location.z])];
+    // A command can turn the sign and keep its block entity (#1348).
+    const facing = bedrockSignFacing(block.permutation.getAllStates()) ?? clicks;
+    const lines = clicks[signSideFacing(facing, position, [player.location.x, player.location.z])];
     if (!lines.length) return;
     event.cancel = true;
     const dimensionType = block.dimension.id, location = block.location;
