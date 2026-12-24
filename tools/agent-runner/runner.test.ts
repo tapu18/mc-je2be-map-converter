@@ -79,7 +79,7 @@ if (tool === 'git') {
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
   else if (args[0] === 'run' && args[1] === 'list' && value('--workflow') === 'converter-os.yml') out(d.converterRuns ?? []);
-  else if (args[0] === 'run' && args[1] === 'list') out(value('--event') === 'schedule' ? (d.fullRuns ?? []) : value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
+  else if (args[0] === 'run' && args[1] === 'list') out(value('--event') === 'schedule' ? (d.fullRuns ?? [{databaseId:41,attempt:1,headSha:'base',event:'schedule',status:'completed',conclusion:'success',createdAt:new Date().toISOString()}]) : value('--event') === 'workflow_dispatch' ? [] : value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'run' && args[1] === 'view') out({ jobs: (d.baseJobs ?? {})[args[2]] ?? [] });
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
   else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => pr.headRefName === value('--head')));

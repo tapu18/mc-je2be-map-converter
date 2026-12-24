@@ -112,15 +112,24 @@ claim があり、worker が `status:blocked` にした Issue に限り、PM は
 | PR | 15 分 | `npm run check` と、変更したシナリオ・PoC・実機テストのファイル自身、製品や共有のコードを変えたときのスモーク 1 ジョブ（準備込み 5 分以内）。main を取り込んだだけの更新は `check` だけ（下記） |
 | PR（全件） | 30 分 | サーバーの版か検証基盤（`measurementBasis`。下記）を変えたとき、`ci:full` ラベルを付けたとき、差分を取得できなかったとき。隔離中を除く全実機テスト |
 | main への push | 10 分 | `npm run check` だけ |
-| main の定期（3 時間ごと） | 90 分 | `npm run check` と、計測専用の PoC（下記）と隔離中を除く全実機テスト。前回成功した全件から Markdown 以外の変更がなければ実機テストを省く |
-| 手動実行 | 90 分 | `npm run check` と、計測専用の PoC を含み隔離中を除く全実機テスト |
+| main の定期（3 時間ごと。cron が遅れたら管理プログラムが補う。下記） | 90 分 | `npm run check` と、計測専用の PoC（下記）と隔離中を除く全実機テスト。前回成功した全件から Markdown 以外の変更がなければ実機テストを省く |
+| 手動実行 | 90 分 | `npm run check` と、計測専用の PoC を含み隔離中を除く全実機テスト。`-f periodic=true` を付けると定期と同じ範囲 |
 | 夜間（毎日 03:23 JST） | 90 分 | 手動実行と同じ範囲に加え、隔離中のテストを専用ジョブで実行。定期の 18 時台（UTC）の回を兼ねる |
 
-実機テストの全件は PR ごとではなく main の定期実行で流す（#1343、2026-12-24 の所有者の方針）。実機テストでしか出ない失敗が main に入ることは許容し、定期の全件が落ちたら優先して直す（下記「[base の CI 失敗を見つけたら](#base-の-ci-失敗を見つけたら)」）。**所有者に渡す一式（`npm run handoff:worlds`）や配布物は、全件に成功したコミットから作る。** `gh run list --workflow ci.yml --event schedule --status success --limit 1 --json headSha,url` が返す `headSha` を checkout して作り、渡すときに実行の URL を添える。まだ全件を通っていないコミットから作る必要があれば、先に `gh workflow run ci.yml --ref main` で全件を流して成功を確かめる。
+**cron は予定の時刻に始まらない。** 夜間の cron 30 回の開始の遅れは 1.3〜20.8 時間（中央値 7.3 時間）で、3 時間ごとの cron は入れてから 5 時間 46 分の間に 1 回も始まらなかった（[実測](findings/20-実機-CI-の計時-108/1445-schedule-start-delay.md)、#1445）。そのため、最後の全件の開始から 3 時間以上たち、Markdown 以外の変更が main にあれば、管理プログラムが定期と同じ範囲の全件を `workflow_dispatch` で起動する（[agent-runner.md](agent-runner.md#ci-の待ちとマージ)）。遅れて始まった cron の実行もそのまま使う。以下の「定期の全件」は、この起動分も含む。
 
-PR で全件を確かめたいとき（ランタイムの中核の書き直し、定期の全件で落ちたテストの修正など）は `ci:full` ラベルを付ける。ラベルだけでは CI は始まらないので、付けた後に push するか、`gh run rerun <run ID>` で全ジョブを再実行する（ラベルは再実行のたびに読み直す）。付いている間は、main を取り込んだだけの更新でも全件を流す。定期の全件が成功した後の変更を数えるため、前回の定期・夜間の実行が失敗していれば、変更がなくても次の定期で全件を流し直す。
+実機テストの全件は PR ごとではなく main の定期実行で流す（#1343、2026-12-24 の所有者の方針）。実機テストでしか出ない失敗が main に入ることは許容し、定期の全件が落ちたら優先して直す（下記「[base の CI 失敗を見つけたら](#base-の-ci-失敗を見つけたら)」）。**所有者に渡す一式（`npm run handoff:worlds`）や配布物は、全件に成功したコミットから作る。** 次のコマンドが、定期・夜間と、手動・管理プログラムの起動を合わせた中で最新の成功を「開始時刻 `headSha` URL」の形で返す。その `headSha` を checkout して作り、渡すときに実行の URL を添える。まだ全件を通っていないコミットから作る必要があれば、先に `gh workflow run ci.yml --ref main` で全件を流して成功を確かめる。
 
-main への push と定期の CI は、後続の実行があっても実行中には取り消さない（#1330、#1343）。GitHub Actions の `concurrency` は同じグループに実行中 1 件と待機中 1 件までしか持たないため、待機中の古い実行は新しい実行に置き換わって `cancelled` になる。管理プログラムはより新しい push の実行がある `cancelled` を飛ばして前の完了結果で判定し（`latestBaseRun`）、置き換えた実行がなければ `cancelled` を失敗として扱う。PR・手動実行は、新しい実行が古い実行を取り消す。
+```sh
+for event in schedule workflow_dispatch; do
+  gh run list --workflow ci.yml --branch main --event "$event" --status success --limit 1 \
+    --json createdAt,headSha,url --jq '.[] | "\(.createdAt) \(.headSha) \(.url)"'
+done | sort | tail -n 1
+```
+
+PR で全件を確かめたいとき（ランタイムの中核の書き直し、定期の全件で落ちたテストの修正など）は `ci:full` ラベルを付ける。ラベルだけでは CI は始まらないので、付けた後に push するか、`gh run rerun <run ID>` で全ジョブを再実行する（ラベルは再実行のたびに読み直す）。付いている間は、main を取り込んだだけの更新でも全件を流す。定期の全件が成功した後の変更を数えるため、前回の全件が失敗していれば、変更がなくても次の定期の cron で全件を流し直す（管理プログラムは、変更がなければ起動しない）。
+
+main の CI は、push・定期・手動のどれも、後続の実行があっても実行中には取り消さない（#1330、#1343、#1445）。main の手動実行と管理プログラムの起動は定期と同じグループに入れ、全件を同時に 2 つ流さない。GitHub Actions の `concurrency` は同じグループに実行中 1 件と待機中 1 件までしか持たないため、待機中の古い実行は新しい実行に置き換わって `cancelled` になる。管理プログラムはより新しい push の実行がある `cancelled` を飛ばして前の完了結果で判定し（`latestBaseRun`）、置き換えた実行がなければ `cancelled` を失敗として扱う。PR と main 以外のブランチの手動実行は、新しい実行が古い実行を取り消す。
 
 PR の CI に成功した head へ main を取り込んだだけの更新では、実機テストを省く（#1330）。管理プログラムは main に Markdown 以外の変更が入るたびに PR へ main を取り込ませ、CI を待ち直す（[agent-runner.md](agent-runner.md)、#807）。#807 で main を壊したのは `check` だったため、取り込み後の head では `check` を必ず流し、次をすべて満たすときに実機テストを省く。確かめられないときは通常どおり選ぶ。
 
@@ -160,13 +169,13 @@ PR の実機テストはマージ結果と base SHA の差分から `tools/serve
 - 割り当ての単位は、正解データのシナリオ（`JE2BE_SCENARIO_IDS`）とボタン操作の検証（`playtest.servers.test.ts`、`JE2BE_PLAYTEST_IDS`）が ID 1 件、ほかはファイル 1 本。秒数は、ID が `ids`、ファイルが `files`、未登録のファイルが `defaultSeconds`（60 秒）を使う。Java の照合を省いたシナリオは、その ID の `javaSeconds` を引いて割り当てる。未登録の ID は平均の `idSeconds` と `scenarioJavaSeconds` を使う。ランナーの速さの差は見積もりに入らず、ジョブごとの実測は見積もりから約 0.74〜1.21 倍ずれる（[実測](findings/20-実機-CI-の計時-108/1226-id-and-runner-variance.md)、#1226）。
 - 種類を分けずに、長いものから見積もり合計が最小の `mixed-*` ジョブへ入れる。種類ごとに分けると端数が偏り、最長のジョブが延びる。同じ見積もりではパスと ID の順にし、計画を再現できるようにする。目標秒数以上のファイルと、`solo: true` を付けたファイルは単独ジョブにする。
 - 版別文法だけは専用のアーカイブのキャッシュを使うため、`grammar-*` ジョブに分ける。
-- 定期と夜間の全件は `max-parallel` 12（`scheduledParallel`）で順に流し、同時実行枠 20 の残りを PR の `check` に空ける。
+- 定期と夜間、管理プログラムが起動した全件は `max-parallel` 12（`scheduledParallel`）で順に流し、同時実行枠 20 の残りを PR の `check` に空ける。
 - 1 ジョブの目標は `targetSeconds`（300 秒）。通常の実機ジョブが 19 本（`maxServerJobs`。GitHub Actions の同時実行枠 20 から `check` の 1 本を引いた数）を超えるときは、19 本に収まるまで目標を引き上げる（#958）。引き上げは 780 秒（`maxTargetSeconds`）までで、それでも収まらない量はジョブの本数を増やす（#1343）。隔離中のテストは同じ方式で別枠に分け、19 本には数えない。
 - 上限は、移した後の制約から決めた（#1343）。`tools/server-test-plan.test.ts` が、定期の全件と、計測専用の PoC も加えた全件の両方で次を確かめる。シナリオを足しても PR の `check` が落ちにくいよう、ジョブの本数には上限を置かない。
 
   | 上限 | 値 | 根拠 |
   | --- | --- | --- |
-  | 実行全体の見積もり（12 本ずつ、準備 60 秒込み） | 90 分 | 定期の間隔 3 時間の半分。残りを失敗ジョブの再実行 1 回と、ほかの実行とのランナーの取り合いに空ける |
+  | 実行全体の見積もり（12 本ずつ、準備 60 秒込み） | 90 分 | 定期の間隔 3 時間（管理プログラムが起動する間隔の下限も同じ）の半分。残りを失敗ジョブの再実行 1 回と、ほかの実行とのランナーの取り合いに空ける |
   | 1 ジョブの見積もり × 1.21 ＋ 準備 60 秒 | 20 分 | ジョブの打ち切り。1.21 は見積もりからのずれの実測の最大（#1226） |
 
   落ちたら所要時間表を更新し、それでも超えるなら、長いテストのファイルの分割か、間隔・並列数の見直しを Issue で相談する。
@@ -208,12 +217,13 @@ PR の実機テストはマージ結果と base SHA の差分から `tools/serve
 
 ### 定期実行の確認と手動代替
 
-3 時間ごとと夜間の CI、週次の Version canary の実行履歴を確認し、予定の実行が見当たらなければ次を main で実行する。隔離の登録がない場合、隔離ジョブは生成されない。手動実行は人が確認して起動する運用であり、自動再試行ではない。
+3 時間ごとの全件は、cron が始まらなければ管理プログラムが補う（自動マージが有効で、動いている間だけ）。隔離中のテストと計測専用の PoC は補う起動に入らないので、夜間の CI と週次の Version canary の実行履歴を確認し、予定の実行が見当たらなければ次を main で実行する。cron は数時間遅れるため、夜間は予定から 1 日たつまで待つ。隔離の登録がない場合、隔離ジョブは生成されない。手動実行は人が確認して起動する運用であり、自動再試行ではない。
 
 ```sh
 gh workflow run ci.yml --ref main -f include_quarantine=true
 gh workflow run version-canary.yml --ref main
-gh run list --workflow ci.yml --limit 10
+gh run list --workflow ci.yml --branch main --event schedule --limit 10
+gh run list --workflow ci.yml --branch main --event workflow_dispatch --limit 10
 gh run list --workflow version-canary.yml --limit 10
 ```
 
@@ -221,12 +231,12 @@ gh run list --workflow version-canary.yml --limit 10
 
 ### base の CI 失敗を見つけたら
 
-管理プログラムは、main の push CI（`check`）、定期・夜間の全件、`Converter OS`（push と夜間）を見る。扱いは違う（#1343、#1296。詳しくは [agent-runner.md](agent-runner.md)）。どれも失敗ジョブを 1 回再実行し、再実行後も失敗すれば復旧 Issue を作る。
+管理プログラムは、main の push CI（`check`）、全件（定期・夜間と、main の手動・管理プログラムの起動）、`Converter OS`（push と夜間）を見る。扱いは違う（#1343、#1296。詳しくは [agent-runner.md](agent-runner.md)）。どれも失敗ジョブを 1 回再実行し、再実行後も失敗すれば復旧 Issue を作る。
 
 | 失敗 | 自動マージ | 復旧 Issue の題 |
 | --- | --- | --- |
 | push の `check` | 止める。復旧の PR だけを通す | `agent-runner base CI run <run ID>` |
-| 定期・夜間の全件（`quarantine-*` 以外） | 止めない | `agent-runner full CI run <run ID>: <落ちたテスト>` |
+| 全件（`quarantine-*` 以外） | 止めない | `agent-runner full CI run <run ID>: <落ちたテスト>` |
 | `Converter OS`（`converter-os.yml`） | 止めない | `agent-runner Converter OS run <run ID>`。ランナー未割り当ては試行 5 回まで再実行し、別の題にする（[agent-runner.md](agent-runner.md#converter-os-の監視)） |
 
 全件の復旧 Issue は `priority:high` で、落ちたテスト名と、最後に成功した全件からのコミットの範囲を載せる。同じテストの失敗が続く間は、開いている Issue へコメントで追記し、新しく落ちたテストの分だけ Issue を作る。直す PR には `ci:full` を付けるか、落ちたテストを手元で流して確かめる。
