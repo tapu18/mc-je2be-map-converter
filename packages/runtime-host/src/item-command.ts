@@ -68,7 +68,8 @@ function entitySlot(entity: Entity, slot: string): Slot | undefined {
   return {read: () => gear.getEquipment(name), write: stack => gear.setEquipment(name, stack)};
 }
 
-function clearSlots(player: Entity): Slot[] {
+/** The slots `clear` looks at. */
+export function clearSlots(player: Entity): Slot[] {
   const inventory = player.getComponent("minecraft:inventory")?.container;
   if (!inventory) return unsupported("player inventory is unavailable");
   const slots = Array.from({length: inventory.size}, (_, index) => containerSlot(inventory, index)!);

@@ -15,11 +15,11 @@ import { assessBlockNbt, blockNbtForm } from "./capability.ts";
 type Failure = Extract<ExecutionResult, {success: false}>;
 const fail = (error: string): Failure => ({success: false, error});
 
-/** The Java block entity NBT the host exposes. Java fails the command for a block without a block entity. */
-export function readBlockRoot(state: RuntimeState, context: ExecutionContext, node: ParsedNode, source: string): NbtCompound | Failure {
+/** The Java block entity NBT the host exposes, `shared` when the caller only reads it. Java fails the command for a block without a block entity. */
+export function readBlockRoot(state: RuntimeState, context: ExecutionContext, node: ParsedNode, source: string, shared = false): NbtCompound | Failure {
   const {host} = state;
   if (!host?.readBlockNbt) return fail("unsupported block NBT: no block entity data exposed by the host");
-  return host.readBlockNbt(context.dimension, blockPosition(node, source, context, host))
+  return host.readBlockNbt(context.dimension, blockPosition(node, source, context, host), shared)
     ?? fail("the target block is not loaded or exposes no container to the Script API");
 }
 
@@ -81,7 +81,7 @@ export const blockNbtRuntime = {
     const readSource = sourceReader(state, ir, context);
     if (form.kind === "storage") return executeStorageCommand(state.storage, ir.command!, readSource);
     if (form.kind === "read") {
-      const root = readBlockRoot(state, context, form.target, ir.source);
+      const root = readBlockRoot(state, context, form.target, ir.source, true);
       if ("success" in root) return root;
       const matches = form.path.value?.kind === "nbtPath" ? getNbtPath(root, form.path.value.path) : [];
       if (matches.length !== 1) return fail(matches.length ? "expected one value" : "no elements match the path");

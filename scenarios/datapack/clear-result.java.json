@@ -1,0 +1,80 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#arrow": 11,
+        "#red": 1,
+        "#red_query": 1,
+        "#nobody": 0,
+        "#worn": 1,
+        "#limited": 66,
+        "#absent_query": 0,
+        "#arrow_query": 11,
+        "#white_query": 2,
+        "#worn_query": 1,
+        "#absent": 0,
+        "#many_limited": 6,
+        "#query": 74,
+        "#many_query": 16,
+        "#called": 1,
+        "#nobody_query": 0,
+        "A": 3,
+        "#red_after": 1,
+        "#over": 8,
+        "C": 12,
+        "#white": 2,
+        "#many_after": 10,
+        "#after_limited": 8
+      },
+      "ok": {
+        "#nobody": 0,
+        "#if_held": 1,
+        "#absent_query": 0,
+        "#absent": 0,
+        "#query": 1,
+        "#nobody_query": 0,
+        "#if_missing": 1
+      }
+    },
+    "players": {
+      "A": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "B": {
+        "inventory": {
+          "minecraft:diamond": 3
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "C": {
+        "inventory": {},
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "D": {
+        "inventory": {
+          "minecraft:diamond": 2,
+          "minecraft:stone": 2
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      },
+      "E": {
+        "inventory": {
+          "minecraft:diamond": 4
+        },
+        "level": 0,
+        "points": 0,
+        "spawn": null
+      }
+    }
+  }
+}

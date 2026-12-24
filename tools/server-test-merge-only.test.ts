@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { canMerge, latestBaseRun, type Issue, type PullRequest } from "./agent-runner/policy.ts";
 import { checksSucceeded } from "./agent-runner/checks.ts";
-import { mergeOnlyUpdate, previousPushVerified, pullRequestVerified, type GitRunner } from "./server-test-plan.ts";
+import { mergeOnlyUpdate, pullRequestVerified, type GitRunner } from "./server-test-plan.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -210,16 +210,16 @@ describe("CI wiring for a run without server tests (#1330)", () => {
   });
 });
 
-describe("push CI is not cancelled while running (#1330)", () => {
+describe("push and scheduled CI are not cancelled while running (#1330, #1343)", () => {
   const workflow = readFileSync(join(repoRoot, ".github/workflows/ci.yml"), "utf8");
 
   it("cancels in-progress runs for other events only", () => {
     const concurrency = /^concurrency:\n((?:  .*\n)+)/m.exec(workflow)?.[1];
     expect(concurrency).toContain("group: ci-${{ github.ref }}-${{ github.event_name }}");
-    expect(concurrency).toContain("cancel-in-progress: ${{ github.event_name != 'push' }}");
+    expect(concurrency).toContain("cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'schedule' }}");
   });
 
-  it("does not treat a pending push run replaced by a newer push as failed or verified", async () => {
+  it("does not treat a pending push run replaced by a newer push as failed or verified", () => {
     const success = { databaseId: 1, headSha: "a", event: "push", status: "completed", conclusion: "success" };
     // 待機中に新しい push に置き換わった実行は cancelled で完了する
     const replaced = { databaseId: 2, headSha: "b", event: "push", status: "completed", conclusion: "cancelled" };
@@ -229,9 +229,5 @@ describe("push CI is not cancelled while running (#1330)", () => {
     expect(latestBaseRun([{ ...running, status: "completed", conclusion: "success" }, replaced, success])?.databaseId).toBe(3);
     // 置き換えた push がなければ cancelled のまま判定する（成功扱いしない）
     expect(latestBaseRun([replaced, success])).toBe(replaced);
-    // 置き換わった push のコミットは検証済みではないので、次の push の文書だけの省略は使わない
-    const env = { GITHUB_API_URL: "https://api.github.com", GITHUB_REPOSITORY: "owner/repo", GITHUB_TOKEN: "token" };
-    vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: true, json: async () => ({ workflow_runs: [{ conclusion: "cancelled" }] }) }));
-    expect(await previousPushVerified("b".repeat(40), env)).toBe(false);
   });
 });

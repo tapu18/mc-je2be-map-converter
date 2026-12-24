@@ -39,34 +39,36 @@ function changedTag(command: string): string | undefined {
  */
 export class EntityRoster {
   private kept: Map<string, Listing> | undefined;
-  private suspended = 0;
+  /** Depth of `changing`. */
+  private changes = 0;
 
   /** Start keeping listings, until `end`. */
   begin(): void { this.kept = new Map(); }
   end(): void { this.kept = undefined; }
-  /** Forget every listing. */
-  clear(): void { this.kept?.clear(); }
 
-  /** Run code that can change the world at any point, such as a Bedrock implementation (#1152). */
-  suspend<T>(run: () => T): T {
-    this.clear();
-    this.suspended++;
-    try { return run(); } finally { this.suspended--; this.clear(); }
+  /**
+   * Run something that can change the world at any point. Nothing is kept meanwhile: a Bedrock implementation (#1152) or
+   * a Bedrock function can select entities between its own changes.
+   */
+  changing<T>(run: () => T): T {
+    this.kept?.clear();
+    this.changes++;
+    try { return run(); } finally { this.changes--; }
   }
 
   /** Run a delegated command and forget what it may have changed. */
   native<T extends {success?: boolean; error?: string}>(command: string, run: () => T): T {
-    if (!this.kept?.size || rosterBlindNative(command)) return run();
+    if (!this.kept || rosterBlindNative(command)) return run();
     const tag = changedTag(command);
+    if (tag === undefined) return this.changing(run);
     let unchanged = false;
     try {
       const result = run();
       // BE counted no target.
-      unchanged = tag !== undefined && result.success === false && result.error === NATIVE_FAILED;
+      unchanged = result.success === false && result.error === NATIVE_FAILED;
       return result;
     } finally {
-      if (tag === undefined) this.clear();
-      else if (!unchanged) for (const [key, {tags}] of this.kept) if (tags.includes(tag)) this.kept.delete(key);
+      if (!unchanged) for (const [key, {tags}] of this.kept) if (tags.includes(tag)) this.kept.delete(key);
     }
   }
 
@@ -84,7 +86,7 @@ export class EntityRoster {
   }
 
   private listing(tags: readonly string[], playersOnly: boolean): Listing {
-    const kept = this.suspended ? undefined : this.kept;
+    const kept = this.changes ? undefined : this.kept;
     const key = JSON.stringify([playersOnly, ...tags]);
     let listing = kept?.get(key);
     if (!listing) {

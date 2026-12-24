@@ -1,5 +1,4 @@
 import { isMannequinInitialKey, mannequinJavaType } from "./mannequin.ts";
-import { summonedBabyChance } from "./babies.ts";
 import { isDisplayType } from "./display-schema.ts";
 import { displayWarnings } from "./display.ts";
 import { initialEntityKeys, initialStateWarning, prepareEntityInitialState } from "./initial-state.ts";
@@ -9,7 +8,7 @@ import { interactionLimitations, interactionSummonFields } from "./interaction.t
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { isSpecialSummon } from "./special-summon.ts";
-import { boatApproximation, boatWarning, noBedrockSummon, summonBoat, summonInitial } from "./summon.ts";
+import { boatApproximation, boatWarning, noBedrockSummon, runtimeSummonReason, summonBoat, summonInitial } from "./summon.ts";
 
 interface EntityEditor {
   replace(start: number, end: number, text: string): void;
@@ -90,6 +89,7 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: Command
   const type = boat?.type ?? bedrockEntityType(entity.value.id);
   if (boat && !boat.oak) ed.warn(boatWarning);
   if (!type) return ed.unsupported(noBedrockSummon(entity.value.id));
-  if (summonedBabyChance.has(entity.value.id)) return ed.unsupported("BE では幼体が無作為に混ざる種類の summon はランタイムで扱う");
+  const reason = runtimeSummonReason(entity.value.id);
+  if (reason) return ed.unsupported(reason);
   ed.replace(entity.start, entity.end, type);
 }

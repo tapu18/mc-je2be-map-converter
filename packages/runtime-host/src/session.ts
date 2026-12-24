@@ -1,5 +1,6 @@
-import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
+import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, entityTarget, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, selectRuntimeEntities, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
+import { BlockReads } from "./block-reads.ts";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { CommandEvents } from "./command-events.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
@@ -75,6 +76,22 @@ const scoreBlindHost: ReadonlySet<string> = new Set([
 ]);
 
 /**
+ * Score-blind host operations that change blocks besides the one they name, such as a chest beside a placed one. The rest
+ * only read, or drop what they change from `BlockReads` themselves. Any operation that is not score-blind may change blocks (#1320).
+ */
+const blockWriters: ReadonlySet<string> = new Set(["writeBlock", "placeContainer"]);
+
+/** Delegated BE commands that change no block or container. Unknown commands may (#1320). */
+export function blockBlindNative(command: string): boolean {
+  if (!command.startsWith("execute ")) return blockBlindRun(command);
+  const at = command.lastIndexOf(" run ");
+  return at < 0 || blockBlindRun(command.slice(at + 5));
+}
+function blockBlindRun(run: string): boolean {
+  return /^(?:particle|playsound|stopsound|say|tellraw|titleraw|title|tag)\s|^gamerule \S+$/.test(run);
+}
+
+/**
  * BE commands that cannot change a scoreboard value or remove a score holder synchronously (#770): block writes, sounds,
  * particles, messages, tags and gamerule queries, optionally behind `execute` without `store`, and `execute` conditions
  * without `run`. The converter's native block conditions run `gamerule commandblockoutput` as a query.
@@ -104,6 +121,17 @@ function fillArea(command: NonNullable<CommandIR["command"]>, context: Execution
   return {fill: {corners: [from!, to!], limit: typeof limit === "number" ? limit : BEDROCK_BLOCK_LIMIT, count: readsResult(source) && countsFilledBlocks(command)}};
 }
 
+/** What the host needs to count the items of a `clear` when the line reads the number (#1316). */
+function clearedItems(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, state: RuntimeState): Pick<NativeCommand, "clear"> {
+  if (command.name !== "clear" || !readsResult(source)) return {};
+  const max = command.nodes.find(node => node.name === "maxCount")?.value;
+  if (max?.kind !== "number" || max.value !== 0) return {clear: "removed"};
+  const target = entityTarget(command.nodes.find(node => node.name === "targets")?.value);
+  const players = target && selectRuntimeEntities(state, context, target, true);
+  // Without a readable target, Bedrock's own report stands.
+  return Array.isArray(players) ? {clear: {players: players.map(player => player.id)}} : {};
+}
+
 /** The `^` coordinates of a block write, resolved for what follows the written blocks (#1167). */
 function resolvedLocals(command: NonNullable<CommandIR["command"]>, native: string, context: ExecutionContext, source: string, host?: ExecutionHost): Pick<NativeCommand, "written"> {
   if (!["setblock", "fill", "clone", "place"].includes(command.name)) return {};
@@ -124,6 +152,7 @@ const REWRITE_DEPTH = 16;
 /** One instance tracks whether a failed projection makes subsequent execution unsafe. */
 export class RuntimeSession {
   readonly state: RuntimeState;
+  private readonly blockReads = new BlockReads();
   private consistent = true;
   private unknownNative = false;
   private restricted = false;
@@ -160,7 +189,7 @@ export class RuntimeSession {
     this.events = new CommandEvents(state);
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
-      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...resolvedLocals(terminal, native.command, context, source, state.host)});
+      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...clearedItems(terminal, context, source, state), ...resolvedLocals(terminal, native.command, context, source, state.host)});
       const run = (native: NativeCommand) => this.native(context, withArea(native));
       const defer = (command: string) => this.deferChainCommand(source, withArea({command, completion: "synchronous"}), context);
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
@@ -186,11 +215,16 @@ export class RuntimeSession {
         return this.undelegated(source, origin, reason);
       }
       if (options.failUndelegated) return this.undelegated(source, origin);
-    }, options, () => this.chainCommands, state.scores, this.roster);
+    }, options, () => this.chainCommands, state.scores, this.blockReads, this.roster);
     const host = state.host as unknown as Record<string, unknown>;
     for (const [name, operation] of Object.entries(host)) {
-      if (typeof operation !== "function" || name === "runNative" || scoreBlindHost.has(name)) continue;
-      host[name] = (...args: unknown[]) => { this.observed = false; return (operation as (...args: unknown[]) => unknown).apply(host, args); };
+      if (typeof operation !== "function" || name === "runNative") continue;
+      const scoreBlind = scoreBlindHost.has(name);
+      if (scoreBlind && !blockWriters.has(name)) continue;
+      host[name] = (...args: unknown[]) => {
+        if (!scoreBlind) this.observed = false;
+        return this.blockReads.changing(() => (operation as (...args: unknown[]) => unknown).apply(host, args));
+      };
     }
     for (const [name, operation] of Object.entries(host)) {
       if (typeof operation !== "function" || name === "runNative" || rosterBlindHost.has(name)) continue;
@@ -238,7 +272,7 @@ export class RuntimeSession {
     state.host.bedrockFunction = (id, context, args) => {
       if (!this.writing) return {success: false, error: "unsupported Bedrock implementation in a command callback"};
       // It can change blocks without a command.
-      try { return this.roster.suspend(() => runRewrite(this.rewriteHost, id, context, args)); } finally { forgetPots(); }
+      try { return this.roster.changing(() => this.blockReads.changing(() => runRewrite(this.rewriteHost, id, context, args))); } finally { forgetPots(); }
     };
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
       this.unsupportedLines.add(`${origin.function}:${origin.line}`);
@@ -267,8 +301,10 @@ export class RuntimeSession {
     this.roster.begin();
     this.timeExpired = timeExpired;
     forgetPots();
+    this.blockReads.begin();
   }
   endTick(): void {
+    this.blockReads.end();
     forgetPots();
     this.ticking = false;
     this.observed = false;
@@ -280,14 +316,17 @@ export class RuntimeSession {
   }
   private native(context: ExecutionContext, native: NativeCommand): CommandResult {
     if (!scoreBlindNative(native.command)) this.observed = false;
-    return this.roster.native(native.command, () => this.events.native(native.command, () => executeNative(context, native)));
+    return this.runTracked(context, native);
+  }
+  /** Run a delegated command and forget the kept block reads and entity listings that it may change. */
+  private runTracked(context: ExecutionContext, native: NativeCommand): CommandResult {
+    const run = () => this.roster.native(native.command, () => this.events.native(native.command, () => executeNative(context, native)));
+    return blockBlindNative(native.command) ? run() : this.blockReads.changing(run);
   }
   /** Run an operation that may change which entities there are. A store it returns writes later. */
   private changingEntities(run: () => unknown): unknown {
-    try {
-      const result = run();
-      return typeof result === "function" ? (...args: unknown[]) => this.changingEntities(() => (result as (...args: unknown[]) => unknown)(...args)) : result;
-    } finally { this.roster.clear(); }
+    const result = this.roster.changing(run);
+    return typeof result === "function" ? (...args: unknown[]) => this.changingEntities(() => (result as (...args: unknown[]) => unknown)(...args)) : result;
   }
   /** The rewards of a command that ran outside the executor, which runs those of its own commands. */
   private runRewards(): void {
@@ -311,7 +350,6 @@ export class RuntimeSession {
           this.observed = false;
           flush(pending.before);
           const result = pending.run();
-          this.roster.clear();
           if (!("status" in result) && !result.success) {
             const place = `deferred ${pending.source}: ${result.error}`;
             this.diagnostics.once(place, `[je2be] ${place}`);
@@ -369,7 +407,7 @@ export class RuntimeSession {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
-    this.pendingNative.push({before: snapshot(this.state), source, run: () => this.events.native(native.command, () => executeNative(context, native))});
+    this.pendingNative.push({before: snapshot(this.state), source, run: () => this.runTracked(context, native)});
     return {status: "unknown"};
   }
 
@@ -451,8 +489,7 @@ export class RuntimeSession {
     if (!this.consistent) return { status: "inconsistent" as const };
     if (this.unknownNative) return { status: "unknown-native" as const };
     if (!scoreBlindNative(command)) this.observed = false;
-    const result = nativeCommand(dimension, command, completion);
-    this.roster.clear();
+    const result = this.roster.changing(() => this.blockReads.changing(() => nativeCommand(dimension, command, completion)));
     if (result.ok && result.value.status === "unknown") this.unknownNative = true;
     return { status: "executed" as const, result };
   }

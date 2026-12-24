@@ -37,6 +37,7 @@ const states = { yes: "○", some: "△", no: "×" } as const;
 /** Limits that the form judgement cannot show, because it does not look at the world. Keys must be existing forms. */
 const formNotes: Record<string, string> = {
   "execute store (result|success) block <target> <path> (byte|double|float|int|long|short) <scale>": "看板のワックス状態（`is_waxed`）と容器の `Items` だけ",
+  "clear <targets> <item> …": "`execute store result` と `return run` が読む除去数・所持数（上限 0）は Java と同じ。カーソルと 2x2 クラフト欄のアイテムは数えない",
   "execute (if|unless) dimension <dimension>": "カスタムディメンションは BE にないため、`if` は常に不成立",
   "execute (if|unless) predicate <predicate>": "条件の JSON をコマンドに直接書く形は未対応。データパックの ID で指定する",
   "fill <from> <to> <block> (destroy|hollow|keep|outline)": "`hollow` と `outline` は 32,768 ブロックまでで、変更数を読むと 1 になる。`destroy` と `keep` は 32,768 ブロックを超えるとランタイムが分割して実行する",

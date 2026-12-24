@@ -19,6 +19,8 @@ const ctx = {
     {javaId: "minecraft:diamond_sword", bedrockId: "minecraft:diamond_sword"},
     {javaId: "minecraft:white_wool", bedrockId: "minecraft:wool", data: 0},
     {javaId: "minecraft:red_wool", bedrockId: "minecraft:wool", data: 14},
+    {javaId: "minecraft:white_bed", bedrockId: "minecraft:bed"},
+    {javaId: "minecraft:red_bed", bedrockId: "minecraft:bed", data: 14},
     {javaId: "minecraft:birch_planks", bedrockId: "minecraft:birch_planks", data: 2},
     {javaId: "minecraft:arrow", bedrockId: "minecraft:arrow"},
     {javaId: "minecraft:spectral_arrow", bedrockId: "minecraft:arrow"},
@@ -39,6 +41,8 @@ it("preserves rewritten selectors while moving the experience amount before its 
 it("clears all durability values unless the item mapping specifies a data variant", () => {
   expect(rw("clear @a[distance=..3] diamond_sword 2")).toMatchObject({command: "clear @a[r=3] minecraft:diamond_sword -1 2"});
   expect(rw("clear @s red_wool")).toMatchObject({command: "clear @s minecraft:wool 14 -1"});
+  expect(rw("clear @s white_bed")).toMatchObject({command: "clear @s minecraft:bed 0 -1"});
+  expect(rw("clear @s red_bed 2")).toMatchObject({command: "clear @s minecraft:bed 14 2"});
   expect(rw("clear @s birch_planks")).toMatchObject({command: "clear @s minecraft:birch_planks -1 -1"});
   expect(rw("clear @s arrow")).toMatchObject({command: "clear @s minecraft:arrow 0 -1"});
   expect(rw("clear @s diamond_sword 0")).toMatchObject({command: "clear @s minecraft:diamond_sword -1 0"});

@@ -1,4 +1,4 @@
-import { isBaseEvent, latestBaseRun, recoveryIssueFor, runnerNotAcquired, unacquiredRunnerMaxAttempt } from './policy.ts';
+import { latestBaseRun, recoveryIssueFor, runnerNotAcquired, unacquiredRunnerMaxAttempt } from './policy.ts';
 import type { Issue, JobDetails, WorkflowRun } from './policy.ts';
 import type { Context } from './context.ts';
 import type { GitHub } from './github.ts';
@@ -7,6 +7,8 @@ import type { Store } from './state.ts';
 interface RunJob extends JobDetails { id: number; name: string; html_url: string }
 
 const passed = ['success', 'skipped', 'neutral'];
+// Unlike ci.yml (isBaseEvent), the nightly run counts too: it runs the same jobs as a push.
+const isWatched = (event: string) => event === 'push' || event === 'schedule';
 const titlePrefix = { failure: 'agent-runner Converter OS run', unacquired: 'agent-runner Converter OS ランナー未割り当て run' };
 
 /**
@@ -59,8 +61,8 @@ export function createConverterOs({ config, log }: Pick<Context, 'config' | 'log
   };
 
   const check = async () => {
-    const runs = (await converterRuns()).filter(run => isBaseEvent(run.event));
-    const run = latestBaseRun(runs);
+    const runs = (await converterRuns()).filter(run => isWatched(run.event));
+    const run = latestBaseRun(runs, isWatched);
     // A newer run or a rerun will decide. Rerunning an older one now would also cancel a newer run
     // of the same event, because the workflow uses cancel-in-progress.
     if (!run || runs.slice(0, runs.indexOf(run)).some(newer => newer.status !== 'completed')) return;

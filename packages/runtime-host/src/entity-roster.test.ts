@@ -84,11 +84,22 @@ it("forgets only the listings of a changed tag, and none when BE counted no targ
 
 it("keeps nothing while a Bedrock implementation runs, nor from before it", () => {
   roster.begin(); roster.select();
-  roster.suspend(() => {
+  roster.changing(() => {
     expect(roster.select()).toHaveLength(3);
     add(4, "minecraft:pig");
     expect(roster.select()).toHaveLength(4);
     add(5, "minecraft:pig");
+  });
+  expect(roster.select()).toHaveLength(5);
+});
+
+it("lists what a running command has done so far to a selection nested in it", () => {
+  roster.begin(); roster.select();
+  roster.native("function x", () => {
+    add(4, "minecraft:pig");
+    expect(roster.select()).toHaveLength(4);
+    add(5, "minecraft:pig");
+    return done;
   });
   expect(roster.select()).toHaveLength(5);
 });
