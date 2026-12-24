@@ -7,6 +7,7 @@ import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension
 import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, applyTransform, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 import { removeRiders, spawnAged } from "./mob-age.ts";
+import { withoutLlamas } from "./trader-llamas.ts";
 import { loadTickingArea } from "./ticking-area.ts";
 import { chunkCount, restoreBatch, restoreBatches } from "./restore-batches.ts";
 
@@ -173,6 +174,7 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
     const state = entry.initialState ?? {persistent: entry.persistent};
     const entity = spawnAged(entry.type, spawnEvent => dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent}) }), startsAsBaby(state));
     removeRiders(entity);
+    withoutLlamas(entity);
     if (entry.uuid) attempt("UUID", () => entity.setDynamicProperty(javaUuidProperty, entry.uuid));
     attempt("Rotation", () => {
       if (entry.type === mannequinType) applyTransform(entity, {rotation: [entry.rot.y, entry.rot.x]});
