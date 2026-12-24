@@ -68,6 +68,9 @@ export type BlockNbtRead = NbtCompound | Extract<ExecutionResult, {success: fals
 /** What a selection requires of every entity it can match: each of `tags`, and being a player with `playersOnly`. */
 export interface EntityHint { tags: readonly string[]; playersOnly: boolean }
 
+/** The reward function of an advancement that a command achieved, and what it runs as. */
+export type RewardCall = {id: string; context: ExecutionContext};
+
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
 export interface ExecutionHost {
   /**
@@ -78,6 +81,11 @@ export interface ExecutionHost {
   /** Resolve a fresh snapshot by ID, restricted to the same loaded entities as entities(). */
   entityById?(id: string): RuntimeEntity | undefined;
   random?(): number;
+  /**
+   * The rewards of the advancements that the command just run achieved through what it did to the world, in Java's order.
+   * The progress is already granted. The executor asks after every command and runs them before the next one (#1239).
+   */
+  takeRewards?(): readonly RewardCall[];
   /** Show a chat message to every player (`random roll`, #947). */
   broadcast?(message: string): void;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): SummonResult;

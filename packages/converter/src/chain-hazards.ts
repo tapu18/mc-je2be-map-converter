@@ -2,7 +2,7 @@
 // 振り分け（command-chains.ts）の後に、チェーンどうし・比較器との関係から、BE で動きが変わり得る箇所を探す。
 // 直し方は Java 側の修正として書く（#117）。検出は保守的で、実行時に同じ tick に動くかまでは確かめない。
 import {
-  blockAt, blockEntities, child, lootCommandTable, lootConditions, predicateReferences, commandBlockBehind, readAdvancementCommand, selectorNbtReadsItems, toCommandIR,
+  achievableAdvancements, blockAt, blockEntities, child, lootCommandTable, lootConditions, predicateReferences, commandBlockBehind, readAdvancementCommand, selectorNbtReadsItems, toCommandIR,
   type BlockDefaults, type CommandBlockInfo, type CommandIR, type ChainOrder, type CommandParser, type EntitySelector, type JavaFacing, type NbtCompound, type NbtTag, type RuntimeState,
 } from "@je2be/core";
 import type { ChainDecision } from "./command-chains.ts";
@@ -222,6 +222,13 @@ export function stateAccesses(ir: CommandIR, add: (state: string, write: boolean
   }
   if (command.name === "loot") {
     if (nodes[0]?.name !== "spawn") add("items", true);
+  }
+  // What the command itself achieves runs its reward in the same phase (#1239).
+  if (advancements) for (const id of achievableAdvancements(command, advancements.definitions)) {
+    const reward = advancements.definitions.get(id)!.reward;
+    if (!reward) continue;
+    add(`advancement ${id}`, true);
+    calls(reward, false);
   }
   const table = lootCommandTable(ir);
   if (table !== undefined && lootTables) for (const condition of lootConditions(table, lootTables)) {
