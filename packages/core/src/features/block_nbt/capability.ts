@@ -18,7 +18,7 @@ const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraf
 const writtenBook = "minecraft:written_book_content";
 /**
  * Single values of a block root. `is_waxed` belongs to signs, those of moving pistons are only read (#1420), and the rest to
- * LOAD structure blocks. No Java block has `block_state`, which maps confuse with `blockState`: it never matches.
+ * LOAD structure blocks. Java saves no `block_state` for a moving piston, but maps test it for `blockState`: it never matches.
  */
 const rootKeys = new Set<string>(["x", "y", "z", "is_waxed", "block_state", movingBlockKey, ...movingPistonValues, ...loadBlockKeys]);
 /** Keys that commands can write: those of a container, and the name of a LOAD structure block. */

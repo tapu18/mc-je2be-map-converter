@@ -52,7 +52,8 @@ function blockPattern(step: ExecuteStep): {node: ParsedNode; pattern: NbtCompoun
 
 /**
  * Conversion only: rewrite conditions on moving pistons to what the host exposes: the block of `blockState` by name under
- * {@link movingBlockKey}, and the type that the fixed Java version gives `facing`. A `blockState` that stays as written is rejected by the capability check, as are those of macro lines.
+ * {@link movingBlockKey}, and the type that the fixed Java version gives `facing`. A `blockState` that stays as written is
+ * rejected by the capability check, as are those of macro lines.
  */
 export function prepareMovingBlocks(ir: CommandIR, mappings: MappingLookup, sourceVersion: string): void {
   for (const step of ir.context) {

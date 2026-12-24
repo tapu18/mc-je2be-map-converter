@@ -1,4 +1,4 @@
-import { comparedMovingBlock, bedrockIdsReading, compactBlockReads, deserializeCommandIR, lostFacingFilter, movingBlockKey, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
+import { bedrockIdsReading, compactBlockReads, comparedMovingBlock, deserializeCommandIR, lostFacingFilter, movingBlockKey, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
 
 type Macro = CommandIR["macro"];
 type LocationTest = {blocks?: unknown; bedrock?: unknown};
