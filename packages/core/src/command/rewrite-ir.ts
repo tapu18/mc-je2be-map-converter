@@ -10,7 +10,7 @@ import { setIrTextFormat } from "./ir-codec.ts";
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
 import { volumeIssue } from "../features/block/volume.ts";
-import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone } from "../features/block/rewrite.ts";
+import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone, type BlockTagSource } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { executeSummonWarnings } from "../features/entity/execute-summon.ts";
@@ -45,6 +45,8 @@ export interface RewriteIRContext {
   recipes?: RecipeTable;
   /** Resolves pack resources during world conversion. */
   placeTemplate?: (request: PlaceTemplate) => {command: string} | {reason: string};
+  /** The block tags of the world, for `fill … replace #<tag>` (#1422). */
+  blockTags?: BlockTagSource;
   /** Conversion and runtime share options; the IR engine never parses source text. */
   parser: Pick<CommandParser, "options">;
   /** 元の文法版。渡す IR は呼び出し側で正規化しておく。 */
@@ -631,7 +633,8 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
   }
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
   for (const step of ir.context) for (const node of step.nodes) rewriteNode(node, ctx, ed);
-  const filters = delegated && ir.command?.name === "fill" ? fillFilters(ir.command.nodes, ctx) : undefined;
+  const filters = delegated && ir.command?.name === "fill" ? fillFilters(ir.command.nodes, ctx, ed) : undefined;
+  if (ed.failed) return { status: "unsupported", issues: ed.issues };
   // rewriteFill accepts nothing after the filter, so each command ends with its own.
   if (filters) ed.replace(arg(ir.command!.nodes, "filter")!.start, ed.source.length, "");
   for (const node of ir.command?.nodes ?? []) rewriteNode(node, ctx, ed);
