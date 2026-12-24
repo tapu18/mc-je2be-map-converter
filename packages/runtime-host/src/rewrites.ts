@@ -3,7 +3,7 @@ import { world, type Entity } from "@minecraft/server";
 import { BEDROCK_FAILED } from "./diagnostics.ts";
 import { identityHolder } from "./holders.ts";
 import { bedrockDimension } from "./native.ts";
-import { currentEntity } from "./paintings.ts";
+import { currentEntity } from "./replaced-entities.ts";
 import type { Rewrite, RewriteActions, RewriteFunction, RewriteRuntime, RewriteSource, RewriteState } from "./rewrite-api.ts";
 
 // Tier3 の BE 側の実装をランタイムにつなぐ（#1152）。実装は scripts/rewrites.js が登録する。

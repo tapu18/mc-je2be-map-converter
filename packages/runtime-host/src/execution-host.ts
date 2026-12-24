@@ -14,7 +14,8 @@ import { forgetSavedLoot } from "./saved-loot.ts";
 import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { settleFrame } from "./frames.ts";
-import { currentEntity, currentId, settlePainting } from "./paintings.ts";
+import { settlePainting } from "./paintings.ts";
+import { currentEntity, currentId } from "./replaced-entities.ts";
 import type { EntityRoster } from "./entity-roster.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby, removeRiders, spawnAged } from "./mob-age.ts";
@@ -41,9 +42,9 @@ const scriptTypes = new Map([["minecraft:villager", "minecraft:villager_v2"], ["
 
 export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined, scores: RuntimeState["scores"], reads: BlockReads, roster: EntityRoster): ExecutionHost {
   const itemIds = new Map(options.itemIds ?? []);
-  const items = entityItems(itemIds);
+  const items = entityItems(itemIds, scores);
   const containers = blockNbt(itemIds);
-  const executeItem = itemCommands(itemIds, id => world.getDimension(bedrockDimension(id)));
+  const executeItem = itemCommands(itemIds, id => world.getDimension(bedrockDimension(id)), scores);
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   // Rows per Bedrock ID with their states as arrays. BDS runs scripts in an interpreter, where
   // destructuring and Object.entries on every row cost about as much as the block read itself (#676).
@@ -387,11 +388,11 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       });
       return result.ok ? {ok: true, values: result.value} : {ok: false, error: result.error.message};
     },
-    writeEntityItemNbt: (id, path, value, merge) => {
+    writeEntityItemNbt: (id, path, value, merge, options) => {
       const result = attempt(() => {
         const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
-        return items.write(entity, path, value, merge);
+        return items.write(entity, path, value, merge, options);
       });
       return result.ok ? result.value : {success: false, error: result.error.message};
     },

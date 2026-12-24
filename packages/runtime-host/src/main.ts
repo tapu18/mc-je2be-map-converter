@@ -26,6 +26,7 @@ import { forgetRemovedFalls, trackFalls } from "./falling-blocks.ts";
 import { trackFrames } from "./frames.ts";
 import { trackLift } from "./lift.ts";
 import { restorePaintings, trackPaintings } from "./paintings.ts";
+import { forgetReplaced, trackReplaced } from "./replaced-entities.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
 import { trackDamage } from "./damage.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
@@ -50,6 +51,7 @@ registerLauncher(() => session, () => chains, startup, diagnostics);
 trackEntityNbt();
 trackLift();
 trackPaintings();
+trackReplaced();
 trackFalls();
 trackFrames();
 trackEntityMotionNbt(dimensions);
@@ -137,6 +139,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       tickStopped();
     }, () => {
       fillSavedLoot(state);
+      forgetReplaced();
       restorePaintings();
     });
     smoke?.phase("tick");

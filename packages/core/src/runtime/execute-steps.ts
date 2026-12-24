@@ -15,7 +15,7 @@ import { setNbtPath } from "./nbt-mutation.ts";
 import { isNoResult, UNKNOWN_FUNCTION, type Frame, type Outcome, type RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
-import { equipmentTargetRejection, matchVirtualEntityPath, targetEntityType, unsupportedEntityCondition, unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
+import { equipmentTargetRejection, frameWriteProblem, matchVirtualEntityPath, targetEntityType, unsupportedEntityCondition, unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
 type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
@@ -361,9 +361,9 @@ export function entityStorePathRejection(step: ExecuteStep): string | undefined 
   const path = step.nodes[3]?.value;
   if (path?.kind !== "nbtPath") return;
   const first = path.path[0];
-  // A number can replace neither a whole vector nor the whole custom data.
-  const reason = unsupportedEntityWrite(path.path) ?? (first?.kind !== "key" || (
-    !isDisplayField(first.key) && !scalarFields.has(first.key) && (!["Pos", "Rotation", "Motion", "data"].includes(first.key) || path.path.length === 1)
+  // A number can replace neither a whole vector, a whole stack nor the whole custom data.
+  const reason = unsupportedEntityWrite(path.path) ?? frameWriteProblem(path.path, false, targetEntityType(step.nodes[2]?.value)) ?? (first?.kind !== "key" || (
+    !isDisplayField(first.key) && !scalarFields.has(first.key) && (!["Pos", "Rotation", "Motion", "data", "Item"].includes(first.key) || path.path.length === 1)
   ) ? "numeric stores need a vector component, a numeric field or a path inside data" : undefined);
   if (reason) return `unsupported entity NBT: ${reason}`;
 }

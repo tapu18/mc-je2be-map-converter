@@ -3,7 +3,7 @@ import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import { blockNbtForm, blockStepRejection, functionBlockArgumentRejection } from "../features/block_nbt/capability.ts";
 import { entityNbtForm } from "../features/entity_nbt/capability.ts";
 import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
-import { equipmentReadProblem, targetEntityType } from "../features/entity_nbt/virtual.ts";
+import { equipmentReadProblem, itemPathKey, targetEntityType } from "../features/entity_nbt/virtual.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { noAiRejection } from "../features/entity_nbt/fields.ts";
 import { executeSummonRejection } from "../features/entity/execute-summon.ts";
@@ -156,6 +156,47 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
       return ownedTerminalRejection(line);
     }
   }
+}
+
+/** The entity whose stack a level of a line writes through `data`, `execute store`, `item replace` or `loot replace`. */
+function writtenItemTargets(line: CommandIR): {step?: ExecuteStep; target: ParsedNode}[] {
+  const isItem = (path: ParsedNode | undefined) => path?.value?.kind === "nbtPath" && itemPathKey(path.value.path) === "Item";
+  const targets = line.context.flatMap(step => step.kind === "store" && step.nodes[1]?.name === "entity" && isItem(step.nodes[3]) ? [{step, target: step.nodes[2]!}] : []);
+  const {name, nodes = []} = line.command ?? {}, [operation, kind, target, argument] = nodes;
+  if (kind?.name !== "entity" || !target) return targets;
+  const slot = argument?.value?.kind === "word" ? argument.value.value : undefined;
+  const writes = name === "data" ? operation?.name === "modify" ? isItem(argument)
+    // Removing the whole item removes the entity, or empties a frame.
+    : operation?.name === "remove" ? isItem(argument) && argument?.value?.kind === "nbtPath" && argument.value.path.length > 1
+    : operation?.name === "merge" && argument?.value?.kind === "nbt" && argument.value.value.type === "compound" && argument.value.value.value.has("Item")
+    : (name === "item" || name === "loot") && operation?.name === "replace" && slot === "contents";
+  return writes ? [...targets, {target}] : targets;
+}
+
+export const itemWriteUnchecked = "Item: the runtime writes the stack of dropped items only; the line fails for item frames";
+export const itemWriteReplaces = "Item: a new dropped item takes the place of the old one; Bedrock's own pickup delay starts again, and riders, vehicles and an unknown age are not carried over";
+
+/**
+ * What differs in lines that write the stack of a dropped item (#1353): the runtime replaces the entity, and cannot do the
+ * same for an item frame. The second one is for targets whose type the line does not name.
+ */
+export function itemWriteWarnings(ir: CommandIR): string[] {
+  const holes = ir.macro?.arguments ?? [];
+  const open = (node: ParsedNode) => holes.some(hole => hole.start < node.end && hole.end > node.start);
+  const warnings = new Set<string>();
+  let self: string | undefined;
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+    const written = writtenItemTargets(line);
+    const check = ({target}: {target: ParsedNode}) => {
+      warnings.add((open(target) ? undefined : targetEntityType(target.value, self)) === "minecraft:item" ? itemWriteReplaces : itemWriteUnchecked);
+    };
+    for (const step of line.context) {
+      written.filter(write => write.step === step).forEach(check);
+      self = selfTypeAfter(step, self, open);
+    }
+    written.filter(write => !write.step).forEach(check);
+  }
+  return [...warnings];
 }
 
 /**

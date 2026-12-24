@@ -7,6 +7,7 @@ import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
+import { isFrameType } from "../entity/frame.ts";
 import type { TextSource } from "../text/resolve.ts";
 import { isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, legacyItemFields, probedEquipmentTypes } from "./equipment.ts";
 import { itemComponentProblem } from "./source-stacks.ts";
@@ -30,7 +31,30 @@ const itemDiagnostics = new Map([
   ["drop_chances", "Bedrock has no per-entity equipment drop chance API"],
   ["DisabledSlots", "Bedrock has no Java armor stand DisabledSlots bitmask"],
 ]);
-const itemWriteReason = "Bedrock cannot write the stack of a dropped item in place, nor put an item into a frame";
+const frameWriteReason = "Bedrock cannot put an item into a frame";
+const wholeComponents = "write Item.components as a value in the command, or copy the whole Item";
+/** Components a path can go into: the runtime reads back their old value. */
+const editableComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage", "minecraft:enchantment_glint_override", "minecraft:item_name"]);
+
+/** Why the runtime cannot write this path of a dropped item's stack (#1353). `from`: the value comes from another NBT source. */
+function droppedItemWriteProblem(path: readonly NbtPathNode[], remove: boolean, from: boolean): string | undefined {
+  const [, field, component, ...rest] = path;
+  if (!field) return;
+  if (field.kind !== "key" || !["id", "count", "components"].includes(field.key)) return "writable fields of a dropped item's stack are id, count and components";
+  if (field.key !== "components") return component ? `Item.${field.key} has no fields` : undefined;
+  if (!component) return remove || from ? wholeComponents : undefined;
+  if (component.kind !== "key") return "name the component of the dropped item";
+  if (editableComponents.has(component.key)) return;
+  const [index] = rest, lore = component.key === "minecraft:lore";
+  if (!rest.length && (!remove || lore || component.key === "minecraft:custom_name") || lore && rest.length === 1 && index?.kind !== "key") return;
+  return `item component ${component.key} cannot be ${remove ? "removed from a dropped item" : "edited in part"}`;
+}
+
+/** Why an `Item` write fails on this target type (#1353). Frames can only lose their whole item (#1222). */
+export function frameWriteProblem(path: readonly NbtPathNode[] | undefined, remove: boolean, type: string | undefined): string | undefined {
+  if (itemPathKey(path) !== "Item" || remove && path!.length === 1) return;
+  return type !== undefined && isFrameType(type) ? frameWriteReason : undefined;
+}
 
 export function itemPathKey(path: readonly NbtPathNode[] | undefined): string | undefined {
   const first = path?.[0];
@@ -140,11 +164,11 @@ function rootValue(host: ExecutionHost | undefined, entity: RuntimeEntity, key: 
   }
 }
 
-export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined, remove = false): string | undefined {
+export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined, remove = false, from = false): string | undefined {
   const [first, second, ...rest] = path ?? [];
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return itemDiagnostics.get(first.key);
   const item = itemPathKey(path);
-  if (item === "Item") return remove && !second ? undefined : itemWriteReason;
+  if (item === "Item") return droppedItemWriteProblem(path!, remove, from);
   if (item && legacyEquipmentSlots.has(item) && remove) return "removing a legacy equipment list or its elements is unsupported";
   if (item === "SelectedItem" || item === "EnderItems") return "Java player NBT cannot be modified";
   if (item) return itemComponentProblem(path!);
@@ -154,9 +178,9 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
     if (remove && first.key === "variant") return "variant: removing a painting's variant is unsupported";
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, supported inventory entries and the Item of dropped items and frames";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, supported inventory entries, the Item of dropped items and frames and parts of a dropped item's Item";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
-    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, painting variant, and supported equipment and inventory paths";
+    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, painting variant, the Item of dropped items, and supported equipment and inventory paths";
   }
 }
 
@@ -212,9 +236,10 @@ export function writeVirtualEntity(
   if (!mannequinMerge && writes.some(({path}) => itemPathKey(path))) {
     const entry = writes[0];
     if (writes.length !== 1 || !entry) return fail("unsupported entity NBT: mixed-field item merges cannot be applied atomically");
-    const reason = unsupportedEntityWrite(entry.path, entry.value === undefined);
+    const reason = unsupportedEntityWrite(entry.path, entry.value === undefined && !entry.edit);
     if (reason) return fail(`unsupported entity NBT: ${reason}`);
-    return host?.writeEntityItemNbt?.(entity.id, entry.path, entry.value, merge)
+    if (entry.edit && itemPathKey(entry.path) !== "Item") return fail("unsupported entity NBT: equipment and inventories support only set, merge and remove");
+    return host?.writeEntityItemNbt?.(entity.id, entry.path, entry.value, merge, {textFormat, blocks: entry.blocks, edit: entry.edit})
       ?? fail("unsupported entity NBT: host cannot update item fields");
   }
   const transform: EntityTransform = {};
