@@ -144,12 +144,14 @@ describe("警告コード", () => {
   it("未対応のセレクタ引数とブロックタグは、execute のサブコマンドの未対応と分けて出す (#783)", () => {
     const diagnostics = [
       { pack: "p", path: "data/p/function/a.mcfunction:1", reason: lineRejectionReasons.selectorArgument, command: "execute as @e[predicate=#p:a] run say", error: "unsupported selector argument: predicate=#p:a (execute as)" },
-      { pack: "p", path: "data/p/function/a.mcfunction:2", reason: lineRejectionReasons.blockTag, command: "execute unless block ~ ~ ~ #logs run say", error: "unsupported block tag: #minecraft:logs (execute unless block)" },
+      { pack: "p", path: "data/p/function/a.mcfunction:2", reason: "block tag condition unsupported", command: "execute unless block ~ ~ ~ #logs run say", error: "unsupported block tag: #minecraft:logs (execute unless block)" },
+      { pack: "p", path: "data/p/function/a.mcfunction:3", reason: "block tag condition ambiguous", command: "execute if block ~ ~ ~ #p:pots run say", error: "ambiguous block tag: #p:pots (x)" },
     ];
     const warnings = collectWarnings({ ...empty, datapacks: { functions: 1, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics } });
     expect(warnings).toMatchObject([
       { code: "DP_SELECTOR_ARGUMENT", severity: "action", detail: "unsupported selector argument: predicate=#p:a (execute as)", remedy: expect.stringContaining("引数名") },
       { code: "DP_BLOCK_TAG", severity: "action", detail: "unsupported block tag: #minecraft:logs (execute unless block)", remedy: expect.stringContaining("個々のブロック") },
+      { code: "DP_BLOCK_TAG_AMBIGUOUS", severity: "action", detail: "ambiguous block tag: #p:pots (x)" },
     ]);
     const md = renderMarkdownReport(empty, warnings, ctx);
     for (const text of ["DP_SELECTOR_ARGUMENT", "DP_BLOCK_TAG"]) expect(md).toContain(text);

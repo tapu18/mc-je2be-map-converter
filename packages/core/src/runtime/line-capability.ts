@@ -21,7 +21,7 @@ import { runtimeCommandRejection } from "./runtime-command.ts";
  * data pack function line fails like a Java command failing at run time (#353, #679) and a chain needs another route.
  */
 export type LineRejection = {
-  kind: "executeTarget" | "executeAttacker" | "dimension" | "selectorNbt" | "entityCondition" | "entityStore" | "blockNbt" | "itemCondition" | "selectorArgument" | "blockTag" | "executeStep" | "entityNbt" | "runtimeCommand";
+  kind: "executeTarget" | "executeAttacker" | "dimension" | "selectorNbt" | "entityCondition" | "entityStore" | "blockNbt" | "itemCondition" | "selectorArgument" | "executeStep" | "entityNbt" | "runtimeCommand";
   error: string;
   /** The execute step at fault, for kinds that belong to one step. */
   step?: ExecuteStep;
@@ -117,8 +117,6 @@ function executeStepRejection(step: ExecuteStep): LineRejection {
     const tag = argument.value.kind === "resource" && argument.value.tag ? `=#${argument.value.id}` : "";
     return {kind: "selectorArgument", error: `unsupported selector argument: ${argument.key}${tag} (${label})`, step};
   }
-  const block = (step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "block" ? step.nodes[2]?.value : undefined;
-  if (block?.kind === "block" && block.tag) return {kind: "blockTag", error: `unsupported block tag: #${block.id} (${label})`, step};
   return {kind: "executeStep", error: `unsupported execute step: ${label}`, step};
 }
 
