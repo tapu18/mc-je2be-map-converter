@@ -31,6 +31,8 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
     }
     return runs;
   };
+  // Runs of the OS check on the base, newest first. Only watched by converter-os.ts; it does not decide merges (#1296).
+  const converterRuns = () => json<WorkflowRun[]>(['run', 'list', '--workflow', 'converter-os.yml', '--branch', config.base, '--limit', '50', '--json', 'databaseId,attempt,headSha,event,status,conclusion']);
   const git = (args: string[]) => command('git', args, { cwd: root, signal });
   const api = async <T>(path: string, ...args: string[]): Promise<T> => JSON.parse(await command('gh', ['api', path, ...args], { cwd: root, signal })) as T;
   // Reuse membership decisions within one poll, then recheck on the next poll.
@@ -85,7 +87,7 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
     await gh(['issue', 'edit', String(number), '--add-label', next, ...remove.flatMap(name => ['--remove-label', name])]);
   };
   const comment = (number: number, body: string) => gh(['issue', 'comment', String(number), '--body', body]);
-  return { gh, git, api, json, issue, prs, ciRuns, baseRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
+  return { gh, git, api, json, issue, prs, ciRuns, baseRuns, converterRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
     /** Call once per poll so membership changes take effect. */
     forgetCollaborators: () => collaborators.clear() };
 }
