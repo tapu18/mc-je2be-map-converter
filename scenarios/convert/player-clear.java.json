@@ -3,10 +3,13 @@
   "state": {
     "scores": {
       "result": {
+        "#removed_after": 1,
         "#limited": 3,
+        "#removed_success": 1,
         "#limited_success": 1,
         "#absent_success": 0,
         "#zero_success": 1,
+        "#removed": 2,
         "#zero": 5,
         "#absent": 0
       }
@@ -62,7 +65,7 @@
       "Filtered": {
         "inventory": {
           "minecraft:diamond": 5,
-          "minecraft:stone": 3
+          "minecraft:stone": 1
         },
         "level": 0,
         "points": 0,
