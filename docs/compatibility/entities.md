@@ -19,6 +19,13 @@
 
 保存済みの額縁と絵画は、地形変換器がブロックなどに変える（[額縁と絵画](../findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/637-額縁と絵画.md)）。
 
+保存済みの額縁のうち、タグ・名前・スコアのどれかを持つものには、初回読み込み時に選択用のエンティティを付ける（[実測](../findings/04-Script-API/1416-saved-frames.md)）。できることは[召喚した額縁](#ランタイムが別の方法で召喚する種類)と同じ。
+
+- タグ・名前・スコア・UUID・向き・中のアイテムのデータを引き継ぐ。UUID は `data get … UUID` で読めるが、コマンドの対象には使えない。
+- `tag=` のない `type=item_frame`・`type=glow_item_frame` のセレクタが関数・看板・コマンドブロックにあれば、すべての保存済みの額縁に付ける。
+- タグ・名前・スコアのない額縁を、`type=` を書かないセレクタ（`@e[distance=..3]` など）や種別タグ（`type=#…`）だけで選ぶ作品では、その額縁は選ばれない。警告は出ない。
+- 1 ブロックに複数の額縁か、レバーなどと同じブロックにある額縁は、選べるが見えないことがある。
+
 ## ランタイムが別の方法で召喚する種類
 
 `summon` のときだけの扱い。根拠は実測（[落下アイテムなど](../findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉](../findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)、[額縁](../findings/04-Script-API/1222-summoned-frames.md)）。
@@ -31,7 +38,7 @@
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
 | `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
 | `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
-| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと `data remove … Item` | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。`Item` の書き換えは失敗する。保存済みの額縁とプレイヤーが置いた額縁は選べない（警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
+| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと `data remove … Item` | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。`Item` の書き換えは失敗する。プレイヤーが置いた額縁は選べない（`tag=` のない `type=` のセレクタに警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
 ## 召喚と保存エンティティの初期状態
 
