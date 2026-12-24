@@ -1,5 +1,6 @@
 import { visitSerializedCommands } from "./serialized-commands.ts";
 import { blockReadNeeds, blockReadTable, namedBlockTags } from "./block-reads.ts";
+import { localPathRemover } from "./local-paths.ts";
 import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
 // 地形・ブロック・コマンドブロック・額縁・絵画は Chunker に任せ、スコアとほかの対応エンティティは、
@@ -7,7 +8,7 @@ import { LecternStructures } from "./lectern-structures.ts";
 // コマンドブロックのコマンドは、Chunker に渡す前の Java ワールドのコピーで BE の書き方に書き換える（#62）。
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { isSupportedCriterion, loadDatapacks, RuntimeState, serializeStorage, type Datapacks, type MappingTables, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
 import { unavailableTemplates } from "./load-blocks.ts";
 import { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION } from "./bedrock-target.ts";
@@ -158,7 +159,8 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], runtim
 /** Read and encode initial storage, retaining per-file and per-entry failures. */
 export function collectInitialStorage(source: JavaWorld) {
   const storageErrors: { source: string; reason: string }[] = [];
-  const storage = source.storage((file, error) => storageErrors.push({ source: file, reason: String(error) }));
+  const withoutWorld = localPathRemover([source.dir]);
+  const storage = source.storage((file, error) => storageErrors.push({ source: relative(source.dir, file), reason: withoutWorld(String(error)) }));
   const storageEntries: { id: string; chunks: string[] }[] = [];
   for (const [id, value] of [...storage].sort(([a], [b]) => a.localeCompare(b))) {
     try {

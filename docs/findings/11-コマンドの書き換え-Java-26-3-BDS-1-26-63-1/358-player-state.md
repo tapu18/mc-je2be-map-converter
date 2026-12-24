@@ -13,7 +13,7 @@ Java 26.3（固定 Fabric + Carpet）と BDS 1.26.66.1 で、次の変換シナ�
 
 `spawnpoint` の座標省略は、Java が実行位置、BE が対象プレイヤー位置を使った。明示的な `~ ~ ~` を補うと一致した。BE GameTest は初期リスポーン地点を自動設定するため、試験では `Player.setSpawnPoint()` で解除してから実行する。観測対象は座標であり、死亡後の復活・向き・ディメンションの一致は確認していない。
 
-`clear` の数値結果は Java で上限0の所持数照会として3・5・0を記録した。BE の現行変換器は `execute store result` 付きチェーンを unsupported とするため、BE では対応スコアを得られない。これを3つの `knownDiffs` にした。通常の除去と成否の照合は、この未対応チェーンから分けた。
+`clear` の数値結果は Java で上限0の所持数照会として3・5・0を記録した。BE の現行変換器は `execute store result` 付きチェーンを unsupported とするため、BE では対応スコアを得られない。これを3つの `knownDiffs` にした。通常の除去と成否の照合は、この未対応チェーンから分けた。この3差分は #1316 で解消した（[実測](../05-コマンドの意味の違い/1316-clear-result.md)）。
 
 `experience set` は現行 BE 出力がないため、Java の set levels 5 と set points 4 に対して BE は0のまま。この2差分を `knownDiffs` にした。set/query、負の points、clear の数値結果の実装は #550 に残す。clear の条件の再現は #417 / #180。
 
