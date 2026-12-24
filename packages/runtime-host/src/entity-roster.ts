@@ -3,6 +3,7 @@ import { javaEntityType } from "@je2be/core/host";
 import { world, type Entity, type EntityQueryOptions } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
 import { isDying } from "./entity-state.ts";
+import { orderId } from "./replaced-entities.ts";
 import { dimensions, runtimeEntity } from "./runtime-entity.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
 
@@ -110,5 +111,5 @@ function enumerate(dimension: string, tags: readonly string[], playersOnly: bool
     const id = entity.id;
     if (!isDying(id)) loaded.push({entity, id, dimension});
   }
-  return sortBySpawnOrder(loaded, listed => listed.id);
+  return sortBySpawnOrder(loaded, listed => orderId(listed.id));
 }
