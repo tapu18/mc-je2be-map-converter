@@ -165,7 +165,7 @@ const conditions = new Map<string, Compile>([
       const blockPath = path.value.path;
       if (blockStepRejection(step)) return;
       return condition(step, function* (state, context, _depth, source) {
-        const root = readBlockRoot(state, context, id, source);
+        const root = readBlockRoot(state, context, id, source, true);
         if ("success" in root) return root;
         const count = getNbtPath(root, blockPath).length;
         return step.kind === "if" ? count || false : count !== 0;
@@ -249,7 +249,7 @@ const conditions = new Map<string, Compile>([
       if (matches.length === 0) return false;
       if (matches.length !== candidates.length) return ambiguousBlock;
       if (!block.nbt) return true;
-      const data = host.readBlockNbt?.(context.dimension, at) ?? matches[0]?.nbt;
+      const data = host.readBlockNbt?.(context.dimension, at, true) ?? matches[0]?.nbt;
       if (data && "success" in data) return data;
       return !!data && matchesNbt(data, block.nbt);
     }, true));
