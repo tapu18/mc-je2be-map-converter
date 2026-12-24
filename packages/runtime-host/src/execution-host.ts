@@ -14,7 +14,7 @@ import { forgetSavedLoot } from "./saved-loot.ts";
 import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
 import { settleFrame } from "./frames.ts";
-import { settlePainting } from "./paintings.ts";
+import { currentEntity, currentId, settlePainting } from "./paintings.ts";
 import type { EntityRoster } from "./entity-roster.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby, removeRiders, spawnAged } from "./mob-age.ts";
@@ -134,7 +134,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     entityPredicateFlag: (id, flag) => {
       const result = attempt(() => {
-        const e = world.getEntity(id);
+        const e = currentEntity(id);
         if (!e?.isValid) return undefined;
         switch (flag) {
           case "is_on_ground": return e.isOnGround;
@@ -149,7 +149,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     readEntityEffect: (id, effect) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id), type = bedrockEffect(effect);
+        const entity = currentEntity(id), type = bedrockEffect(effect);
         if (!entity?.isValid || !type) return undefined;
         // An armor stand's Java `Invisible` flag is drawn with this effect; Java has no effect then.
         if (type === "invisibility" && hasVirtualInvisibility(entity)) return {};
@@ -162,7 +162,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     readEntityEquipment: (id, slot, candidates) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
         return items.equipped(entity, slot, candidates);
       });
@@ -170,7 +170,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     readEntitySlot: (id, slot) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
         return items.slotItem(entity, slot);
       });
@@ -178,7 +178,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     lookedAtEntity: id => {
       const result = attempt(() => {
-        const player = world.getEntity(id);
+        const player = currentEntity(id);
         if (!player?.isValid || player.typeId !== "minecraft:player") throw Error("player is unavailable");
         const entity = lookedAtEntity(player as Player);
         return entity ? {entity: entity.id} : {};
@@ -262,7 +262,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     killEntity: id => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         if (!entity?.isValid) throw Error(`entity ${id} is unavailable`);
         return killEntity(entity);
       });
@@ -278,7 +278,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     keepGameRule: (id, value) => { if (id === BLOCK_LIMIT_RULE) changeBlockLimit(value); },
     entities: hint => roster.select(hint),
-    entityById: id => {
+    entityById: requested => {
+      const id = currentId(requested);
       if (isDying(id)) return undefined;
       const result = attempt(() => {
         const entity = world.getEntity(id);
@@ -297,36 +298,36 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     relatedEntities: (id, relation) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         return entity?.isValid ? relatedEntities(entity, relation)?.flatMap(target => target?.isValid ? [target.id] : []) : [];
       });
       return result.ok ? result.value : [];
     },
     entityMotion: id => {
-      const result = attempt(() => { const entity = world.getEntity(id); return entity && entityMotion(entity); });
+      const result = attempt(() => { const entity = currentEntity(id); return entity && entityMotion(entity); });
       return result.ok ? result.value : undefined;
     },
     entityUuid: id => {
-      const result = attempt(() => { const entity = world.getEntity(id); return entity && ensureJavaUuid(entity); });
+      const result = attempt(() => { const entity = currentEntity(id); return entity && ensureJavaUuid(entity); });
       return result.ok ? result.value : undefined;
     },
     readEntityField: (id, key) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         return entity?.isValid ? readEntityField(entity, key) : undefined;
       });
       return result.ok ? result.value : undefined;
     },
     readDisplayNbt: id => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         return entity?.isValid ? readDisplay(entity) : undefined;
       });
       return result.ok ? result.value : undefined;
     },
     writeEntityFields: (id, fields) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
         const {mannequinMainhand, mannequinPose} = fields;
         if (mannequinMainhand !== undefined) {
@@ -344,14 +345,14 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     writeEntityTransform: (id, transform) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
         applyTransform(entity, transform);
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
     settleTeleport: id => {
-      const result = attempt(() => { const entity = world.getEntity(id); if (entity?.isValid) { settlePainting(entity); settleFrame(entity); } });
+      const result = attempt(() => { const entity = currentEntity(id); if (entity?.isValid) { settlePainting(entity); settleFrame(entity); } });
       if (!result.ok) console.warn(`[je2be] hanging entity after tp: ${result.error.message}`);
     },
     spectate: (player, target) => {
@@ -380,7 +381,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     readEntityItemNbt: (id, path) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
         return items.read(entity, path);
       });
@@ -388,7 +389,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     writeEntityItemNbt: (id, path, value, merge) => {
       const result = attempt(() => {
-        const entity = world.getEntity(id);
+        const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
         return items.write(entity, path, value, merge);
       });
