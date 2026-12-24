@@ -212,6 +212,8 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_ENTITY_TYPE_TAG_JSON", pattern: /^invalid entity type tag JSON$/, message: "エンティティ種別タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_ENTITY_TYPE_TAG_UNAVAILABLE", pattern: /^entity type tags unavailable$/, message: "変換元の Java 版のエンティティ種別タグを読み取れない", remedy: "変換元と同じ Java 版のサーバーとレポートを準備する" },
     { code: "DP_ENTITY_TYPE_TAG_UNLOADED", pattern: /^entity type tag (?:not loaded|cycle)$/, message: "エンティティ種別タグに読み込めない参照がある", remedy: "Java 側でタグの必須参照と入れ子を確認する" },
+    { code: "DP_FUNCTION_OMITTED", pattern: /^called function omitted$/, message: "関数の行が、変換から除外した関数を呼ぶ。Java では動く場合があるが、変換後はこの行だけが失敗し、関数の残りは動く", remedy: "JSON レポートの error で呼び出し先を確認し、その関数の除外理由（関数の行の警告）を解消する" },
+    { code: "DP_FUNCTION_MISSING", pattern: /^called function missing$/, message: "関数の行が、どのデータパックにもない関数を呼ぶ。Java と同じく、この行だけが失敗し、関数の残りは動く", remedy: "元の作品で使っていない行なら不要。必要なら、JSON レポートの error の関数を Java 側で用意する" },
     { code: "DP_TAG_ENTRY_OMITTED", pattern: /^function tag entry omitted$/, message: "関数タグが変換から除外した関数を含む。変換後はその関数を除いたタグの残りだけを呼ぶ", remedy: "同じパックの除外理由（関数の行の警告）を解消する" },
     { code: "DP_TAG_NOT_LOADED", pattern: /^function tag not loaded$/, message: "関数タグが存在しない関数・タグを必須で参照しており、Java と同じくこのタグを読み込まない", remedy: "Java 側で参照先の関数を用意するか、参照を {\"id\": …, \"required\": false} にする" },
     { code: "DP_TAG_CYCLE", pattern: /^function tag cycle$/, message: "関数タグが循環して参照しており、ランタイムを初期化できない", remedy: "Java 側でタグの循環を解く" },
