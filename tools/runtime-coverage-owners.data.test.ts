@@ -37,8 +37,8 @@ describe.skipIf(!existsSync(paths.commandsReport))("runtime coverage reasons and
 
   it("separates block tags and heightmaps from block NBT reads", () => {
     const ctx = context();
-    expect(reason("execute if block ~ ~ ~ #minecraft:beds run say x", ctx)).toBe("blockRead");
-    expect(reason("execute unless block ~ ~ ~ #air run say x", ctx)).toBe("blockRead");
+    expect(reason("execute if block ~ ~ ~ #minecraft:beds run say x", ctx)).toBe("blockTag");
+    expect(reason("execute unless block ~ ~ ~ #air run say x", ctx)).toBe("blockTag");
     expect(reason("execute positioned over motion_blocking run say x", ctx)).toBe("blockRead");
     expect(reason("execute if data block ~ ~ ~ front_text run say x", ctx)).toBe("blockNbt");
     // Container items keep a reason of their own (#889, #1059).
