@@ -7,6 +7,7 @@ import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
 import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeCommandResolver } from "./native.ts";
+import { rememberedWrite } from "./remembered-blocks.ts";
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
@@ -157,7 +158,7 @@ export class RuntimeSession {
     this.events = new CommandEvents(state);
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
-      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...resolvedLocals(terminal, native.command, context, source, state.host)});
+      const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...resolvedLocals(terminal, native.command, context, source, state.host), ...rememberedWrite(terminal, context, source, state.host!)});
       const run = (native: NativeCommand) => this.native(context, withArea(native));
       const defer = (command: string) => this.deferChainCommand(source, withArea({command, completion: "synchronous"}), context);
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates

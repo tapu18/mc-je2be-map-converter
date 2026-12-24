@@ -7,6 +7,7 @@ import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
 import { readExperience, writeExperience } from "./experience.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
+import { withRememberedFacing } from "./remembered-blocks.ts";
 import { writingBlock } from "./written-blocks.ts";
 import { forgetSavedLoot } from "./saved-loot.ts";
 import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
@@ -99,7 +100,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         }} as Block);
       }
       if (!candidates.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`};
-      return candidates;
+      return withRememberedFacing(dimension, position, id, candidates);
     } catch (error) {
       return {success: false, error: String(error)};
     }

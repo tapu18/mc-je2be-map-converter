@@ -8,6 +8,7 @@ import { attempt } from "./host-result.ts";
 import { mayHaveWritten, runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
+import { watchRemembered, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
 import { watchSpectators } from "./spectators.ts";
 import { trackBlockWrite } from "./written-blocks.ts";
 
@@ -22,6 +23,8 @@ export type NativeCommand = {
   fill?: {corners: readonly [Position, Position]; limit: number; count: boolean};
   /** A block write with `^` coordinates: the same command with the resolved ones, to know what it writes. */
   written?: string;
+  /** A write that places, moves or selects blocks whose facing the pack remembers (#1341). */
+  remembered?: RememberedWrite;
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -65,6 +68,8 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
       lines = boxes.flatMap(part => lines.map(line => fillBox(line, part)));
     }
   }
+  const {remembered} = native;
+  if (remembered?.selects) return writeSelected(dimension, remembered, native.command, native.fill?.limit);
   const contextFree = lines.every(contextFreeCommand);
   const source = () => {
     if (context.executor === undefined) return world.getDimension(dimension);
@@ -83,6 +88,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   const commands = lines.map(line => contextFree ? line : `${prefix} run ${line}`);
   const count = native.fill?.count ? countFill(dimension, boxes, native.command) : undefined;
   const settleBlocks = trackBlockWrite(dimension, context.position, native.written ?? native.command);
+  const settleRemembered = remembered && watchRemembered(dimension, remembered, native.command);
   const settleSpectators = watchSpectators();
   let result = runNative(source, commands[0]!, native.completion);
   let applied = mayHaveWritten(result);
@@ -95,10 +101,13 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   }
   settleSpectators?.();
   settleBlocks?.(applied);
+  // Bedrock changes nothing, and fails, where only the facing that it does not have differs.
+  const turned = settleRemembered?.(applied) ?? 0;
   if (applied && hasFrames() && /(?:^|\brun )(?:tp|teleport) /.test(native.command)) settleFrames();
   yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown") return result.value;
+  if (turned) return {success: true, result: remembered!.name === "clone" ? result.value.successCount || turned : turned};
   return result.value.successCount > 0
     ? {success: true, result: count || result.value.successCount}
     : {success: false, error: NATIVE_FAILED};
