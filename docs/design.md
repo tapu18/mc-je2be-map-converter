@@ -581,7 +581,7 @@ BE 側の実装の項目（`warnings`・`summary`・`differences`・`status` は
 | 分野 | 段階2に置くもの |
 | --- | --- |
 | 演出 | 音（`playsound`・`stopsound`、#189）、粒子（`particle`、#188）、表示エンティティの一般行列の分解と機械生成のアニメーション（#659） |
-| 搭乗 | `ride`（#179）、保存された `Passengers`（#668） |
+| 搭乗 | `ride`（#179）、表示エンティティに乗せた mob 1 体（#1426、段階1で対応済み）以外の `Passengers`（#668） |
 | データ駆動 | カスタムディメンション（`execute in`、#718）、`item modify`・`item_modifier`（#180、#718） |
 | チーム | `team` の所属と見た目、`team=` セレクタ（#179、#758） |
 | 位置とブロック | `execute positioned over`（#683）、`setblock`・`fill`・`clone` の `strict`（#574） |

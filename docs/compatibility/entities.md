@@ -57,11 +57,12 @@
 | `Age`、`IsBaby` | ○ | 幼体・成体を合わせる。`Age` は幼体を持つ種類、`IsBaby` はゾンビの仲間とピグリン・ゾグリンだけ反映し、ほかの種類では Java と同じく無視する。オタマジャクシと行商人の `Age` は省く（警告あり） |
 | `equipment` | △ | 手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く |
 | `Invulnerable`、`DeathLootTable`、`Marker`、`Silent`、`active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` | × | 省いて召喚・再配置する（警告あり） |
-| 上記以外（`Passengers` など） | × | 省いて召喚・再配置する（警告あり） |
+| `Passengers` | △ | [表示エンティティに乗せた mob 1 体](#表示エンティティの乗客)だけ。ほかの組は乗客を省く（警告あり） |
+| 上記以外 | × | 省いて召喚・再配置する（警告あり） |
 
 <!-- /generated -->
 
-キーごとの理由は[初期状態の対応台帳](../entity-initial-state.md)にある。乗り物に乗ったエンティティは、保存済みのものも再配置しない（警告 `ENTITY_PASSENGER`）。
+キーごとの理由は[初期状態の対応台帳](../entity-initial-state.md)にある。乗り物に乗ったエンティティは、[表示エンティティに乗せた mob 1 体](#表示エンティティの乗客)を除き、保存済みのものも再配置しない（警告 `ENTITY_PASSENGER`）。
 
 ## `data` と NBT の条件
 
@@ -102,7 +103,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `FallDistance` | ○ | × | × | ○ | Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める |
 | `SleepTimer` | ○ | × | × | ○ | プレイヤーだけ。BE の就寝状態から tick を数える |
 | `XpLevel` | × | × | × | ○ | セレクタの `level=` は使える |
-| `Passengers` | × | × | × | × |  |
+| `Passengers` | × | × | × | × | `execute if\|unless data entity` で有無だけを調べられる（`Passengers`・`Passengers[]`・`Passengers[N]`）。乗客の中身（`Passengers[0].id` など）は不可 |
 | `Glowing` | × | × | × | × |  |
 | `Invulnerable` | ○ | ○ | ○ | × | mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可 |
 | `Silent` | × | × | × | × |  |
@@ -185,3 +186,13 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 - 26.2 以前のパックの `execute if|unless data entity <対象> {block_state:{Name:…,Properties:{…}}}` は、書いた種類と状態の部分一致として判定する（[実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/1419-block-state-conditions.md)）。`Properties` を省けば種類だけを比べる。`Name` のない条件、`Name`・`Properties` 以外の要素を含む条件、条件以外（`data get` など）の同じフィルタは未対応。マクロ行では `Properties` に状態を1つ以上書いた条件だけを変換する。
 - 26.2 以前のパックの `summon` と `data modify … block_state set value` で省いた状態は、ブロックの既定値で補う。`merge`・マクロ行・26.3 の書き方では書かれた状態だけを保持し、Java が補う既定の状態は読めない。
 - `text` に入れたセレクタの結果には、チームの飾りとプレイヤーのクリック・ホバーの情報が付かない。
+
+### 表示エンティティの乗客
+
+`text_display`・`item_display`・`block_display` に乗せた mob 1 体は、`summon` の `Passengers` でも保存済みの組でも、乗せたまま置く（[実測](../findings/04-Script-API/1426-display-passenger.md)）。台の `tp` に付いて動き、`execute on passengers`・`on vehicle` と `Passengers` の有無の条件が Java と一致する。次の点は再現しない。
+
+- 乗客が2体以上、乗客の乗客、BE が席に乗せない種類（`enderman`・`warden`・`creaking`・魚の仲間など）、mob でない乗客は、乗客を省く（警告あり）。構造物テンプレートの中の組も乗客を省く。
+- 乗客の NBT は、[召喚の初期状態](#召喚と保存エンティティの初期状態) と同じ範囲で反映する。
+- 乗客のいる台を別のディメンションへ `tp` すると失敗する。
+- ゾンビなど一部の種類は、座る高さが Java と 0.2 ブロックほど違う。
+- 台を `tp` した同じ tick に BE のコマンドのまま動く行は、乗客を元の位置で見る。
