@@ -87,6 +87,10 @@ export class ChainAssessment {
   private macroDeferred = false;
   private bedrockDeferred = false;
   private rewardDepth = 0;
+  /** Function calls already followed, by everything their judgement depends on. Judging one again adds nothing. */
+  private readonly followed = new Set<string>();
+  /** Functions called again while they were being followed (#1340). */
+  private readonly recursive = new Set<string>();
   /** Why the current block fails like a Java command failing at run time (#747). */
   private blockSkip: string | undefined;
   private blockUnresolved: string | undefined;
@@ -368,14 +372,29 @@ export class ChainAssessment {
         this.delegated.entities = this.delegated.blocks = true;
         continue;
       }
-      if (stack.has(id)) return `再帰する関数の成否は静的に判定できない: ${id}`;
-      if (stack.size >= 128) return "関数呼び出しがランタイムの深さ制限を超える";
-      stack.add(id);
+      if (stack.has(id)) this.recursive.add(id);
+      else if (stack.size >= 128) return "関数呼び出しがランタイムの深さ制限を超える";
+      const reason = this.followFunction(id, lines, { consumes, origin: "datapack", stack: new Set(stack).add(id), executor });
+      if (reason) return reason;
+    }
+  }
+
+  /**
+   * The runtime decides at run time how often a function calls itself and what it returns, so only what its lines need
+   * is judged here (#1340). An inner call runs all of the function before the outer call's remaining lines, so the
+   * lines are followed again until the writes they may see stop growing.
+   */
+  private followFunction(id: string, lines: readonly CommandIR[], frame: Frame): string | undefined {
+    for (;;) {
+      const { entities, blocks } = this.delegated;
+      const call = JSON.stringify([id, frame.consumes, frame.executor, this.rewardDepth > 0, entities, blocks]);
+      if (this.followed.has(call)) return;
+      this.followed.add(call);
       for (const line of lines) {
-        const reason = this.assess(line, { consumes, origin: "datapack", stack, executor });
+        const reason = this.assess(line, frame);
         if (reason) return reason;
       }
-      stack.delete(id);
+      if (!this.recursive.has(id)) return;
     }
   }
 }

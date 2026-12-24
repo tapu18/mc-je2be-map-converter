@@ -146,7 +146,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_RUNTIME_PACK", pattern: /^ランタイムパック/, message: "ランタイムパックを作れず、チェーンをランタイムで実行できない" },
     { code: "CHAIN_DIMENSION", pattern: /^ランタイムで未対応のディメンション/, message: "カスタムディメンションのチェーンはランタイムで実行できない" },
     { code: "CHAIN_CONDITIONAL", pattern: /^条件付きブロックが/, message: "条件付きブロックが、ランタイムで再現できない成否を参照する" },
-    { code: "CHAIN_FUNCTION", pattern: /^(呼び出し先の|再帰する関数|関数呼び出しが)/, message: "呼び出す関数を静的に判定できない" },
+    { code: "CHAIN_FUNCTION", pattern: /^(呼び出し先の|関数呼び出しが)/, message: "呼び出す関数を静的に判定できない" },
     { code: "CHAIN_EXECUTE_TARGET", pattern: /^unsupported execute on target \(stable Script API\)$/, message: `チェーンの ${CLICK_TARGET}`, remedy: CLICK_TARGET_REMEDY },
     { code: "CHAIN_EXECUTE_ATTACKER", pattern: /^unsupported execute on attacker \(stable Script API\)$/, message: `チェーンの ${CLICK_ATTACKER}`, remedy: CLICK_ATTACKER_REMEDY },
     { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },

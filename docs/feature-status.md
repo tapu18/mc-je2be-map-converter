@@ -64,7 +64,7 @@ Java 版のどの要素が統合版（BE）に移るかを、マップ作者・�
 | 進捗 | 一部対応 | 基準・報酬関数・`advancement` コマンドは動く。自動達成は `tick`・`location`・`inventory_changed`・`using_item`・`consume_item`・エンティティとの操作・戦闘・トーテム・道具の消耗・ブロックの使用など 14 種類。報酬のうち関数以外と、プレイヤーの達成済みの記録は移らない | 段階2 [#176] | [手動の付与](findings/05-コマンドの意味の違い/412-manual-advancements.md)、[自動達成](findings/04-Script-API/413-advancement-evaluation.md)、[戦闘](findings/04-Script-API/667-combat-triggers-and-item-components.md)、[トーテム・耐久・ブロック使用](findings/04-Script-API/897-totem-durability-and-block-use.md) |
 | `predicate` | 一部対応 | 条件の組み合わせ、乱数、スコア、位置・ブロック、エンティティの種類・装備・効果などの主な項目を評価する。バイオーム・明るさ・構造物・プレイヤー以外の種類ごとの条件は未対応 | 段階2 [#1021] | [主要条件](findings/59-predicate-414/README.md)、[装備・効果・スコア](findings/59-predicate-414/582-equipment-effects-scores.md) |
 | `loot_table` | 一部対応 | `loot give`・`insert`・`spawn`・`replace` と、容器への `data modify … LootTable set value` が、データパックのルートテーブルを評価してアイテムを渡す。個数・名前・説明文・独自データ・コンポーネント・エンチャントの指定・耐久値・本のページの修飾子に対応し、ほか（`enchant_randomly` など）は警告して適用しない。バニラのテーブル、`kill`・`mine`・`fish` は未対応。ブロックの破壊・モブ・釣り・容器の中身は BE のまま | 段階2 [#1013]・[#1040]・[#185]・[#186]・[#187] | [loot の実測](findings/05-コマンドの意味の違い/894-loot.md) |
-| 関数以外のタグ | 一部対応 | エンティティ種別のタグはセレクタで使える。ブロックのタグ（`#logs` など）は条件にも `fill … replace` にも使えない | 段階2 [#683]、[#607] | [種別タグの実測](findings/05-コマンドの意味の違い/581-runtime-selector-rotation-level-type-tags.md) |
+| 関数以外のタグ | 一部対応 | エンティティ種別のタグはセレクタで使える。ブロックのタグ（`#logs` など）は `execute if/unless block` の条件で使える。BE で見分けられないブロックがタグの中と外に分かれる行は警告する。`fill … replace` には使えない | 段階2 [#607] | [種別タグの実測](findings/05-コマンドの意味の違い/581-runtime-selector-rotation-level-type-tags.md)、[ブロックタグの条件](findings/35-execute-if-unless-の条件-377/05-ブロックタグの条件-1275.md) |
 | `recipe` | 一部対応 | 定形・不定形のうち、材料と結果を同じ品・個数・配置で写せるものを BE のレシピにする。結果にコンポーネントがあるもの、候補が複数の材料、ほかのレシピと材料が重なるものなどは作れず、要対応として警告する。結果にコンポーネントがあるものは、Tier3 の書き直しで材料との交換にできる（[#1044 の実測](findings/05-コマンドの意味の違い/1044-craft-list.md)）。`recipe give`・`take` は、バニラと変換したレシピで動く。精錬・鍛冶台・石切台と、進捗の報酬による解放は未対応 | 段階2 [#718] | [変換の実測](findings/05-コマンドの意味の違い/1043-recipe-conversion.md)、[`recipe` の実測](findings/05-コマンドの意味の違い/896-recipe.md) |
 | `structure` | 一部対応 | `place template` から参照される構造物を同梱する。チェストなどのブロックエンティティ、エンティティ、水を含む構造物は移らない（警告あり） | 段階2 [#1071]、[#718] | [構造物](compatibility/datapacks.md#構造物) |
 | `item_modifier`・`dimension`・`dimension_type` | 未対応 | 移さない（警告あり）。`item modify` も失敗する | 段階2 [#718] | [#718] |
@@ -82,7 +82,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | 要素 | 現状 | 主な制限・誤差 | 予定 | 詳しく |
 | --- | --- | --- | --- | --- |
 | コマンドブロックとチェーン | 一部対応 | BE コマンドで済まないチェーンは丸ごとランタイムへ移す。移したチェーンの成否を読む比較器は点灯しない場合がある（警告あり）。分岐・合流・ループするチェーンは未対応 | 段階2 [#463]、[#876] | [チェーンの起動](findings/27-地形とコマンドのブロック状態の対応差-111/10-変換したコマンドブロックのチェーン起動-321.md)、[ランタイム起動の照合](findings/34-コマンドブロックからランタイムを起動する仕掛けの照合-375/01-コマンドブロックからランタイムを起動する仕掛けの照合-375.md)、[設計 5.4](design.md#54-出力先の決定) |
-| `execute` | 一部対応 | 主な修飾句・条件・`store` は動く。`on target`・`on attacker` は `interaction` のクリックだけ。`summon` は `summon` と同じ種類を召喚できる。`positioned over`、`if block #タグ` は動かない。`if data block` は容器の `Items` と飾り壺の `item` など、`store … block` は容器の `Items` と看板のワックスだけ | 段階2 [#683] | [修飾句](findings/22-execute-の追加修飾句-134/01-execute-の追加修飾句-134.md)、[条件](findings/35-execute-if-unless-の条件-377/01-execute-if-unless-の条件-377.md)、[ワールドの読み取り](findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md)、[`on`](findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md)、[クリック関係](findings/04-Script-API/1064-interaction-click-relations.md)、[`summon`](findings/05-コマンドの意味の違い/963-execute-summon.md) |
+| `execute` | 一部対応 | 主な修飾句・条件・`store` は動く。`on target`・`on attacker` は `interaction` のクリックだけ。`summon` は `summon` と同じ種類を召喚できる。`positioned over` は動かない。`if data block` は容器の `Items` と飾り壺の `item` など、`store … block` は容器の `Items` と看板のワックスだけ | 段階2 [#683] | [修飾句](findings/22-execute-の追加修飾句-134/01-execute-の追加修飾句-134.md)、[条件](findings/35-execute-if-unless-の条件-377/01-execute-if-unless-の条件-377.md)、[ワールドの読み取り](findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md)、[`on`](findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md)、[クリック関係](findings/04-Script-API/1064-interaction-click-relations.md)、[`summon`](findings/05-コマンドの意味の違い/963-execute-summon.md) |
 | セレクタ | 一部対応 | `scores`・`tag`・`predicate`・`advancements`・範囲などを評価する。`nbt=` はプレイヤーの持ち物・手持ち・装備、落下アイテム、接地などを読み、名前・説明などのコンポーネントやプレイヤー以外の持ち物は読めない。`team=` は保存済みの所属を評価できない | 段階2 [#492]、[#758] | [範囲](findings/05-コマンドの意味の違い/577-runtime-selector-volume.md)、[`nbt=`](findings/52-落下アイテムと接地の-NBT-セレクタ-482/01-落下アイテムと接地の-NBT-セレクタ-482.md)、[持ち物](findings/52-落下アイテムと接地の-NBT-セレクタ-482/893-player-item-selectors.md) |
 | `function`・`return` | 対応済み | `with entity` は仮想 NBT で読めるパス、`with block` は容器の `Items` だけ使える | 段階2 [#492] | [戻り値](findings/05-コマンドの意味の違い/468-function-no-return.md)、[`with entity`](findings/33-マクロを使う仕掛けのランタイム照合-374/465-function-with-entity.md) |
 | `schedule` | 対応済み | 予約は再起動後も残る | — | [保存と再起動](findings/21-schedule-の保存-再起動-123/01-schedule-の保存-再起動-123.md) |
@@ -95,7 +95,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | `tp`・`kill`・`tag`・`effect`・`gamemode`・`time`・`weather`・`difficulty`・`spawnpoint` | 一部対応 | 基本の形は動く。リスポーン時の向き、一部の効果は未対応。粒子の表示だけが変わる `effect give` や、コマンドブロックに残る `effect give` の成否が Java と違う | 段階2 [#1119]、[#1120] | [`kill`・`tag`・`tp`](findings/27-地形とコマンドのブロック状態の対応差-111/17-kill-tag-teleport-をコマンドブロックに残す経路-346.md)、[`effect`](findings/27-地形とコマンドのブロック状態の対応差-111/07-ステータス効果の付与-解除-319.md) |
 | `gamerule`・`forceload` | 一部対応 | BE に相当するルールを変更・照会できる（`locator_bar` の照会を除く）。相当するルールがなく影響の小さい設定は成功だけさせる。`forceload` は絶対座標で 100 チャンク未満、最大 10 領域 | 段階2 [#684]・[#1017] | [判定](compatibility-ledger.md#ゲームルールの判定318)、[`forceload`](findings/05-コマンドの意味の違い/462-forceload.md) |
 | `attribute` | 一部対応 | 全部の形と 40 属性の成否・結果値・保存は動く。最大体力・移動速度・攻撃力・防具・落下ダメージなど 9 属性はゲームの動きにも反映する（届く距離は短くする方、安全な落下距離は長くする方だけ）。残り 31 属性は値だけを保持し、レポートに出る。召喚・保存データの `attributes` は未対応 | 段階2 [#1205]、[#1206] | [成否・結果値・反映](findings/05-コマンドの意味の違い/961-attribute.md) |
-| `experience`・`xp` | 一部対応 | `add`・`set`・`query` と負の points は、Java の float の進捗まで含めて Java と同じ値・結果になる。BE は 24791 レベルまでしか持てず、超える行は失敗する。全部のブロックを BE で実行できるチェーンの `add` は BE の `xp` のままで、レベルの増減でレベル内のポイントが四捨五入になる | 段階1 [#550] | [Java と BE の値](findings/05-コマンドの意味の違い/550-experience.md) |
+| `experience`・`xp` | 一部対応 | `add`・`set`・`query` と負の points は、Java の float の進捗まで含めて Java と同じ値・結果になる。BE は 24791 レベルまでしか持てず、超える行は失敗する。全部のブロックを BE で実行できるチェーンの `add` は BE の `xp` のままで、レベルの増減でレベル内のポイントが四捨五入になる | — | [Java と BE の値](findings/05-コマンドの意味の違い/550-experience.md) |
 | `damage` | 一部対応 | 標準の 51 種の成否・量・無敵時間・難易度の補正・ノックバックは Java と同じ。`generic` など 5 種は死亡メッセージが変わる。データパック独自の種別は行が失敗する | 段階2 [#1207] | [種別と原因の対応・残る差](findings/05-コマンドの意味の違い/962-damage.md) |
 | `random` | 一部対応 | `random value`・`roll`（範囲だけを指定する形）と `random reset *` が動く。値の並びは Java と違う。乱数列の名前・シードを指定した形は失敗し、レポートに出る | — | [範囲・成否・出力](findings/05-コマンドの意味の違い/947-random.md) |
 | `rotate` | 対応済み | 角度・`facing <位置>`・`facing entity` が動く。mob と marker のピッチは保てない。防具立ては、後から `tp` で向きを変えるとピッチが戻る | 段階2 [#603]、[#604] | [実測](findings/05-コマンドの意味の違い/948-rotate-and-random-selection.md) |
@@ -103,7 +103,7 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 | `spectate` | 一部対応 | 成否・追従・解除とプレイヤーの位置は Java と同じ。視点は、対象の目の位置に置いたカメラで近似する。モブ固有の画面効果と、操作による対象の切り替えは再現しない。実クライアントでの見え方は #901 で確認 | — | [成否・追従・解除・カメラ](findings/05-コマンドの意味の違い/1137-spectate.md) |
 | `team`・`ride`・`spreadplayers`・`worldborder`・`enchant`・`msg` など | 未対応 | 実行すると失敗する | 段階2 [#388]、[#179] | [台帳](compatibility-ledger.md) |
 | サーバー管理用のコマンド（`ban`・`op` など） | 未対応 | 実行すると失敗する | 段階2 [#389] | [#389] |
-| 実行量の上限 | 一部対応 | 1 回の実行で分岐 250（`load` は 10,000）を超えた処理は止まる。大量のエンティティを毎 tick 回すマップは遅くなるか止まる | 段階1 [#1242] | [上限の実測](findings/08-性能/682-tick-budget.md) |
+| 実行量の上限 | 一部対応 | 1 回の実行で分岐 250（`load` は 10,000）を超えた処理は止まる。大量のエンティティを毎 tick 回すマップは遅くなるか止まる | 段階1 [#1364] | [上限の実測](findings/08-性能/682-tick-budget.md) |
 
 ## 4. エンティティ
 
@@ -155,7 +155,6 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#421]: https://github.com/tapu18/silkport/issues/421
 [#463]: https://github.com/tapu18/silkport/issues/463
 [#492]: https://github.com/tapu18/silkport/issues/492
-[#550]: https://github.com/tapu18/silkport/issues/550
 [#552]: https://github.com/tapu18/silkport/issues/552
 [#574]: https://github.com/tapu18/silkport/issues/574
 [#603]: https://github.com/tapu18/silkport/issues/603
@@ -197,4 +196,4 @@ BE のコマンド 1 個で表せるものは書き換え、それ以外は生�
 [#1206]: https://github.com/tapu18/silkport/issues/1206
 [#1207]: https://github.com/tapu18/silkport/issues/1207
 [#1213]: https://github.com/tapu18/silkport/issues/1213
-[#1242]: https://github.com/tapu18/silkport/issues/1242
+[#1364]: https://github.com/tapu18/silkport/issues/1364

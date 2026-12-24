@@ -1,0 +1,57 @@
+{
+  "description": "#1340。リピートのコマンドブロックから呼ぶ関数の奥に、座標をずらしながら自分を条件付きで呼ぶ関数がある。委譲した書き込みを、内側の呼び出しから戻った行が読む。再帰する関数の成否・結果を、後ろの条件付きブロックと execute store が使う形も並べる",
+  "setup": ["scoreboard objectives add r dummy", "setblock 9 -58 10 minecraft:diamond_block"],
+  "datapack": {
+    "functions": {
+      "t:tick": ["execute unless score #done r matches 1 run function t:start"],
+      "t:start": [
+        "scoreboard players set #done r 1",
+        "execute positioned 4 -58 10 run function t:step"
+      ],
+      "t:step": [
+        "scoreboard players add #steps r 1",
+        "fill ~ ~ ~ ~ ~ ~ minecraft:gold_block",
+        "execute positioned ~1 ~ ~ if block ~ ~ ~ minecraft:air run function t:step",
+        "execute if block ~1 ~ ~ minecraft:gold_block run scoreboard players add #inner_seen r 1",
+        "scoreboard players add #returned r 1"
+      ],
+      "t:success": [
+        "scoreboard players add #success r 1",
+        "execute if score #success r matches ..3 run return run function t:success",
+        "return 1"
+      ],
+      "t:fail": [
+        "scoreboard players add #fail r 1",
+        "execute if score #fail r matches ..3 run return run function t:fail",
+        "return fail"
+      ],
+      "t:result": [
+        "scoreboard players add #result r 1",
+        "execute if score #result r matches ..3 run return run function t:result",
+        "return run scoreboard players get #result r"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "repeat", "facing": "south", "alwaysActive": false, "command": "function t:tick" },
+        { "pos": [4, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:success" },
+        { "pos": [4, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #after_success r 1" },
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:fail" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #after_fail r 1" },
+        { "pos": [8, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "execute store result score #stored r run function t:result" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 4 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 8 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": { "scores": ["r"], "blocks": [{ "from": [3, -58, 10], "to": [11, -58, 10] }] },
+  "requiredObservations": ["scores.r", "blocks"]
+}

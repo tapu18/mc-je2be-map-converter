@@ -51,7 +51,7 @@
 | `execute on (attacker\|target)` | △ | `interaction` だけ。`target` は最後に右クリック、`attacker` は最後に左クリックしたプレイヤーを選ぶ。モブの攻撃対象・最後の攻撃者は選べず、その行は失敗する |
 | `execute on (controller\|leasher\|origin\|owner\|passengers\|vehicle)` | ○ |  |
 | `execute positioned as <targets>` | ○ |  |
-| `execute positioned over <heightmap>` | × | ブロックのタグ・高さマップを条件に使えない |
+| `execute positioned over <heightmap>` | × | 高さマップを条件に使えない |
 | `execute positioned <pos>` | ○ |  |
 | `execute store (result\|success) block <target> <path> (byte\|double\|float\|int\|long\|short) <scale>` | △ | 受け付ける値の例: `Items[0].count`。受け付けない理由: このブロック NBT に未対応。看板のワックス状態（`is_waxed`）と容器の `Items` だけ |
 | `execute store (result\|success) bossbar <id> (max\|value)` | ○ |  |
