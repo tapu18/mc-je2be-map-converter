@@ -1,6 +1,7 @@
 import { BlockPermutation, system, world, type Entity, type Vector3 } from "@minecraft/server";
-import type { FallState } from "@je2be/core/host";
+import type { FallingJavaBlock, FallState } from "@je2be/core/host";
 import { damageEntity } from "./damage.ts";
+import { followFallable, readNaturalFall, trackNaturalFalls } from "./falling-origins.ts";
 
 // Summoned falling blocks (#1212, poc/summon-falling). Bedrock moves them as Java does and breaks them at the same tick where
 // they cannot stand, but it places the block 3 ticks late and has no damage of a script's choice. So the runtime ends the fall.
@@ -42,6 +43,14 @@ function land(entity: Entity, fall: Fall): void {
   hurt(fall, dimension.id, location);
   // Bedrock has already dropped the item of a block that breaks.
   if (!fall.breaks) block.setPermutation(BlockPermutation.resolve(fall.block.id, fall.block.states));
+  followFallable(dimension.id, block.location);
+}
+
+/** The Java block of a falling block, whether it was summoned or fell by itself (#1423). */
+export function readFallingBlock(entity: Entity): FallingJavaBlock | undefined {
+  restore(entity);
+  const fall = falls.get(entity.id);
+  return fall ? fall.java : readNaturalFall(entity);
 }
 
 /** Before the commands of a tick: what Java's falling blocks did at the end of the last one. */
@@ -63,6 +72,7 @@ export function forgetRemovedFalls(): void {
 }
 
 export function trackFalls(): void {
+  trackNaturalFalls(entity => { restore(entity); return falls.has(entity.id); });
   world.afterEvents.entityLoad.subscribe(({entity}) => { if (entity.isValid) restore(entity); });
   world.beforeEvents.entityRemove.subscribe(({removedEntity}) => {
     const fall = falls.get(removedEntity.id);
