@@ -406,6 +406,9 @@
     "packages/runtime-host/src/time-query.servers.test.ts": {
       "seconds": 2
     },
+    "packages/runtime-host/src/trader-llamas.servers.test.ts": {
+      "seconds": 25
+    },
     "packages/runtime-host/src/trigger-input.servers.test.ts": {
       "seconds": 3
     },

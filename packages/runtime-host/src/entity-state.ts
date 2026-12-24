@@ -7,6 +7,7 @@ import { ageClock } from "./age-clock.ts";
 import { pickupDelay, readItemAge, setPickupDelay, tickItems, trackDroppedItems, writeItemAge } from "./dropped-item.ts";
 import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
 import { readMobAge, tickMobs, trackMobAge, writeMobAge } from "./mob-age.ts";
+import { trackTraderLlamas } from "./trader-llamas.ts";
 import type { RuntimeSession } from "./session.ts";
 
 // Java NBT fields whose effect is kept by Bedrock components or events (#892, poc/entity-data-fields).
@@ -190,6 +191,7 @@ export function tickEntityAges(session: RuntimeSession): void {
 export function trackEntityState(): void {
   trackDroppedItems();
   trackMobAge();
+  trackTraderLlamas();
   trackClouds();
   trackCopperGolems();
   world.beforeEvents.entityHurt.subscribe(event => {

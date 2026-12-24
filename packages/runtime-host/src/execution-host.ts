@@ -16,6 +16,7 @@ import { settleFrame } from "./frames.ts";
 import { settlePainting } from "./paintings.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby, removeRiders, spawnAged } from "./mob-age.ts";
+import { withoutLlamas } from "./trader-llamas.ts";
 import { attempt } from "./host-result.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { itemCommands } from "./item-command.ts";
@@ -229,6 +230,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           return created[0]!;
         }, initial.natural && !natural ? undefined : startsAsBaby(state));
         if (!initial.natural) removeRiders(entity);
+        withoutLlamas(entity);
         try {
           applyEntityInitialState(entity, state);
           applyEquipment(entity, equipment);
