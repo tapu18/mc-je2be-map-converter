@@ -220,7 +220,10 @@ export class ChainAssessment {
     return rejection?.error;
   }
 
-  /** Offer the line's block conditions to BE, which evaluates them in the writable phase. */
+  /**
+   * Offer the line's block conditions to BE, which evaluates them in the writable phase. The runtime checks one with a
+   * `bedrockPredicate` itself: `Block.matches` tests the same BE states for a fraction of a command's cost (#1411).
+   */
   private delegateBlockConditions(ir: CommandIR): string | undefined {
     const { ctx } = this.options;
     for (const step of ir.context.filter(readsBlockCondition)) {
@@ -228,7 +231,8 @@ export class ChainAssessment {
       if (predicate?.kind === "block" && !predicate.tag && !ctx.mappings?.blockProperties(predicate.id)) {
         return "ブロック条件に対応する Java ブロックが対応表にない";
       }
-      if (isBlockCondition(step) && (ir.command || ir.context.at(-1) !== step)) {
+      const matched = predicate?.kind === "block" && !predicate.nbt && predicate.bedrockPredicate;
+      if (!matched && isBlockCondition(step) && (ir.command || ir.context.at(-1) !== step)) {
         const source = nativeBlockConditionSource(step, ir.source);
         const translated = rewriteCommand(source, ctx);
         if (translated.status === "rewritten" || translated.status === "unchanged") {
