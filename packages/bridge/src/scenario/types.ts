@@ -85,6 +85,7 @@ export interface ScenarioDatapack {
   /** 名前空間:パス → 関数タグの内容。minecraft:load / minecraft:tick もここに書く */
   functionTags?: Record<string, { values: (string | { id: string; required?: boolean })[]; replace?: boolean }>;
   entityTypeTags?: ScenarioDatapack["functionTags"];
+  blockTags?: ScenarioDatapack["functionTags"];
 }
 
 export interface Scenario {

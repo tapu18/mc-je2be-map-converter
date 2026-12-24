@@ -23,6 +23,10 @@ vi.mock("./entity-type-tags.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("./entity-type-tags.ts")>(),
   collectEntityTypeTags: () => undefined,
 }));
+vi.mock("./block-tags.ts", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./block-tags.ts")>(),
+  readBlockTags: () => ({ error: "タグを読み取れない" }),
+}));
 vi.mock("./java-grammars.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("./java-grammars.ts")>(),
   fixedJavaDataVersion: 1,
@@ -517,7 +521,7 @@ it("reports item components the runtime cannot read and accepts the readable one
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
-it("warns about the selector argument or block tag at fault, not the execute subcommand (#783)", () => {
+it("warns about the selector argument at fault, not the execute subcommand, and about block tags that cannot be read (#783, #1275)", () => {
   const lines = [
     "execute as @e[gamemode=hardcore] run say", "execute if entity @e[sort=sideways] run say", "execute unless block ~ ~ ~ #minecraft:logs run say",
     // Evaluated by the runtime since #581.
@@ -529,7 +533,7 @@ it("warns about the selector argument or block tag at fault, not the execute sub
     expect(diagnostics).toEqual([
       {pack: "one", path: "data/demo/function/a.mcfunction:1", reason: "selector argument unsupported", command: lines[0], error: "unsupported selector argument: gamemode (execute as)"},
       {pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "selector argument unsupported", command: lines[1], error: "unsupported selector argument: sort (execute if entity)"},
-      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "block tag condition unsupported", command: lines[2], error: "unsupported block tag: #minecraft:logs (execute unless block)"},
+      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "block tag condition unsupported", command: lines[2], error: "unsupported block tag: #minecraft:logs (タグを読み取れない)"},
     ]);
     expect(diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(["DP_SELECTOR_ARGUMENT", "DP_SELECTOR_ARGUMENT", "DP_BLOCK_TAG"]);
   } finally { rmSync(world, {recursive: true, force: true}); }

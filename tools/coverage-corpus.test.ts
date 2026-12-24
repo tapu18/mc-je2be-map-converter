@@ -126,7 +126,6 @@ it.skipIf(!existsSync(commandsJson))("breaks unsupported reasons down by grammar
 it.skipIf(!existsSync(commandsJson))("uses runtime context selectors while allowing native terminal selectors and rejects missing host readers", () => {
   const {base: context} = fixture();
   const cases = [
-    ["execute if block ~ ~ ~ #minecraft:logs", "blockTag"],
     ["execute positioned over world_surface run return 1", "blockRead"],
     ["execute as @e[sort=sideways] run return 1", "selector"],
     ["function confidential:secret with entity @s", "entityNbt"],

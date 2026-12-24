@@ -1,6 +1,7 @@
-import { mergeFunctionTags, missingLootTable, predicateProblems, readFunctionTagEntry, resolveFunctionTags, rewriteNativeCommand, type FunctionTagEntry } from "@je2be/core";
+import { mergeFunctionTags, missingLootTable, predicateProblems, readFunctionTagEntry, resolveFunctionTags, rewriteNativeCommand, type CommandIR, type FunctionTagEntry } from "@je2be/core";
+import type { BlockTags } from "./block-tags.ts";
 import type { DatapackCollection, NativeLine } from "./datapack-collection.ts";
-import { lineRejectionReasons } from "./datapack-diagnostics.ts";
+import { blockTagReasons, lineRejectionReasons } from "./datapack-diagnostics.ts";
 import type { ConvertedRecipes } from "./recipes.ts";
 
 /** `reason` is set when this site's own rewrite failed. */
@@ -57,6 +58,17 @@ export function reportNativeDelegation({ commands, sites, candidates }: NativeDe
     }
   }
   return counts;
+}
+
+/** Block tags that the runtime cannot judge, by line (#1275). */
+export function checkBlockTags(tags: BlockTags, { blockTagSites, diagnostics }: DatapackCollection): void {
+  for (const { ir, ...site } of blockTagSites) {
+    for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+      const rejection = tags.rejection(line);
+      if (rejection) diagnostics.push({ ...site, reason: blockTagReasons.unsupported, error: rejection });
+      else for (const error of tags.warnings(line)) diagnostics.push({ ...site, reason: blockTagReasons.ambiguous, error });
+    }
+  }
 }
 
 /** References between resources that resolve only once every pack is read. */

@@ -74,6 +74,10 @@ function diagnoseDimensionConditions({ collection }: PackReader, ir: CommandIR, 
   for (const id of customDimensions(ir).conditions) collection.diagnostics.push({...site, reason: "custom dimension condition never matches", error: id});
 }
 
+function collectBlockTags({ collection }: PackReader, ir: CommandIR, site: LineSite): void {
+  if (ir.source.includes("#") && /\bblock\b/.test(ir.source)) collection.blockTagSites.push({...site, ir});
+}
+
 /** What `execute summon` in a line that runs approximates (#963). */
 function diagnoseSummons({ collection }: PackReader, ir: CommandIR, site: LineSite): void {
   for (const error of executeSummonWarnings(ir)) collection.diagnostics.push({...site, reason: approximationReason("summon", error), error});
@@ -93,6 +97,7 @@ function compileMacroLine(reader: PackReader, draft: FunctionDraft, { text, line
   diagnoseDimensionConditions(reader, template.ir, site);
   const blocks = macroStaticBlocks(template.ir);
   judgeMacroLine(reader, template.ir, blocks, site);
+  collectBlockTags(reader, template.ir, site);
   if (nativeContext) for (const id of blocks) collection.macroBlocks.set(id, nativeContext.blockDefaults);
   addLine(reader, draft, template.ir, number);
   return true;
@@ -142,6 +147,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   const rejection = lineRejection(reader, ir, placed);
   if (rejection) diagnostics.push({...site, ...rejection});
   else {
+    collectBlockTags(reader, ir, site);
     diagnoseSummons(reader, ir, site);
     for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
     for (const error of selectorNameWarnings(ir)) diagnostics.push({...site, reason: "selector name unchecked", error});

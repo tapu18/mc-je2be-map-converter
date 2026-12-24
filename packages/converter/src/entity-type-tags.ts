@@ -10,7 +10,7 @@ export const entityTypeTagPath = /^data\/([a-z0-9_.-]+)\/tags\/(entity_types?)\/
 export type EntityTypeTagDiagnostic = {pack: string; path: string; reason: string; error?: string};
 type Definitions = Record<string, unknown>;
 
-export function readEntityTypeTag(bytes: Uint8Array, id: string): unknown {
+export function readRegistryTag(bytes: Uint8Array, id: string): unknown {
   const tag: unknown = JSON.parse(Buffer.from(bytes).toString("utf8"));
   const validated = new Map<string, FunctionTagEntry[]>();
   mergeTagDefinitions(validated, {[id]: tag});
@@ -22,8 +22,22 @@ export function readEntityTypeTag(bytes: Uint8Array, id: string): unknown {
 
 function namespaced(value: string): string {
   const match = /^(#?)(?:([a-z0-9_.-]+):)?([a-z0-9_./-]+)$/.exec(value);
-  if (!match) throw new Error(`invalid entity type tag entry ${value}`);
+  if (!match) throw new Error(`invalid registry tag entry ${value}`);
   return `${match[1]}${match[2] ?? "minecraft"}:${match[3]}`;
+}
+
+/** The vanilla tags and registries of the same installed Java release as the source world. */
+export type JavaTagFiles = {version: string; jar: string; registry: string; missing: boolean};
+export function javaTagFiles(context: JavaValidationContext, grammar: JavaGrammarInstallation | undefined): JavaTagFiles | undefined {
+  const fixed = context.dataVersion === fixedJavaDataVersion || grammar?.dataVersion === fixedJavaDataVersion;
+  const servers = dirname(grammarRoot);
+  const version = fixed ? fixedJavaVersion : grammar?.version;
+  if (!version) return undefined;
+  // setup:converter は検証用の servers/java-<版> を作らず、文法と一緒に置いた同じ版の server.jar だけを用意する（#731）。
+  const testServer = join(servers, `java-${version}`, "server.jar");
+  const jar = grammar?.version === version && !(fixed && existsSync(testServer)) ? join(grammar.serverDirectory, "server.jar") : testServer;
+  const registry = fixed ? join(servers, `reports-${version}`, "reports", "registries.json") : join(dirname(grammar!.commandsPath), "registries.json");
+  return {version, jar, registry, missing: !existsSync(jar) || !existsSync(registry)};
 }
 
 /** Use the vanilla pack from the same installed Java release as the source world. */
@@ -33,15 +47,10 @@ export function collectEntityTypeTags(
   packs: readonly {name: string; entityTypeTags?: Definitions}[],
   diagnostics: EntityTypeTagDiagnostic[],
 ): RegistryTagData | undefined {
-  const fixed = context.dataVersion === fixedJavaDataVersion || grammar?.dataVersion === fixedJavaDataVersion;
-  const servers = dirname(grammarRoot);
-  const version = fixed ? fixedJavaVersion : grammar?.version;
-  if (!version) return undefined;
-  // setup:converter は検証用の servers/java-<版> を作らず、文法と一緒に置いた同じ版の server.jar だけを用意する（#731）。
-  const testServer = join(servers, `java-${version}`, "server.jar");
-  const jar = grammar?.version === version && !(fixed && existsSync(testServer)) ? join(grammar.serverDirectory, "server.jar") : testServer;
-  const registry = fixed ? join(servers, `reports-${version}`, "reports", "registries.json") : join(dirname(grammar!.commandsPath), "registries.json");
-  if (!existsSync(jar) || !existsSync(registry)) {
+  const files = javaTagFiles(context, grammar);
+  if (!files) return undefined;
+  const {version, jar, registry} = files;
+  if (files.missing) {
     diagnostics.push({pack: "vanilla", path: "", reason: "entity type tags unavailable", error: `Java ${version}: server.jar or registries.json missing`});
     return undefined;
   }
@@ -52,7 +61,7 @@ export function collectEntityTypeTags(
   for (const entry of context.packOrder) {
     const name = "builtin" in entry ? entry.builtin : packs[entry.datapack]!.name;
     const definitions = "builtin" in entry
-      ? entry.builtin === "vanilla" ? vanillaDefinitions(jar, version) : undefined
+      ? entry.builtin === "vanilla" ? vanillaDefinitions(jar, version, entityTypeTagPath) : undefined
       : packs[entry.datapack]!.entityTypeTags;
     if (definitions) {
       mergeTagDefinitions(tags, definitions);
@@ -77,17 +86,17 @@ function boatAliases(types: string[]): Record<string, string[]> {
   };
 }
 
-function vanillaDefinitions(jar: string, version: string): Definitions {
+export function vanillaDefinitions(jar: string, version: string, path: RegExp): Definitions {
   const bundle = new AdmZip(jar);
   const server = bundle.getEntry(`META-INF/versions/${version}/server-${version}.jar`);
   if (!server) throw new Error(`Java ${version}: bundled server JAR missing`);
   const definitions: Definitions = {};
   for (const entry of new AdmZip(server.getData()).getEntries()) {
     if (entry.isDirectory) continue;
-    const match = entityTypeTagPath.exec(entry.entryName);
+    const match = path.exec(entry.entryName);
     if (!match) continue;
     const id = `${match[1]}:${match[3]}`;
-    definitions[id] = readEntityTypeTag(entry.getData(), id);
+    definitions[id] = readRegistryTag(entry.getData(), id);
   }
   return definitions;
 }

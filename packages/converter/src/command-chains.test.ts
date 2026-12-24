@@ -922,7 +922,7 @@ it("keeps a chain whose functions call a missing function or store numbers in en
   const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
     ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
     conditional: command.startsWith("?"), auto: true, trackOutput: false, command: command.replace(/^\?/, ""),
-  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", functions, new Map(), undefined, omitted);
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", functions, new Map(), undefined, undefined, omitted);
 
   // The call fails in Java too, so whatever uses its outcome sees the same failure.
   for (const id of ["t:calls", "t:stores"]) expect(compile(`function ${id}`), id).toMatchObject({deferred: false, skipped: []});
