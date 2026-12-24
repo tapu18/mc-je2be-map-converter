@@ -16,6 +16,7 @@
 | `CMD_MANNEQUIN_NBT` | mannequin の姿勢または装備の一部を近似する | 対処は未定（変換器の対応を待つ） |
 | `CMD_SUMMON_NBT` | 召喚の NBT の一部のキーを再現しない | 対処は未定（変換器の対応を待つ） |
 | `CMD_SUMMON_NBT_APPROXIMATED` | 召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する | 対処は未定（変換器の対応を待つ） |
+| `CMD_SUMMON_INVALID` | 召喚の NBT の形を読み取れない（空または 256 文字以上のタグ、数値 2 個でない Rotation など）。命令は失敗し、召喚されない | Java 側で、空のタグや長すぎるタグを消し、Rotation を数値 2 個にする |
 | `CMD_SUMMON_BOAT` | 召喚するボートの木の種類を再現せず、オークのボートにする | 対処は未定（変換器の対応を待つ） |
 | `CMD_DISPLAY_RUNTIME` | 表示エンティティの召喚は BE のコマンド 1 個に書き換えず、ランタイムで初期化する | チェーンの警告を確認し、チェーンをランタイムで実行できる形にする |
 | `CMD_DISPLAY_TEXT_APPROXIMATED` | text_display の見た目は BE の文字表示で近似する（静的な文字・背景・奥行き・回転・均一な拡大）。不透明度・文字揃え・折り返し・四元数の回転・不均一な拡大・向き付きのビルボードは異なり、表示数の上限で描画されないことがある | 対処は未定（変換器の対応を待つ） |
@@ -121,6 +122,8 @@
 | `DP_ENTITY_TYPE_TAG_JSON` | エンティティ種別タグの JSON を読み取れない | Java 側でタグの JSON の書式を直す |
 | `DP_ENTITY_TYPE_TAG_UNAVAILABLE` | 変換元の Java 版のエンティティ種別タグを読み取れない | 変換元と同じ Java 版のサーバーとレポートを準備する |
 | `DP_ENTITY_TYPE_TAG_UNLOADED` | エンティティ種別タグに読み込めない参照がある | Java 側でタグの必須参照と入れ子を確認する |
+| `DP_FUNCTION_OMITTED` | 関数の行が、変換から除外した関数を呼ぶ。Java では動く場合があるが、変換後はこの行だけが失敗し、関数の残りは動く | JSON レポートの error で呼び出し先を確認し、その関数の除外理由（関数の行の警告）を解消する |
+| `DP_FUNCTION_MISSING` | 関数の行が、どのデータパックにもない関数を呼ぶ。Java と同じく、この行だけが失敗し、関数の残りは動く | 元の作品で使っていない行なら不要。必要なら、JSON レポートの error の関数を Java 側で用意する |
 | `DP_TAG_ENTRY_OMITTED` | 関数タグが変換から除外した関数を含む。変換後はその関数を除いたタグの残りだけを呼ぶ | 同じパックの除外理由（関数の行の警告）を解消する |
 | `DP_TAG_NOT_LOADED` | 関数タグが存在しない関数・タグを必須で参照しており、Java と同じくこのタグを読み込まない | Java 側で参照先の関数を用意するか、参照を {"id": …, "required": false} にする |
 | `DP_TAG_CYCLE` | 関数タグが循環して参照しており、ランタイムを初期化できない | Java 側でタグの循環を解く |
@@ -211,6 +214,12 @@
 | `ENTITY_STATE_INVALID` | 真偽値のキーの値が整数でなく、再現しない | Java 側で値を 0b または 1b にする |
 | `ENTITY_AGE` | 成長までの時間（Age）はこの種類の BE のモブに設定できず、引き継がない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_STATE_UNSUPPORTED` | BE で設定する汎用の方法がない初期状態（Invulnerable・DeathLootTable・Marker・Silent・NoAI・active_effects・Small・ShowArms・NoBasePlate・CustomNameVisible・Pose）は再現しない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_MANNEQUIN_EQUIPMENT` | mannequin の装備は、メインハンドのアイテムの種類と個数だけを引き継ぐ。ほかの部位・耐久値と、読み取れない装備は引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_MANNEQUIN_POSE` | mannequin の姿勢は立ち姿と屈んだ姿だけを再現し、ほかの姿勢は立ち姿にする | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_MANNEQUIN_ATTRIBUTE` | mannequin の属性は大きさ（scale）だけを引き継ぎ、ほかの属性は引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_MANNEQUIN_SCALE` | mannequin の大きさ（scale）は 1 と 1.2 だけを再現し、ほかの値は 1 にする。属性の修飾子は引き継がない | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_MANNEQUIN_SKIN` | mannequin の外見（profile のスキン）を引き継がず、同梱の固定スキン 1 枚で代替する。どの mannequin も同じ見た目になる | 対処は未定（変換器の対応を待つ） |
+| `ENTITY_MANNEQUIN_BEHAVIOR` | mannequin は、重力・押される動きがなく、通常のダメージを受けないものとして再配置する（kill では消える） | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_SCALE` | 保存された大きさ（scale 属性）を引き継がず、BE の標準の大きさで再配置する | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_LOOT_TABLE` | チェスト付きトロッコなどの中身のルートテーブル（LootTable）を引き継がず、開けたときに入るはずの中身は入らない | 対処は未定（変換器の対応を待つ） |
 | `ENTITY_CUSHION` | クッションの色（color）・設置座標（block_pos）を引き継がない | 対処は未定（変換器の対応を待つ） |
