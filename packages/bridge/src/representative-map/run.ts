@@ -11,7 +11,7 @@ import { repoRoot } from "../paths.ts";
 import { bedrockButton, geyserBlockMapper, javaButton, renameJavaWorld, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
 import { waitBedrockTicks } from "../poc-kit.ts";
 import { rewriteResources } from "../rewrite-resources.ts";
-import { addRuntimeProbe, probeStorage, probeTickCost, type TickCostSamples } from "../runtime-probe.ts";
+import { addRuntimeProbe, probeStorage, probeTickCost, type RuntimeProbeOptions, type TickCostSamples } from "../runtime-probe.ts";
 import { createSimulatedPlayerPack, spawnSimulatedPlayers } from "../simulated-player.ts";
 import { assessComparison } from "../scenario/compare.ts";
 import { loadScenarioDatapack, startScenarioJava } from "../scenario/datapack.ts";
@@ -350,8 +350,8 @@ export async function exportRepresentativeMap(map: RepresentativeMap, output: st
   return convertMapWorld(source, output);
 }
 
-/** 新しい出力ディレクトリに初期ワールド・Java 正解・BDS 照合結果を残す。 */
-export async function runRepresentativeMap(map: RepresentativeMap, output: string) {
+/** 新しい出力ディレクトリに初期ワールド・Java 正解・BDS 照合結果を残す。`probeOptions` は計測用。 */
+export async function runRepresentativeMap(map: RepresentativeMap, output: string, probeOptions: RuntimeProbeOptions = {}) {
   const datapack = validateRepresentativeMap(map);
   mkdirSync(output);
   const started = performance.now();
@@ -389,7 +389,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     };
     try {
       cpSync(world, probed, { recursive: true });
-      addRuntimeProbe(join(probed, "behavior_packs", "je2be_init"));
+      addRuntimeProbe(join(probed, "behavior_packs", "je2be_init"), probeOptions);
       bds = await BedrockServer.start({ world: probed, worldSettings: "preserve", ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
       await calmBedrock(bds);
@@ -426,7 +426,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
           comparison: assessComparison(java[index]!.checkpoints[i]!.state, state, checkpoints[i]!.required, checkpoints[i]!.known),
         }));
         const status = comparisons.every((c) => c.comparison.passed) ? "一致" : "不一致";
-        compared.push({ id: section.id, status, checkpoints: comparisons, tickCost: summarizeTickCost(tickParts), tickSamples: tickParts.flatMap((p) => p.samples) });
+        compared.push({ id: section.id, status, checkpoints: comparisons, tickCost: summarizeTickCost(tickParts), tickSamples: tickParts.flatMap((p) => p.samples), tickLines: tickParts.flatMap((p) => p.lines ? [p.lines] : []) });
       }
     } finally {
       // Keep the server log beside the outputs to locate a failed step or a stopped tick.

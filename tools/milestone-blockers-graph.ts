@@ -1,6 +1,6 @@
 // 締めの Issue から依存（Depends on: / 依存:）を逆引きし、開いている依存ツリーと着手可能な葉を求める。
 // 読み取り専用の可視化（#612）。GitHub への書き込みは呼び出し側（tools/milestone-blockers.ts）もしない。
-import { dependencies, hasLabel } from './agent-runner/policy.ts';
+import { blockedReasons, dependencies, hasLabel } from './agent-runner/policy.ts';
 import type { Issue } from './agent-runner/policy.ts';
 
 export type GraphIssue = Pick<Issue, 'number' | 'title' | 'body' | 'labels'> & { milestone?: { title: string } | null };
@@ -21,6 +21,7 @@ export interface Row {
   // 対象の依存ツリーの中で、この Issue を直接・間接に待っている開いている Issue の数
   downstream: number;
   targets: number[];
+  // 待っている状態のラベルと、保留の理由（`Blocked: …`）
   waitingOn: string[];
 }
 
@@ -116,13 +117,19 @@ export function analyzeBlockers(open: GraphIssue[], closed: Iterable<number>, ta
     return seen.size;
   };
 
+  // Blocked: 行だけで保留中の理由。開いている依存先があれば依存待ちとして扱い、出さない（#1255）。
+  const holdReasons = (issue: GraphIssue): string[] =>
+    hasLabel(issue, 'status:blocked') && edgesOf(issue.number).length === 0
+      ? blockedReasons(issue.body).map(reason => `Blocked: ${reason || '（理由の記載なし）'}`)
+      : [];
+
   const row = (n: number): Row => {
     const issue = byNumber.get(n)!;
     return {
       issue,
       downstream: downstream(n),
       targets: targets.filter(t => t === n || reach.get(t)!.has(n)),
-      waitingOn: bottleneckLabels.filter(label => hasLabel(issue, label)),
+      waitingOn: [...bottleneckLabels.filter(label => hasLabel(issue, label)), ...holdReasons(issue)],
     };
   };
   const order = (a: Row, b: Row): number =>
@@ -175,12 +182,12 @@ export function formatReport(report: BlockerReport): string {
     }
   }
 
-  out.push('', '## ボトルネック（進行中・レビュー中・承認待ち・所有者作業）', '');
+  out.push('', '## ボトルネック（進行中・レビュー中・承認待ち・所有者作業・Blocked: の保留）', '');
   if (report.bottlenecks.length === 0) out.push('なし');
   else {
     out.push('| Issue | 状態 | 下流 | priority:high | 目標 | タイトル |', '| --- | --- | --- | --- | --- | --- |');
     for (const r of report.bottlenecks) {
-      out.push(`| #${r.issue.number} | ${r.waitingOn.join(' ')} | ${r.downstream} | ${hasLabel(r.issue, 'priority:high') ? '✓' : ''} | ${refs(r.targets)} | ${cell(r.issue.title)} |`);
+      out.push(`| #${r.issue.number} | ${cell(r.waitingOn.join(' '))} | ${r.downstream} | ${hasLabel(r.issue, 'priority:high') ? '✓' : ''} | ${refs(r.targets)} | ${cell(r.issue.title)} |`);
     }
   }
 
