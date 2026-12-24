@@ -48,7 +48,7 @@ BE の額縁ブロックと、同じブロックに置く専用エンティテ�
 - セレクタ・タグ・スコアはエンティティが受け持つ。
 - 中身があるかどうかと種類は、額縁ブロックから読む。プレイヤーの出し入れはブロックに起きるため。
 - 名前や `custom_data` を含むスタックは、エンティティの 1 枠の持ち物に写しを残す。召喚時の `Item` と、右クリックのイベントのスタックが元になる。種類がブロックの中身と同じときだけ使う。
-- スクリプトは額縁にアイテムを入れられない。`Item` 付きの `summon` のために、変換器がアイテム・向き・回転ごとに 1 ブロックの構造物をパックに入れる。
+- スクリプトは額縁にアイテムを入れられない。`Item` 付きの `summon` のために、変換器がアイテム・回転ごとに 1 ブロックの構造物をパックに入れる（向きは置いた後に合わせる。[#1417](1417-write-frame-items.md)）。
 - `data remove … Item` は、ブロックを空気にしてから空の額縁を置き直す。
 - 支えのない場所と、ほかのブロックがある場所では、ブロックを置かずエンティティだけを出す（見えない）。支えがなければ約 100 tick 後にアイテムとして落とす。
 
@@ -58,7 +58,7 @@ BE の額縁ブロックと、同じブロックに置く専用エンティテ�
 
 - `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は再現せず、変換レポートに出す（`CMD_SUMMON_NBT`・`DP_SUMMON_NBT`）。プレイヤーは固定の額縁も壊せる。
 - 保存済みの額縁とプレイヤーが置いた額縁はブロックだけで、セレクタで選べない。`type=item_frame` の行に `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR` を出す。
-- `data modify entity … Item`・`item replace entity … contents` での書き込みはできない。`item replace … from entity … contents` で読むことはできる。
+- `data modify entity … Item`・`item replace entity … contents`・`loot replace entity` での書き込みは、[#1417](1417-write-frame-items.md) で対応した。
 - 召喚したときの `Item` は、プレイヤーが取り出すと、エンチャント・本の中身と、1 個しか重ねられないアイテムの `custom_data` などが残らない。ランタイムの判定には使える。プレイヤーが入れたアイテムは元のまま出てくる。
 
 ## 測っていないこと

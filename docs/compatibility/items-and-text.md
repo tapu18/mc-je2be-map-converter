@@ -47,7 +47,7 @@
 
 - △ のコンポーネントは、付けてもアイテムは渡る。見た目の差は警告 `DP_ITEM_APPEARANCE`・`CMD_ITEM_APPEARANCE`（注意）、働きの差は `DP_ITEM_EFFECT`・`CMD_ITEM_EFFECT`（要対応）で出す。
 - アイテムのタグ（`#…`）、コンポーネントを除く指定（`!…`）、`item modify`、旧形式の述語は使えない。
-- `execute if items`・`item replace` のスロットは、`container`・`hotbar`・`inventory`・`weapon`・`armor` と、落下アイテムと召喚した額縁の `contents` だけ。額縁の `contents` は読むだけで、書けるのは[落下アイテム](entities.md#落下アイテムの中身)だけ。ブロックは `container` だけ。
+- `execute if items`・`item replace` のスロットは、`container`・`hotbar`・`inventory`・`weapon`・`armor` と、落下アイテムと召喚した額縁の `contents` だけ。どちらも読み書きできる（[落下アイテム](entities.md#落下アイテムの中身)、[額縁](entities.md#額縁の中身)）。額縁は `container.0` でも同じ中身を指す。ブロックは `container` だけ。
 - `item replace` と `loot replace` でモブの装備を変えられるのは、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。書けるのは ID・個数・損傷値で、ほかの成分（名前、エンチャント、`custom_data` など）が付いたアイテムではその行が失敗する。モブの装備は `item replace … from` の取得元と `execute if items` には使えない（[実測](../findings/05-コマンドの意味の違い/1014-item-slots.md)）。
 - BE で 1 対 1 に決まらない ID は失敗する。
 - Java と比べたのは代表的な値だけ（[名前・エンチャント・本・`custom_data`](../findings/04-Script-API/417-item-commands.md)、[損傷・`can_break`・`custom_model_data` など](../findings/04-Script-API/895-item-components.md)）。`predicate` と進捗で使える条件は[別の表](datapacks.md#アイテムの条件)。
