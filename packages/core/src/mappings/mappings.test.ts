@@ -96,6 +96,24 @@ describe("mapping lookup", () => {
     expect(lookup.runtimeBlockPredicate("custom:x")).toBeUndefined();
   });
 
+  it("finds what a block tag cannot tell apart on Bedrock (#1275)", () => {
+    const block = (java: string, bedrock: string, states: Record<string, string> = {}, bedrockStates: Record<string, string | number> = {}) =>
+      ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: bedrockStates } });
+    const lookup = new MappingLookup({ ...tables(), blocks: [
+      block("air", "air"), block("cave_air", "air"), block("kelp", "kelp"), block("kelp_plant", "kelp"),
+      block("glass", "glass", {}, { tint: 0 }), block("tinted_glass", "glass", {}, { tint: 1 }),
+      ...["false", "true"].flatMap(waterlogged => ["1", "2"].map(distance => block("leaves", "leaves", { waterlogged, distance }))),
+    ] });
+    const ids = (...names: string[]) => names.map(name => `minecraft:${name}`);
+    const exact = { ambiguous: [], unmapped: [] };
+    expect(lookup.blockTagProblems(ids("kelp", "kelp_plant", "glass", "leaves"))).toEqual(exact);
+    expect(lookup.blockTagProblems(ids("cave_air"))).toEqual(exact);
+    expect(lookup.blockTagProblems(ids("kelp_plant", "grass"))).toEqual({ ambiguous: ["minecraft:kelp"], unmapped: ["minecraft:grass"] });
+    // The runtime reads waterlogging beside the Bedrock states, but nothing tells the leaves' distance.
+    expect(lookup.blockTagProblems(ids("leaves"), { waterlogged: "true" })).toEqual(exact);
+    expect(lookup.blockTagProblems(ids("leaves"), { distance: "1" })).toEqual({ ambiguous: ["minecraft:leaves"], unmapped: [] });
+  });
+
   it("keeps item data and distinguishes variants while reporting shared targets", () => {
     const lookup = new MappingLookup(tables());
     expect(lookup.item("minecraft:arrow")).toMatchObject({ sharedBy: 2, verification: "unverified" });

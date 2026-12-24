@@ -9,7 +9,7 @@ import {
 } from "@je2be/core";
 
 /** When the owner table was last checked against OPEN issues and their milestones (#900). */
-export const ownersCheckedOn = "2026-12-24";
+export const ownersCheckedOn = "2026-12-23";
 // Do not use compatibility.jsonl's historical owners (some are closed). Unmapped failures explicitly request a new issue. A string owner
 // marks a reason that is not unsupported work (no issue can own it).
 export const runtimeReasons = {
@@ -22,7 +22,6 @@ export const runtimeReasons = {
   blockArguments: ["function with block の NBT 全体の読み出しが未対応", 2, 607],
   execute: ["execute の中核・ホストが未対応", 2, 179],
   dimension: ["BE にないディメンション（execute in）が未対応", 2, 718],
-  blockTag: ["ブロックタグの条件（execute if/unless block #<タグ>）が未対応", 1, 1275],
   blockRead: ["ワールドの読み取り条件（positioned over 等）が未対応", 2, 683],
   blockNbt: ["ブロック命令・ID・状態・NBT が未対応", 2, 607],
   containerNbt: ["容器の NBT（data block・execute・setblock の Items）の一部が未対応", 2, 607],
@@ -135,7 +134,7 @@ const blockNbtReason = (error: string): RuntimeReason => /block key|must start w
 const entityNbtReason = (error: string): RuntimeReason => /^unsupported entity NBT: (?:text|transformation)[.:]/.test(error) ? "displayNbt" : "entityNbt";
 const levelReasons: Record<Exclude<LineRejection["kind"], "executeStep" | "blockNbt" | "selectorNbt" | "entityCondition" | "entityStore" | "entityNbt">, RuntimeReason> = {
   executeTarget: "execute", executeAttacker: "execute", dimension: "dimension", itemCondition: "item",
-  selectorArgument: "selector", blockTag: "blockTag",
+  selectorArgument: "selector",
   runtimeCommand: "native", // Terminal only; executeLevelRejection never returns it.
 };
 /** Commands without a receiver that stage 1 issues own (#900). The other ones stay with #179. */
@@ -171,9 +170,7 @@ function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assess
   for (const step of ir.context) {
     if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "block") {
       const predicate = step.nodes[2]?.value;
-      if (predicate?.kind !== "block") continue;
-      if (predicate.tag) return fail("blockTag", stepForm(step));
-      if (!ctx.mappings.blockProperties(predicate.id)) return fail("blockRead", stepForm(step));
+      if (predicate?.kind === "block" && !predicate.tag && !ctx.mappings.blockProperties(predicate.id)) return fail("blockRead", stepForm(step));
     }
   }
   if (rejection) {

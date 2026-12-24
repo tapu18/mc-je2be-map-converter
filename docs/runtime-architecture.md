@@ -73,6 +73,8 @@ load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換
 
 「常に」の失敗は変換で生じた Java との違いを示す。「診断モード」の失敗は、対象が見つからないなど Java でも起きるもので、作品が失敗を前提にしていることもあるため、ふだんは出さない。どちらも同じ行・同じコードでは最初の1回だけ出す。`execute if` の条件が偽、対象 0 件、`return fail` は失敗として扱わない。
 
+`COMMAND_FAILED` は最後の受け皿で、Java でも起きる失敗のほかに、未ロードの位置や対応表にないブロックなど BE・変換・観測に由来する失敗も入る。`smoke:corpus` は、理由を固定の分類と区分に置き換えて数える（#1283。表は `packages/runtime-host/src/probe/failure-reasons.ts`、一覧は [smoke-corpus.md](smoke-corpus.md#失敗の理由の分類)）。分類は計測だけに使い、診断を出す条件は変えない。新しい失敗の理由を足すときは、この表にも足す。
+
 診断モードは `/je2be:diagnostics on`・`off` で切り替える（権限は GameDirectors）。`on` にすると、出力済みの記録を消して最初から出し直す。設定はワールドの動的プロパティ `je2be:diagnostics` に残り、再起動後の `#minecraft:load` から効く。調べるときは `on` にしてワールドを開き直し、コンテンツログを `[je2be]` で絞る。
 
 コマンドブロックのチェーンの行（`[je2be] chain block <次元> <座標>: <理由>`）、保留した委譲（`[je2be] deferred <コマンド>: <理由>`）、結果のわからない起動（`[je2be] ... unknown head outcome`・`unknown command outcome`）は従来の書式のまま、同じ行・同じ理由では最初の1回だけ出す（#959）。リピートコマンドブロックから毎 tick 起動されても、出力は増えない。`/je2be:diagnostics on` にすると、これらも出し直す。クライアントの設定でコンテンツログを画面に出している場合、この出力も画面に見えるかは未確認（実クライアントの確認は #901）。
@@ -222,6 +224,8 @@ BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・
 ## predicate（#414）
 
 `registryTags.entity_type` は、変換元の Java 版で解決したエンティティ種別タグを、タグ ID から種別 ID の配列への対応として持つ。変換器が有効順にバニラと `data/<namespace>/tags/entity_type(s)/` を読み、`replace`、任意参照、入れ子を解決する。種別タグの表を作れなかった出力や、このフィールドがない旧出力で `type=#タグ` を評価すると失敗する。表に存在しないタグは空集合として照合する。複数の Java 種別が同じ BE ID になる場合は、その候補間でセレクタの結果が一致する場合に選択を確定する。
+
+`registryTags.block`（#1275）は、`execute if|unless block <位置> #<タグ>` が参照するブロックタグだけを、タグ ID から Java のブロック ID の配列への対応として持つ。変換器の `block-tags.ts` が、変換元の Java 版の `server.jar` と有効パックの `tags/block(s)/` から解決する。ランタイムは BE のブロックを Java の候補へ逆引きし、候補がすべてタグの中なら一致、すべて外なら不一致、分かれるなら失敗とする（`unless` でも成立しない）。逆引きの表には、参照するタグのブロックに対応する行だけを足す。このフィールドにないタグの条件は `unsupported block tag` で失敗する。Java 1.21.2 より前のワールドでは、読み込まれないタグを Java と同じく空の配列で持つ。
 
 `data/<namespace>/predicate(s)/` は有効パック順に読み、任意の `predicates` 辞書として既存の datapacks データに含める。同じ ID は後のパックで置き換える。定義は中核の判定木へ変換し、NBT の条件は SNBT 文字列のまま保存する。再読込時に定義を更新し、プレイヤー状態として永続化する対象には含めない。
 

@@ -1,0 +1,339 @@
+{
+  "description": "execute if|unless block のブロックタグ（バニラ、データパック、入れ子、追記、replace、任意参照、空、状態・NBT 付き、マクロ）を関数から評価し、Java と照合する（#1275）",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "fill 18 -51 18 42 -51 22 stone",
+    "setblock 22 -50 20 cave_air",
+    "setblock 24 -50 20 stone",
+    "setblock 26 -50 20 oak_log[axis=x]",
+    "setblock 28 -50 20 oak_stairs[facing=east]",
+    "setblock 30 -50 20 stone_button[face=floor]",
+    "setblock 32 -50 20 grass_block",
+    "setblock 34 -50 20 red_wool",
+    "setblock 36 -50 20 chest{Items:[{Slot:0b,id:\"minecraft:apple\",count:2}]}",
+    "setblock 38 -50 20 oak_slab[type=bottom,waterlogged=true]"
+  ],
+  "datapack": {
+    "functions": {
+      "t:vanilla_air": [
+        "execute store success score #vanilla_air_air_if r if block 20 -50 20 #air",
+        "execute store success score #vanilla_air_air_unless r unless block 20 -50 20 #air",
+        "execute store success score #vanilla_air_cave_if r if block 22 -50 20 #air",
+        "execute store success score #vanilla_air_cave_unless r unless block 22 -50 20 #air",
+        "execute store success score #vanilla_air_stone_if r if block 24 -50 20 #air",
+        "execute store success score #vanilla_air_stone_unless r unless block 24 -50 20 #air",
+        "execute store success score #vanilla_air_log_if r if block 26 -50 20 #air",
+        "execute store success score #vanilla_air_log_unless r unless block 26 -50 20 #air",
+        "execute store success score #vanilla_air_stairs_if r if block 28 -50 20 #air",
+        "execute store success score #vanilla_air_stairs_unless r unless block 28 -50 20 #air",
+        "execute store success score #vanilla_air_button_if r if block 30 -50 20 #air",
+        "execute store success score #vanilla_air_button_unless r unless block 30 -50 20 #air",
+        "execute store success score #vanilla_air_grass_if r if block 32 -50 20 #air",
+        "execute store success score #vanilla_air_grass_unless r unless block 32 -50 20 #air",
+        "execute store success score #vanilla_air_wool_if r if block 34 -50 20 #air",
+        "execute store success score #vanilla_air_wool_unless r unless block 34 -50 20 #air",
+        "execute store success score #vanilla_air_chest_if r if block 36 -50 20 #air",
+        "execute store success score #vanilla_air_chest_unless r unless block 36 -50 20 #air",
+        "execute store success score #vanilla_air_wet_if r if block 38 -50 20 #air",
+        "execute store success score #vanilla_air_wet_unless r unless block 38 -50 20 #air"
+      ],
+      "t:vanilla_logs": [
+        "execute store success score #vanilla_logs_air_if r if block 20 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_air_unless r unless block 20 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_cave_if r if block 22 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_cave_unless r unless block 22 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_stone_if r if block 24 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_stone_unless r unless block 24 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_log_if r if block 26 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_log_unless r unless block 26 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_stairs_if r if block 28 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_stairs_unless r unless block 28 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_button_if r if block 30 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_button_unless r unless block 30 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_grass_if r if block 32 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_grass_unless r unless block 32 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_wool_if r if block 34 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_wool_unless r unless block 34 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_chest_if r if block 36 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_chest_unless r unless block 36 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_wet_if r if block 38 -50 20 #minecraft:logs",
+        "execute store success score #vanilla_logs_wet_unless r unless block 38 -50 20 #minecraft:logs"
+      ],
+      "t:vanilla_stairs": [
+        "execute store success score #vanilla_stairs_air_if r if block 20 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_air_unless r unless block 20 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_cave_if r if block 22 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_cave_unless r unless block 22 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_stone_if r if block 24 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_stone_unless r unless block 24 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_log_if r if block 26 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_log_unless r unless block 26 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_stairs_if r if block 28 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_stairs_unless r unless block 28 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_button_if r if block 30 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_button_unless r unless block 30 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_grass_if r if block 32 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_grass_unless r unless block 32 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_wool_if r if block 34 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_wool_unless r unless block 34 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_chest_if r if block 36 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_chest_unless r unless block 36 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_wet_if r if block 38 -50 20 #stairs",
+        "execute store success score #vanilla_stairs_wet_unless r unless block 38 -50 20 #stairs"
+      ],
+      "t:vanilla_buttons": [
+        "execute store success score #vanilla_buttons_air_if r if block 20 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_air_unless r unless block 20 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_cave_if r if block 22 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_cave_unless r unless block 22 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_stone_if r if block 24 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_stone_unless r unless block 24 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_log_if r if block 26 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_log_unless r unless block 26 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_stairs_if r if block 28 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_stairs_unless r unless block 28 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_button_if r if block 30 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_button_unless r unless block 30 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_grass_if r if block 32 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_grass_unless r unless block 32 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_wool_if r if block 34 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_wool_unless r unless block 34 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_chest_if r if block 36 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_chest_unless r unless block 36 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_wet_if r if block 38 -50 20 #buttons",
+        "execute store success score #vanilla_buttons_wet_unless r unless block 38 -50 20 #buttons"
+      ],
+      "t:vanilla_dirt": [
+        "execute store success score #vanilla_dirt_air_if r if block 20 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_air_unless r unless block 20 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_cave_if r if block 22 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_cave_unless r unless block 22 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_stone_if r if block 24 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_stone_unless r unless block 24 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_log_if r if block 26 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_log_unless r unless block 26 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_stairs_if r if block 28 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_stairs_unless r unless block 28 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_button_if r if block 30 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_button_unless r unless block 30 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_grass_if r if block 32 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_grass_unless r unless block 32 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_wool_if r if block 34 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_wool_unless r unless block 34 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_chest_if r if block 36 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_chest_unless r unless block 36 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_wet_if r if block 38 -50 20 #dirt",
+        "execute store success score #vanilla_dirt_wet_unless r unless block 38 -50 20 #dirt"
+      ],
+      "t:nested": [
+        "execute store success score #nested_air_if r if block 20 -50 20 #t:nested",
+        "execute store success score #nested_air_unless r unless block 20 -50 20 #t:nested",
+        "execute store success score #nested_cave_if r if block 22 -50 20 #t:nested",
+        "execute store success score #nested_cave_unless r unless block 22 -50 20 #t:nested",
+        "execute store success score #nested_stone_if r if block 24 -50 20 #t:nested",
+        "execute store success score #nested_stone_unless r unless block 24 -50 20 #t:nested",
+        "execute store success score #nested_log_if r if block 26 -50 20 #t:nested",
+        "execute store success score #nested_log_unless r unless block 26 -50 20 #t:nested",
+        "execute store success score #nested_stairs_if r if block 28 -50 20 #t:nested",
+        "execute store success score #nested_stairs_unless r unless block 28 -50 20 #t:nested",
+        "execute store success score #nested_button_if r if block 30 -50 20 #t:nested",
+        "execute store success score #nested_button_unless r unless block 30 -50 20 #t:nested",
+        "execute store success score #nested_grass_if r if block 32 -50 20 #t:nested",
+        "execute store success score #nested_grass_unless r unless block 32 -50 20 #t:nested",
+        "execute store success score #nested_wool_if r if block 34 -50 20 #t:nested",
+        "execute store success score #nested_wool_unless r unless block 34 -50 20 #t:nested",
+        "execute store success score #nested_chest_if r if block 36 -50 20 #t:nested",
+        "execute store success score #nested_chest_unless r unless block 36 -50 20 #t:nested",
+        "execute store success score #nested_wet_if r if block 38 -50 20 #t:nested",
+        "execute store success score #nested_wet_unless r unless block 38 -50 20 #t:nested"
+      ],
+      "t:replaced": [
+        "execute store success score #replaced_air_if r if block 20 -50 20 #planks",
+        "execute store success score #replaced_air_unless r unless block 20 -50 20 #planks",
+        "execute store success score #replaced_cave_if r if block 22 -50 20 #planks",
+        "execute store success score #replaced_cave_unless r unless block 22 -50 20 #planks",
+        "execute store success score #replaced_stone_if r if block 24 -50 20 #planks",
+        "execute store success score #replaced_stone_unless r unless block 24 -50 20 #planks",
+        "execute store success score #replaced_log_if r if block 26 -50 20 #planks",
+        "execute store success score #replaced_log_unless r unless block 26 -50 20 #planks",
+        "execute store success score #replaced_stairs_if r if block 28 -50 20 #planks",
+        "execute store success score #replaced_stairs_unless r unless block 28 -50 20 #planks",
+        "execute store success score #replaced_button_if r if block 30 -50 20 #planks",
+        "execute store success score #replaced_button_unless r unless block 30 -50 20 #planks",
+        "execute store success score #replaced_grass_if r if block 32 -50 20 #planks",
+        "execute store success score #replaced_grass_unless r unless block 32 -50 20 #planks",
+        "execute store success score #replaced_wool_if r if block 34 -50 20 #planks",
+        "execute store success score #replaced_wool_unless r unless block 34 -50 20 #planks",
+        "execute store success score #replaced_chest_if r if block 36 -50 20 #planks",
+        "execute store success score #replaced_chest_unless r unless block 36 -50 20 #planks",
+        "execute store success score #replaced_wet_if r if block 38 -50 20 #planks",
+        "execute store success score #replaced_wet_unless r unless block 38 -50 20 #planks"
+      ],
+      "t:empty": [
+        "execute store success score #empty_air_if r if block 20 -50 20 #t:empty",
+        "execute store success score #empty_air_unless r unless block 20 -50 20 #t:empty",
+        "execute store success score #empty_cave_if r if block 22 -50 20 #t:empty",
+        "execute store success score #empty_cave_unless r unless block 22 -50 20 #t:empty",
+        "execute store success score #empty_stone_if r if block 24 -50 20 #t:empty",
+        "execute store success score #empty_stone_unless r unless block 24 -50 20 #t:empty",
+        "execute store success score #empty_log_if r if block 26 -50 20 #t:empty",
+        "execute store success score #empty_log_unless r unless block 26 -50 20 #t:empty",
+        "execute store success score #empty_stairs_if r if block 28 -50 20 #t:empty",
+        "execute store success score #empty_stairs_unless r unless block 28 -50 20 #t:empty",
+        "execute store success score #empty_button_if r if block 30 -50 20 #t:empty",
+        "execute store success score #empty_button_unless r unless block 30 -50 20 #t:empty",
+        "execute store success score #empty_grass_if r if block 32 -50 20 #t:empty",
+        "execute store success score #empty_grass_unless r unless block 32 -50 20 #t:empty",
+        "execute store success score #empty_wool_if r if block 34 -50 20 #t:empty",
+        "execute store success score #empty_wool_unless r unless block 34 -50 20 #t:empty",
+        "execute store success score #empty_chest_if r if block 36 -50 20 #t:empty",
+        "execute store success score #empty_chest_unless r unless block 36 -50 20 #t:empty",
+        "execute store success score #empty_wet_if r if block 38 -50 20 #t:empty",
+        "execute store success score #empty_wet_unless r unless block 38 -50 20 #t:empty"
+      ],
+      "t:slabs": [
+        "execute store success score #slabs_air_if r if block 20 -50 20 #slabs",
+        "execute store success score #slabs_air_unless r unless block 20 -50 20 #slabs",
+        "execute store success score #slabs_cave_if r if block 22 -50 20 #slabs",
+        "execute store success score #slabs_cave_unless r unless block 22 -50 20 #slabs",
+        "execute store success score #slabs_stone_if r if block 24 -50 20 #slabs",
+        "execute store success score #slabs_stone_unless r unless block 24 -50 20 #slabs",
+        "execute store success score #slabs_log_if r if block 26 -50 20 #slabs",
+        "execute store success score #slabs_log_unless r unless block 26 -50 20 #slabs",
+        "execute store success score #slabs_stairs_if r if block 28 -50 20 #slabs",
+        "execute store success score #slabs_stairs_unless r unless block 28 -50 20 #slabs",
+        "execute store success score #slabs_button_if r if block 30 -50 20 #slabs",
+        "execute store success score #slabs_button_unless r unless block 30 -50 20 #slabs",
+        "execute store success score #slabs_grass_if r if block 32 -50 20 #slabs",
+        "execute store success score #slabs_grass_unless r unless block 32 -50 20 #slabs",
+        "execute store success score #slabs_wool_if r if block 34 -50 20 #slabs",
+        "execute store success score #slabs_wool_unless r unless block 34 -50 20 #slabs",
+        "execute store success score #slabs_chest_if r if block 36 -50 20 #slabs",
+        "execute store success score #slabs_chest_unless r unless block 36 -50 20 #slabs",
+        "execute store success score #slabs_wet_if r if block 38 -50 20 #slabs",
+        "execute store success score #slabs_wet_unless r unless block 38 -50 20 #slabs"
+      ],
+      "t:detail": [
+        "execute store success score #axis_x_if r if block 26 -50 20 #logs[axis=x]",
+        "execute store success score #axis_x_unless r unless block 26 -50 20 #logs[axis=x]",
+        "execute store success score #axis_y_if r if block 26 -50 20 #logs[axis=y]",
+        "execute store success score #axis_y_unless r unless block 26 -50 20 #logs[axis=y]",
+        "execute store success score #no_property_if r if block 24 -50 20 #t:nested[axis=x]",
+        "execute store success score #no_property_unless r unless block 24 -50 20 #t:nested[axis=x]",
+        "execute store success score #facing_if r if block 28 -50 20 #stairs[facing=east]",
+        "execute store success score #facing_unless r unless block 28 -50 20 #stairs[facing=east]",
+        "execute store success score #facing_other_if r if block 28 -50 20 #stairs[facing=west]",
+        "execute store success score #facing_other_unless r unless block 28 -50 20 #stairs[facing=west]",
+        "execute store success score #wet_if r if block 38 -50 20 #slabs[waterlogged=true]",
+        "execute store success score #wet_unless r unless block 38 -50 20 #slabs[waterlogged=true]",
+        "execute store success score #dry_if r if block 38 -50 20 #slabs[waterlogged=false]",
+        "execute store success score #dry_unless r unless block 38 -50 20 #slabs[waterlogged=false]",
+        "execute store success score #nbt_if r if block 36 -50 20 #features_cannot_replace{Items:[{id:\"minecraft:apple\"}]}",
+        "execute store success score #nbt_unless r unless block 36 -50 20 #features_cannot_replace{Items:[{id:\"minecraft:apple\"}]}",
+        "execute store success score #nbt_other_if r if block 36 -50 20 #features_cannot_replace{Items:[{id:\"minecraft:stone\"}]}",
+        "execute store success score #nbt_other_unless r unless block 36 -50 20 #features_cannot_replace{Items:[{id:\"minecraft:stone\"}]}"
+      ],
+      "t:branch": [
+        "execute if block 26 -50 20 #logs run scoreboard players set #branch_if r 1",
+        "execute unless block 24 -50 20 #logs run scoreboard players set #branch_unless r 1",
+        "execute unless block 26 -50 20 #logs run scoreboard players set #branch_never r 1",
+        "setblock 20 -50 26 stone",
+        "execute if block 20 -50 26 #air run scoreboard players set #before_clear r 1",
+        "setblock 20 -50 26 air",
+        "execute if block 20 -50 26 #air run scoreboard players set #after_clear r 1",
+        "execute positioned 26 -50 20 if block ~ ~ ~ #t:nested if block ~2 ~ ~ #stairs run scoreboard players set #relative r 1"
+      ],
+      "t:macro": [
+        "$execute store success score #macro_$(n) r if block $(x) -50 20 #t:nested"
+      ]
+    },
+    "blockTags": {
+      "minecraft:dirt": {
+        "values": [
+          "minecraft:red_wool"
+        ]
+      },
+      "t:nested": {
+        "values": [
+          "#minecraft:logs",
+          "#t:inner",
+          {
+            "id": "t:absent",
+            "required": false
+          },
+          {
+            "id": "#t:absent",
+            "required": false
+          }
+        ]
+      },
+      "t:inner": {
+        "values": [
+          "stone"
+        ]
+      },
+      "minecraft:planks": {
+        "replace": true,
+        "values": [
+          "minecraft:stone"
+        ]
+      },
+      "t:empty": {
+        "values": []
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:vanilla_air"
+    },
+    {
+      "run": "function t:vanilla_logs"
+    },
+    {
+      "run": "function t:vanilla_stairs"
+    },
+    {
+      "run": "function t:vanilla_buttons"
+    },
+    {
+      "run": "function t:vanilla_dirt"
+    },
+    {
+      "run": "function t:nested"
+    },
+    {
+      "run": "function t:replaced"
+    },
+    {
+      "run": "function t:empty"
+    },
+    {
+      "run": "function t:slabs"
+    },
+    {
+      "run": "function t:detail"
+    },
+    {
+      "run": "function t:branch"
+    },
+    {
+      "run": "function t:macro {n:log,x:26}"
+    },
+    {
+      "run": "function t:macro {n:wool,x:34}"
+    },
+    {
+      "run": "execute store success score #action r if block 28 -50 20 #stairs"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

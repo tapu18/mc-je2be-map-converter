@@ -63,10 +63,9 @@ describe("runtimeLineRejection (#624)", () => {
       expect(runtimeLineRejection(ir(source), functionHostProfile), source).toBeUndefined();
     }
   });
-  it("names the block tag of a block condition instead of the subcommand (#783)", () => {
+  it("accepts block tags, whose members the runtime looks up when the line runs (#1275)", () => {
     for (const kind of ["if", "unless"]) for (const profile of [functionHostProfile, chainHostProfile]) {
-      expect(runtimeLineRejection(ir(`execute ${kind} block ~ ~ ~ #minecraft:logs run say`), profile))
-        .toMatchObject({kind: "blockTag", error: `unsupported block tag: #minecraft:logs (execute ${kind} block)`, step: {kind}});
+      expect(runtimeLineRejection(ir(`execute ${kind} block ~ ~ ~ #minecraft:logs run say`), profile)).toBeUndefined();
     }
     for (const block of ["stone", "chest{Items:[]}"]) expect(runtimeLineRejection(ir(`execute if block ~ ~ ~ ${block} run say`), functionHostProfile), block).toBeUndefined();
   });

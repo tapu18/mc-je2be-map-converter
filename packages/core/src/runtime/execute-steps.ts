@@ -231,16 +231,18 @@ const conditions = new Map<string, Compile>([
   ["block", (step, host) => {
     const [, position, predicate] = step.nodes;
     const block = predicate?.value;
-    if (!readsBlocks(host) || !coordinates(position, 3) || block?.kind !== "block" || block.tag) return;
+    if (!readsBlocks(host) || !coordinates(position, 3) || block?.kind !== "block") return;
     return withNativeBlockCondition(step, host, condition(step, function* (state, context, _depth, source) {
       const at = blockPosition(position, source, context, state.host);
+      const ids = block.tag ? state.blockTags.get(block.id) : [block.id];
+      if (!ids) return {success: false, error: `unsupported block tag: #${block.id}`};
       if (!block.nbt && block.bedrockPredicate && host.matchBlock) {
         return host.matchBlock(context.dimension, at, block.bedrockPredicate)
           ?? {success: false, error: "block position not loaded"};
       }
       const candidates = blockCandidates(host, context.dimension, at);
       if ("error" in candidates) return candidates;
-      const matches = candidates.filter(actual => namesBlock(block.id, actual)
+      const matches = candidates.filter(actual => ids.some(id => namesBlock(id, actual))
         && Object.entries(block.states).every(([key, value]) => actual.states[key] === value));
       if (matches.length === 0) return false;
       if (matches.length !== candidates.length) return ambiguousBlock;
