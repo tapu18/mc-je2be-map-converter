@@ -127,8 +127,8 @@ const BLOCK_STATE = /^ambiguous block state: /;
 const BLOCK_STATE_MESSAGE = " execute if|unless block が、BE のブロックに残らない状態（チェストの type、頭の rotation、葉の distance など）を調べている。状態が違うブロックを見分けられず、その位置では if も unless も失敗する。ボタンとレバーの facing は対象外で、ランタイムが覚えて判定する。ピストンの頭は、いつも short=false とみなす";
 const BLOCK_STATE_REMEDY = "JSON レポートの error で該当するブロックと状態を確認し、Java 側で、その状態を条件から外すか、スコアやタグに記録して調べる";
 const BLOCK_TAG_REMEDY = "JSON レポートの error で該当するタグと理由を確認し、Java 側でタグを定義するか、個々のブロックを調べる条件に書き換える";
-const BLOCK_TAG_AMBIGUOUS_MESSAGE = " execute if|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない";
-const BLOCK_TAG_AMBIGUOUS_REMEDY = "JSON レポートの error で該当するブロックを確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身か使うブロックを変える";
+const BLOCK_TAG_AMBIGUOUS_MESSAGE = " execute if|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックと、条件の状態の違いが残らない BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない";
+const BLOCK_TAG_AMBIGUOUS_REMEDY = "JSON レポートの error で該当するブロックと状態を確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身・条件の状態・使うブロックのどれかを変える";
 
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 export const RULES: Record<WarningArea, Rule[]> = {
