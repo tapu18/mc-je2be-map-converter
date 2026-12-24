@@ -62,7 +62,7 @@ export { clickRelationError, executorAfter, executorKinds, followExecutor, funct
 export { macroLineRejection, macroLineWarnings, type MacroLineRejection } from "./runtime/macro-capability.ts";
 export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";
-export { runtimeTriggers } from "./features/advancement/triggers.ts";
+export { achievableAdvancements, runtimeTriggers } from "./features/advancement/triggers.ts";
 export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
 export { readAdvancementCommand } from "./features/advancement/command.ts";
 

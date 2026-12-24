@@ -1,51 +1,11 @@
 import { recordInteraction } from "./interaction.ts";
 import { system, world, EntityHealCause, EquipmentSlot, type Entity, type EntityDamageSource, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
-import { advancementGrants, isConsumableItem, isUsableBlock, javaEntityType, dimensionId, type AdvancementEvent, type TriggerItem, type RuntimeEntity } from "@je2be/core/host";
+import { advancementGrants, isConsumableItem, isUsableBlock, type AdvancementEvent, type TriggerItem } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
 import { throwOnBudget, tickDeadline } from "./tick-budget.ts";
-import { predicateComponents } from "./item-nbt.ts";
-
-function entity(e: Entity): RuntimeEntity {
-  const {x, y, z} = e.location, rotation = e.getRotation();
-  return {id: e.id, ...(e.typeId === "minecraft:player" && {name: (e as Player).name}), type: javaEntityType(e.typeId),
-    tags: e.getTags(), position: [x, y, z], rotation: [rotation.y, rotation.x], dimension: dimensionId(e.dimension.id), eyeHeight: 1.62};
-}
-/** Components are read only when a criterion tests them: an inventory change passes every slot. */
-const item = (s?: ItemStack): TriggerItem | undefined => s ? {id: s.typeId, count: s.amount, max: s.maxAmount, get components() { return predicateComponents(s); }} : undefined;
-
-/** A Java player keeps the credit for a kill for 100 ticks after the last hit, whatever deals the final damage. */
-const creditTicks = 100;
-const credits = new Map<string, {player: Player; tick: number}>();
-function creditHit(victim: Entity, player: Player): void {
-  credits.delete(victim.id);
-  credits.set(victim.id, {player, tick: system.currentTick});
-  // Insertion order is hit order.
-  for (const [id, {tick}] of credits) {
-    if (system.currentTick - tick <= creditTicks) break;
-    credits.delete(id);
-  }
-}
-function creditedPlayer(victim: Entity, attacker: Entity | undefined): Player | undefined {
-  const credit = credits.get(victim.id);
-  credits.delete(victim.id);
-  if (attacker?.typeId === "minecraft:player") return attacker as Player;
-  return credit && credit.player.isValid && system.currentTick - credit.tick <= creditTicks ? credit.player : undefined;
-}
-
-/** A projectile is gone when the after events of its hit arrive, so it is read in the before event (#667). */
-const hits = new Map<string, {projectile: RuntimeEntity; owner: Entity | undefined; tick: number}>();
-/** Who caused the damage. BDS names a snowball itself as the attacker; Java names its owner. */
-function attackerOf({damagingEntity, damagingProjectile}: EntityDamageSource): Entity | undefined {
-  const attacker = damagingProjectile && damagingEntity?.id === damagingProjectile.id
-    ? hits.get(damagingProjectile.id)?.owner : damagingEntity;
-  return attacker?.isValid ? attacker : undefined;
-}
-function damage(source: EntityDamageSource): Pick<AdvancementEvent, "source" | "direct"> {
-  const attacker = attackerOf(source), projectile = source.damagingProjectile;
-  const direct = !projectile ? attacker && entity(attacker) : hits.get(projectile.id)?.projectile;
-  return {...(attacker && {source: entity(attacker)}), ...(direct && {direct})};
-}
+import { attackerOf, carried, creditedPlayer, creditHit, damage, entity, hits, inventoryOf, item, sameStack } from "./advancement-events.ts";
+import { achievedChange, achievedDeath, achievedHit, noteCommandHit } from "./command-events.ts";
 
 /** The tick of each player's last action that can wear the held item. The inventory event of the wear follows in the same tick (#897). */
 const actions = new Map<string, number>();
@@ -58,9 +18,6 @@ function wear({player, slot, beforeItemStack: before, itemStack: after}: PlayerI
   const damage = after.typeId === before.typeId ? after.getComponent("minecraft:durability")?.damage : undefined;
   return damage !== undefined && damage > old.damage ? {durability: old.maxDurability - damage, delta: old.damage - damage} : undefined;
 }
-
-const sameStack = (a?: ItemStack, b?: ItemStack) => a?.typeId === b?.typeId && a?.amount === b?.amount
-  && a?.getComponent("minecraft:durability")?.damage === b?.getComponent("minecraft:durability")?.damage;
 
 /**
  * Use the same command path as manual grants, including immediate reward context and score projection.
@@ -128,7 +85,7 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     // Another cause, such as `kill`, ended an entity that this hit had left alive.
     const hit = fatal.get(e.deadEntity.id)?.source;
     if (hit && (hit.cause !== e.damageSource.cause || hit.damagingEntity?.id !== e.damageSource.damagingEntity?.id)) releaseHit(e.deadEntity.id);
-    const player = creditedPlayer(e.deadEntity, attackerOf(e.damageSource));
+    const player = achievedDeath(e.deadEntity.id) ? undefined : creditedPlayer(e.deadEntity, attackerOf(e.damageSource));
     // Projectiles also die, and are gone by now.
     if (player && e.deadEntity.isValid && player.id !== e.deadEntity.id) emit(player, () => ({trigger: "player_killed_entity", player: entity(player), entity: entity(e.deadEntity), ...damage(e.damageSource)}));
     releaseHit(e.deadEntity.id);
@@ -174,13 +131,16 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     if (session()) interact();
     else startup.defer(() => { if (player.isValid && target.isValid) interact(); });
   });
-  world.beforeEvents.entityHurt.subscribe(({damageSource: {damagingProjectile: projectile}}) => {
+  world.beforeEvents.entityHurt.subscribe(({hurtEntity, damageSource}) => {
+    noteCommandHit(hurtEntity, damageSource);
+    const projectile = damageSource.damagingProjectile;
     if (!projectile?.isValid) return;
     for (const [id, {tick}] of hits) if (tick < system.currentTick - 1) hits.delete(id);
     hits.set(projectile.id, {projectile: entity(projectile), owner: projectile.getComponent("minecraft:projectile")?.owner, tick: system.currentTick});
   });
   world.afterEvents.entityHurt.subscribe(e => {
-    if (!e.hurtEntity.isValid) return;
+    // The command that dealt this hit has granted it (#1239).
+    if (achievedHit(e.hurtEntity.id, e.damageSource) || !e.hurtEntity.isValid) return;
     const {hurtEntity: victim, damageSource} = e, source = attackerOf(damageSource);
     // An earlier hit of the same tick was not the fatal one.
     releaseHit(victim.id);
@@ -200,37 +160,29 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
   world.afterEvents.playerLeave.subscribe(e => { using.delete(e.playerId); ages.delete(e.playerId); actions.delete(e.playerId); });
   // Rewind the batch from the live inventory, then replay all payloads. A live slot read alone loses
   // intermediate changes and first-event reads can already include later writes in the same tick (#411).
-  let pending: PlayerInventoryItemChangeAfterEvent[] = [];
+  let pending: {e: PlayerInventoryItemChangeAfterEvent; achieved: boolean}[] = [];
   world.afterEvents.playerInventoryItemChange.subscribe(e => {
-    const worn = wear(e);
+    // A command's own change has been granted. It stays in the batch, because the replay needs it (#1239).
+    const achieved = achievedChange(e), worn = !achieved && wear(e);
     if (worn) emit(e.player, () => ({trigger: "item_durability_changed", player: entity(e.player), item: item(e.beforeItemStack)!, wear: worn}));
-    pending.push(e);
+    pending.push({e, achieved});
     if (pending.length !== 1) return;
     const flush = () => {
       const batch = pending; pending = [];
       safe(runtime => {
         const inventories = new Map<string, (TriggerItem | undefined)[]>();
-        for (const e of batch) if (e.player.isValid && !inventories.has(e.player.id)) {
-          const container = e.player.getComponent("minecraft:inventory")!.container;
-          const equipment = e.player.getComponent("minecraft:equippable");
-          inventories.set(e.player.id, [
-            ...Array.from({length: container.size}, (_, i) => item(container.getItem(i))),
-            ...[EquipmentSlot.Feet, EquipmentSlot.Legs, EquipmentSlot.Chest, EquipmentSlot.Head, EquipmentSlot.Offhand].map(slot => item(equipment?.getEquipment(slot))),
-            // The Java 26.3 scenario measures 43 total slots with ordinary equipment empty.
-            // The two slots beyond main inventory, armor and offhand have no projection here.
-            undefined, undefined,
-          ]);
-        }
+        for (const {e: {player}} of batch) if (player.isValid && !inventories.has(player.id)) inventories.set(player.id, inventoryOf(carried(player)));
         // Both Hotbar and Inventory payloads use absolute container indices (slot 35 is measured).
         const slot = (e: PlayerInventoryItemChangeAfterEvent) => e.slot;
-        for (const e of [...batch].reverse()) {
+        for (const {e} of [...batch].reverse()) {
           const inv = inventories.get(e.player.id);
           if (inv) inv[slot(e)] = item(e.beforeItemStack);
         }
-        for (const e of batch) {
+        for (const {e, achieved} of batch) {
           const inv = inventories.get(e.player.id);
           if (!inv || !e.player.isValid) continue;
           inv[slot(e)] = item(e.itemStack);
+          if (achieved) continue;
           dispatchAdvancement(runtime, {trigger: "inventory_changed", player: entity(e.player), inventory: inv,
             ...(e.itemStack && {item: item(e.itemStack)!})});
         }

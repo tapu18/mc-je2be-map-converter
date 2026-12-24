@@ -91,6 +91,7 @@ export const sharedStateReason = (head: Site, state: string): string =>
 export const deferredRepeatOrder = "同じチャンクのリピートと同じ状態を読み書きするため、Java の順で動くように、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredReads = "ワールドの読み取りに書き込み可能な段階が必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredReward = "進捗の報酬関数に BE へ委譲する命令があるため、チェーン全体をその tick のコマンドブロックの後に実行する";
+export const deferredTrigger = "BE に任せた命令が進捗を達成すると、次の命令の前に報酬関数を実行するため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredMacro = "呼び出す関数のマクロ命令を実行時に BE へ委譲するため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredBedrock = "呼び出す関数が BE 側の実装（Tier3）で、書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";
 export const deferredNbt = "看板・容器の配置、NBT の更新・文字への展開またはアイテムの操作に書き込み可能なフェーズが必要なため、チェーン全体をその tick のコマンドブロックの後に実行する";

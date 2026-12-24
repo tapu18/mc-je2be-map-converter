@@ -1,6 +1,7 @@
 import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
+import { CommandEvents } from "./command-events.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
 import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
@@ -67,7 +68,7 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
  * entity summoned or killed, an item command, a native delegate…) makes the next writable sync read BE again (#770).
  */
 const scoreBlindHost: ReadonlySet<string> = new Set([
-  "entities", "entityById", "random", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
   "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "keepGameRule", "shuffle", "diagnostic", "unsupportedLine", "spectate", "readEntityAttributes", "writeEntityAttribute", "readExperience", "writeExperience",
 ]);
@@ -147,10 +148,13 @@ export class RuntimeSession {
   /** Chains moved to the writable phase (#93 decision 2), in launch order. */
   private queuedChains: { run: () => void; order?: ChainOrder }[] = [];
   readonly diagnostics: Diagnostics;
+  /** What commands achieve at once (#1239). */
+  private readonly events: CommandEvents;
   /** Function lines (`function:line`) that failed as unsupported (#679). */
   readonly unsupportedLines = new Set<string>();
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
+    this.events = new CommandEvents(state);
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
       const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...resolvedLocals(terminal, native.command, context, source, state.host)});
@@ -185,6 +189,11 @@ export class RuntimeSession {
       if (typeof operation !== "function" || name === "runNative" || scoreBlindHost.has(name)) continue;
       host[name] = (...args: unknown[]) => { this.observed = false; return (operation as (...args: unknown[]) => unknown).apply(host, args); };
     }
+    const {itemCommand, damageEntity, killEntity} = state.host;
+    if (itemCommand) state.host.itemCommand = operation => this.events.items(operation, () => itemCommand(operation));
+    if (damageEntity) state.host.damageEntity = (id, damage) => this.events.damage(() => damageEntity(id, damage));
+    if (killEntity) state.host.killEntity = id => this.events.kills(() => killEntity(id));
+    state.host.takeRewards = () => this.events.take();
     this.rewriteHost = {
       state,
       change: edit => {
@@ -196,7 +205,9 @@ export class RuntimeSession {
         forgetPots();
         if (!this.writing) return known(this.executeNativeNow(command, context));
         if (!this.writing.flush().ok) return {success: false, error: "score projection failed before native command"};
-        return known(this.native(context, {command, completion: "synchronous"}));
+        const result = known(this.native(context, {command, completion: "synchronous"}));
+        this.runRewards();
+        return result;
       },
       runFunction: (id, context) => {
         forgetPots();
@@ -260,7 +271,11 @@ export class RuntimeSession {
   }
   private native(context: ExecutionContext, native: NativeCommand): CommandResult {
     if (!scoreBlindNative(native.command)) this.observed = false;
-    return executeNative(context, native);
+    return this.events.native(native.command, () => executeNative(context, native));
+  }
+  /** The rewards of a command that ran outside the executor, which runs those of its own commands. */
+  private runRewards(): void {
+    for (const {id, context} of this.events.take()) this.rewriteHost.runFunction(id, context);
   }
   /**
    * Project pending changes, then capture changes made by native commands to managed scores.
@@ -286,6 +301,8 @@ export class RuntimeSession {
           }
         }
         this.pendingNative = [];
+        // The commands of a restricted chain ran late, and so do their rewards: before the chains of this tick (#1239).
+        this.queuedChains.unshift(...this.events.take().map(({id, context}) => ({run: () => { this.rewriteHost.runFunction(id, context); }})));
         flush(snapshot(this.state));
         this.pendingScores = undefined;
       }
@@ -335,7 +352,7 @@ export class RuntimeSession {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
-    this.pendingNative.push({before: snapshot(this.state), source, run: () => executeNative(context, native)});
+    this.pendingNative.push({before: snapshot(this.state), source, run: () => this.events.native(native.command, () => executeNative(context, native))});
     return {status: "unknown"};
   }
 
@@ -366,7 +383,9 @@ export class RuntimeSession {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     try { this.syncScores(); } catch (error) { return {success: false, error: String(error)}; }
-    return this.native(context, {command, completion: "synchronous"});
+    const result = this.native(context, {command, completion: "synchronous"});
+    this.runRewards();
+    return result;
   }
 
   private beginRestricted(): void {

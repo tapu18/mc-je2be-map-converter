@@ -61,9 +61,12 @@ export function lecternPlacement(command: CommandIR["command"]): Placement | und
   return { book: { facing, title, author, generation, pages: text, page }, keep: mode?.name === "keep" };
 }
 
-/** The block entity of a lectern that holds a signed book. */
+/**
+ * The block entity of a lectern that holds a signed book. `page` is Java's `Page`. Bedrock's `page` is the spread, two pages each:
+ * Java's `Page` divided by 2 (`poc/terrain-converter/saved-blocks.servers.test.ts`, #1131, #1265).
+ */
 export const lecternBlockEntity = ({title, author, generation, pages, page}: Omit<LecternBook, "facing">): NbtCompound => nbt.compound({
-  id: nbt.string("Lectern"), hasBook: nbt.byte(1), page: nbt.int(page), totalPages: nbt.int(pages.length),
+  id: nbt.string("Lectern"), hasBook: nbt.byte(1), page: nbt.int(Math.floor(page / 2)), totalPages: nbt.int(pages.length),
   book: nbt.compound({
     Name: nbt.string("minecraft:written_book"), Count: nbt.byte(1), Damage: nbt.short(0),
     tag: nbt.compound({
@@ -75,14 +78,13 @@ export const lecternBlockEntity = ({title, author, generation, pages, page}: Omi
   }),
 });
 
-/** Bedrock's `page` is the spread, two pages each: Java's `Page` divided by 2 (`poc/terrain-converter/saved-blocks.servers.test.ts`, #1131). */
 export function buildLecternStructure(book: LecternBook): Uint8Array {
   return buildMcstructure({
     size: [1, 1, 1],
     blocks: [{
       pos: [0, 0, 0], name: "minecraft:lectern",
       states: { "minecraft:cardinal_direction": book.facing, powered_bit: false },
-      blockEntity: lecternBlockEntity({ ...book, page: Math.floor(book.page / 2) }),
+      blockEntity: lecternBlockEntity(book),
     }],
   });
 }
