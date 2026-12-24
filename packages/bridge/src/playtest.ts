@@ -80,7 +80,8 @@ function triggerButton(pos: Vec3, blocks: ScenarioCommandBlock[], label: string)
 }
 
 /**
- * 押したボタンは、自分の隣と、付いたブロックの隣のインパルスも同じ tick に動かす。BE ではその順が決まらない（#722）ので、
+ * setblock で置いた押下済みのボタンは、自分の隣のインパルスを同じ tick に動かす。BE では付いたブロックの隣も動かし
+ * （Java は動かさない。#1437）、その順も決まらない（#722）ので、
  * 1つのボタンが複数のインパルスを動かす配置は比べられない（#1472）
  */
 function rejectSharedPower(id: string, buttons: PlaytestButton[], blocks: ScenarioCommandBlock[]): void {
