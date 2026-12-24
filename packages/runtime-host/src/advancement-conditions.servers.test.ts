@@ -112,7 +112,11 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   try {
     const dim = world.getDimension("overworld"), start = {x: 8.5, y: 80, z: 8.5};
     while (!session || !dim.isChunkLoaded(start)) await system.waitTicks(1);
-    dim.runCommand("fill 0 79 0 20 79 20 stone");
+    // The floor spans four chunks, and a fill that touches an unloaded one places nothing without throwing: the mobs then fall away from the shots (#1336).
+    for (let t = 0; dim.runCommand("fill 0 79 0 20 79 20 stone").successCount === 0; t++) {
+      if (t === 400) throw Error("no floor: loaded chunks " + JSON.stringify([[0, 0], [16, 0], [0, 16], [16, 16]].map(([x, z]) => dim.isChunkLoaded({x, y: 79, z}))));
+      await system.waitTicks(1);
+    }
     const stackOf = ({item, components}) => {
       const stack = new ItemStack("minecraft:" + item);
       if (components) stack.setDynamicProperty("je2be:item_components", components);

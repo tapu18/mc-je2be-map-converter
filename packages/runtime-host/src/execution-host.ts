@@ -3,6 +3,7 @@ import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type EntityQueryOptions, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
 import { blockNbt, blockNbtStore } from "./block-nbt.ts";
+import type { BlockReads } from "./block-reads.ts";
 import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
 import { readExperience, writeExperience } from "./experience.ts";
@@ -16,6 +17,7 @@ import { settleFrame } from "./frames.ts";
 import { settlePainting } from "./paintings.ts";
 import { ensureJavaUuid, isDying } from "./entity-state.ts";
 import { isBaby, removeRiders, spawnAged } from "./mob-age.ts";
+import { withoutLlamas } from "./trader-llamas.ts";
 import { attempt } from "./host-result.ts";
 import { spawnInteraction } from "./interaction.ts";
 import { itemCommands } from "./item-command.ts";
@@ -37,7 +39,7 @@ import { lookedAtEntity } from "./view.ts";
 /** Bedrock replaces what spawnEntity makes of the old IDs a tick later, without its tags and properties (#1029). */
 const scriptTypes = new Map([["minecraft:villager", "minecraft:villager_v2"], ["minecraft:zombie_villager", "minecraft:zombie_villager_v2"]]);
 
-export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined, scores: RuntimeState["scores"]): ExecutionHost {
+export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>, options: SessionOptions, chainCommands: () => ReadonlyMap<string, string> | undefined, scores: RuntimeState["scores"], reads: BlockReads): ExecutionHost {
   const itemIds = new Map(options.itemIds ?? []);
   const items = entityItems(itemIds);
   const containers = blockNbt(itemIds);
@@ -64,7 +66,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     }
     return entry ?? null;
   };
-  const readCandidates = (dimension: string, position: Position): readonly Block[] | {success: false; error: string} => {
+  const readCandidates = (dimension: string, position: Position) => reads.readStates(dimension, position, () => candidatesAt(dimension, position));
+  const candidatesAt = (dimension: string, position: Position): readonly Block[] | {success: false; error: string} => {
     try {
       const block = world.getDimension(bedrockDimension(dimension)).getBlock({x: position[0], y: position[1], z: position[2]});
       if (!block) return {success: false, error: "block position not loaded"};
@@ -228,6 +231,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
           return created[0]!;
         }, initial.natural && !natural ? undefined : startsAsBaby(state));
         if (!initial.natural) removeRiders(entity);
+        withoutLlamas(entity);
         try {
           applyEntityInitialState(entity, state);
           applyEquipment(entity, equipment);
@@ -406,12 +410,12 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       });
       return result.ok ? result.value : {success: false, error: result.error.message};
     },
-    readBlockNbt: (dimension, position) => {
-      const result = attempt(() => containers.read(dimension, position));
+    readBlockNbt: (dimension, position, shared = false) => {
+      const result = attempt(() => reads.readNbt(dimension, position, shared, () => containers.read(dimension, position)));
       return result.ok ? result.value : undefined;
     },
     editBlockNbt: (dimension, position, edit, textFormat, blocks) => {
-      const result = attempt(() => containers.edit(dimension, position, edit, textFormat, blocks));
+      const result = attempt(() => reads.changingAt(dimension, position, () => containers.edit(dimension, position, edit, textFormat, blocks)));
       return result.ok ? result.value : thrown(result.error.message);
     },
     placeContainer: (dimension, position, container, textFormat) => {
@@ -424,7 +428,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const store = result.value;
       if (typeof store !== "function") return store;
       return value => {
-        const written = attempt(() => store(value));
+        const written = attempt(() => reads.changingAt(dimension, position, () => store(value)));
         return written.ok ? written.value : {success: false, error: written.error.message};
       };
     },

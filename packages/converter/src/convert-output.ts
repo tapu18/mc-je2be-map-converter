@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { closeSync, existsSync, linkSync, mkdirSync, mkdtempSync, openSync, readFileSync, readdirSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { basename, dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 import { selectCommandGrammar, type MappingTables } from "@je2be/core";
@@ -9,6 +10,7 @@ import { runtimeHostBundleProblem } from "./runtime-host-bundle.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 import { collectWarnings, describeScope, renderMarkdownReport, type ReportContext } from "./convert-report.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
+import { localPathRemover } from "./local-paths.ts";
 import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { overriddenGrammarVersion } from "./world-grammar.ts";
 import { mappingNoticeFiles } from "./license-notices.ts";
@@ -132,13 +134,20 @@ export function convertOutput(input: string, output: string = defaultOutputPath(
     // 作業コピーは使い捨てなので、convertWorld に2回目の全体コピーをさせない。
     const options = { java, chunkerJar, ownedInput: true, rewrite: { commandsJson: commands, blocksJson: blocks, mappingsJson: mappings, overrides } };
     const staged = flags.rewrites ? stageTier3Rewrites(stagedInput, work, realpathSync(flags.rewrites), options) : undefined;
-    const report = convertWorld(staged?.source ?? stagedInput, world, staged ? { ...options, bedrockRewrites: staged.bedrock } : options);
-    if (staged) report.rewrites = staged.rewrites;
+    const converted = convertWorld(staged?.source ?? stagedInput, world, staged ? { ...options, bedrockRewrites: staged.bedrock } : options);
+    if (staged) converted.rewrites = staged.rewrites;
+    // 読み込みの失敗の理由などに入るパスを除く。レポートは公開の Issue に添えられる（#1310）。
+    const bundle = flags.rewrites && [resolve(flags.rewrites), realpathSync(flags.rewrites)];
+    const report = localPathRemover([
+      staged?.source ?? stagedInput, stagedInput, work, source, ...(bundle || []),
+      ...[resolve(input), source, resolve(output), target, reportPath, resolve(chunkerJar), resolve(commands), resolve(blocks), resolve(mappings)].map(path => dirname(path)),
+      root, homedir(), tmpdir(),
+    ])(converted);
     const context: ReportContext = { ...(dataVersion === undefined ? {} : { dataVersion }), converterVersion: converterVersion(),
       chunkerVersion: config.chunker.version, mappingJavaVersion: config.java.version, mappingDataVersion: fixedJavaDataVersion };
     const warnings = collectWarnings(report);
     const scope = describeScope(report, context);
-    const fullReport = { schemaVersion: 1, status: "partial", input: source, output: target, markdown: markdownPath, dataVersion,
+    const fullReport = { schemaVersion: 1, status: "partial", input: basename(source), output: basename(target), markdown: basename(markdownPath), dataVersion,
       converterVersion: context.converterVersion, clientVerification: "not-performed", clearConfirmed: false,
       processed: scope.processed, limitations: scope.notChecked, ...report, warnings };
     writeFileSync(reportPath, JSON.stringify(fullReport, null, 2) + "\n", { flag: "wx" });
