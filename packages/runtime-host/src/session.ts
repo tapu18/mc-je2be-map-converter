@@ -3,6 +3,7 @@ import { world, type Player } from "@minecraft/server";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
 import { CommandEvents } from "./command-events.ts";
 import { ClickForms, type FormPresenter } from "./click-forms.ts";
+import { EntityRoster, rosterBlindHost } from "./entity-roster.ts";
 import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
@@ -138,6 +139,8 @@ export class RuntimeSession {
    * then only projections of runtime changes and score-blind operations have touched BE. A writable sync skips the read.
    */
   private observed = false;
+  /** The entities listed since the last operation that may have changed them, inside a tick (#1321). */
+  private readonly roster = new EntityRoster();
   /** Player names online at the last writable sync; undefined before the first one. */
   private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
@@ -183,11 +186,15 @@ export class RuntimeSession {
         return this.undelegated(source, origin, reason);
       }
       if (options.failUndelegated) return this.undelegated(source, origin);
-    }, options, () => this.chainCommands, state.scores);
+    }, options, () => this.chainCommands, state.scores, this.roster);
     const host = state.host as unknown as Record<string, unknown>;
     for (const [name, operation] of Object.entries(host)) {
       if (typeof operation !== "function" || name === "runNative" || scoreBlindHost.has(name)) continue;
       host[name] = (...args: unknown[]) => { this.observed = false; return (operation as (...args: unknown[]) => unknown).apply(host, args); };
+    }
+    for (const [name, operation] of Object.entries(host)) {
+      if (typeof operation !== "function" || name === "runNative" || rosterBlindHost.has(name)) continue;
+      host[name] = (...args: unknown[]) => this.changingEntities(() => (operation as (...args: unknown[]) => unknown).apply(host, args));
     }
     const {itemCommand, damageEntity, killEntity} = state.host;
     if (itemCommand) state.host.itemCommand = operation => this.events.items(operation, () => itemCommand(operation));
@@ -231,7 +238,7 @@ export class RuntimeSession {
     state.host.bedrockFunction = (id, context, args) => {
       if (!this.writing) return {success: false, error: "unsupported Bedrock implementation in a command callback"};
       // It can change blocks without a command.
-      try { return runRewrite(this.rewriteHost, id, context, args); } finally { forgetPots(); }
+      try { return this.roster.suspend(() => runRewrite(this.rewriteHost, id, context, args)); } finally { forgetPots(); }
     };
     if (options.continueOnUnsupported) state.host.unsupportedLine = (error, source, origin) => {
       this.unsupportedLines.add(`${origin.function}:${origin.line}`);
@@ -257,6 +264,7 @@ export class RuntimeSession {
   beginTick(timeExpired?: () => boolean): void {
     this.ticking = true;
     this.observed = false;
+    this.roster.begin();
     this.timeExpired = timeExpired;
     forgetPots();
   }
@@ -264,6 +272,7 @@ export class RuntimeSession {
     forgetPots();
     this.ticking = false;
     this.observed = false;
+    this.roster.end();
     this.timeExpired = undefined;
   }
   checkTickTime(phase: string): void {
@@ -271,7 +280,14 @@ export class RuntimeSession {
   }
   private native(context: ExecutionContext, native: NativeCommand): CommandResult {
     if (!scoreBlindNative(native.command)) this.observed = false;
-    return this.events.native(native.command, () => executeNative(context, native));
+    return this.roster.native(native.command, () => this.events.native(native.command, () => executeNative(context, native)));
+  }
+  /** Run an operation that may change which entities there are. A store it returns writes later. */
+  private changingEntities(run: () => unknown): unknown {
+    try {
+      const result = run();
+      return typeof result === "function" ? (...args: unknown[]) => this.changingEntities(() => (result as (...args: unknown[]) => unknown)(...args)) : result;
+    } finally { this.roster.clear(); }
   }
   /** The rewards of a command that ran outside the executor, which runs those of its own commands. */
   private runRewards(): void {
@@ -295,6 +311,7 @@ export class RuntimeSession {
           this.observed = false;
           flush(pending.before);
           const result = pending.run();
+          this.roster.clear();
           if (!("status" in result) && !result.success) {
             const place = `deferred ${pending.source}: ${result.error}`;
             this.diagnostics.once(place, `[je2be] ${place}`);
@@ -435,6 +452,7 @@ export class RuntimeSession {
     if (this.unknownNative) return { status: "unknown-native" as const };
     if (!scoreBlindNative(command)) this.observed = false;
     const result = nativeCommand(dimension, command, completion);
+    this.roster.clear();
     if (result.ok && result.value.status === "unknown") this.unknownNative = true;
     return { status: "executed" as const, result };
   }

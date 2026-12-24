@@ -1,0 +1,112 @@
+import type { EntityHint, RuntimeEntity } from "@je2be/core/host";
+import { javaEntityType } from "@je2be/core/host";
+import { world, type Entity, type EntityQueryOptions } from "@minecraft/server";
+import { NATIVE_FAILED } from "./diagnostics.ts";
+import { isDying } from "./entity-state.ts";
+import { dimensions, runtimeEntity } from "./runtime-entity.ts";
+import { sortBySpawnOrder } from "./spawn-order.ts";
+
+// `@e` の列挙（#736、#1281）と、同じ tick の中での使い回し（#1321）。
+
+/** An entity never changes its type. It is read when a selection first asks for one. */
+type Listed = {readonly entity: Entity; readonly id: string; readonly dimension: string; type?: string};
+type Listing = {readonly tags: readonly string[]; readonly entities: readonly Listed[]};
+
+/**
+ * Host operations that cannot add, remove, move or tag an entity. Any other one, or one that this list does not know,
+ * makes the next selection enumerate again. Block writes are not here: they can drop items.
+ */
+export const rosterBlindHost: ReadonlySet<string> = new Set([
+  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock", "readBlockNbt", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule",
+  "shuffle", "diagnostic", "unsupportedLine", "readEntityAttributes", "readExperience",
+]);
+
+/** Sounds, particles, messages and gamerule queries, behind any `execute`. Quoted text that looks like a command is not trusted. */
+function rosterBlindNative(command: string): boolean {
+  return !command.includes("\n") && command.split(/\srun\s+/).every((part, i) => i === 0 && part.startsWith("execute ")
+    || /^(?:particle|playsound|stopsound|say|tellraw|titleraw|title)\s|^gamerule \S+$|^execute\s/.test(part));
+}
+/** The tag that a `tag … add|remove` changes, when the command is that and nothing else. */
+function changedTag(command: string): string | undefined {
+  return /["\n]/.test(command) ? undefined : /^(?:execute .* run )?tag .+ (?:add|remove) (\S+)$/.exec(command)?.[1];
+}
+
+/**
+ * The loaded entities in Java's order. Inside a tick the world changes only through the session, so a listing is kept
+ * until something that may change it runs. Only which entities there are is kept: each selection gets new wrappers, which
+ * read positions, tags and the rest again.
+ */
+export class EntityRoster {
+  private kept: Map<string, Listing> | undefined;
+  private suspended = 0;
+
+  /** Start keeping listings, until `end`. */
+  begin(): void { this.kept = new Map(); }
+  end(): void { this.kept = undefined; }
+  /** Forget every listing. */
+  clear(): void { this.kept?.clear(); }
+
+  /** Run code that can change the world at any point, such as a Bedrock implementation (#1152). */
+  suspend<T>(run: () => T): T {
+    this.clear();
+    this.suspended++;
+    try { return run(); } finally { this.suspended--; this.clear(); }
+  }
+
+  /** Run a delegated command and forget what it may have changed. */
+  native<T extends {success?: boolean; error?: string}>(command: string, run: () => T): T {
+    if (!this.kept?.size || rosterBlindNative(command)) return run();
+    const tag = changedTag(command);
+    let unchanged = false;
+    try {
+      const result = run();
+      // BE counted no target.
+      unchanged = tag !== undefined && result.success === false && result.error === NATIVE_FAILED;
+      return result;
+    } finally {
+      if (tag === undefined) this.clear();
+      else if (!unchanged) for (const [key, {tags}] of this.kept) if (tags.includes(tag)) this.kept.delete(key);
+    }
+  }
+
+  // Java lists @e in the order entities joined the world; getEntities() does not (#736).
+  // With a hint, BE leaves out the rest before any is wrapped: its filter keeps entities with every tag, as the selection
+  // does, and players are the only entities Java's type maps from BE's player (#1281).
+  select(hint?: EntityHint): RuntimeEntity[] {
+    const {entities} = this.listing(hint?.tags ?? [], hint?.playersOnly ?? false), type = hint?.type;
+    const out: RuntimeEntity[] = [];
+    for (const listed of entities) {
+      if (type !== undefined && (listed.type ??= javaEntityType(listed.entity.typeId)) !== type) continue;
+      out.push(runtimeEntity(listed.entity, listed.dimension, undefined, listed.id));
+    }
+    return out;
+  }
+
+  private listing(tags: readonly string[], playersOnly: boolean): Listing {
+    const kept = this.suspended ? undefined : this.kept;
+    const key = JSON.stringify([playersOnly, ...tags]);
+    let listing = kept?.get(key);
+    if (!listing) {
+      listing = {tags, entities: dimensions.flatMap(dimension => enumerate(dimension, tags, playersOnly))};
+      kept?.set(key, listing);
+    }
+    return listing;
+  }
+}
+
+function enumerate(dimension: string, tags: readonly string[], playersOnly: boolean): Listed[] {
+  const query: EntityQueryOptions = {};
+  if (tags.length) query.tags = [...tags];
+  if (playersOnly) query.type = "minecraft:player";
+  const source = world.getDimension(dimension);
+  const loaded: Listed[] = [];
+  for (const entity of source.getEntities(query)) {
+    // BE answers a player query with the players of every dimension (#1281).
+    if (playersOnly && entity.dimension.id !== source.id) continue;
+    // Read each ID once: the wrapper keeps it for the sort and the selector.
+    const id = entity.id;
+    if (!isDying(id)) loaded.push({entity, id, dimension});
+  }
+  return sortBySpawnOrder(loaded, listed => listed.id);
+}
