@@ -9,6 +9,7 @@ import { attempt } from "./host-result.ts";
 import { mayHaveWritten, runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
+import { currentEntity } from "./paintings.ts";
 import { watchRemembered, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
 import { watchSpectators } from "./spectators.ts";
 import { trackBlockWrite } from "./written-blocks.ts";
@@ -76,7 +77,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   const contextFree = lines.every(contextFreeCommand);
   const source = () => {
     if (context.executor === undefined) return world.getDimension(dimension);
-    const executor = world.getEntity(context.executor);
+    const executor = currentEntity(context.executor);
     if (!executor?.isValid) throw Error(`executor ${context.executor} is unavailable`);
     return contextFree ? world.getDimension(dimension) : executor;
   };

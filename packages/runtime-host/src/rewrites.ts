@@ -3,6 +3,7 @@ import { world, type Entity } from "@minecraft/server";
 import { BEDROCK_FAILED } from "./diagnostics.ts";
 import { identityHolder } from "./holders.ts";
 import { bedrockDimension } from "./native.ts";
+import { currentEntity } from "./paintings.ts";
 import type { Rewrite, RewriteActions, RewriteFunction, RewriteRuntime, RewriteSource, RewriteState } from "./rewrite-api.ts";
 
 // Tier3 の BE 側の実装をランタイムにつなぐ（#1152）。実装は scripts/rewrites.js が登録する。
@@ -83,7 +84,7 @@ export function runRewrite(host: RewriteHost, id: string, context: ExecutionCont
     const [x, y, z] = context.position, [yaw, pitch] = context.rotation;
     const value: unknown = run({
       ...rewriteState(host), ...actions(host, context),
-      entity: context.executor === undefined ? undefined : world.getEntity(context.executor),
+      entity: context.executor === undefined ? undefined : currentEntity(context.executor),
       dimension: world.getDimension(bedrockDimension(context.dimension)), location: {x, y, z}, rotation: {x: pitch, y: yaw}, args,
     });
     if (value === undefined) return noResult();
