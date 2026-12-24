@@ -30,6 +30,7 @@
     "decisions": "node tools/decisions.ts",
     "coverage:owners": "node tools/runtime-coverage-owners.ts",
     "blockers": "node tools/milestone-blockers.ts",
+    "flaky": "node tools/flaky-tests.ts",
     "smoke:corpus": "node tools/smoke-corpus.ts",
     "handoff:worlds": "node tools/handoff-worlds.ts"
   },
