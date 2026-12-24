@@ -166,10 +166,12 @@ export function assessEntityNbt(input: CapabilityInput): CapabilityResult {
 export function entityNbtNeedsWritablePhase(ir: CommandIR): boolean {
   if (ir.command?.name === "summon" && ir.command.nodes[0]?.value?.kind === "resource" && (["minecraft:marker", "minecraft:interaction"].includes(ir.command.nodes[0].value.id) || isDisplayType(ir.command.nodes[0].value.id))) return true;
   const writingRead = (path: ParsedNode | undefined) => {
-    const first = path?.value?.kind === "nbtPath" ? path.value.path[0] : undefined;
+    const parts = path?.value?.kind === "nbtPath" ? path.value.path : [];
+    const root = parts[0]?.kind === "filter" ? parts[0].filter : undefined;
+    if (root?.type === "compound" && (root.value.has("UUID") || root.value.has("Owner"))) return true;
+    const rest = root ? parts.slice(1) : parts, first = rest[0];
     if (first?.kind === "key" && ["UUID", "Owner"].includes(first.key)) return true;
-    if (first?.kind === "filter" && first.filter.type === "compound" && (first.filter.value.has("UUID") || first.filter.value.has("Owner"))) return true;
-    const key = path?.value?.kind === "nbtPath" ? itemPathKey(path.value.path) : undefined;
+    const key = itemPathKey(rest);
     return key === "equipment" || (key !== undefined && legacyEquipmentSlots.has(key));
   };
   const form = entityNbtForm(ir);

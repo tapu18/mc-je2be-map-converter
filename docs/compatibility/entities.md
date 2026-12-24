@@ -135,6 +135,18 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 
 `execute store … entity` は書き込み、`execute if data entity` と `function … with entity` は読み取りの列に従う。ブロックの NBT は[容器の `Items`](commands.md#容器の中身) だけ扱える。
 
+`execute if|unless data entity <対象> {…}` のように根のフィルタで比べる条件は、書いたキーが全部読めるときだけ判定する。1つでも読めなければ、変換レポートに理由を出し、その行は失敗する。アイテムのキーは次のとおり（[実測](../findings/52-落下アイテムと接地の-NBT-セレクタ-482/1424-root-item-filter.md)）。
+
+| 根のフィルタのキー | 範囲 |
+| --- | --- |
+| `SelectedItem` | プレイヤー。ほかの種類は不一致 |
+| `Item` | 落下アイテムと、選べる額縁。ほかの種類は不一致（Java では雪玉なども `Item` を持つが、BE では読めない） |
+| `Inventory`・`equipment` | プレイヤーだけ。ほかの種類では行が失敗する。`equipment` は、対象の種類がわからなければ警告になる |
+| `EnderItems`・`HandItems`・`ArmorItems` | 未対応 |
+
+- 比べられる中身は `nbt=` セレクタと同じ（[セレクタ](commands.md#セレクタ)）。`{…}.Item.count` のように、フィルタの後にパスを続けられる。
+- 1.20.4 以前のパックの `Count` は `count` に直す。旧形式の `tag` を含むフィルタは未対応（[#1427](https://github.com/tapu18/silkport/issues/1427)）。
+
 | 対象 | Java との差 | 根拠 |
 | --- | --- | --- |
 | `Motion` と位置の同時変更 | 同じ tick に位置と速度を変えると、BE では速度が効き始めるのが遅れることがある | [実測](../findings/36-仮想-NBT-の書き込みと-execute-store-380/01-仮想-NBT-の書き込みと-execute-store-380.md) |

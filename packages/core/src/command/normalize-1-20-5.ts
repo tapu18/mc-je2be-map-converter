@@ -123,7 +123,15 @@ function displayWritePath(path: NbtPathNode[], { operation, literal }: PathWrite
   return [keyNode(name ? CUSTOM_NAME : LORE), ...(entry ? [entry] : [])];
 }
 
+/** The stacks of a root filter `{Item:{…}}` hold `count` from 1.20.5 (#1424). One with `tag` is left to the checks of the path. */
+function normalizeRootFilter(path: NbtPathNode[]): NbtPathNode[] {
+  const [root, ...rest] = path;
+  return root?.kind === "filter" && root.compound && root.filter.type === "compound" && !containsTagKey(root.filter)
+    ? [{ ...root, filter: normalizeSelectorStacks(root.filter) }, ...rest] : path;
+}
+
 function normalizePath(path: NbtPathNode[], source: string | undefined, write: PathWrite | undefined): NbtPathNode[] | string {
+  if (source === "entity") path = normalizeRootFilter(path);
   const display = source === "entity" ? normalizeDisplayItemPath(path) : undefined;
   if (display) return display;
   if (source === "storage" || !hasTagPath(path)) return path;
