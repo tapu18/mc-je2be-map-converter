@@ -4,7 +4,7 @@ import { describe, expect, it } from "vitest";
 import { classifyReason, collectWarnings, describeScope, HAZARD_RULES, isJapanese, MARKDOWN_ROWS_PER_CODE, remedyKind, reportCodes, renderMarkdownReport, UNDECIDED, type ReportWarning, type WarningArea } from "./convert-report.ts";
 import type { ConvertReport } from "./convert.ts";
 import { lineRejectionReasons, macroRejectionReasons } from "./datapacks.ts";
-import { deferredMacro, deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
+import { chainStopNote, deferredMacro, deferredSuccess, delegatedResult, sharedStateReason } from "./command-chains.ts";
 
 const source = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 /** 文字列リテラルの中身。テンプレートの ${…} は代表の値に置き換える。 */
@@ -299,6 +299,28 @@ describe("Markdown のレポート", () => {
     const skipped = collectWarnings(input).filter(w => w.area === "chain" && w.where.includes("該当"));
     expect(skipped.map(w => [w.code, w.detail])).toEqual(reasons.map(reason => ["CHAIN_BLOCK_SKIPPED", reason]));
     expect(collectWarnings(input).filter(w => w.code === "UNCLASSIFIED")).toEqual([]);
+  });
+
+  it("未対応のチェーンを止める行の件数と、多い順の理由を見込みとして示す（#1385）", () => {
+    expect(md).not.toContain("## 未対応のチェーンを止める行");
+    const at = { dimension: "minecraft:overworld", pos: [50, 64, 0] as [number, number, number] };
+    const stop = (line: number, reason: string) => ({ at, function: "demo:a", line, reason });
+    const missing = "呼び出し先の関数が見つからない: demo:gone";
+    const lines = [{ at, reason: delegatedResult }, stop(3, missing), stop(5, "呼び出し先の関数が見つからない: demo:lost"), stop(7, "unsupported entity NBT: x"), stop(8, "ランタイム実行・BE への委譲ともに未対応: particle")];
+    const chain = (total: number, listed: typeof lines) => ({ head: at, blocks: [at.pos], status: "unsupported" as const, reason: delegatedResult, at, stops: { note: chainStopNote, total, lines: listed } });
+    const render = (...chains: ReturnType<typeof chain>[]) => {
+      const input = { ...report, commands: { ...report.commands!, chains } };
+      return renderMarkdownReport(input, collectWarnings(input), ctx);
+    };
+    const row = render(chain(5, lines)).split("\n").find(line => line.startsWith("| minecraft:overworld (50, 64, 0) | 5 行 |"))!;
+    expect(row.indexOf("demo:gone）：2 行（関数 demo:a の 3 行目 など）")).toBeGreaterThan(0);
+    expect(row.indexOf("：1 行（minecraft:overworld (50, 64, 0)）")).toBeGreaterThan(row.indexOf("demo:gone"));
+    expect(row).toContain("<br>ほか 1 種類の理由 |");
+    expect(row).not.toContain("unsupported entity NBT");
+    expect(render(chain(5, lines))).toContain(chainStopNote);
+    expect(render(chain(150, lines))).toContain("| 150 行（理由の内訳は 5 行分） |");
+    expect(render(chain(1, lines.slice(0, 1)))).not.toContain("## 未対応のチェーンを止める行");
+    expect(render(...Array.from({ length: 22 }, () => chain(5, lines)))).toContain("| ほか 2 本（全件は JSON レポートを参照） | — | — |");
   });
 
   it("英語の内部の理由をそのまま出さない", () => {

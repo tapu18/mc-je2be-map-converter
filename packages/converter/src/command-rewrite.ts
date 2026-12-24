@@ -61,7 +61,7 @@ import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import type { BlockTags } from "./block-tags.ts";
-import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredRepeatOrder, deferredReward, deferredSuccess, deferredTrigger, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { chainStops, compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredRepeatOrder, deferredReward, deferredSuccess, deferredTrigger, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
 import type { TaggedEntity } from "./stoppable-tags.ts";
 import type { Diagnostic } from "./datapacks.ts";
@@ -559,7 +559,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     } else {
       const result = pulsed ?? turned ?? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions);
       if ("reason" in result) {
-        chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at });
+        chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at,
+          stops: chainStops(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions) });
         continue;
       }
       const at = { dimension: needsRuntime.dimension, pos: needsRuntime.pos };
