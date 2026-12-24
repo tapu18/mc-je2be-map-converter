@@ -157,6 +157,15 @@ export function waitsForCi(pr: PullRequest, runs: WorkflowRun[]): boolean {
   return (run !== undefined && run.status !== 'completed') || latestChecks(pr.statusCheckRollup).some(checkPending);
 }
 
+/**
+ * A draft's worker may have started a manual run of any workflow on the head and exited; only its result
+ * can move the PR (#1394). A ready PR does not wait: manual runs never decide merges.
+ */
+export function waitsForManualRun(pr: PullRequest, runs: WorkflowRun[]): boolean {
+  return pr.isDraft && !needsWorkerNow(pr) &&
+    runs.some(run => run.headSha === pr.headRefOid && run.event === 'workflow_dispatch' && run.status !== 'completed');
+}
+
 export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: WorkflowRun[]): boolean {
   if (issue.state !== 'OPEN' || hasLabel(issue, 'needs-approval') || hasLabel(issue, 'status:blocked') ||
       hasLabel(issue, 'status:paused') || hasLabel(pr, 'needs-approval')) return false;

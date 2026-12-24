@@ -15,6 +15,8 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
   const prs = (task: Task) => json<PullRequest[]>(['pr', 'list', '--head', task.branch, '--state', 'all', '--json',
     'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,reviewDecision,labels,closingIssuesReferences,statusCheckRollup']);
   const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
+  // Manual runs of any workflow on the PR's branch, for drafts whose worker started one (#1394). They never decide merges.
+  const manualRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--branch', pr.headRefName, '--event', 'workflow_dispatch', '--limit', '100', '--json', 'headSha,event,status,conclusion']);
   // Push runs on the base, newest first. Scheduled full runs are watched by full-ci.ts (#1343).
   const baseRuns = async () => (await json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'push', '--limit', '100', '--json', 'databaseId,attempt,headSha,event,status,conclusion']))
     .filter(run => isBaseEvent(run.event));
@@ -75,7 +77,7 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
     await gh(['issue', 'edit', String(number), '--add-label', next, ...remove.flatMap(name => ['--remove-label', name])]);
   };
   const comment = (number: number, body: string) => gh(['issue', 'comment', String(number), '--body', body]);
-  return { gh, git, api, jobLog, json, issue, prs, ciRuns, baseRuns, converterRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
+  return { gh, git, api, jobLog, json, issue, prs, ciRuns, manualRuns, baseRuns, converterRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
     /** Call once per poll so membership changes take effect. */
     forgetCollaborators: () => collaborators.clear() };
 }

@@ -187,7 +187,7 @@ export function workerPrompt({ task, item, repo, root, base, pr }: {
   if (pr) {
     const failed = failedCheckLinks(pr);
     if (failed.length) reasons.push(`PR #${pr.number} の失敗したチェック: ${failed.join('、')}。原因を調べて修正してください。`);
-    else if (pr.isDraft && pr.mergeStateStatus !== 'DIRTY') reasons.push(`PR #${pr.number} は draft で、実行中の CI はありません。head の CI の結果を確かめ（未登録なら Actions を調べ）、残りの完了条件を進めてください。`);
+    else if (pr.isDraft && pr.mergeStateStatus !== 'DIRTY') reasons.push(`PR #${pr.number} は draft で、実行中の CI はありません。head の CI と手動実行（workflow_dispatch）の結果を確かめ（未登録なら Actions を調べ）、残りの完了条件を進めてください。`);
   }
   return [
         `あなたは ${task.claim}。${repo} の Issue #${task.issue} だけを作業してください。`,

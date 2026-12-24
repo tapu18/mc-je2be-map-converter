@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { agentInput, AgentLaunchError, failedBeforeWork, workerPrompt } from './agent.ts';
 import type { Agent } from './agent.ts';
 import { workerFor } from './config.ts';
-import { waitsForCi } from './policy.ts';
+import { waitsForCi, waitsForManualRun } from './policy.ts';
 import type { Issue, PullRequest } from './policy.ts';
 import { command, CommandError } from './process.ts';
 import { followProgress } from './progress.ts';
@@ -15,7 +15,7 @@ import type { Store, Task } from './state.ts';
 export type Worker = ReturnType<typeof createWorker>;
 
 /** Launches worker CLIs in their own worktrees, counts attempts and holds tasks that cannot continue. */
-export function createWorker(context: Context, { ciRuns, comment, git, prs, status }: GitHub, { state, save }: Store, limits: Limits) {
+export function createWorker(context: Context, { ciRuns, comment, git, manualRuns, prs, status }: GitHub, { state, save }: Store, limits: Limits) {
   const { config, log, root, signal, stateDir } = context;
   const { holdAfterFailure, holdReason, limited, recordLimit } = limits;
   const stopTask = async (task: Task, message: string) => {
@@ -111,12 +111,13 @@ export function createWorker(context: Context, { ciRuns, comment, git, prs, stat
         }
       } catch (error) { log(`Could not verify pushed progress: ${String(error)}`); }
     }
-    // Workers exit instead of waiting for CI (#1345). One that only reran failed jobs pushed nothing,
-    // but it made progress too. maxTotalAttempts still bounds endless reruns.
+    // Workers exit instead of waiting for CI (#1345). One that only reran failed jobs, or started
+    // a manual run for its draft (#1394), pushed nothing, but it made progress too. maxTotalAttempts
+    // still bounds endless reruns.
     if (!refunded && launch.counted) {
       try {
         const pr = (await prs(task)).find(pr => pr.state === 'OPEN');
-        if (pr && waitsForCi(pr, await ciRuns(pr))) {
+        if (pr && (waitsForCi(pr, await ciRuns(pr)) || (pr.isDraft && waitsForManualRun(pr, await manualRuns(pr))))) {
           task.attempts--;
           launch.counted = false;
           log(`#${task.issue} exited while CI is running; attempt refunded`);

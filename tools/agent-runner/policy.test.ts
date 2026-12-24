@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { runnerNotAcquired, activeClaims, baseMergeDecision, inertBaseChange, latestBaseRun, mainlineConclusion, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks, isDependencyBlocked, isWorkerDependencyBlocked, ownerDependenciesMarker } from './policy.ts';
+import { runnerNotAcquired, activeClaims, baseMergeDecision, inertBaseChange, latestBaseRun, mainlineConclusion, recoveryIssueFor, canMerge, checksFailed, dependencies, failedChecks, isDependencyBlocked, isWorkerDependencyBlocked, ownerDependenciesMarker, waitsForManualRun } from './policy.ts';
 import { actionsJob, latestChecks } from './checks.ts';
 import type { Issue, PullRequest } from './policy.ts';
 
@@ -157,6 +157,17 @@ describe('runner policy', () => {
     expect(checksFailed({ ...passing(), statusCheckRollup: [] })).toBe(false);
     expect(checksFailed({ ...passing(), statusCheckRollup: [{ conclusion: 'FAILURE' }] })).toBe(true);
   });
+});
+
+it('waits for unfinished manual runs only on the head of a draft that needs no worker now (#1394)', () => {
+  const draft = { ...passing(), isDraft: true };
+  const manual = { headSha: 'abc', event: 'workflow_dispatch', status: 'queued', conclusion: null };
+  expect(waitsForManualRun(draft, [manual])).toBe(true);
+  expect(waitsForManualRun(draft, [{ ...manual, status: 'completed', conclusion: 'failure' }])).toBe(false);
+  expect(waitsForManualRun(draft, [{ ...manual, headSha: 'old' }])).toBe(false);
+  expect(waitsForManualRun(passing(), [manual])).toBe(false);
+  expect(waitsForManualRun({ ...draft, mergeStateStatus: 'DIRTY' }, [manual])).toBe(false);
+  expect(waitsForManualRun({ ...draft, reviewDecision: 'CHANGES_REQUESTED' }, [manual])).toBe(false);
 });
 
 describe('dependency waits (#820)', () => {
