@@ -21,8 +21,8 @@ export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./feat
 export { containerLockKey, lockFamily, lockRejection, lockTest, normalizeLock, type ContainerLock, type ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, structureName, templateMirror, templateRotation, type LoadBlock, type LoadBlockTable } from "./features/block_nbt/load-block.ts";
 export { templatePosition, templateStructure, templateYaw, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplateFrameStructures, type TemplatePainting } from "./features/block_nbt/template-contents.ts";
-export { frameAngles, frameLooks, frameSelectorWarnings, isFrameType, type FrameSpec } from "./features/entity/frame.ts";
-export { fireball, isSpecialSummon, prepareFallingBlocks, summonStructures, summonsType } from "./features/entity/special-summon.ts";
+export { frameAngles, frameLooks, frameSelectorWarnings, frameStructureId, isFrameType, plainFrameItem, type FrameSpec } from "./features/entity/frame.ts";
+export { fireball, isSpecialSummon, itemStack, prepareFallingBlocks, summonStructures, summonsType } from "./features/entity/special-summon.ts";
 export { boatWarning, summonBoat, summonShapeErrors, summonInitial as prepareSummon, type SummonInitial } from "./features/entity/summon.ts";
 export { bedrockMotif, paintingSize, paintingStructures, paintingVariantIds, type PaintingFacing } from "./features/entity/painting.ts";
 export { signClickKey, signSideFacing, type SignClicks, type SignClickTable } from "./features/text/sign-click-table.ts";
@@ -76,7 +76,7 @@ export { itemCommandRejection, itemCommandWarnings, itemConditionRejection, item
 export { lootCommandRejection, lootCommandTable, lootRuntime } from "./features/loot/command.ts";
 export { missingLootTable, rollLoot } from "./features/loot/evaluate.ts";
 export { readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
-export { earlyLootProblems, lootConditions, type LootFunction, type LootTable } from "./features/loot/table.ts";
+export { earlyLootProblems, lootConditions, lootItems, type LootFunction, type LootTable } from "./features/loot/table.ts";
 export { componentBlocks, componentStackSpec, isItemLoss, losesItemEffect, nbtItemBlocks, prepareItemBlocks, stackSpec, type Losses, type StackSpec } from "./features/item/components.ts";
 export { itemComponentsProperty, joinLore, savedLoreLine, splitLore } from "./features/item/lore-data.ts";
 export { VANILLA_ITEM_KEYS } from "./command/legacy-item-keys.ts";

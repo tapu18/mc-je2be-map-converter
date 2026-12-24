@@ -1,0 +1,510 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#l.remove": 1,
+        "#c.count": 1,
+        "#a.set": 1,
+        "#b_.glows": 5,
+        "#f3.set": 1,
+        "#i.gone": 0,
+        "#h.uuid": 1,
+        "#c.gone": 0,
+        "#j.with": 1,
+        "#f1.set": 1,
+        "#c.many": 1,
+        "#b.off": 1,
+        "#e.frame": 1,
+        "#k.with": 1,
+        "#b_.yaw": 180000,
+        "#b.count": 1,
+        "#b_.items": 0,
+        "#f4.set": 1,
+        "#a.plate": 1,
+        "#all": 2,
+        "#m.set": 1,
+        "#i.next": 0,
+        "#b_.frames": 13,
+        "#h.many": 1,
+        "#b.again": 1,
+        "#f2.set": 1,
+        "#a_.yaw": 180000,
+        "#k.gone": 0,
+        "#b.gone": 0,
+        "#h.gone": 1,
+        "#d.id": 1,
+        "#a.same": 0,
+        "#j.next": 0,
+        "#f0.set": 1,
+        "#i.zero": 0,
+        "#a.nbt": 1,
+        "#e.storage": 1,
+        "#i.contents": 1,
+        "#a_.items": 0,
+        "#a_.frames": 13,
+        "#last.items": 0,
+        "#d.data": 1,
+        "#k.from": 1,
+        "#a.uuid": 1,
+        "#c.air": 1,
+        "#b.refill": 1,
+        "#f5.set": 1,
+        "#h.loot": 1,
+        "#k.air": 1,
+        "#l.set": 1,
+        "#h.none": 0,
+        "#a.items": 1,
+        "#c.empty": 1,
+        "#i.pair": 1,
+        "#a_.glows": 5,
+        "#c.many2": 1,
+        "#g.merge": 1,
+        "#d.damage": 1,
+        "#e.frame2": 0,
+        "#a.head": 1,
+        "#b.id": 0
+      }
+    },
+    "storage": {
+      "t:o": {
+        "a": {
+          "four": {
+            "components": {
+              "minecraft:custom_data": {
+                "n": 4
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "one": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:barrier"
+          },
+          "two": {
+            "count": 1,
+            "id": "minecraft:light_weighted_pressure_plate"
+          },
+          "three": {
+            "count": 1,
+            "id": "minecraft:player_head"
+          }
+        },
+        "b": {
+          "refill": {
+            "count": 1,
+            "id": "minecraft:apple"
+          }
+        },
+        "c": {
+          "one": {
+            "count": 1,
+            "id": "minecraft:apple"
+          },
+          "two": {
+            "count": 1,
+            "id": "minecraft:emerald"
+          }
+        },
+        "d": {
+          "one": {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "k": 7
+              }
+            },
+            "count": 1,
+            "id": "minecraft:diamond_sword"
+          },
+          "two": {
+            "components": {
+              "minecraft:custom_data": {
+                "extra": 2,
+                "k": 7
+              }
+            },
+            "count": 1,
+            "id": "minecraft:diamond_sword"
+          }
+        },
+        "e": {
+          "one": {
+            "components": {
+              "minecraft:custom_data": {
+                "from": "storage"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "two": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "g": {
+          "one": {
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "h": {
+          "one": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "two": {
+            "components": {
+              "minecraft:custom_data": {
+                "UUID": [
+                  1,
+                  2,
+                  3,
+                  4
+                ],
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "three": {
+            "count": 1,
+            "id": "minecraft:emerald"
+          }
+        },
+        "i": {
+          "one": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "two": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "three": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          }
+        },
+        "j": {
+          "one": {
+            "components": {
+              "minecraft:custom_data": {
+                "k": 3
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "k": {
+          "one": {
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "two": {
+            "components": {
+              "minecraft:custom_data": {
+                "k": 3
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "l": {
+          "one": {
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "m": {
+          "one": {
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "b_": {
+          "a": {
+            "components": {
+              "minecraft:custom_data": {
+                "n": 4
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "b": {
+            "count": 1,
+            "id": "minecraft:apple"
+          },
+          "d": {
+            "components": {
+              "minecraft:custom_data": {
+                "extra": 2,
+                "k": 7
+              }
+            },
+            "count": 1,
+            "id": "minecraft:diamond_sword"
+          },
+          "e": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "g": {
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "h": {
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "f0": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 0
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "j": {
+            "components": {
+              "minecraft:custom_data": {
+                "k": 3
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "f1": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "f2": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 2
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "l": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "f3": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 3
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "m": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "f4": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 4
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "f5": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 5
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "a_": {
+          "a": {
+            "components": {
+              "minecraft:custom_data": {
+                "n": 4
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "b": {
+            "count": 1,
+            "id": "minecraft:apple"
+          },
+          "d": {
+            "components": {
+              "minecraft:custom_data": {
+                "extra": 2,
+                "k": 7
+              }
+            },
+            "count": 1,
+            "id": "minecraft:diamond_sword"
+          },
+          "e": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "g": {
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "h": {
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "f0": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 0
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "j": {
+            "components": {
+              "minecraft:custom_data": {
+                "k": 3
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "f1": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "f2": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 2
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "l": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "f3": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 3
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "m": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "f4": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 4
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "f5": {
+            "components": {
+              "minecraft:custom_data": {
+                "face": 5
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        }
+      }
+    },
+    "entities": {}
+  }
+}

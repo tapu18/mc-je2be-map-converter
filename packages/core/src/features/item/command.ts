@@ -1,6 +1,4 @@
 import { summonItemRejection } from "../entity/special-summon.ts";
-import { isFrameType } from "../entity/frame.ts";
-import { targetEntityType } from "../entity_nbt/virtual.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import type { ArgumentValue, ItemPredicateTest } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
@@ -47,7 +45,7 @@ const slotGroups = new Map([
   ["weapon", ["weapon.mainhand", "weapon.offhand"]], ["armor", ["armor.head", "armor.chest", "armor.legs", "armor.feet"]],
 ]);
 
-/** `contents` is the only slot of a dropped item (#1353) and of a frame, where it can only be read (#1222). */
+/** `contents` is the only slot of a dropped item (#1353) and of a frame (#1417). */
 function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot: ParsedNode | undefined): Target | undefined {
   if (!node || slot?.value?.kind !== "word") return;
   const block = kind?.name === "block";
@@ -108,7 +106,6 @@ function plan(ir: CommandIR): Plan | string | undefined {
   if (first?.name !== "replace") return "item modify のアイテム修飾子は未対応";
   const to = target(second, third, fourth);
   if (!to) return "item replace の配置先スロットまたは対象が未対応";
-  if (to.slots[0] === "contents" && isFrameType(targetEntityType(third!.value) ?? "")) return "item replace で額縁に中身を入れることはできない";
   if (fifth?.name === "with" && sixth?.value?.kind === "item") {
     const spec = stackSpec(sixth.value, seventh?.value?.kind === "number" ? seventh.value.value : 1, irTextFormat(ir) === "json");
     return typeof spec === "string" ? spec : {kind: "replace", to, source: spec.stack, warnings: spec.warnings};

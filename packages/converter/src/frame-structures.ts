@@ -1,4 +1,7 @@
-import { buildMcstructure, nbt, prepareSummon, type FrameSpec, type StackSpec } from "@je2be/core";
+import {
+  buildMcstructure, frameStructureId, irTextFormat, isFrameType, itemStack, itemWrites, lootCommandTable, lootItems, nbt, plainFrameItem, prepareSummon,
+  type CommandIR, type LootTable, type NbtTag, type StackSpec,
+} from "@je2be/core";
 import { isSingleStack, restoreItem } from "./item-restore.ts";
 import { visitSerializedCommands } from "./serialized-commands.ts";
 import { frameBlock } from "./template-contents.ts";
@@ -15,17 +18,58 @@ function savedItem({damage, name, lore, unbreakable, canBreak, canPlaceOn, custo
   return item;
 }
 
-/** One structure per item that a `summon item_frame` names, because no script can put an item into a frame (#1222). */
-export function summonFrameStructures(commands: unknown, itemIds: ReadonlyMap<string, string>): [string, Uint8Array][] {
-  const found = new Map<string, FrameSpec>();
+/** Every Java ID in a text, also as a part of something else. More structures than needed do no harm. */
+const namedIds = (text: string): string[] => [...new Set(text.match(/[a-z0-9_]+/g))].map(word => "minecraft:" + word);
+
+/**
+ * One structure per item that the packs can show in the frames they summon (#1222) or write into them (#1417), because no
+ * script can put an item into a frame. The item as a command names it also has its name and data in the block, which players
+ * take out; the plain ones only show the type.
+ */
+export function frameStructures(commands: unknown, itemIds: ReadonlyMap<string, string>, tables: ReadonlyMap<string, LootTable>): [string, Uint8Array][] {
+  /** What the frames look like without their item. */
+  const looks = new Map<string, {glow: boolean; turned: number}>(), items = new Map<string, [item: NbtTag, stack: StackSpec, bedrock: string]>(), made = new Map<string, Uint8Array>();
+  const add = ({glow, turned}: {glow: boolean; turned: number}, item: NbtTag, stack: StackSpec, bedrock: string) => {
+    made.set(frameStructureId(glow, turned, item), buildMcstructure({size: [1, 1, 1], fillAir: false,
+      blocks: [frameBlock({pos: [0, 0, 0], glow, facing: 1, rotation: turned, dropChance: 1, item: savedItem(stack, bedrock)}, false)]}));
+  };
+  const look = (glow: boolean, turned: number) => looks.set(`${glow} ${turned}`, {glow, turned});
+  const bedrockId = (stack: StackSpec) => stack.book ? "minecraft:written_book" : itemIds.get(stack.id);
   visitSerializedCommands(commands, serialized => serialized.includes("item_frame"), ({name}, _macro, ir) => {
+    for (const {kind, nodes: [type]} of ir.context) if (kind === "summon" && type?.value?.kind === "resource" && isFrameType(type.value.id)) look(type.value.id !== "minecraft:item_frame", 0);
     const prepared = name === "summon" ? prepareSummon(ir) : undefined;
-    if (prepared && "special" in prepared && prepared.special?.kind === "frame" && prepared.special.frame.shown) found.set(prepared.special.frame.shown.structure, prepared.special.frame);
+    if (!prepared || !("special" in prepared) || prepared.special?.kind !== "frame") return;
+    const {frame} = prepared.special, bedrock = frame.shown && bedrockId(frame.shown.stack);
+    look(frame.glow, frame.turned);
+    if (bedrock) add(frame, frame.shown!.item, frame.shown!.stack, bedrock);
   });
-  return [...found].flatMap(([id, {facing, glow, shown}]) => {
-    const {stack, turned} = shown!, bedrock = stack.book ? "minecraft:written_book" : itemIds.get(stack.id);
-    if (!bedrock) return [];
-    const block = frameBlock({pos: [0, 0, 0], glow, facing, rotation: turned, dropChance: 1, item: savedItem(stack, bedrock)}, false);
-    return [[id, buildMcstructure({size: [1, 1, 1], blocks: [block], fillAir: false})] as [string, Uint8Array]];
+  if (!looks.size) return [];
+  const plain = new Set<string>();
+  let copied = false;
+  visitSerializedCommands(commands, serialized => /\bItem\b|\breplace\b/.test(serialized), (_command, _macro, ir) => {
+    const sources = new Set(itemWrites(ir).flatMap(({type, source}) => type === undefined || isFrameType(type) ? [source] : []));
+    copied ||= sources.has("copied");
+    if (!sources.has("named")) return;
+    const terminal = terminalOf(ir), table = lootCommandTable(terminal);
+    const stack = writtenStack(terminal), bedrock = stack && bedrockId(stack[1]);
+    if (bedrock) items.set(frameStructureId(false, 0, stack[0]), [...stack, bedrock]);
+    for (const id of table === undefined ? namedIds(ir.source) : lootItems(table, tables)) plain.add(id);
   });
+  if (copied) for (const id of namedIds(JSON.stringify(commands))) plain.add(id);
+  for (const id of plain) {
+    const bedrock = id === "minecraft:written_book" ? id : itemIds.get(id);
+    if (bedrock) items.set(bedrock, [plainFrameItem(bedrock), {id, amount: 1}, bedrock]);
+  }
+  for (const frame of looks.values()) for (const item of items.values()) add(frame, ...item);
+  return [...made];
+}
+
+const terminalOf = (ir: CommandIR): CommandIR => ir.command?.run ? terminalOf(ir.command.run) : ir;
+
+/** The whole stack in `data modify entity … Item set value`, which the runtime looks up by this NBT. */
+function writtenStack(ir: CommandIR): [item: NbtTag, stack: StackSpec] | undefined {
+  const {name, nodes = []} = ir.command ?? {}, path = nodes[3]?.value, value = nodes[6]?.value;
+  if (name !== "data" || path?.kind !== "nbtPath" || path.path.length !== 1 || nodes[4]?.name !== "set" || value?.kind !== "nbt") return;
+  const stack = itemStack(value.value, irTextFormat(ir) === "json", id => value.bedrockBlocks?.[id], []);
+  return stack && typeof stack !== "string" ? [value.value, stack] : undefined;
 }

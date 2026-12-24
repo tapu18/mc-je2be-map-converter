@@ -13,8 +13,10 @@ export interface FrameSpec {
   /** Java's `Facing`, which is also Bedrock's `facing_direction`: down, up, north, south, west, east. */
   facing: number;
   glow: boolean;
-  /** The item, and the structure with the block that shows it. No script can put an item into a frame. */
-  shown?: {stack: StackSpec; structure: string; /** Java's `ItemRotation`, 0 to 7. */ turned: number};
+  /** Java's `ItemRotation`, 0 to 7. */
+  turned: number;
+  /** The item, and its NBT, which names the structure with the block that shows it. No script can put an item into a frame. */
+  shown?: {stack: StackSpec; item: NbtTag};
 }
 
 const directions: readonly Position[] = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
@@ -40,8 +42,11 @@ function hash(text: string): string {
   }
   return [a, b].map(n => (n >>> 0).toString(16).padStart(8, "0")).join("");
 }
-export const frameStructureId = (glow: boolean, facing: number, turned: number, item: NbtTag): string =>
-  `je2be:summon_${glow ? "glow_" : ""}frame.${facing}.${turned}.${hash(serializeStorage(nbt.compound({item})))}`;
+/** The structure of a frame that faces up with this item. The runtime turns the block after placing it (poc/item-frame/turn.servers.test.ts). */
+export const frameStructureId = (glow: boolean, turned: number, item: NbtTag): string =>
+  `je2be:${glow ? "glow_" : ""}frame.${turned}.${hash(serializeStorage(nbt.compound({item})))}`;
+/** In place of the NBT: any stack of a Bedrock type, without a name or data (#1417). */
+export const plainFrameItem = (bedrockId: string): NbtTag => nbt.string(bedrockId);
 
 /** Bedrock's other frames, such as the saved ones, are blocks without an entity. */
 export function frameSelectorWarnings(ir: CommandIR): string[] {
