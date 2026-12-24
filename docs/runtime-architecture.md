@@ -230,7 +230,7 @@ BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・
 - BE は説明の文字列が同じものだけを重ねる。compound のキーは並べ替えてから書く。
 - `getLore()` はこの行も返す。説明を読み書きするコードは `itemLore`・`setItemLore`・`storeItemComponents` を使う。
 - 遊んだ後のワールドにこの形が残る。形を変えるときは、この形も読めるようにする。JSON の `schemaVersion` で見分けられる。
-- 実クライアントでの見え方は未確認（#901）。
+- 実クライアントでの見え方は未確認。
 
 ## predicate（#414）
 
