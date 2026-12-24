@@ -1,0 +1,296 @@
+{
+  "give minecraft:light_block 2 0": {
+    "made": 1,
+    "held": {
+      "id": "minecraft:light_block_0",
+      "amount": 2,
+      "max": 64
+    },
+    "clears": {
+      "minecraft:light_block -1": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block 0": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block_15 -1": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_0",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block_15 0": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_0",
+          "amount": 2,
+          "max": 64
+        }
+      }
+    },
+    "hasitem": {
+      "minecraft:light_block": 1,
+      "minecraft:light_block_15": 0
+    },
+    "placed": {
+      "used": true,
+      "block": "minecraft:light_block_0",
+      "dark": 0,
+      "light": 0,
+      "left": {
+        "id": "minecraft:light_block_0",
+        "amount": 1,
+        "max": 64
+      }
+    }
+  },
+  "give minecraft:light_block 2 15": {
+    "made": 1,
+    "held": {
+      "id": "minecraft:light_block_15",
+      "amount": 2,
+      "max": 64
+    },
+    "clears": {
+      "minecraft:light_block -1": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_15",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block 0": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_15",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block_15 -1": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block_15 0": {
+        "result": 1,
+        "left": null
+      }
+    },
+    "hasitem": {
+      "minecraft:light_block": 0,
+      "minecraft:light_block_15": 1
+    },
+    "placed": {
+      "used": true,
+      "block": "minecraft:light_block_15",
+      "dark": 0,
+      "light": 15,
+      "left": {
+        "id": "minecraft:light_block_15",
+        "amount": 1,
+        "max": 64
+      }
+    }
+  },
+  "give minecraft:light_block_15 2 0": {
+    "made": 1,
+    "held": {
+      "id": "minecraft:light_block_15",
+      "amount": 2,
+      "max": 64
+    },
+    "clears": {
+      "minecraft:light_block -1": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_15",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block 0": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_15",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block_15 -1": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block_15 0": {
+        "result": 1,
+        "left": null
+      }
+    },
+    "hasitem": {
+      "minecraft:light_block": 0,
+      "minecraft:light_block_15": 1
+    },
+    "placed": {
+      "used": true,
+      "block": "minecraft:light_block_15",
+      "dark": 0,
+      "light": 15,
+      "left": {
+        "id": "minecraft:light_block_15",
+        "amount": 1,
+        "max": 64
+      }
+    }
+  },
+  "give minecraft:light_block_0 2 0": {
+    "made": 1,
+    "held": {
+      "id": "minecraft:light_block_0",
+      "amount": 2,
+      "max": 64
+    },
+    "clears": {
+      "minecraft:light_block -1": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block 0": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block_15 -1": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_0",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block_15 0": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_0",
+          "amount": 2,
+          "max": 64
+        }
+      }
+    },
+    "hasitem": {
+      "minecraft:light_block": 1,
+      "minecraft:light_block_15": 0
+    },
+    "placed": {
+      "used": true,
+      "block": "minecraft:light_block_0",
+      "dark": 0,
+      "light": 0,
+      "left": {
+        "id": "minecraft:light_block_0",
+        "amount": 1,
+        "max": 64
+      }
+    }
+  },
+  "new ItemStack(minecraft:light_block)": {
+    "made": 1,
+    "held": {
+      "id": "minecraft:light_block_0",
+      "amount": 2,
+      "max": 64
+    },
+    "clears": {
+      "minecraft:light_block -1": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block 0": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block_15 -1": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_0",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block_15 0": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_0",
+          "amount": 2,
+          "max": 64
+        }
+      }
+    },
+    "hasitem": {
+      "minecraft:light_block": 1,
+      "minecraft:light_block_15": 0
+    },
+    "placed": {
+      "used": true,
+      "block": "minecraft:light_block_0",
+      "dark": 0,
+      "light": 0,
+      "left": {
+        "id": "minecraft:light_block_0",
+        "amount": 1,
+        "max": 64
+      }
+    }
+  },
+  "new ItemStack(minecraft:light_block_15)": {
+    "made": 1,
+    "held": {
+      "id": "minecraft:light_block_15",
+      "amount": 2,
+      "max": 64
+    },
+    "clears": {
+      "minecraft:light_block -1": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_15",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block 0": {
+        "result": 0,
+        "left": {
+          "id": "minecraft:light_block_15",
+          "amount": 2,
+          "max": 64
+        }
+      },
+      "minecraft:light_block_15 -1": {
+        "result": 1,
+        "left": null
+      },
+      "minecraft:light_block_15 0": {
+        "result": 1,
+        "left": null
+      }
+    },
+    "hasitem": {
+      "minecraft:light_block": 0,
+      "minecraft:light_block_15": 1
+    },
+    "placed": {
+      "used": true,
+      "block": "minecraft:light_block_15",
+      "dark": 0,
+      "light": 15,
+      "left": {
+        "id": "minecraft:light_block_15",
+        "amount": 1,
+        "max": 64
+      }
+    }
+  }
+}

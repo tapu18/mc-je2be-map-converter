@@ -1,0 +1,25 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "after": 0,
+        "given_15": 1,
+        "barrel": 3,
+        "clear_all": 1,
+        "exact": 1,
+        "both": 4,
+        "cleared_data": 3,
+        "given_0": 0,
+        "replaced_15": 1,
+        "clear_one": 1,
+        "one_left": 1,
+        "held": 2,
+        "give": 1,
+        "replaced_0": 0,
+        "empty": 1,
+        "query": 1
+      }
+    }
+  }
+}

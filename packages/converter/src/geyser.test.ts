@@ -32,6 +32,13 @@ describe("Geyser normalization", () => {
     expect(JSON.stringify(normalizeGeyserMappings(root(), {}, reversed))).toBe(JSON.stringify(normalizeGeyserMappings(root(), {}, report())));
   });
 
+  it("gives a light item the ID that places level 15 (#1357)", () => {
+    const items = (bedrock: string) => normalizeGeyserMappings(root(), { "minecraft:light": { bedrock_identifier: bedrock } }, report()).items;
+    expect(items("minecraft:light_block")).toEqual([{ javaId: "minecraft:light", bedrockId: "minecraft:light_block_15" }]);
+    // A later table that already names another ID must be measured again, not overwritten.
+    expect(items("minecraft:light_block_7")).toEqual([{ javaId: "minecraft:light", bedrockId: "minecraft:light_block_7" }]);
+  });
+
   it("rejects mismatched versions/counts, duplicate IDs and missing properties", () => {
     expect(() => normalizeGeyserMappings(root(), {}, { "minecraft:air": { states: [{ id: 0 }] } })).toThrow(/count mismatch/);
     expect(() => normalizeGeyserMappings(root(), {}, {

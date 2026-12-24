@@ -5,7 +5,9 @@ BDS 1.26.70.3 で、対応表の全アイテム（BE の ID で 1,606 種）を�
 | 結果 | BE の ID |
 | --- | --- |
 | 構文エラーになる | `minecraft:written_book`、`minecraft:unknown` |
-| 構文は通るが、持ち物に同じ ID のアイテムがない | `minecraft:air`（空のまま）、`minecraft:light_block`（`minecraft:light_block_0` になる。#1357） |
+| 構文は通るが、持ち物に同じ ID のアイテムがない | `minecraft:air`（空のまま） |
+
+最初の測定では `minecraft:light_block` も `minecraft:light_block_0` になった。対応表を `minecraft:light_block_15` に補正した後は、同じ ID で渡る（[#1357](1357-light-item.md)）。
 
 書けない ID は [`clear`](974-clear-written-book.md) と同じ2つ。`minecraft:unknown` は BE にない `test_block`・`test_instance_block` の対応先で、変換器は以前から「区別できる対応がない」と診断する。
 
