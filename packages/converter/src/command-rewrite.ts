@@ -490,7 +490,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     const entry: CommandBlockRewrite = { dimension: block.dimension, pos: block.pos, java: block.command, status: r.status, issues: r.status === "invalid" ? [] : [...r.issues] };
     if (ctx) {
       const parsed = ctx.parser.parse(source);
-      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion) : undefined;
+      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion, ctx.blockDefaults) : undefined;
       if (normalized?.ok) {
         for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
         for (const message of assessEntityNbt({status: "parsed", ir: normalized.ir}).warnings) entry.issues.push({severity: "warning", message});
@@ -506,7 +506,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     const version = ctx.sourceVersion ?? fixedJavaVersion;
     const commands = blocks.flatMap(({command}) => {
       const source = command.trim(), parsed = ctx.parser.parse(source);
-      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), version) : undefined;
+      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), version, ctx.blockDefaults) : undefined;
       if (!normalized?.ok) return [];
       setIrTextFormat(normalized.ir, textFormat);
       prepareClickText(normalized.ir, ctx);

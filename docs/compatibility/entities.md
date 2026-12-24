@@ -156,5 +156,6 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 
 - `item_display`・`block_display` の変形の変更と、補間の動きは描かない。変形を変えると、変形なしで生成したモデルがあればそれを使う。モデルは変換時に決まる `item`・`block_state` の値から作るため、実行時に決まる値のモデルは出ないことがある。
 - 26.2 以前のパックで、`block_state` の `Name` だけを指すパス、`Name` のない `merge`、`storage` から入れる値、全体の読み出しは、値が変換時に決まらないため理由を付けて未対応にする。
-- `block_state` は書かれたプロパティだけを保持する。Java が補う既定のプロパティは読めない。
+- 26.2 以前のパックの `execute if|unless data entity <対象> {block_state:{Name:…,Properties:{…}}}` は、書いた種類と状態の部分一致として判定する（[実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/1419-block-state-conditions.md)）。`Properties` を省けば種類だけを比べる。`Name` のない条件、`Name`・`Properties` 以外の要素を含む条件、条件以外（`data get` など）の同じフィルタは未対応。マクロ行では `Properties` に状態を1つ以上書いた条件だけを変換する。
+- 26.2 以前のパックの `summon` と `data modify … block_state set value` で省いた状態は、ブロックの既定値で補う。`merge`・マクロ行・26.3 の書き方では書かれた状態だけを保持し、Java が補う既定の状態は読めない。
 - `text` に入れたセレクタの結果には、チームの飾りとプレイヤーのクリック・ホバーの情報が付かない。

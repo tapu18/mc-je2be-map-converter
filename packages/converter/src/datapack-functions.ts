@@ -158,7 +158,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   return true;
 }
 
-function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader, { text, indent }: FunctionLine, site: LineSite): CommandIR | undefined {
+function parseLine({ parser, grammar, nativeContext, collection: { diagnostics } }: PackReader, { text, indent }: FunctionLine, site: LineSite): CommandIR | undefined {
   const parsed = parser.parse(text);
   if (!parsed.ok) {
     diagnostics.push({...site, reason: "command parse failed", error: `${parsed.error.message}（${parsed.error.position + 1}文字目）`});
@@ -170,7 +170,7 @@ function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader,
     diagnostics.push({...site, reason: "command parse failed", error: `行末の空白はコマンドとして読めない（${(parsed.nodes.at(-1)?.end ?? 0) + 1}文字目）`});
     return;
   }
-  const normalized = normalizeCommandIR(toCommandIR(text, parsed.nodes), grammar.version);
+  const normalized = normalizeCommandIR(toCommandIR(text, parsed.nodes), grammar.version, nativeContext?.blockDefaults);
   if (normalized.ok) return normalized.ir;
   const { reason, start, end } = normalized;
   diagnostics.push({...site, reason, start: indent + start, end: indent + end});
