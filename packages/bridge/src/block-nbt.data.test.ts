@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  blockItemValueRejection, blockItemWarnings, CommandParser, compileMacroTemplate, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, macroLineWarnings, MappingLookup, nbt,
+  blockItemValueRejection, blockItemWarnings, blockNbtNeedsWritablePhase, CommandParser, compileMacroTemplate, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, macroLineWarnings, MappingLookup, nbt,
   movingBlockKey, movingBlockStates, normalizeCommandIR, prepareBlockPlacement, prepareItemBlocks, prepareMovingBlocks, RuntimeState, runtimeLineRejection, toCommandIR,
   type CommandTreeNode, type ExecutionHost, type RewriteContext,
 } from "@je2be/core";
@@ -152,6 +152,8 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     }
     for (const line of ["data modify block 0 0 0 progress set value 1f", "execute store result block 0 0 0 facing int 1 run say x"]) expect(rejection(line), line).toContain("cannot be written");
     expect(movingBlockStates("minecraft:oak_log", mappings)).toHaveLength(3);
+    // The host places blocks to compare them, which a command block's callback cannot.
+    expect([at('blockState:"minecraft:iron_block"'), at("extending:1b")].map(line => blockNbtNeedsWritablePhase(prepared(line).ir))).toEqual([true, false]);
 
     let id = "minecraft:iron_block";
     const run = (line: string, version: string) => executeCommand(new RuntimeState({
