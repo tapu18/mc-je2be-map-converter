@@ -41,9 +41,8 @@ export function riderLocation(entity: Entity, id: string): Vector3 | undefined {
 
 export function trackPassengers(): void {
   const note = (entity: Entity) => { if (entity.isValid && entity.getDynamicProperty(riderProperty) === true) riders.add(entity.id); };
+  const noteLoaded = () => { for (const id of ["overworld", "nether", "the_end"]) world.getDimension(id).getEntities().forEach(note); };
   world.afterEvents.entityLoad.subscribe(({entity}) => note(entity));
-  world.afterEvents.worldLoad.subscribe(() => {
-    for (const id of ["overworld", "nether", "the_end"]) for (const entity of world.getDimension(id).getEntities()) note(entity);
-  });
+  world.afterEvents.worldLoad.subscribe(noteLoaded);
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => { riders.delete(removedEntityId); });
 }
