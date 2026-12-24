@@ -12,6 +12,8 @@ export type CollectedPack = { name: string; grammar?: string; functions: Record<
 /** A function line offered for delegation to BE. */
 export type NativeLine = {line: string; path: string; start: number; end: number};
 
+export type FunctionCall = {pack: string; path: string; command: string; /** The function the line is in. */ caller: string; id: string};
+
 /** What reading the packs gathers, in pack order, for the checks that need every pack (`datapack-checks.ts`). */
 export function newCollection() {
   return {
@@ -39,6 +41,10 @@ export function newCollection() {
     macroBlocks: new Map<string, BlockDefaults>(),
     /** Whether the top-most definition of each function converted. Java uses only that definition (#630). */
     functionStatus: new Map<string, boolean>(),
+    /** Functions, and tags as `#id`, of packs that could not be read at all (#772). */
+    unreadFunctions: new Set<string>(),
+    /** Where a function line calls or schedules a function, or tests its return value (#1379). */
+    functionCalls: [] as FunctionCall[],
     /** Tag file of each pack, for diagnostics. */
     tagPaths: new Map<string, Map<string, string>>(),
   };

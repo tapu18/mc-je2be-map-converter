@@ -111,6 +111,7 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
       }},
     }}}},
     say: { type: "literal", executable: true },
+    return: { type: "literal", children: { run: { type: "literal" } } },
     particle: {type: "literal", children: {name: {type: "argument", parser: "minecraft:particle", executable: true, children: {pos: {type: "argument", parser: "minecraft:vec3", executable: true}}}}},
     fill: {type: "literal", children: {from: {type: "argument", parser: "minecraft:block_pos", children: {to: {type: "argument", parser: "minecraft:block_pos", children: {
       block: {type: "argument", parser: "minecraft:block_state", children: {replace: {type: "literal", children: {filter: {type: "argument", parser: "minecraft:block_predicate", executable: true}}}}},
@@ -1077,6 +1078,24 @@ it("reports a pack without a grammar once and reads none of its contents (#772)"
     expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable", error: expect.stringContaining("対象外の版") })));
     expect(result.packs).toEqual(["one", "two"].map(name => ({ name, functions: {}, tags: {} })));
     expect(result.report).toMatchObject({ functions: 0, omitted: [] });
+    expect([...result.omittedFunctions].sort()).toEqual(["#minecraft:load", "#minecraft:tick", "demo:a", "demo:b", "demo:c"]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("tells calls of functions the packs never had from calls of functions the converter left out (#1379)", () => {
+  const world = packWorld([
+    ["one", 42, "function", { "a.mcfunction": "say\nfunction demo:none\nreturn run function demo:bad\nfunction demo:b\n", "b.mcfunction": "say\n", "over.mcfunction": "function demo:none\n" }],
+    ["two", 42, "function", { "bad.mcfunction": "invalid\nfunction demo:none\n", "over.mcfunction": "say\n" }],
+  ], 1);
+  try {
+    const result = collectDatapacks(world);
+    expect(result.report.diagnostics.filter(({ reason }) => reason.startsWith("called function"))).toEqual([
+      { pack: "one", path: "data/demo/function/a.mcfunction:2", command: "function demo:none", reason: "called function missing", error: "demo:none" },
+      { pack: "one", path: "data/demo/function/a.mcfunction:3", command: "return run function demo:bad", reason: "called function omitted", error: "demo:bad" },
+    ]);
+    expect([...result.omittedFunctions]).toEqual(["demo:bad"]);
+    expect(classifyReason("datapack", "called function missing")).toMatchObject({ code: "DP_FUNCTION_MISSING" });
+    expect(classifyReason("datapack", "called function omitted")).toMatchObject({ code: "DP_FUNCTION_OMITTED" });
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 

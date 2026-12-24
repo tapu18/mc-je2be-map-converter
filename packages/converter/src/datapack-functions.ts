@@ -1,8 +1,8 @@
 import {
   blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
-  type CommandIR,
+  type ArgumentValue, type CommandIR,
 } from "@je2be/core";
-import type { NativeLine, PackReader } from "./datapack-collection.ts";
+import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
 import { approximationReason, lineRejectionReasons, macroRejectionReasons } from "./datapack-diagnostics.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { readFunctionLines, type FunctionLine } from "./mcfunction-lines.ts";
@@ -15,6 +15,8 @@ type FunctionDraft = {
   numbers: number[];
   lecterns: Parameters<LecternStructures["add"]>[0][];
   nativeLines: NativeLine[];
+  /** Functions named by its lines, tags aside. */
+  calls: Omit<FunctionCall, "caller">[];
 };
 type LineSite = { pack: string; path: string; command: string };
 type PreparedPlacement = ReturnType<typeof prepareBlockPlacement>;
@@ -26,10 +28,23 @@ function terminalOf(ir: CommandIR): CommandIR {
   return terminal;
 }
 
+/** The functions a line calls, schedules or tests, through `return run`. */
+function calledFunctions(ir: CommandIR): Set<string> {
+  const ids = new Set<string>();
+  const add = (node: { value?: ArgumentValue } | undefined) => { if (node?.value?.kind === "resource" && !node.value.tag) ids.add(node.value.id); };
+  for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+    for (const step of line.context) if ((step.kind === "if" || step.kind === "unless") && step.nodes[0]?.name === "function") add(step.nodes[1]);
+    const { command } = line;
+    if (command?.name === "function") add(command.nodes[0]);
+    if (command?.name === "schedule" && command.nodes[0]?.name === "function") add(command.nodes[1]);
+  }
+  return ids;
+}
+
 /** Java drops a function with any line it cannot read, so `false` from a line drops the whole function. */
 export function compileFunction(reader: PackReader, key: string, id: string, bytes: Buffer): void {
   const { name, pack, collection, rewrite } = reader;
-  const draft: FunctionDraft = { lines: [], numbers: [], lecterns: [], nativeLines: [] };
+  const draft: FunctionDraft = { lines: [], numbers: [], lecterns: [], nativeLines: [], calls: [] };
   const source = readFunctionLines(bytes.toString("utf8"));
   let valid = source.ok;
   if (!source.ok) collection.diagnostics.push({ pack: name, path: `${key}:${source.line}`, reason: source.reason });
@@ -46,6 +61,7 @@ export function compileFunction(reader: PackReader, key: string, id: string, byt
   const jumps = lineJumps(draft.numbers);
   if (jumps) (pack.functionLines ??= {})[id] = jumps;
   for (const book of draft.lecterns) rewrite?.lecterns?.add(book);
+  for (const call of draft.calls) collection.functionCalls.push({...call, caller: id});
   for (const native of draft.nativeLines) reader.nativeLines.push(native);
 }
 
@@ -119,6 +135,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   setIrTextFormat(ir, grammar.textFormat);
   const placement = prepareLine(reader, ir, site);
   addLine(reader, draft, ir, line.line);
+  for (const id of calledFunctions(ir)) draft.calls.push({...site, id});
   for (const id of predicateReferences(ir)) predicateSites.push({pack: site.pack, path: site.path, id});
   diagnoseDimensionConditions(reader, ir, site);
   const placed = placement !== undefined && "placement" in placement;

@@ -152,7 +152,11 @@ export function describeBudget(budget: BudgetDiagnostic): string {
 }
 // Measured BDS fan-out cost and headroom for the rest of the tick: docs/findings/08-性能/682-tick-budget.md.
 export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 250};
-export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[]};
+export type Outcome = ExecutionResult & {
+  returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[];
+  /** `return run` of a missing function: the function ends, but nothing that waits for its result hears of it (#1379). */
+  abandoned?: boolean;
+};
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
 type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
 export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
@@ -303,6 +307,7 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
 const fail = (error: string): ExecutionResult => ({success: false, error});
 /** Prefix of a line's failure when the host continues after unsupported lines (#679). Does not start with `unsupported`. */
 export const SKIPPED = "skipped: ";
+export const UNKNOWN_FUNCTION = "unknown function";
 const NO_RESULT = "no result";
 /** A command that never reported a result, such as a function that ended without `return`. Stores are not written. */
 export const noResult = (): ExecutionResult => fail(NO_RESULT);
@@ -374,8 +379,9 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
     const value = command.nodes[0]?.value;
     if (command.run) {
       const ran = yield {kind: "command", ir: command.run, depth, context};
+      if (!ran.success && ran.error === UNKNOWN_FUNCTION) outcome = {...ran, returned: true, abandoned: true};
       // Java returns failure when the run command produced no result (#468).
-      outcome = isNoResult(ran) ? {success: false, error: "return fail", returned: true} : {...ran, returned: true};
+      else outcome = isNoResult(ran) && !ran.abandoned ? {success: false, error: "return fail", returned: true} : {...ran, returned: true};
     }
     else if (value?.kind === "number") outcome = {success: true, result: value.value, returned: true};
     else if (command.nodes[0]?.name === "fail") outcome = {success: false, error: "return fail", returned: true};
@@ -385,7 +391,7 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
     if (target?.kind !== "resource") outcome = fail("unsupported function");
     else {
       const names = target.tag ? state.functionTags.get(target.id) : [target.id];
-      if (!names || names.some(name => !state.functions.has(name))) outcome = fail("unknown function");
+      if (!names || names.some(name => !state.functions.has(name))) outcome = fail(UNKNOWN_FUNCTION);
       else {
         const input = readFunctionArguments(ir, state, context);
         if (!input.ok) return fail(input.reason);
@@ -433,9 +439,9 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
           }
           if (returned && !returned.success && returned.error.startsWith("unsupported")) { single = returned; break; }
           // A function that ends without `return` reports no result to its caller (#468).
-          const result: Outcome = returned ? (returned.success ? {success: true, result: returned.result, explicitReturn: true} : {success: false, error: returned.error, explicitReturn: true}) : noResult();
+          const result: Outcome = returned?.abandoned ? {...noResult(), abandoned: true} : returned ? (returned.success ? {success: true, result: returned.result, explicitReturn: true} : {success: false, error: returned.error, explicitReturn: true}) : noResult();
           single = result;
-          if (returned) { results++; if (result.success) total += result.result; }
+          if (returned && !returned.abandoned) { results++; if (result.success) total += result.result; }
         }
         // A tag of several functions succeeds with the sum when any returned, even by `return fail`; one function reports its own result.
         outcome = !target.tag || names.length === 1 || (single && !single.success && single.error.startsWith("unsupported")) ? single ?? noResult()

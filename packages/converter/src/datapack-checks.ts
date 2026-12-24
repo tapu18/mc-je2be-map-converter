@@ -87,6 +87,25 @@ export function checkReferences({ packs, predicateSites, lootSites, diagnostics 
   }
 }
 
+/** The functions the packs define but the converted packs lack. Java uses only the top-most definition of each. */
+export function omittedFunctions({ packs, functionStatus, unreadFunctions }: DatapackCollection): Set<string> {
+  const omitted = [...unreadFunctions, ...[...functionStatus].flatMap(([id, ok]) => ok ? [] : [id])];
+  return new Set(omitted.filter(id => !packs.some(pack => Object.hasOwn(pack.functions, id))));
+}
+
+/**
+ * Report calls whose line fails because the function is missing (#1379): one the packs never had, which fails the same
+ * way in Java, or one the converter left out. Runs after `settleFunctionTags` removes the hidden definitions.
+ */
+export function checkFunctionCalls(collection: DatapackCollection): void {
+  const { packs, functionCalls, functionSites, diagnostics } = collection;
+  const defined = new Set(packs.flatMap(pack => Object.keys(pack.functions))), omitted = omittedFunctions(collection);
+  for (const { caller, id, ...site } of functionCalls) {
+    if (defined.has(id) || !defined.has(caller) || functionSites.get(caller)?.pack !== site.pack) continue;
+    diagnostics.push({ ...site, reason: omitted.has(id) ? "called function omitted" : "called function missing", error: id });
+  }
+}
+
 /**
  * Keep function tags from stopping the whole runtime (#630). Java loads a tag only when every required entry
  * is loaded, and other tags still load (`packages/bridge/src/function-tag-missing.java.json`).
