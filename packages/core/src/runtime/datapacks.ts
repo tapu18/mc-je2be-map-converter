@@ -6,7 +6,8 @@ import type { LineJumps } from "./function-table.ts";
 
 type Pack = { functions: Record<string, string[]>; /** File lines of functions with blank, comment or joined lines (#905). */ functionLines?: Record<string, LineJumps>; tags: Record<string, unknown>; advancements?: Record<string, AdvancementDefinition>; predicates?: Record<string, Predicate>; lootTables?: Record<string, LootTable> };
 export type RegistryTagData = { tags: Record<string, string[]>; aliases?: Record<string, string[]> };
-export type RegistryTags = { entity_type?: RegistryTagData };
+/** `block` has only the tags that the world's block conditions name (#1275). */
+export type RegistryTags = { entity_type?: RegistryTagData; block?: Pick<RegistryTagData, "tags"> };
 export type Datapacks = { schemaVersion: 1; packs: Pack[]; registryTags?: RegistryTags; /** Functions whose body is a Bedrock implementation instead of Java lines (#1152). */ bedrock?: string[] };
 export type EntityTypeTags = {
   tags: ReadonlyMap<string, ReadonlySet<string>>;
@@ -25,6 +26,8 @@ export function loadDatapacks(state: RuntimeState, data: Datapacks): { skippedTa
     aliases: new Map(Object.entries(entityTypes.aliases ?? {})),
   };
   state.predicates.entityTypeTags = state.entityTypeTags;
+  state.blockTags.clear();
+  for (const [id, members] of Object.entries(data.registryTags?.block?.tags ?? {})) state.blockTags.set(id, members);
   state.predicates.definitions.clear();
   state.lootTables.clear();
   state.bedrockFunctions.clear();

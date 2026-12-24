@@ -120,7 +120,15 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
     await system.waitTicks(6); snap();
     p.stopUsingItem();
     await system.waitTicks(4); snap();
-    if (!p.useItemInSlot(0)) throw Error("second use rejected");
+    // BDS refuses a use for a while after the previous one, and lag changes how many ticks that takes (#1287).
+    const stopped = [system.currentTick, Date.now()];
+    let used = false;
+    for (let ticks = 0; ticks < 60 && !(used = p.useItemInSlot(0)); ticks++) await system.waitTicks(1);
+    if (!used) {
+      const item = inventory.getItem(0);
+      throw Error("second use rejected " + JSON.stringify({ticks: system.currentTick - stopped[0], ms: Date.now() - stopped[1],
+        item: item && [item.typeId, item.amount], health: p.getComponent("minecraft:health")?.currentValue, hunger: p.getComponent("minecraft:player.hunger")?.currentValue}));
+    }
     await system.waitTicks(40); p.stopUsingItem(); snap();
     const cow = dim.spawnEntity("minecraft:cow", {x: 10, y: 80, z: 8});
     const pig = dim.spawnEntity("minecraft:pig", {x: 10, y: 80, z: 10});

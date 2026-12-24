@@ -1,3 +1,4 @@
+import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { ChainAssessment, unsupportedChainStep, type ChainDeferral, type Consumer } from "./chain-assessment.ts";
 import {
@@ -148,11 +149,12 @@ export function compileRuntimeChain(
   functions: RuntimeState,
   datapackNative: ReadonlyMap<string, string>,
   lecterns?: LecternStructures,
+  blockTags?: BlockTags,
 ): CompiledChain | SkippedBlock {
   const conditional = conditionalRejection(blocks);
   if (conditional) return conditional;
   const single = blocks.length < 2;
-  const assessment = new ChainAssessment({ ctx, grammarVersion, functions, datapackNative, lecterns, single });
+  const assessment = new ChainAssessment({ ctx, grammarVersion, functions, datapackNative, lecterns, blockTags, single });
   // Blocks that fail like a Java command failing at run time (#747). Only a chain with other blocks keeps them.
   const skipped: SkippedBlock[] = [];
   const unresolved: SkippedBlock[] = [];
