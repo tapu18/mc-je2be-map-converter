@@ -1,6 +1,7 @@
 // 初期化パックの scripts/data.js の形（#634）。converter が書き、runtime-host が読む。
 // 両方がこの型を参照し、片方だけの変更を型検査で検出する。
 import type { RecipeTable } from "../features/recipe/rewrite.ts";
+import type { SavedFrame } from "../features/entity/frame.ts";
 import type { EntityInitialState } from "../features/entity/initial-state.ts";
 import type { RuntimeBlockTable } from "../command/runtime-native.ts";
 import type { ContainerLockTable } from "../features/block_nbt/lock.ts";
@@ -22,6 +23,8 @@ export interface PlacedEntity {
   interactionNbt?: string;
   /** 表示エンティティの仮想 NBT（`prepareDisplay` で正規化し `serializeStorage` した値） */
   displayNbt?: string;
+  /** The frame whose block Chunker placed (#1416). */
+  savedFrame?: SavedFrame;
   initialState?: EntityInitialState;
   name?: string;
   nameNbt?: string;
