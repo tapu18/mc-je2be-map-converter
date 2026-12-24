@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { compare, markdown, recordFailure, type Observation, type Report } from "./smoke-corpus.ts";
+import { compare, markdown, recordFailure, tickBreakdown, type Observation, type Report } from "./smoke-corpus.ts";
 
 const byPhase = <T>(make: () => T) => ({startup: make(), load: make(), tick: make()});
 
@@ -57,4 +57,29 @@ it("compares reasons with the previous run, but not with a report that had none"
   expect(compare(report([]), report(["line tick 1 COMMAND_FAILED 5 2"])).changed).toContainEqual(
     {key: "0.worlds.0.bedrock.failedLines.tick.fn-1.COMMAND_FAILED.lines", before: 0, after: 2, delta: 2});
   expect(change(report([], false))).toMatchObject({before: null, after: 2, delta: null});
+});
+
+it("reports tick times of both runs and breaks down only the slow ones (#1302)", () => {
+  const result = report([]), row = result.works[0]!.worlds[0]!;
+  const stats = (median: number): NonNullable<Observation["stats"]> => ({
+    functions: 1, started: {startup: 0, load: 0, tick: 1}, advancements: {defined: 0, completed: 0}, maxBranches: 1, branchBudget: 250,
+    runTick: {ticks: 10, median, p95: median + 5, max: median + 9, over50: median > 50 ? 10 : 0},
+    withCommit: {ticks: 10, median: median + 1, p95: median + 6, max: median + 10, over50: median > 50 ? 10 : 0},
+    window: {ms: 1000, ticks: 10},
+    stages: {"syncScores": [10, 10], "execute": [600, 10], "execute>host:entities": [300, 40]},
+    hostByFunction: {"fn-1 entities": [100, 10], "fn-2 entities": [200, 30], "fn-1 runNative": [50, 20]},
+  });
+  row.bedrock!.stats = stats(20);
+  row.bedrockPlayer = {...row.bedrock!, stats: stats(60), player: {spawned: true, inventory: null, candidates: null, clicks: [], clicksCompleted: false}};
+  expect(tickBreakdown(stats(60))).toEqual([
+    {name: "entities", ms: 30, calls: 4}, {name: "runNative", ms: 5, calls: 2}, {name: "ホスト操作の外（解釈など）", ms: 26, calls: null}]);
+  const text = markdown(result);
+  expect(text).toContain("| 0 | 0 | なし | 1 / 1 | 10 | 20 / 25 / 29 | 0 | 21 / 26 / 30 | 0 | 10.0 |");
+  expect(text).toContain("| 0 | 0 | あり | 1 / 1 | 10 | 60 / 65 / 69 | 10 | 61 / 66 / 70 | 10 | 10.0 |");
+  expect(text).toContain("| 0 | 0 | あり | entities | 30.0 | 4.0 |");
+  expect(text).not.toContain("| 0 | 0 | なし | entities");
+  const {changed, stable} = compare(result, result);
+  expect(changed).toEqual([]);
+  expect(stable.some(key => key.endsWith("bedrockPlayer.stats.runTick.median"))).toBe(true);
+  expect(stable.some(key => key.includes("hostByFunction"))).toBe(false);
 });
