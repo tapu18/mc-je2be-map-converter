@@ -11,13 +11,16 @@ on:
         type: boolean
         default: false
   schedule:
-    - cron: "23 18 * * *" # 03:23 JST
+    # 夜間（03:23 JST）：計測専用の PoC と隔離中も含む全件。tools/server-test-plan.ts の nightlyCron と同じ値にする
+    - cron: "23 18 * * *"
+    # 定期の全件（3 時間ごと。18 時台は夜間が兼ねる）：計測専用の PoC と隔離中を除く（#1343）
+    - cron: "23 0,3,6,9,12,15,21 * * *"
 
-# main への push の CI は実行中に取り消さない。実機テストでしか出ない意味的競合はマージ後のこの CI で見つける（#1330）。
-# 待機中の古い push の実行は新しい push に置き換わり cancelled になる。
+# main への push と定期の CI は実行中に取り消さない（#1330、#1343）。
+# 待機中の古い実行は新しい実行に置き換わり cancelled になる。
 concurrency:
   group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'push' }}
+  cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'schedule' }}
 
 jobs:
   check:
@@ -50,7 +53,8 @@ jobs:
     timeout-minutes: 5
     permissions:
       contents: read
-      actions: read # 直前の push の CI と、main を取り込む前の head の PR の CI の結果を確かめる
+      actions: read # 前回の全件と、main を取り込む前の head の PR の CI の結果を確かめる
+      pull-requests: read # ci:full ラベルを読む
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
@@ -58,13 +62,13 @@ jobs:
       - uses: actions/checkout@v7
         with:
           # PR のマージ結果を取得する。main を取り込んだだけの PR の判定（#1330）に両親と共通祖先が要るため、
-          # 履歴を全部取り、ファイルの中身は必要になったときに取る。
+          # 履歴を全部取り、ファイルの中身は必要になったときに取る。定期の全件は前回成功した全件のコミットと比べる（#1343）。
           fetch-depth: 0
           filter: blob:none
-      - name: 比較元の SHA を取得（PR の base、push の直前の head）
-        if: github.event_name == 'pull_request' || github.event_name == 'push'
+      - name: 比較元の SHA を取得（PR の base）
+        if: github.event_name == 'pull_request'
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: |
           if [[ "$BASE_SHA" =~ ^[0-9a-f]{40}$ ]]; then
             git fetch --no-tags origin "$BASE_SHA" || echo "Base SHA の取得に失敗しました。差分が取得できなければ全テストを選択します。"
@@ -74,9 +78,11 @@ jobs:
           node-version: 24
       - id: plan
         env:
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
           BASE_REF: ${{ github.event.pull_request.base.ref }}
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ github.token }}
           INCLUDE_QUARANTINE: ${{ inputs.include_quarantine }}
         run: node tools/server-test-plan.ts
@@ -90,6 +96,8 @@ jobs:
     continue-on-error: ${{ matrix.quarantine }}
     strategy:
       fail-fast: false
+      # 定期の全件は同時実行枠 20 を使い切らず、PR の check に空けておく（tools/server-test-plan.ts の scheduledParallel）
+      max-parallel: ${{ github.event_name == 'schedule' && 12 || 20 }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
@@ -164,4 +172,6 @@ jobs:
         if: always()
         env:
           GITHUB_TOKEN: ${{ github.token }}
+          # 定期の全件は max-parallel で順に流すので、待ち時間と全体の経過時間の目安は当てない
+          LIMITED_PARALLEL: ${{ github.event_name == 'schedule' }}
         run: node tools/server-test-duration.ts

@@ -1,5 +1,5 @@
 // 分野ごとの規則と、変換の JSON の reason・issues の分類。
-import { boatWarning, bossbarDisplayLoss, damageCauseLoss, damageTypeUnsupported, spectateViewLoss, type initialEntityKeys } from "@je2be/core";
+import { boatWarning, bossbarDisplayLoss, damageCauseLoss, damageTypeUnsupported, mannequinReasons, spectateViewLoss, summonShapeErrors, type initialEntityKeys } from "@je2be/core";
 import { SAVED_FORCELOAD_LIMITS } from "../saved-forceload.ts";
 import { JAPANESE, UNDECIDED } from "./text.ts";
 import type { Rule, WarningArea } from "./types.ts";
@@ -104,6 +104,22 @@ const recipeRules = (prefix: "DP" | "CMD"): Rule[] => [
   { code: `${prefix}_RECIPE_TAKE`, pattern: RECIPE_TAKE, message: "recipe take がデータパック独自のレシピを指しているが、レシピの定義を BE に移していない。行は失敗するが、プレイヤーがレシピを覚えていない状態は Java と同じ", remedy: "行の成否を使っていなければ不要" },
 ];
 
+/** 保存された mannequin の理由（core の mannequinReasons、#1301）。理由を足すと、ここに行がなければ型検査が落ちる */
+const MANNEQUIN_EQUIPMENT = { code: "ENTITY_MANNEQUIN_EQUIPMENT", message: "mannequin の装備は、メインハンドのアイテムの種類と個数だけを引き継ぐ。ほかの部位・耐久値と、読み取れない装備は引き継がない" };
+const MANNEQUIN_ATTRIBUTE = { code: "ENTITY_MANNEQUIN_ATTRIBUTE", message: "mannequin の属性は大きさ（scale）だけを引き継ぎ、ほかの属性は引き継がない" };
+const MANNEQUIN_BEHAVIOR = { code: "ENTITY_MANNEQUIN_BEHAVIOR", message: "mannequin は、重力・押される動きがなく、通常のダメージを受けないものとして再配置する（kill では消える）" };
+const MANNEQUIN_RULES: Record<keyof typeof mannequinReasons, { code: string; message: string }> = {
+  equipmentShape: MANNEQUIN_EQUIPMENT, equipmentSlot: MANNEQUIN_EQUIPMENT, equipmentItem: MANNEQUIN_EQUIPMENT, equipmentDamage: MANNEQUIN_EQUIPMENT,
+  pose: { code: "ENTITY_MANNEQUIN_POSE", message: "mannequin の姿勢は立ち姿と屈んだ姿だけを再現し、ほかの姿勢は立ち姿にする" },
+  attribute: MANNEQUIN_ATTRIBUTE, attributeShape: MANNEQUIN_ATTRIBUTE,
+  scale: { code: "ENTITY_MANNEQUIN_SCALE", message: "mannequin の大きさ（scale）は 1 と 1.2 だけを再現し、ほかの値は 1 にする。属性の修飾子は引き継がない" },
+  profile: { code: "ENTITY_MANNEQUIN_SKIN", message: "mannequin の外見（profile のスキン）を引き継がず、同梱の固定スキン 1 枚で代替する。どの mannequin も同じ見た目になる" },
+  immovable: MANNEQUIN_BEHAVIOR, invulnerable: MANNEQUIN_BEHAVIOR,
+};
+const mannequinRules: Rule[] = Object.entries(MANNEQUIN_RULES).map(([key, rule]) => ({
+  ...rule, pattern: new RegExp(`^${mannequinReasons[key as keyof typeof mannequinReasons].replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+}));
+
 /** ブロックタグの条件（block-tags.ts、#1275） */
 const BLOCK_TAG = /^unsupported block tag: /, BLOCK_TAG_AMBIGUOUS = /^ambiguous block tag: /;
 const BLOCK_TAG_REMEDY = "JSON レポートの error で該当するタグと理由を確認し、Java 側でタグを定義するか、個々のブロックを調べる条件に書き換える";
@@ -123,6 +139,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CMD_MANNEQUIN_NBT", pattern: /^mannequin /, message: "mannequin の姿勢または装備の一部を近似する" },
     { code: "CMD_SUMMON_NBT", pattern: /^summon NBT 未対応キー:/, message: "召喚の NBT の一部のキーを再現しない" },
     { code: "CMD_SUMMON_NBT_APPROXIMATED", pattern: /^summon NBT 近似キー:/, message: "召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する" },
+    { code: "CMD_SUMMON_INVALID", pattern: new RegExp(`^(?:${Object.values(summonShapeErrors).join("|")})$`), message: "召喚の NBT の形を読み取れない（空または 256 文字以上のタグ、数値 2 個でない Rotation など）。命令は失敗し、召喚されない", remedy: "Java 側で、空のタグや長すぎるタグを消し、Rotation を数値 2 個にする" },
     { code: "CMD_SUMMON_BOAT", pattern: new RegExp(`^${boatWarning}$`), message: "召喚するボートの木の種類を再現せず、オークのボートにする" },
     // 表示エンティティの召喚（core の features/entity/rewrite.ts と display.ts の displayWarnings、#461・#714）
     { code: "CMD_DISPLAY_RUNTIME", pattern: /^display summon uses runtime initialization$/, message: "表示エンティティの召喚は BE のコマンド 1 個に書き換えず、ランタイムで初期化する", remedy: "チェーンの警告を確認し、チェーンをランタイムで実行できる形にする" },
@@ -190,6 +207,8 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_ENTITY_TYPE_TAG_JSON", pattern: /^invalid entity type tag JSON$/, message: "エンティティ種別タグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_ENTITY_TYPE_TAG_UNAVAILABLE", pattern: /^entity type tags unavailable$/, message: "変換元の Java 版のエンティティ種別タグを読み取れない", remedy: "変換元と同じ Java 版のサーバーとレポートを準備する" },
     { code: "DP_ENTITY_TYPE_TAG_UNLOADED", pattern: /^entity type tag (?:not loaded|cycle)$/, message: "エンティティ種別タグに読み込めない参照がある", remedy: "Java 側でタグの必須参照と入れ子を確認する" },
+    { code: "DP_FUNCTION_OMITTED", pattern: /^called function omitted$/, message: "関数の行が、変換から除外した関数を呼ぶ。Java では動く場合があるが、変換後はこの行だけが失敗し、関数の残りは動く", remedy: "JSON レポートの error で呼び出し先を確認し、その関数の除外理由（関数の行の警告）を解消する" },
+    { code: "DP_FUNCTION_MISSING", pattern: /^called function missing$/, message: "関数の行が、どのデータパックにもない関数を呼ぶ。Java と同じく、この行だけが失敗し、関数の残りは動く", remedy: "元の作品で使っていない行なら不要。必要なら、JSON レポートの error の関数を Java 側で用意する" },
     { code: "DP_TAG_ENTRY_OMITTED", pattern: /^function tag entry omitted$/, message: "関数タグが変換から除外した関数を含む。変換後はその関数を除いたタグの残りだけを呼ぶ", remedy: "同じパックの除外理由（関数の行の警告）を解消する" },
     { code: "DP_TAG_NOT_LOADED", pattern: /^function tag not loaded$/, message: "関数タグが存在しない関数・タグを必須で参照しており、Java と同じくこのタグを読み込まない", remedy: "Java 側で参照先の関数を用意するか、参照を {\"id\": …, \"required\": false} にする" },
     { code: "DP_TAG_CYCLE", pattern: /^function tag cycle$/, message: "関数タグが循環して参照しており、ランタイムを初期化できない", remedy: "Java 側でタグの循環を解く" },
@@ -257,6 +276,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_VILLAGER", pattern: /^(職業に対応する|取引レベル|.+ の服装を)/, message: "村人の職業・レベル・服装の一部を再現しない" },
     { code: "ENTITY_EQUIPMENT", pattern: /のスロットまたはデータ値は未対応$|アイテム ID がない$|の追加データを省略$|^equipment: expected a compound$/, message: "装備の一部（スロット、アイテム ID、データ値、追加データ）を再現しない" },
     ...initialStateRules,
+    ...mannequinRules,
     { code: "ENTITY_SCALE", pattern: /^大きさ（scale 属性）の復元は未対応/, message: "保存された大きさ（scale 属性）を引き継がず、BE の標準の大きさで再配置する" },
     { code: "ENTITY_LOOT_TABLE", pattern: /^中身のルートテーブルの復元は未対応/, message: "チェスト付きトロッコなどの中身のルートテーブル（LootTable）を引き継がず、開けたときに入るはずの中身は入らない" },
     { code: "ENTITY_CUSHION", pattern: /^クッションの(?:色|設置座標)の復元は未対応/, message: "クッションの色（color）・設置座標（block_pos）を引き継がない" },
