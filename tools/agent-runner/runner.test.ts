@@ -28,7 +28,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; baseJobs?: Record<string, { name: string; conclusion: string | null }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }> } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; /** Converter OS runs on main, and the jobs of a run from the Actions API. */ converterRuns?: WorkflowRun[]; converterJobs?: Record<string, object[]>; baseJobs?: Record<string, { name: string; conclusion: string | null }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }> } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -78,6 +78,7 @@ if (tool === 'git') {
   else if (args[0] !== 'fetch') throw Error('Unexpected git ' + args);
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
+  else if (args[0] === 'run' && args[1] === 'list' && value('--workflow') === 'converter-os.yml') out(d.converterRuns ?? []);
   else if (args[0] === 'run' && args[1] === 'list') out(value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'run' && args[1] === 'view') out({ jobs: (d.baseJobs ?? {})[args[2]] ?? [] });
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
@@ -91,6 +92,7 @@ if (tool === 'git') {
   else if (args[0] === 'api' && args[1].includes('/commits/')) out([]);
   else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/jobs\/\d+$/.test(args[1])) out(d.jobs[args[1].split('/').at(-1)]);
   else if (args[0] === 'api' && /^repos\/owner\/repo\/check-runs\/\d+\/annotations$/.test(args[1])) out(d.jobs[args[1].split('/').at(-2)].annotations);
+  else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/runs\/\d+\/jobs\?/.test(args[1])) out({ jobs: d.converterJobs[args[1].split('/').at(-2)] });
   else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/runs\/\d+$/.test(args[1])) out(d.actionRuns[args[1].split('/').at(-1)]);
   else if (args[0] === 'api' && args[1].includes('labels=status%3Ablocked')) {
     const blocked = d.issues.filter(i => has(i, 'status:blocked') && i.state === 'OPEN');
@@ -687,6 +689,32 @@ it('hands a job that started steps, or a mixed failure, to a worker as before (#
   expect(reruns(data.calls)).toHaveLength(0);
   expect(workerLaunches(data.calls)).toHaveLength(3);
 }, 30_000);
+
+it('recovers a failed Converter OS run on the base without stopping merges (#1296)', async () => {
+  const f = await fixture();
+  await f.run();
+  await f.run();
+  const mac = { id: 1, name: 'convert / macos-latest', html_url: 'https://github.com/owner/repo/actions/runs/600/job/1', run_id: 600 };
+  await f.update(d => {
+    // Path filters: the run need not belong to the current base commit.
+    d.converterRuns = [{ ...failedBaseRun, databaseId: 600, headSha: 'older' }];
+    d.converterJobs = { 600: [{ ...mac, run_attempt: 1, conclusion: 'failure', steps: [{ name: 'Set up job' }] }] };
+    d.prs[0]!.statusCheckRollup = greenChecks;
+  });
+  await f.run();
+  let data = await f.load();
+  expect(reruns(data.calls)).toEqual([['gh', 'run', 'rerun', '600', '--failed', '--repo', 'owner/repo']]);
+  expect(merges(data.calls)).toHaveLength(1);
+
+  await f.update(d => { d.converterRuns![0]!.attempt = 2; });
+  await f.run();
+  data = await f.load();
+  expect(reruns(data.calls)).toHaveLength(1);
+  const filed = data.issues.find(item => item.title === 'agent-runner Converter OS run 600')!;
+  expect(filed.body).toContain('/actions/runs/600');
+  expect(filed.comments[0]?.body).toMatch(/^claim:/); // Taken from the ready queue.
+}, 25_000);
+
 it('reruns and files a nightly schedule run whose mainline jobs failed, and resumes after a newer push succeeds (#1086)', async () => {
   const f = await fixture();
   await f.run();

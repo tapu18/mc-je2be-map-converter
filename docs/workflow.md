@@ -126,7 +126,7 @@ PR で実機テストを省くのは、実機テストを含む CI に成功し�
 
 push で実機テストを省くのは、直前の head（`github.event.before`）からの変更が下の「`docs/` 配下とルートの Markdown だけ」に当たり、かつ直前の head の push CI が成功しているときに限る（#958）。直前の CI が取り消し・失敗・未完了なら、その変更がまだ検証されていないため全件を実行する。差分や直前の結果を取得できないとき、手動実行、夜間も全件を実行する。
 
-利用者向けの変換の経路を Windows・macOS で通す `Converter OS`（`converter-os.yml`、#929）は、対象のパスを変えた PR では `windows-latest` だけを流し、`macos-latest` は対象のパスを変えた main への push、夜間（毎日 03:47 JST）、手動実行で流す。macOS ランナーの割り当て待ちで PR が最長 485 分止まったため（#1293）。macOS だけで壊れる変更は、マージ後に main・夜間の実行で見つけて直す。管理プログラムの base CI の監視（下記「base の CI 失敗を見つけたら」）は今は `ci.yml` だけを見るため、`Converter OS` の失敗を拾う経路は #1296 で足す。それまでは PM 巡回が `gh run list --workflow converter-os.yml --branch main` で確かめる。
+利用者向けの変換の経路を Windows・macOS で通す `Converter OS`（`converter-os.yml`、#929）は、対象のパスを変えた PR では `windows-latest` だけを流し、`macos-latest` は対象のパスを変えた main への push、夜間（毎日 03:47 JST）、手動実行で流す。macOS ランナーの割り当て待ちで PR が最長 485 分止まったため（#1293）。macOS だけで壊れる変更は、マージ後に main・夜間の実行で見つけて直す。main・夜間の失敗は、管理プログラムが再実行し、直らなければ Issue にする（下記「base の CI 失敗を見つけたら」、#1296）。
 
 PR の実機テストはマージ結果と base SHA の差分から `tools/server-test-plan.ts` が選ぶ。
 
@@ -206,6 +206,15 @@ gh run list --workflow version-canary.yml --limit 10
 実行の完了と結果を Actions で確認する。CI の `servers / result` は隔離ジョブの失敗を含まないため、`quarantine-*` のログも個別に確認する。canary は下記の artifact を確認し、必要な版上げは別 Issue で追跡する。
 
 ### base の CI 失敗を見つけたら
+
+管理プログラムは、main の push と夜間 schedule の次のワークフローを見る。
+
+| ワークフロー | 失敗したとき | 自動マージ |
+| --- | --- | --- |
+| `CI`（`ci.yml`） | 下記 | 復旧まで止める |
+| `Converter OS`（`converter-os.yml`） | ランナー未割り当ては試行5回まで再実行する。ステップが始まってからの失敗は1回再実行し、再実行後も失敗すれば題が `agent-runner Converter OS run <run ID>` の復旧 Issue を作る（[agent-runner.md](agent-runner.md#converter-os-の監視)） | 止めない |
+
+`Converter OS` の修正は、PR のチェックが Windows だけなので、`gh workflow run converter-os.yml --ref <ブランチ>` で macOS も流して確かめる。`CI` の扱いは次のとおり。
 
 main の push CI と夜間 schedule CI の本流ジョブ（`quarantine-*` 以外）の失敗は、管理プログラムが失敗ジョブを1回再実行し、再実行後も失敗すれば題が `agent-runner base CI run <run ID>` の復旧 Issue を作る（[agent-runner.md](agent-runner.md)）。worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in:title"` で開いた Issue を探し、あればそこへ実測を書き足す。なければ起票してよいが、**題に run ID を含める**。管理プログラムは題に run ID を含む開いた Issue を復旧 Issue として再利用するため、二重起票にならない（#797 と #799、#807）。本文だけに run ID を書いた Issue は再利用されない。
 
