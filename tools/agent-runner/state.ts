@@ -31,6 +31,8 @@ export interface State {
   codeWarning?: string;
   startupCode?: string[];
   baseRecovery?: Record<number, { rerunRequested?: true; issue?: number }>;
+  /** Red full runs (#1343): the rerun request, then the recovery issues that name their failures. */
+  fullRecovery?: Record<number, { rerunRequested?: true; issues?: number[] }>;
   /** Last self-update decision: why it was skipped, or the code it switched to. */
   selfUpdate?: { at: number; base?: string; blocked?: string[]; from?: string[]; to?: string[] };
 }
