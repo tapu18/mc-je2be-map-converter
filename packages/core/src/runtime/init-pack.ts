@@ -11,6 +11,7 @@ import type { MovingBlockTable } from "../features/block_nbt/moving-piston-keys.
 import type { TemplateContents } from "../features/block_nbt/template-contents.ts";
 import type { SignClickTable } from "../features/text/sign-click-table.ts";
 import type { BlockReadTable } from "../mappings/block-reads.ts";
+import type { MinedBlockTable } from "./mined-blocks.ts";
 import type { RuntimeChain } from "./command-chain.ts";
 
 /** BE の初回読み込み時に再配置する Java のエンティティ */
@@ -110,6 +111,8 @@ export interface InitPackData {
   rememberedBlocks?: RememberedBlocks;
   /** Blocks that conditions compare with what a piston moves (#1420). */
   movingBlocks?: MovingBlockTable;
+  /** The blocks that the `minecraft.mined` criteria of this world count (#1425). */
+  minedBlocks?: MinedBlockTable;
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
   recipes?: RecipeTable;
   savedForceload?: SavedForceloadArea[];
@@ -119,7 +122,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "movingBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "movingBlocks", "minedBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {
