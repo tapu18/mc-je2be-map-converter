@@ -110,6 +110,23 @@ it("reports what a template of the world loses, unless only LOAD blocks place it
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("keeps the facing of floor buttons apart from the structure, which Bedrock shares otherwise (#1341)", () => {
+  const world = mkdtempSync(join(tmpdir(), "je2be-template-facing-")), directory = "generated/probe/structure";
+  try {
+    mkdirSync(join(world, directory), {recursive: true});
+    for (const facing of ["north", "east"]) writeFileSync(join(world, directory, `${facing}.nbt`), gzipSync(writeNbt({name: "", tag: readSnbtCompound(new StringReader(
+      `{DataVersion:5023,size:[2,1,1],palette:[{id:"minecraft:stone_button",properties:{face:"floor",facing:"${facing}"}}],blocks:[{pos:[1,0,0],state:0}],entities:[]}`))}, "java")));
+    const button = (facing: string) => ({java: {id: "minecraft:stone_button", states: {face: "floor", facing}}, bedrock: {id: "minecraft:stone_button", states: {facing_direction: 1}}});
+    const templates = new TemplateStructures(new MappingLookup({...tables, blocks: [button("north"), button("east")]}), tables.items);
+    templates.addGenerated(world, [{namespace: "probe", directory, files: ["north.nbt", "east.nbt"]}]);
+    for (const facing of ["north", "east"]) expect(templates.rewrite({id: `probe:${facing}`, position: "~ ~ ~", rotation: "none", mirror: "none"})).toHaveProperty("command");
+    const kept = templates.facings(new Set(["minecraft:stone_button"]));
+    expect(kept.map(([, ...rest]) => rest)).toEqual([[[2, 1, 1], [1, 0, 0, 0]], [[2, 1, 1], [1, 0, 0, 3]]]);
+    expect(new Set(kept.map(([id]) => id)).size).toBe(2);
+    expect(templates.facings(new Set(["minecraft:lever"]))).toEqual([]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("keeps the variant, facing and tags of paintings and reports what Bedrock cannot keep (#1181)", () => {
   const contents = reader();
   const painting = (pos: string, nbt: string) => contents.entity(tag(`{pos:[${pos}],blockPos:[0,0,0],nbt:{id:"minecraft:painting",block_pos:[I;100,-50,100],Pos:[100.5d,-49.5d,100.03125d],${nbt}}}`));
