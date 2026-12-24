@@ -330,7 +330,7 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 | --- | --- | --- |
 | `clear` | ○ | BE コマンド |
 | `clear <targets>` | ○ | BE コマンド |
-| `clear <targets> <item> …` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: このアイテム・条件・修飾子に未対応 |
+| `clear <targets> <item> …` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: このアイテム・条件・修飾子に未対応。`execute store result` と `return run` が読む除去数・所持数（上限 0）は Java と同じ。カーソルと 2x2 クラフト欄のアイテムは数えない |
 
 ### clone
 

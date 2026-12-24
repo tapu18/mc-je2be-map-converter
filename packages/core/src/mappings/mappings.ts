@@ -155,7 +155,9 @@ export class MappingLookup {
       const sharedType = sharedBy > 1 || this.itemTargets.get(bedrockId)!.size > 1;
       return {javaId: id, bedrockId, ...(sharedType && {data: 0})};
     }
-    return sharedBy === 1 ? target : undefined;
+    if (sharedBy !== 1) return;
+    // The table omits data 0. Without it, clearing a white bed would clear the beds of every color (#1316).
+    return target.data === undefined && this.itemTargets.get(target.bedrockId)!.size > 1 ? {...target, data: 0} : target;
   }
 
   blockReadMappings(): BlockReadMappings {

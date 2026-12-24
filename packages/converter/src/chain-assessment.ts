@@ -346,8 +346,8 @@ export class ChainAssessment {
     const volume = volumeIssue(command, true);
     if (volume?.severity === "unsupported") return this.skip(volume.message, frame);
     if (native === undefined) return this.skip(`ランタイム実行・BE への委譲ともに未対応: ${command.name}`, frame);
-    // The runtime knows the result of a game rule setting once BE accepts it (#898), and counts filtered fills (#1085).
-    if (frame.consumes === "result" && gameRuleSettingResult(command) === undefined && !countsFilledBlocks(command)) return delegatedResult;
+    // The runtime knows the result of a game rule setting once BE accepts it (#898), and counts filtered fills (#1085) and cleared items (#1316).
+    if (frame.consumes === "result" && gameRuleSettingResult(command) === undefined && !countsFilledBlocks(command) && command.name !== "clear") return delegatedResult;
     // A reward can delegate without making the grant's own result unknown.
     if (this.rewardDepth) this.deferred = this.rewardDeferred = true;
     // The command achieves an advancement at once, and Java runs the reward before the next line (#1239).
