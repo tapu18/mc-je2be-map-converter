@@ -235,6 +235,30 @@ export class MappingLookup {
     if (single.status === "mapped") return { status: "mapped", targets: [single.target] };
     if (single.status !== "inexact" || single.reason !== "multiple-ids") return single;
     const matches = this.rowsByJava.get(id)!.filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
+    const targets = this.disjointTargets(matches, new Set([id]));
+    return targets ? { status: "mapped", targets } : { status: "inexact", reason: "collapsed-states" };
+  }
+
+  /**
+   * ブロックタグの条件（`ids` のどれかで、指定した状態だけを比べる）に一致する状態だけを選ぶ、互いに重ならない BE の条件の一覧（#1422）。
+   * その状態を持たないブロックは Java と同じく一致しない。一致するブロックがなければ `targets` は空。
+   * `shared` は、タグの外の Java のブロックも同じ BE の状態になる BE の ID、`unmapped` は対応表にない Java の ID。
+   */
+  blockTagTargets(ids: readonly string[], states: Record<string, string> = {}):
+    { status: "mapped"; targets: BedrockBlockState[]; shared: string[]; unmapped: string[] } | { status: "inexact"; reason: "collapsed-states" } {
+    const members = new Set(ids);
+    if (ids.some(isAirId)) for (const id of airIds) members.add(id);
+    const matches = [...members].flatMap((id) => this.rowsByJava.get(id) ?? []).filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
+    const targets = this.disjointTargets(matches, members);
+    if (!targets) return { status: "inexact", reason: "collapsed-states" };
+    const exact = new Set(matches.map((r) => blockStateKey(r.bedrock)));
+    const shared = [...new Set(matches.map((r) => r.bedrock.id))].filter((bedrockId) =>
+      this.rowsByBedrock.get(bedrockId)!.some((r) => !members.has(r.java.id) && exact.has(blockStateKey(r.bedrock))));
+    return { status: "mapped", targets, shared, unmapped: ids.filter((id) => !this.properties.has(id)) };
+  }
+
+  /** `matches` の行だけを選ぶ BE の条件。`ids` の Java ブロックの、一致しない状態と見分けられなければ undefined */
+  private disjointTargets(matches: readonly BlockMapping[], ids: ReadonlySet<string>): BedrockBlockState[] | undefined {
     const wanted = new Set(matches);
     const exact = new Set(matches.map((r) => blockStateKey(r.bedrock)));
     const targets: BedrockBlockState[] = [];
@@ -242,7 +266,7 @@ export class MappingLookup {
       const rows = matches.filter((r) => r.bedrock.id === bedrockId).map((r) => r.bedrock);
       const common = Object.fromEntries(Object.entries(rows[0]!.states).filter(([k, v]) => rows.every((r) => r.states[k] === v)));
       const others = this.rowsByBedrock.get(bedrockId)!.filter((r) => !wanted.has(r));
-      if (others.some((r) => r.java.id === id && exact.has(blockStateKey(r.bedrock)))) return { status: "inexact", reason: "collapsed-states" };
+      if (others.some((r) => ids.has(r.java.id) && exact.has(blockStateKey(r.bedrock)))) return undefined;
       // 別の Java のブロックが同じ BE の状態になるものは、blockPredicate と同じく変換後の BE では見分けられないため問わない
       const separable = others.filter((r) => !exact.has(blockStateKey(r.bedrock)));
       const condition = [{}, common].find((states: BedrockBlockState["states"]) =>
@@ -250,7 +274,7 @@ export class MappingLookup {
       if (condition) targets.push({ id: bedrockId, states: condition });
       else targets.push(...new Map(rows.map((r) => [blockStateKey(r), r])).values());
     }
-    return { status: "mapped", targets };
+    return targets;
   }
 
   /**

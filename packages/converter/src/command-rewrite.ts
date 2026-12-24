@@ -411,6 +411,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const ctx = grammar?.ctx;
   if (ctx && runtime?.placeTemplate) ctx.placeTemplate = runtime.placeTemplate;
   if (ctx && runtime?.recipes) ctx.recipes = runtime.recipes;
+  if (ctx && runtime?.blockTags) ctx.blockTags = runtime.blockTags;
   const unavailable: RewriteResult = {
     status: "unsupported",
     issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。${missingGrammarGuidance({ dataVersion })}` }],

@@ -37,6 +37,28 @@ it("fills once per Bedrock ID, with the placed block's own filter first", () => 
   expect(rewriteCommand("fill 0 0 0 1 0 0 stone replace light", ctx)).toMatchObject({status: "unsupported"});
 });
 
+it("fills once per Bedrock ID of a block tag, and names what it cannot select (#1422)", () => {
+  const tags: Record<string, string[]> = {ground: ["stone", "ice"], fluid: ["ice", "water"], none: [], old: ["ice", "grass"], gone: ["grass"], slab: ["ice", "red_wool_slab"], double: ["red_wool_slab"]};
+  const tagged = {...ctx,
+    mappings: new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [], blocks: [
+      row("stone", {}, "stone"), row("ice", {}, "ice"), row("water", {level: "0"}, "water"), row("red_wool_slab", {type: "double"}, "red_wool_double_slab")]}),
+    blockTags: {members: (id: string) => tags[id.replace("minecraft:", "")]?.map(name => `minecraft:${name}`), absence: () => "定義がない"}};
+  const fill = (filter: string) => rewriteNativeCommand(`fill 0 0 0 1 0 0 ice replace ${filter}`, tagged);
+  const command = (...ids: string[]) => ids.map(id => `fill 0 0 0 1 0 0 minecraft:ice replace minecraft:${id}`).join("\n");
+  // The placed block comes first here too.
+  expect(fill("#ground")).toMatchObject({status: "rewritten", command: command("ice", "stone"), issues: []});
+  expect(fill("#fluid[level=0]")).toMatchObject({status: "rewritten", command: command("water"), issues: []});
+  expect(fill("#old")).toMatchObject({command: command("ice"), issues: [{severity: "warning", message: expect.stringContaining("minecraft:grass")}]});
+  expect(fill("#slab")).toMatchObject({command: command("ice"), issues: [{severity: "warning", message: expect.stringContaining("minecraft:red_wool_double_slab")}]});
+  for (const [filter, reason] of [["#none", "一致するブロックがなく"], ["#gone", "minecraft:grass"], ["#double", "red_wool_double_slab"], ["#unknown", "定義がない"], ["#ground{a:1}", "NBT"]] as const) {
+    expect(fill(filter), filter).toMatchObject({status: "unsupported", issues: [{message: expect.stringContaining(reason)}]});
+  }
+  expect(rewriteNativeCommand("fill 0 0 0 1 0 0 ice replace #ground", ctx)).toMatchObject({status: "unsupported"});
+  // One BE command, as in a command block that Bedrock runs itself, and `clone` hold no tag.
+  expect(rewriteCommand("fill 0 0 0 1 0 0 ice replace #ground", tagged)).toMatchObject({status: "unsupported"});
+  expect(rewriteNativeCommand("clone 0 0 0 1 0 0 5 0 0 filtered #ground", tagged)).toMatchObject({status: "unsupported"});
+});
+
 const chain = (command: string) => compileRuntimeChain([{
   dimension: "minecraft:overworld", pos: [0, 0, 0], kind: "impulse", facing: "south", conditional: false, auto: true, trackOutput: false, command,
 }], ctx, "26.3", "snbt", new RuntimeState(), new Map());
