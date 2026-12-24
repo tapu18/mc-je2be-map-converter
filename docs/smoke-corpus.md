@@ -27,11 +27,25 @@ npm run smoke:corpus -- --input sample-map --out /tmp/smoke-2 --previous /tmp/sm
 | コンテンツエラー | 起動から観測終了までの BDS コンテンツログのエラー行数。ログ本文は破棄する |
 | load と tick | パックの初期化、`minecraft:load` と最初の N tick の区間別に、ランタイムの停止と診断を集計する。ランタイムが停止した場合は停止件数を記録し、BDS の観測窓は継続する |
 | 関数の失敗 | 区間・関数番号・コード別の発生回数と異なる失敗行の件数。条件が成立しない行、対象がない分岐、明示的な `return fail` は除く。関数の読み込み・マクロ展開の失敗は `FUNCTION_PREPARATION` のイベントとして数える。Bedrock ネイティブのコマンドブロック本体の結果はこの指標の対象外 |
+| 失敗の理由（`failureReasons`、#1283） | 関数の失敗を区間・コード・分類別に数えた発生回数（`events`）と異なる失敗行（`lines`）。1 行が複数の理由で失敗すると、分類ごとに 1 行と数えるため、コード別の行数より多くなることがある。関数の全体の失敗は `events` だけに入る。分類は下の「[失敗の理由の分類](#失敗の理由の分類)」 |
 | tick タグ | 空でない `minecraft:tick` の呼び出しをランタイムが開始したか |
 | リピート CB | ランチャーの呼び出し元がリピート CB だった、または保存されたリピート CB の `LastExecution` が観測終了時刻までの値だった場合に実行を観測したとする。後者の出典は BDS の LevelDB WAL |
 | `stats`（#1300） | 観測窓で実行を始めた関数の数（区間の終わりまでの累計）と同梱した関数の数、達成した進捗の数、tick ごとの `runTick` の所要時間（中央値・95%・最大、50 ms 超の tick 数、1 ms 単位）、1 回の実行の分岐の最大と上限。`slowTicks` は時間予算を超えて保存まで終えた tick の数。意味と限界は [output-validation.md の「2 つの回」](output-validation.md#2-つの回1300)。`runTick` の時間は実行ごとに揺れる前提で読む（揺れの区分は未計測）。#1313 から、観測窓の実時間と進んだ tick（`window`、TPS の材料）、`runTick` の段階別の時間（`stages`）、ホスト操作を呼び出した関数番号ごとの時間と回数（`hostByFunction`）、`readBlockNbt` が 1 tick に読んだブロックの数（`blockNbtBlocks`）も出す。この計時はホスト操作ごとに `Date.now()` を呼ぶため、`runTick` を数 ms 増やす（`docs/findings/08-性能/1313-map-01-player-tick-stages.md`） |
 
 集計の「—」は観測できなかった項目を示す。BDS が停止した、パックが起動しなかった、またはタイムアウトした区間で件数が 0 の場合、失敗が存在しないという判定はできない。リピート CB は、未ロードのチャンクや保存されなかった実行を判定できない。保存された DB でも WAL から SST に移った記録は参照できない。完走した観測で証拠がなければ 0、完走できず証拠も得られなければ「—」になる。
+
+## 失敗の理由の分類
+
+表の正本は `packages/runtime-host/src/probe/failure-reasons.ts`（#1283）。プローブがワールドの中で理由を分類名に置き換え、分類名と件数だけを出す。理由の原文、ID、座標、関数名は出さない。表にない理由は `other` に数え、`report.md` の「失敗の理由の分類」に全体に占める割合を出す。`other` が多ければ表に足す。
+
+| 区分 | 分類 |
+| --- | --- |
+| 観測の作り方による（プレイヤーなし・未ロード） | `unloaded_position`、`no_player` |
+| Java でも起きる | `no_entity`、`too_many_targets`、`wrong_target`、`unknown_objective`、`unknown_function`、`unknown_resource`（ボスバー・進捗など）、`no_score`、`path_not_found`、`nothing_changed`、`invalid_value`、`trigger_not_enabled`、`out_of_world`、`area_too_large`、`macro_arguments` |
+| BE・変換由来 | `unsupported`、`no_be_command`、`native_syntax`、`no_block_mapping`、`ambiguous_block_state`、`no_item_mapping`、`host_cannot_read`、`bedrock_rejected`、`macro_shape`、`undecodable_line`、`rewrite_failed` |
+| 理由だけでは決まらない | `native_failed`（委譲したコマンドの成功件数が 0）、`entity_unavailable`、`unloaded_or_other`（未ロードと別の原因が同じ文になる）、`budget_exceeded`、`other` |
+
+区分は理由の文から決めたもので、行ごとに Java と突き合わせた結果ではない。たとえば `no_entity` は、プレイヤーがいないことや、変換で消えたエンティティが原因のこともある。`failureReasons` のない古い `report.json` と `--previous` で比べると、分類の前回の値は「—」になる。
 
 ## 揺れる項目
 

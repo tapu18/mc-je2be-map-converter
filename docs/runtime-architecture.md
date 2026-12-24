@@ -73,6 +73,8 @@ load・tick の実行（`packages/runtime-host/src/loop.ts`）では、書き換
 
 「常に」の失敗は変換で生じた Java との違いを示す。「診断モード」の失敗は、対象が見つからないなど Java でも起きるもので、作品が失敗を前提にしていることもあるため、ふだんは出さない。どちらも同じ行・同じコードでは最初の1回だけ出す。`execute if` の条件が偽、対象 0 件、`return fail` は失敗として扱わない。
 
+`COMMAND_FAILED` は最後の受け皿で、Java でも起きる失敗のほかに、未ロードの位置や対応表にないブロックなど BE・変換・観測に由来する失敗も入る。`smoke:corpus` は、理由を固定の分類と区分に置き換えて数える（#1283。表は `packages/runtime-host/src/probe/failure-reasons.ts`、一覧は [smoke-corpus.md](smoke-corpus.md#失敗の理由の分類)）。分類は計測だけに使い、診断を出す条件は変えない。新しい失敗の理由を足すときは、この表にも足す。
+
 診断モードは `/je2be:diagnostics on`・`off` で切り替える（権限は GameDirectors）。`on` にすると、出力済みの記録を消して最初から出し直す。設定はワールドの動的プロパティ `je2be:diagnostics` に残り、再起動後の `#minecraft:load` から効く。調べるときは `on` にしてワールドを開き直し、コンテンツログを `[je2be]` で絞る。
 
 コマンドブロックのチェーンの行（`[je2be] chain block <次元> <座標>: <理由>`）、保留した委譲（`[je2be] deferred <コマンド>: <理由>`）、結果のわからない起動（`[je2be] ... unknown head outcome`・`unknown command outcome`）は従来の書式のまま、同じ行・同じ理由では最初の1回だけ出す（#959）。リピートコマンドブロックから毎 tick 起動されても、出力は増えない。`/je2be:diagnostics on` にすると、これらも出し直す。クライアントの設定でコンテンツログを画面に出している場合、この出力も画面に見えるかは未確認（実クライアントの確認は #901）。
