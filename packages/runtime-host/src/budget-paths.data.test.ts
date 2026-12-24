@@ -22,7 +22,7 @@ vi.mock("@minecraft/server", () => ({
   ScoreboardIdentityType: {FakePlayer: "FakePlayer", Entity: "Entity", Player: "Player"},
   GameMode: {Survival: "Survival", Creative: "Creative", Adventure: "Adventure", Spectator: "Spectator"},
   CommandPermissionLevel: {Any: 0, GameDirectors: 1}, CustomCommandParamType: {}, CustomCommandStatus: {}, EntityHealCause: {}, EquipmentSlot: {},
-  system: {currentTick: 0},
+  system: {currentTick: 0, waitTicks: async () => {}},
   world: {
     getDefaultSpawnLocation: () => ({x: 0, y: 0, z: 0}),
     scoreboard: {getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined,

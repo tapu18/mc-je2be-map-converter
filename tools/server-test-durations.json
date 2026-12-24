@@ -283,6 +283,9 @@
     "packages/runtime-host/src/click-forms.servers.test.ts": {
       "seconds": 23
     },
+    "packages/runtime-host/src/click-menu.servers.test.ts": {
+      "seconds": 40
+    },
     "packages/runtime-host/src/command-events.servers.test.ts": {
       "seconds": 16
     },
