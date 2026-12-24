@@ -109,14 +109,20 @@ claim があり、worker が `status:blocked` にした Issue に限り、PM は
 
 | トリガー | 予算 | 実行範囲 |
 | --- | --- | --- |
-| PR | 15 分 | `npm run check` と変更に対応する実機テスト（main を取り込んだだけの更新は実機テストを省く。下記） |
-| main への push | 20 分 | `npm run check` と、計測専用の PoC（下記）と隔離中を除く全実機テスト（文書だけの push は実機テストを省く。下記） |
-| 手動実行 | 20 分 | `npm run check` と、計測専用の PoC を含み隔離中を除く全実機テスト |
-| 夜間（毎日 03:23 JST） | 25 分 | 手動実行と同じ範囲に加え、隔離中のテストを専用ジョブで実行 |
+| PR | 15 分 | `npm run check` と、変更したシナリオ・PoC・実機テストのファイル自身、製品や共有のコードを変えたときのスモーク 1 ジョブ（準備込み 5 分以内）。main を取り込んだだけの更新は `check` だけ（下記） |
+| PR（全件） | 30 分 | サーバーの版か検証基盤（`measurementBasis`。下記）を変えたとき、`ci:full` ラベルを付けたとき、差分を取得できなかったとき。隔離中を除く全実機テスト |
+| main への push | 10 分 | `npm run check` だけ |
+| main の定期（3 時間ごと） | 90 分 | `npm run check` と、計測専用の PoC（下記）と隔離中を除く全実機テスト。前回成功した全件から Markdown 以外の変更がなければ実機テストを省く |
+| 手動実行 | 90 分 | `npm run check` と、計測専用の PoC を含み隔離中を除く全実機テスト |
+| 夜間（毎日 03:23 JST） | 90 分 | 手動実行と同じ範囲に加え、隔離中のテストを専用ジョブで実行。定期の 18 時台（UTC）の回を兼ねる |
 
-main への push CI は、後続の push があっても実行中には取り消さない（#1330）。PR で省いた実機テストの意味的競合を、マージ後のこの CI で見つけるため。以前は実行中の古い実行を取り消していた（#223）が、連続マージの途中のコミットに完了した検証結果が残らなかった。GitHub Actions の `concurrency` は同じグループに実行中 1 件と待機中 1 件までしか持たないため、待機中の古い実行は新しい push に置き換わって `cancelled` になる。管理プログラムはより新しい push・夜間の実行がある `cancelled` を飛ばして前の完了結果で判定し（`latestBaseRun`）、置き換えた実行がなければ `cancelled` を失敗として扱う。下の文書だけの push の省略は、直前の head の push CI が `cancelled` なら使わない（`previousPushVerified`）。PR・手動実行・夜間は、従来どおり新しい実行が古い実行を取り消す。
+実機テストの全件は PR ごとではなく main の定期実行で流す（#1343、2026-12-24 の所有者の方針）。実機テストでしか出ない失敗が main に入ることは許容し、定期の全件が落ちたら優先して直す（下記「[base の CI 失敗を見つけたら](#base-の-ci-失敗を見つけたら)」）。**所有者に渡す一式（`npm run handoff:worlds`）や配布物は、全件に成功したコミットから作る。** `gh run list --workflow ci.yml --event schedule --status success --limit 1 --json headSha,url` が返す `headSha` を checkout して作り、渡すときに実行の URL を添える。まだ全件を通っていないコミットから作る必要があれば、先に `gh workflow run ci.yml --ref main` で全件を流して成功を確かめる。
 
-PR で実機テストを省くのは、実機テストを含む CI に成功した head へ main を取り込んだだけの更新に限る（#1330）。管理プログラムは main に Markdown 以外の変更が入るたびに PR へ main を取り込ませ、CI を待ち直す（[agent-runner.md](agent-runner.md)、#807）。#807 で main を壊したのは `check` だったため、取り込み後の head では `check` を必ず流し、次をすべて満たすときに実機テストを省く。確かめられないときは今までどおり選ぶ。
+PR で全件を確かめたいとき（ランタイムの中核の書き直し、定期の全件で落ちたテストの修正など）は `ci:full` ラベルを付ける。ラベルだけでは CI は始まらないので、付けた後に push するか、`gh run rerun <run ID>` で全ジョブを再実行する（ラベルは再実行のたびに読み直す）。付いている間は、main を取り込んだだけの更新でも全件を流す。定期の全件が成功した後の変更を数えるため、前回の定期・夜間の実行が失敗していれば、変更がなくても次の定期で全件を流し直す。
+
+main への push と定期の CI は、後続の実行があっても実行中には取り消さない（#1330、#1343）。GitHub Actions の `concurrency` は同じグループに実行中 1 件と待機中 1 件までしか持たないため、待機中の古い実行は新しい実行に置き換わって `cancelled` になる。管理プログラムはより新しい push の実行がある `cancelled` を飛ばして前の完了結果で判定し（`latestBaseRun`）、置き換えた実行がなければ `cancelled` を失敗として扱う。PR・手動実行は、新しい実行が古い実行を取り消す。
+
+PR の CI に成功した head へ main を取り込んだだけの更新では、実機テストを省く（#1330）。管理プログラムは main に Markdown 以外の変更が入るたびに PR へ main を取り込ませ、CI を待ち直す（[agent-runner.md](agent-runner.md)、#807）。#807 で main を壊したのは `check` だったため、取り込み後の head では `check` を必ず流し、次をすべて満たすときに実機テストを省く。確かめられないときは通常どおり選ぶ。
 
 - head が親 2 つのマージコミットで、PR の base が main、第 2 親が main の履歴にある
 - head のツリーが、両親の自動マージ（`git merge-tree --write-tree`）の結果と一致する。衝突の解消や追加の編集が混ざっていれば省かない
@@ -124,27 +130,27 @@ PR で実機テストを省くのは、実機テストを含む CI に成功し�
 
 判定は「実機テストの選択」ジョブ（`tools/server-test-plan.ts` の `mergeOnlyUpdate`）が行い、省いた理由と検証済みの親の SHA・CI の実行をログと summary に出す。省いた実行でも `servers / result` は成功し、`tools/wait-pr-ci.sh` と管理プログラムのマージ条件を通る。判定のため、このジョブは履歴を全部取得する（ファイルの中身は必要なときだけ取る `blob:none`）。
 
-push で実機テストを省くのは、直前の head（`github.event.before`）からの変更が下の「`docs/` 配下とルートの Markdown だけ」に当たり、かつ直前の head の push CI が成功しているときに限る（#958）。直前の CI が取り消し・失敗・未完了なら、その変更がまだ検証されていないため全件を実行する。差分や直前の結果を取得できないとき、手動実行、夜間も全件を実行する。
-
 利用者向けの変換の経路を Windows・macOS で通す `Converter OS`（`converter-os.yml`、#929）は、対象のパスを変えた PR では `windows-latest` だけを流し、`macos-latest` は対象のパスを変えた main への push、夜間（毎日 03:47 JST）、手動実行で流す。macOS ランナーの割り当て待ちで PR が最長 485 分止まったため（#1293）。macOS だけで壊れる変更は、マージ後に main・夜間の実行で見つけて直す。管理プログラムの base CI の監視（下記「base の CI 失敗を見つけたら」）は今は `ci.yml` だけを見るため、`Converter OS` の失敗を拾う経路は #1296 で足す。それまでは PM 巡回が `gh run list --workflow converter-os.yml --branch main` で確かめる。
 
 PR の実機テストはマージ結果と base SHA の差分から `tools/server-test-plan.ts` が選ぶ。
 
 - `scenarios/` のシナリオまたは正解 JSON の変更では、変更された ID の現存するシナリオを両エディションで検証する。BE 未実行の指定はそのまま扱う。
-- 正解データのシナリオで共有のパスが変わったときも、Java の照合（`java matches the golden data`）は次のときだけ流し、ほかは skip として報告に残す（#1331）。BE の照合はどの場合も減らさない。
+- スモークのシナリオで、Java の照合（`java matches the golden data`）は次のときだけ流し、ほかは skip として報告に残す（#1331）。選んだシナリオの BE の照合は減らさない。
   - そのシナリオの定義か正解 JSON の変更（変わった ID だけ）と、固定版の正解データがないシナリオ（CI で失敗させる）
   - サーバーの版と検証基盤の変更（下の計測専用の PoC と同じ `measurementBasis`）、依存の版（`package.json`・`package-lock.json`）とテストの実行設定
   - Java 側の実行・観測が使う製品のコードの変更。一覧は `tools/server-test-plan.ts` の `JAVA_SCENARIO_SOURCES` で、`packages/bridge/src/scenario/java-golden.ts`（Java の照合の本体）と `tools/setup-servers.ts` から import をたどった範囲（`tools/import-trace.ts`）。`tools/server-test-plan.test.ts` が一覧とたどった結果の一致を確かめ、Java 側が新しい製品のコードを使うと落ちる。Java 側の処理は `run-java.ts` に置き、変換や BE の処理を混ぜない
-  - 差分を取得できなかったとき。main への push、夜間、手動実行は Java の照合も全件流す
+  - 差分を取得できなかったとき。`ci:full` の PR、定期、夜間、手動実行は Java の照合も全件流す
   - 省く ID は計画ジョブが `skipJava` として出し、実機ジョブに `JE2BE_SCENARIO_SKIP_JAVA` で渡す。指定がなければ流す
 - テストがある `poc/<名前>/` の変更では、グループをまたいで同じディレクトリの実機テストを選ぶ。
 - `docs/` 配下とルートの Markdown だけなら実機テストを省略する。`docs/compatibility.jsonl` など Markdown 以外のファイルは実機テストが読むことがあるため、共有のパスとして扱う。
-- `packages/`、`tools/`、ワークフローなどの共有・未分類のパスや、差分を取得できなかった場合は、計測専用の PoC と隔離中を除く全実機テストを選ぶ（差分を取得できなかった場合は計測専用の PoC も含める）。PoC 間の共有データやコードを導入する場合は、この全件選択に入るパスへ置く。
+- `packages/` の実機テスト（`*.servers.test.ts`）の変更では、そのファイルを流す。`scenarios.servers.test.ts` と `playtest.servers.test.ts` の変更では、その ID をすべて流す。
+- 製品のコード、`tools/` など、上のどれにも対応づけられない変更ではスモークを流す（#1343）。一覧は `tools/server-test-plan.ts` の `SMOKE` で、変換の CLI、代表マップの小さな通し、BDS でのランタイムの起動・保存と再起動、シナリオ 3 件、ボタン操作 1 件。見積もりが準備込みで 5 分以内であることを `tools/server-test-plan.test.ts` が確かめる。変更に関係する実機テストは手元で流し、必要なら `ci:full` を使う。
+- サーバーの版と検証基盤（下の計測専用の PoC の `measurementBasis`）、PoC 間で共有する `poc/` のファイルの変更と、差分を取得できなかった場合は、計測専用の PoC を含み隔離中を除く全実機テストを選ぶ。
 
 計測専用の PoC は、Java 版・BDS そのものの挙動や負荷を測り、製品のコード（core・converter・runtime-host）を動かさない実機テスト（#1215）。製品の変更では結果が変わらないため、次のときだけ選ぶ。
 
 - 同じ `poc/<名前>/`、または PoC 間で共有する `poc/` のファイルの変更
-- サーバーの版と検証基盤の変更（`tools/servers.json`、`packages/bridge/`、`packages/bridge-pack/`、`tools/server-test-*`、`.github/workflows/ci.yml`）。main への push でも同じ条件で選ぶ
+- サーバーの版と検証基盤の変更（`tools/servers.json`、`packages/bridge/`、`packages/bridge-pack/`、`tools/server-test-*`、`packages/converter/src/bedrock-target.ts`、`.github/workflows/ci.yml`。テストのファイル `*.test.ts` 自身は除く）
 - 夜間と手動実行、差分を取得できなかったとき
 
 一覧は `tools/server-test-groups.ts` の `MEASUREMENT_TESTS`。載せていない PoC は通常の全件に入る。`tools/server-test-plan.test.ts` が、載せたテストと、そこから参照する `probe.ts` などが製品のコードを使わないことを確かめる。例外は、core の NBT の補助でワールドを組み立てるだけの `poc/repeat-density` と `poc/repeat-performance`。PoC の `probe.ts` が製品のコードを束ねる場合（`poc/state-commit-cost` など）は製品の回帰を見ているので、一覧に入れない。
@@ -154,8 +160,16 @@ PR の実機テストはマージ結果と base SHA の差分から `tools/serve
 - 割り当ての単位は、正解データのシナリオ（`JE2BE_SCENARIO_IDS`）とボタン操作の検証（`playtest.servers.test.ts`、`JE2BE_PLAYTEST_IDS`）が ID 1 件、ほかはファイル 1 本。秒数は、ID が `ids`、ファイルが `files`、未登録のファイルが `defaultSeconds`（60 秒）を使う。Java の照合を省いたシナリオは、その ID の `javaSeconds` を引いて割り当てる。未登録の ID は平均の `idSeconds` と `scenarioJavaSeconds` を使う。ランナーの速さの差は見積もりに入らず、ジョブごとの実測は見積もりから約 0.74〜1.21 倍ずれる（[実測](findings/20-実機-CI-の計時-108/1226-id-and-runner-variance.md)、#1226）。
 - 種類を分けずに、長いものから見積もり合計が最小の `mixed-*` ジョブへ入れる。種類ごとに分けると端数が偏り、最長のジョブが延びる。同じ見積もりではパスと ID の順にし、計画を再現できるようにする。目標秒数以上のファイルと、`solo: true` を付けたファイルは単独ジョブにする。
 - 版別文法だけは専用のアーカイブのキャッシュを使うため、`grammar-*` ジョブに分ける。
-- 1 ジョブの目標は `targetSeconds`（300 秒）。通常の実機ジョブが 19 本（`maxServerJobs`。GitHub Actions の同時実行枠 20 から `check` の 1 本を引いた数）を超えるときは、19 本に収まるまで目標を引き上げる（#958）。隔離中のテストは同じ方式で別枠に分け、19 本には数えない。
-- 製品の変更で選ぶ全件が 19 本以下で、各ジョブが準備込み 12 分の目安に収まる見積もりであることは `tools/server-test-plan.test.ts` が確かめる。計測専用の PoC も加えた全件は、19 本以下で PR の予算の 15 分に収まることを確かめる。2026-12-24 の表では、製品の変更で選ぶ全件の最長が準備を除いて 634 秒で、上限の 660 秒まで正解データのシナリオをあと 15 件（1 件 30 秒、約 450 秒）足せる。このテストが落ちたら、所要時間表を更新し、それでも超えるならテストの短縮や枠の見直しを Issue で相談する。
+- 定期と夜間の全件は `max-parallel` 12（`scheduledParallel`）で順に流し、同時実行枠 20 の残りを PR の `check` に空ける。
+- 1 ジョブの目標は `targetSeconds`（300 秒）。通常の実機ジョブが 19 本（`maxServerJobs`。GitHub Actions の同時実行枠 20 から `check` の 1 本を引いた数）を超えるときは、19 本に収まるまで目標を引き上げる（#958）。引き上げは 780 秒（`maxTargetSeconds`）までで、それでも収まらない量はジョブの本数を増やす（#1343）。隔離中のテストは同じ方式で別枠に分け、19 本には数えない。
+- 上限は、移した後の制約から決めた（#1343）。`tools/server-test-plan.test.ts` が、定期の全件と、計測専用の PoC も加えた全件の両方で次を確かめる。シナリオを足しても PR の `check` が落ちにくいよう、ジョブの本数には上限を置かない。
+
+  | 上限 | 値 | 根拠 |
+  | --- | --- | --- |
+  | 実行全体の見積もり（12 本ずつ、準備 60 秒込み） | 90 分 | 定期の間隔 3 時間の半分。残りを失敗ジョブの再実行 1 回と、ほかの実行とのランナーの取り合いに空ける |
+  | 1 ジョブの見積もり × 1.21 ＋ 準備 60 秒 | 20 分 | ジョブの打ち切り。1.21 は見積もりからのずれの実測の最大（#1226） |
+
+  落ちたら所要時間表を更新し、それでも超えるなら、長いテストのファイルの分割か、間隔・並列数の見直しを Issue で相談する。
 
 表は `source` に記録した CI の Vitest の実測（複数の実行の中央値）。各ジョブ内では同じサーバーディレクトリを使うため直列に実行し、各シナリオは新しいワールドで起動する。
 
@@ -171,13 +185,13 @@ PR の実機テストはマージ結果と base SHA の差分から `tools/serve
 
 | 対象 | 目安 |
 | --- | --- |
-| 最長のジョブ（準備・成果物の保存を含む） | 720 秒 |
-| ランナー待ち | 60 秒 |
-| 全体の経過時間 | 780 秒 |
+| 最長のジョブ（準備・成果物の保存を含む） | 720 秒（定期・夜間は 1,080 秒） |
+| ランナー待ち（定期・夜間は対象外） | 60 秒 |
+| 全体の経過時間（定期・夜間は対象外） | 780 秒 |
 
 同時実行枠は並行するほかの PR や main の CI と共有するため、19 本でもほかの実行と重なれば待つ。失敗ジョブだけの再実行では、引き継いだジョブを待ち時間と経過時間に含めない。20 分の打ち切りは維持する。
 
-負荷が増えたら、成功した main の全件 CI の run ID を 3 件ほど渡して `node tools/update-server-test-durations.ts <run ID>...` を実行し、表の `files`・`ids`・`idSeconds`・`scenarioJavaSeconds`・`source` を更新する。計測専用の PoC は main の push では普段動かないため、渡した実行に実測がなければ今の値を残す。測り直すときは夜間の実行の run ID も渡す。表にない実機ファイルがあると「実機テストの選択」ジョブが注釈で知らせる。未登録ファイルも実行されるため、表の追加をテスト追加の前提にはしない。
+負荷が増えたら、成功した main の定期の全件 CI の run ID を 3 件ほど渡して `node tools/update-server-test-durations.ts <run ID>...` を実行し、表の `files`・`ids`・`idSeconds`・`scenarioJavaSeconds`・`source` を更新する。計測専用の PoC は定期の全件では動かないため、渡した実行に実測がなければ今の値を残す。測り直すときは夜間の実行の run ID も渡す。表にない実機ファイルがあると「実機テストの選択」ジョブが注釈で知らせる。未登録ファイルも実行されるため、表の追加をテスト追加の前提にはしない。
 
 ### 揺れる実機テスト
 
@@ -190,11 +204,11 @@ PR の実機テストはマージ結果と base SHA の差分から `tools/serve
   - 追跡の欄は、隔離に登録済みなら `隔離 #番号`、題にテストのファイル名（シナリオは ID）を含む開いた Issue があれば `Issue #番号` を出す。`追跡なし` で「うち再実行で通過」が 1 件以上あれば、閉じた Issue も `gh issue list --state all --search` で探す。最後の日時が修正のマージより後なら起票するか再び開き、PR を 2 回落としていれば上の目安で隔離する。
   - 「うち再実行で通過」が 0 件の行は、その PR の変更による失敗を含む。実行 URL のログで見分ける。
   - Vitest の再試行で通ったケースは数えない（`test-retries.jsonl` を見る）。
-- **隔離の解除は、追跡 Issue の完了条件にする。** 原因を直した PR で登録を外し、その PR の CI（通常ジョブ）で通ることを確かめる。新しい実機テストと同じく、手元で 3 回流してから外す。隔離中も夜間の `quarantine-*` ジョブで動き続けるので、その結果も解除の根拠に使える。
+- **隔離の解除は、追跡 Issue の完了条件にする。** 原因を直した PR で登録を外し、その PR の CI で通ることを確かめる（登録の変更は検証基盤の変更なので全件が流れる）。新しい実機テストと同じく、手元で 3 回流してから外す。隔離中も夜間の `quarantine-*` ジョブで動き続けるので、その結果も解除の根拠に使える。
 
 ### 定期実行の確認と手動代替
 
-日次の CI と週次の Version canary の実行履歴を確認し、予定の実行が見当たらなければ次を main で実行する。隔離の登録がない場合、隔離ジョブは生成されない。手動実行は人が確認して起動する運用であり、自動再試行ではない。
+3 時間ごとと夜間の CI、週次の Version canary の実行履歴を確認し、予定の実行が見当たらなければ次を main で実行する。隔離の登録がない場合、隔離ジョブは生成されない。手動実行は人が確認して起動する運用であり、自動再試行ではない。
 
 ```sh
 gh workflow run ci.yml --ref main -f include_quarantine=true
@@ -207,7 +221,16 @@ gh run list --workflow version-canary.yml --limit 10
 
 ### base の CI 失敗を見つけたら
 
-main の push CI と夜間 schedule CI の本流ジョブ（`quarantine-*` 以外）の失敗は、管理プログラムが失敗ジョブを1回再実行し、再実行後も失敗すれば題が `agent-runner base CI run <run ID>` の復旧 Issue を作る（[agent-runner.md](agent-runner.md)）。worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in:title"` で開いた Issue を探し、あればそこへ実測を書き足す。なければ起票してよいが、**題に run ID を含める**。管理プログラムは題に run ID を含む開いた Issue を復旧 Issue として再利用するため、二重起票にならない（#797 と #799、#807）。本文だけに run ID を書いた Issue は再利用されない。
+main の push CI（`check`）と、定期・夜間の全件は扱いが違う（#1343。詳しくは [agent-runner.md](agent-runner.md)）。どちらも管理プログラムが失敗ジョブを 1 回再実行し、再実行後も失敗すれば復旧 Issue を作る。
+
+| 失敗 | 自動マージ | 復旧 Issue の題 |
+| --- | --- | --- |
+| push の `check` | 止める。復旧の PR だけを通す | `agent-runner base CI run <run ID>` |
+| 定期・夜間の全件（`quarantine-*` 以外） | 止めない | `agent-runner full CI run <run ID>: <落ちたテスト>` |
+
+全件の復旧 Issue は `priority:high` で、落ちたテスト名と、最後に成功した全件からのコミットの範囲を載せる。同じテストの失敗が続く間は、開いている Issue へコメントで追記し、新しく落ちたテストの分だけ Issue を作る。直す PR には `ci:full` を付けるか、落ちたテストを手元で流して確かめる。
+
+worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in:title"` で開いた Issue を探し、あればそこへ実測を書き足す。なければ起票してよいが、**題に run ID を含める**。管理プログラムは題に run ID を含む開いた Issue を復旧 Issue として再利用するため、二重起票にならない（#797 と #799、#807）。本文だけに run ID を書いた Issue は再利用されない。
 
 ## 衝突を避けるために
 

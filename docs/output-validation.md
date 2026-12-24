@@ -208,7 +208,7 @@ JE2BE_ACCEPTANCE_ARTIFACTS=/tmp/je2be-89-client \
 作った後にすべて BDS で起動し、渡すファイルそのものでパックの初期化・`#minecraft:load`・600 tick が止まらないことを確かめる。
 観測はプレイヤーなしと、擬似プレイヤー 1 人を初期スポーンに入れた回の 2 回（#1300）。
 
-準備済みの worktree（`npm run setup:servers`・`setup:mappings`・`setup:grammars`・`build:pack` 済み）で、最新の main から実行する。
+準備済みの worktree（`npm run setup:servers`・`setup:mappings`・`setup:grammars`・`build:pack` 済み）で、main の定期の全件 CI に成功した最新のコミットを checkout して実行する（調べ方は [workflow.md](workflow.md#ci-の時間予算と実行範囲)、#1343）。
 
 ```sh
 npm run handoff:worlds -- \

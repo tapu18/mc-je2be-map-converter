@@ -236,15 +236,20 @@ AI は必要な依存取得・実装・検証・push・PR 作成を行う。ロ�
 
 自動マージは、Issue が開いていて保留でなく、PR が ready、指定 base 宛て、Issue の closing reference があり、GitHub のマージ状態が `CLEAN` で、変更要求がない場合に限る。head SHA に対応する pull_request イベントの CI ワークフロー（`.github/workflows/ci.yml`）の最新実行が成功し、PR のチェックが1件以上登録され、すべて完了（成功・スキップ・中立）していることを要求する。ワークフロー実行やチェックが未登録ならマージしない。ジョブ名の変更は判定に影響しない。ワークフローのパスを変更する場合は管理プログラムの取得先も変更する。
 
-自動マージが有効な場合は、巡回時とマージ直前に base の CI ワークフローの push 実行と夜間の schedule 実行を確認する（`workflow_dispatch` などの手動実行は対象外）。両者のうち最新の完了結果を使い、`cancelled` は同じブランチにより新しい push または schedule 実行がある場合だけ飛ばす。完了結果がない場合はマージを保留する。最新の実行が `cancelled` なら、実行 ID と失敗扱いにした理由を端末に表示する。
+自動マージが有効な場合は、巡回時とマージ直前に base の CI ワークフローの push 実行（`npm run check` だけを流す）を確認する。定期・夜間の schedule 実行と `workflow_dispatch` などの手動実行は、マージの判定に使わない（#1343）。最新の完了結果を使い、`cancelled` は同じブランチにより新しい push 実行がある場合だけ飛ばす。完了結果がない場合はマージを保留する。最新の実行が `cancelled` なら、実行 ID と失敗扱いにした理由を端末に表示する。
 
-夜間の schedule 実行は隔離ジョブ（`servers / quarantine-*`）も含むため、`failure` の schedule 実行は `gh run view <id> --json jobs` で各ジョブを確かめ、隔離ジョブ以外（`check`、`servers / result` など）に失敗・取消・時間切れがある場合だけ `failure` として扱う。隔離ジョブだけが失敗した実行は成功として扱い、base を赤にしない。より新しい完了済みの push 実行や本流が成功した schedule 実行があれば、古い失敗は判定に使わない（#1086）。
+定期・夜間の全件（schedule 実行）は、自動マージが有効な巡回ごとに最新の 1 件（`cancelled` を除く）を見る（`full-ci.ts`、#1343）。**失敗しても自動マージは止めない。** GitHub からの取得に失敗したときも、端末に表示してマージを続ける。
 
-base の先端の push CI または schedule CI（上記の本流の判定）が初回の試行で `failure` なら、`gh run rerun <id> --failed` で失敗ジョブの再実行を1回だけ要求する。要求した run ID を事前に保存し、再起動後も同じ run を再要求しない。要求エラーが端末に出た場合は Actions で受理状況を確認し、開始されていなければ手動で再実行する。再実行中はマージを保留する。再実行後も `failure` なら、題に run ID を含む開いた Issue（管理プログラムが作ったもの、または worker が [workflow.md](workflow.md#base-の-ci-失敗を見つけたら) に従って起票したもの）を復旧 Issue として再利用し、なければ `status:ready`、`priority:high`、設定済みのマイルストーンを付けて作成する。worker が起票した Issue を再利用するときは `priority:high` を付け、設定済みのマイルストーンになければ先頭のマイルストーンに移す。本文だけに run ID を書いた Issue は、調査や再発防止の Issue と区別できないため再利用しない（#797 と #799 の二重起票、#807）。
+- 判定は隔離ジョブ（`servers / quarantine-*`）以外の失敗・取消・時間切れ（`gh run view <id> --json jobs`）。隔離ジョブだけの失敗は成功として扱う（#1086）。全件の中の `check` の失敗も、ここで復旧 Issue にする（マージを止めるのは push 実行の `check` だけ）。
+- 初回の試行の失敗は `gh run rerun <id> --failed` を1回だけ要求する。要求した run ID は事前に状態ファイルの `fullRecovery` に保存する。
+- 再実行後も失敗なら、失敗ジョブのログから落ちたテスト名を取り出し、題が `agent-runner full CI run <run ID>: <落ちたテスト>` の復旧 Issue を `status:ready`・`priority:high`・`type:bug` と先頭のマイルストーンで作る。本文に、落ちたテスト名とジョブの URL、最後に成功した全件とその後のコミットの範囲（比較の URL とマージの一覧）を書く。ログにテスト名がなければ（準備の失敗、時間切れ）ジョブ名を書く。
+- 本文とコメントに落ちたテストの目印（`agent-runner-full-ci-tests`）を残し、次の失敗と照合する。開いている復旧 Issue に載っているテストはその Issue へコメントで追記し、載っていないテストの分だけ新しい Issue を1件作る。閉じた Issue は、閉じる前に始まった実行の失敗に限り、対応済みとして扱う。題に run ID を含む開いた Issue を worker が先に作っていれば、それに追記する。目印を読むのは collaborator の Issue とコメントだけ。
+
+base の先端の push CI が初回の試行で `failure` なら、`gh run rerun <id> --failed` で失敗ジョブの再実行を1回だけ要求する。要求した run ID を事前に保存し、再起動後も同じ run を再要求しない。要求エラーが端末に出た場合は Actions で受理状況を確認し、開始されていなければ手動で再実行する。再実行中はマージを保留する。再実行後も `failure` なら、題に run ID を含む開いた Issue（管理プログラムが作ったもの、または worker が [workflow.md](workflow.md#base-の-ci-失敗を見つけたら) に従って起票したもの）を復旧 Issue として再利用し、なければ `status:ready`、`priority:high`、設定済みのマイルストーンを付けて作成する。worker が起票した Issue を再利用するときは `priority:high` を付け、設定済みのマイルストーンになければ先頭のマイルストーンに移す。本文だけに run ID を書いた Issue は、調査や再発防止の Issue と区別できないため再利用しない（#797 と #799 の二重起票、#807）。
 
 base が赤の間は、失敗した run のコミットが引き続き base の先端で、復旧 Issue を閉じる PR が上記の PR CI とマージの条件を満たす場合に限り、マージを許可する。base と PR の共通祖先から base 側に Markdown 文書（`docs/` 配下と最上位の `*.md`）以外の変更がある場合、または同じパスの変更がある場合は、PR ブランチに base を取り込み（`gh pr update-branch`）、新しい head の CI 成功を待つ。PR の CI はその時点の base との合成を検証しただけなので、後から base に入ったコードやテストの変更は、別ファイルでも合成結果の `check` を壊しうる（#788 は CI 通過後に入った #791 の `display.ts` の変更で、別ファイルのテスト2件が main で失敗した。#807）。`docs/compatibility.jsonl` のように `docs/` 配下でも Markdown 以外はテストが読むため取り込みの対象にする。取り込み後の head は base を含むので、base がさらに進まない限り再度の取り込みは起きない。base の CI がマージを許さない間は取り込みもしない。
 
-この方式では、文書以外の PR がマージされるたびに、マージ待ちの他の PR は base を取り込んで CI をやり直す。取り込んだだけの head では CI が `check` だけを流し、実機テストを省く（第 1 親の PR の CI が成功し、ツリーが自動マージの結果と一致する場合。[workflow.md](workflow.md#ci-の時間予算と実行範囲)、#1330）。実機テストでしか出ない意味的競合は、マージ後の main の push CI（実行中には取り消さない）で見つけ、上記の base CI の監視が復旧 Issue にする。待ち時間は延びるが、マージ後に base の `check` が赤くなると全 PR の自動マージが止まり、復旧 Issue と修正 PR が必要になるため、こちらを選ぶ。一時的なマージ木を手元で `npm run check` する方式は、実機テストを含まず、管理プログラムの巡回を長く止めるため採らない。GitHub の Merge Queue やブランチ保護の「最新の base を要求」は所有者のリポジトリ設定で、管理プログラムの対象外。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
+この方式では、文書以外の PR がマージされるたびに、マージ待ちの他の PR は base を取り込んで CI をやり直す。取り込んだだけの head では CI が `check` だけを流し、実機テストを省く（第 1 親の PR の CI が成功し、ツリーが自動マージの結果と一致する場合。[workflow.md](workflow.md#ci-の時間予算と実行範囲)、#1330）。実機テストでしか出ない失敗は、main の定期の全件で見つけ、上記の監視が復旧 Issue にする（マージは止めない）。待ち時間は延びるが、マージ後に base の `check` が赤くなると全 PR の自動マージが止まり、復旧 Issue と修正 PR が必要になるため、こちらを選ぶ。一時的なマージ木を手元で `npm run check` する方式は、実機テストを含まず、管理プログラムの巡回を長く止めるため採らない。GitHub の Merge Queue やブランチ保護の「最新の base を要求」は所有者のリポジトリ設定で、管理プログラムの対象外。取得エラーもマージを阻止する。base が判定直後に外部で更新される競合は GitHub 側で原子的に防げない。
 
 ### 保留と再開
 
@@ -268,7 +273,8 @@ worker が依存や判断を待つ場合、待つ Issue を本文に `Depends on
 | --- | --- |
 | `config.ts`・`state.ts`・`context.ts` | 設定の検証、`state.json` の読み書き、各モジュールに渡す共通の値 |
 | `github.ts` | `git`・`gh` の呼び出し、claim と collaborator の確認、着手候補 |
-| `base-ci.ts` | base の CI の監視・再実行・復旧 Issue、マージ直前の安全確認 |
+| `base-ci.ts` | base の push CI の監視・再実行・復旧 Issue、マージ直前の安全確認 |
+| `full-ci.ts` | 定期・夜間の全件の監視・再実行・復旧 Issue（マージは止めない） |
 | `limits.ts` | 使用量の上限・起動失敗による CLI ごとの見送り |
 | `manager.ts`・`manager-run.ts` | PM 巡回の判定と起動 |
 | `unblock.ts` | 未着手 Issue の依存解除 |
