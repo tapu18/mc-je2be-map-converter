@@ -219,7 +219,7 @@ npm run handoff:worlds -- \
 - `--map` には[許諾台帳](world-permissions.md)に登録した作品を渡す。例の `rewind-satellite` は「巻き戻しサテライト」（作者 Sukyakura）に付けた仮名。書き直しがなければ `--rewrites` を省く。原本は読むだけで、変更しない
 - 調査用の配布マップ（`sample-map/`）は渡さない（#1309）。以前は `map-01`・`map-03` を渡していた
 - 出力先は既定で `~/.local/share/silkport/handoff/<日付>-<コミット>/`（リポジトリの外。`--out` で変えられる。既にあればエラー）。未コミットの変更があると末尾に `-dirty` が付く
-- 書き直し（Tier3）は、このホストの `~/.local/share/silkport/rewrites/<仮名>/rewrites` にある。作品の本文を含むため、リポジトリに入れない。作り直し方は #901 のコメント
+- 書き直し（Tier3）は、このホストの `~/.local/share/silkport/rewrites/<仮名>/rewrites` にある。作品の本文を含むため、リポジトリに入れない。作り方は [skill](../.claude/skills/tier3-rewrite/SKILL.md)
 - 2026-12-23 の実行では約 8 分かかった。実サーバーのロック（`server-tests.lock`）を取るため、ほかの実サーバーテストとは同時に動かない
 
 順に次を行う。
@@ -258,8 +258,8 @@ npm run handoff:worlds -- \
 - 計測の仕組み（関数の開始・分岐・`runTick` の時間）は観測のパックが入れるフックで、変換して渡すパックではフックが空のまま（`packages/runtime-host/src/probe-hooks.ts`）
 
 所有者は Windows のエクスプローラーで `\\wsl$\<ディストリビューション名>\home\<ユーザー>\.local\share\silkport\handoff\<日付>-<コミット>\` を開き、`.mcworld` をダブルクリックして取り込む（上の「確認用ファイルの作り方」と同じ経路）。
-エージェントは Windows 側（ダウンロードフォルダなど）へコピーしない。場所・コミット・`handoff.md` の結果を #901・#421・#1096（許諾作品は #48）にコメントする。
-確認項目は #901 の本文（ワールドごと・遊ぶ順）にまとめる。
+エージェントは Windows 側（ダウンロードフォルダなど）へコピーしない。場所・コミット・`handoff.md` の結果を、代表マップは #421、許諾作品は #48、独自クラフトは #1096 にコメントする。
+確認項目も、同じ Issue にワールドごと・遊ぶ順でまとめる。
 
 ### 代表マップの通しプレイ（#421）
 
