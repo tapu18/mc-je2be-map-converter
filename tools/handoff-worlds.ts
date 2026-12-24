@@ -1,6 +1,6 @@
 // 所有者の実クライアント確認に渡すワールド一式を作り、BDS で起動を確かめる（#1277、docs/output-validation.md）。
 //
-//   node tools/handoff-worlds.ts --map map-01=<配布ZIP|Javaワールド> --map map-03=<…> --rewrites map-03=<書き直しのディレクトリ> [--out <新しいディレクトリ>]
+//   node tools/handoff-worlds.ts --map rewind-satellite=<配布ZIP|Javaワールド> --rewrites rewind-satellite=<書き直しのディレクトリ> [--out <新しいディレクトリ>]
 //
 // 出力先（既定 ~/.local/share/silkport/handoff/<日付>-<コミット>/）に、代表マップ・独自クラフトの確認用ワールド・指定した配布マップの
 // .mcworld と変換レポート、BDS での観測、SHA-256 を置く。配布マップの入力名は出力に書かない（仮名だけ）。

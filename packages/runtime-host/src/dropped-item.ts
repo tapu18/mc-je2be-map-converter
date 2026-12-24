@@ -4,6 +4,7 @@ import { ageClock } from "./age-clock.ts";
 import { boardScores, moveScores } from "./move-scores.ts";
 import { copyLift } from "./lift.ts";
 import { attempt } from "./host-result.ts";
+import { savedProperty, saveLeaving } from "./leaving.ts";
 import type { FieldRead } from "./entity-state.ts";
 import type { RuntimeSession } from "./session.ts";
 
@@ -60,18 +61,19 @@ const zeroFor = (age: number) => age === frozen ? frozen : ageClock.tick - age;
 const newborn = (): Life => ({born: system.currentTick, zero: ageClock.tick});
 
 function restored(entity: Entity): Life | undefined {
-  const saved = entity.getDynamicProperty(ageProperty);
-  if (typeof saved !== "string") return;
+  const saved = savedProperty(entity, ageProperty);
+  if (saved === undefined) return;
   const [native, age, managed] = JSON.parse(saved) as [number | null, number | null, boolean];
   return {
     born: native === null ? -Infinity : system.currentTick - native, zero: age === null ? undefined : zeroFor(age),
     ...(managed && {written: true}),
   };
 }
-function save(entity: Entity, life: Life): void {
+function encoded(life: Life): string {
   const native = system.currentTick - life.born;
-  entity.setDynamicProperty(ageProperty, JSON.stringify([Number.isFinite(native) ? native : null, ageOf(life) ?? null, life.written === true]));
+  return JSON.stringify([Number.isFinite(native) ? native : null, ageOf(life) ?? null, life.written === true]);
 }
+function save(entity: Entity, life: Life): void { entity.setDynamicProperty(ageProperty, encoded(life)); }
 /** An item is created before its spawn event, so one that is not tracked yet is new. */
 function lifeOf(entity: Entity): Life {
   let life = lives.get(entity.id);
@@ -156,10 +158,10 @@ export function trackDroppedItems(): void {
     pickupDelay(entity);
     if (!lives.has(entity.id)) lives.set(entity.id, restored(entity) ?? {born: -Infinity, zero: undefined});
   });
-  // Raised for unloading and for stopping the server, and what it writes is saved.
+  // Raised for unloading and for stopping the server.
   world.beforeEvents.entityRemove.subscribe(({removedEntity}) => {
     const life = lives.get(removedEntity.id);
-    if (life) save(removedEntity, life);
+    if (life) saveLeaving(removedEntity, ageProperty, encoded(life));
   });
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {
     pickupDelays.delete(removedEntityId);
