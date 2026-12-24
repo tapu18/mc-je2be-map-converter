@@ -20,7 +20,8 @@ Java版（JE）の配布ワールドを統合版（BE）で遊べる形に変換
 | `tools/` | 開発用スクリプト。`servers.json` に検証用サーバーの固定バージョン。`parse-corpus.ts` は配布マップのパース成功率の集計（`scripts/dump_commands.py` の出力を読む） |
 | `scripts/` | コーパス調査用のPythonスクリプト（`sample-map/` を読む） |
 | `servers/` | 取得したサーバー一式（git管理外） |
-| `sample-map/` | 調査用の配布マップ19本（git管理外、権利上リポジトリやCIに載せない） |
+| `worlds/` | 作者の許諾を得た作品の置き場所（git管理外）。実マップが必要なときはここを使う。登録と条件は [許諾台帳](docs/world-permissions.md) |
+| `sample-map/` | 調査用の配布マップ19本（git管理外、権利上リポジトリやCIに載せない）。新しい作業では使わない（#1309）。使う場合は Issue に明示 |
 
 ## コマンド
 

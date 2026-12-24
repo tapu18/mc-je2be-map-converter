@@ -33,6 +33,13 @@ it('includes the actionable retry reasons and failed check names', () => {
   const first = workerPrompt({ task: { ...task, attempts: 1 }, item, repo: 'owner/repo', root: '/repo', base: 'main' });
   expect(first).not.toContain('前回の実行は完了条件を満たさず終了');
   expect(first).not.toContain('失敗したチェック:');
+  // Real worlds come from the permission ledger; sample-map needs an explicit request in the issue (#1309, #1375).
+  expect(first).toContain('許諾台帳（docs/world-permissions.md）に登録した作品だけを使って');
+  expect(first).toContain('/repo/worlds（git管理外）');
+  expect(first).toContain('台帳の「運用」の範囲');
+  const sampleMapLines = first.split('。').filter(sentence => sentence.includes('sample-map'));
+  expect(sampleMapLines).toHaveLength(1);
+  expect(sampleMapLines[0]).toContain('Issue の本文が使うと明示したときだけ');
   // Workers leave the wait for CI to the runner (#1345).
   expect(first).toContain('CI の完了は待たないでください');
   expect(first).toContain('CI の結果を見ないと満たせない完了条件');
