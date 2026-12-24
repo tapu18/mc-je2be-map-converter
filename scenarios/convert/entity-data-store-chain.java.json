@@ -1,0 +1,19 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#failed_exists": 1,
+        "#interaction": 9,
+        "#deep": 4,
+        "#typed": 1,
+        "#count": 10,
+        "#kept": 5,
+        "#done": 1,
+        "#switch": -1,
+        "#after": 1,
+        "#timer": 2
+      }
+    }
+  }
+}
