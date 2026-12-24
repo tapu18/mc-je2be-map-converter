@@ -15,7 +15,7 @@ import { parseArgs } from "node:util";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { DirLock } from "../packages/bridge/src/resources.ts";
 import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
-import { observe, prepareBedrockDir, type Observation } from "./smoke-corpus.ts";
+import { observe, prepareBedrockDir, UNCLASSIFIED, type Observation } from "./smoke-corpus.ts";
 
 type Run = Observation & { failedLineCount: { load: number; tick: number } };
 
@@ -36,6 +36,14 @@ interface WorldSummary {
   bedrockPlayer: Run;
   ok: boolean;
 }
+
+const completed = (b: Run) => b.loaded && b.packStarted && b.loadCompleted && b.observationCompleted
+  && Object.values(b.errors).every((codes) => !codes.INITIALIZATION_FAILED && !codes.TICK_STOPPED);
+
+/** 「通過」の条件。UNCLASSIFIED は変換レポートの規則の抜けで、所有者に渡す前に直す（#1301）。 */
+export const passes = (w: Omit<WorldSummary, "ok">): boolean => completed(w.bedrock) && completed(w.bedrockPlayer)
+  && w.bedrockPlayer.player?.spawned === true && w.rewrites.every((one) => one.status === "adopted")
+  && !w.warnings.byCode[UNCLASSIFIED];
 
 const label = /^[a-z0-9][a-z0-9-]*$/;
 
@@ -134,16 +142,13 @@ async function main(): Promise<number> {
         runs.push({ ...observed, failedLineCount: { load: lines(observed.failedLines.load), tick: lines(observed.failedLines.tick) } });
       }
       const [bedrock, bedrockPlayer] = runs as [Run, Run];
-      const completed = (b: Run) => b.loaded && b.packStarted && b.loadCompleted && b.observationCompleted
-        && Object.values(b.errors).every((codes) => !codes.INITIALIZATION_FAILED && !codes.TICK_STOPPED);
-      const summary: WorldSummary = {
+      const measured = {
         name, file, sha256: createHash("sha256").update(bytes).digest("hex"), bytes: bytes.length,
         warnings: { bySeverity: sorted(count(report.warnings.map((w) => w.severity))), byCode: sorted(count(report.warnings.map((w) => w.code))) },
         rewrites: (report.rewrites ?? []).map(({ id, status, reason }) => ({ id, status, ...(reason && { reason }) })),
         bedrock, bedrockPlayer,
-        ok: completed(bedrock) && completed(bedrockPlayer) && bedrockPlayer.player?.spawned === true
-          && (report.rewrites ?? []).every((one) => one.status === "adopted"),
       };
+      const summary: WorldSummary = { ...measured, ok: passes(measured) };
       worlds.push(summary);
       for (const [label, b] of [["プレイヤーなし", bedrock], ["プレイヤーあり", bedrockPlayer]] as const) {
         console.log(`${name}（${label}）: BDS 起動 ${b.loaded}、パック ${b.packStarted}、load ${b.loadCompleted}、${b.ticks ?? "—"} tick、開始した関数 ${started(b)}、runTick 中央値 ${b.stats?.runTick.median ?? "—"} ms、失敗行 load ${b.failedLineCount.load}・tick ${b.failedLineCount.tick}`);
@@ -182,18 +187,18 @@ function clickSummary(b: Run): string {
   return `${completed ? "進捗は達成したが報酬の関数は開始せず" : "進捗の達成なし"}（${tried}を試行）`;
 }
 
-function markdown(result: { commit: string; dirty: boolean; createdAt: string; ticks: number; clicks: number; worlds: WorldSummary[] }): string {
+export function markdown(result: { commit: string; dirty: boolean; createdAt: string; ticks: number; clicks: number; worlds: WorldSummary[] }): string {
   const yes = (value: boolean | null | undefined) => value == null ? "—" : value ? "○" : "×";
   const ms = (value: number | null | undefined) => value == null ? "—" : String(value);
   const diagnostics = (b: Run) => Object.values(b.errors).reduce((n, codes) => n + Object.values(codes).reduce((a, c) => a + c, 0), 0);
   const rows = [
     "# 実クライアント確認に渡すワールド一式", "",
     `コミット \`${result.commit}\`${result.dirty ? "（未コミットの変更あり）" : ""}、作成 ${result.createdAt}。BDS の観測は load 後の ${result.ticks} tick を 2 回：プレイヤーなしと、擬似プレイヤー 1 人を初期スポーンに入れた回。`, "",
-    "| ワールド | 大きさ | 要対応 | 注意 | 書き直し | 判定 |",
-    "| --- | ---: | ---: | ---: | --- | --- |",
+    "| ワールド | 大きさ | 要対応 | 注意 | 分類できない警告 | 書き直し | 判定 |",
+    "| --- | ---: | ---: | ---: | ---: | --- | --- |",
   ];
   for (const w of result.worlds) {
-    rows.push(`| ${w.file} | ${(w.bytes / 1024 / 1024).toFixed(1)} MB | ${w.warnings.bySeverity.action ?? 0} | ${w.warnings.bySeverity.caution ?? 0} | ${w.rewrites.map((r) => `${r.id} ${r.status}`).join("、") || "—"} | ${w.ok ? "通過" : "要確認"} |`);
+    rows.push(`| ${w.file} | ${(w.bytes / 1024 / 1024).toFixed(1)} MB | ${w.warnings.bySeverity.action ?? 0} | ${w.warnings.bySeverity.caution ?? 0} | ${w.warnings.byCode[UNCLASSIFIED] ?? 0} | ${w.rewrites.map((r) => `${r.id} ${r.status}`).join("、") || "—"} | ${w.ok ? "通過" : "要確認"} |`);
   }
   rows.push("", "## BDS の観測", "",
     "開始した関数は、観測の終わりまでに 1 回でも実行を始めた関数の数 / 同梱した関数の数。runTick は観測した tick ごとの所要時間（ms、1 ms 単位）。分岐は 1 回の実行の最大で、tick の上限と並べる。",
@@ -217,7 +222,7 @@ function markdown(result: { commit: string; dirty: boolean; createdAt: string; t
   return rows.join("\n");
 }
 
-main().then((code) => { process.exitCode = code; }, (error: unknown) => {
+if (import.meta.main) main().then((code) => { process.exitCode = code; }, (error: unknown) => {
   console.error(error instanceof Error ? error.message : error);
   process.exitCode = 1;
 });
