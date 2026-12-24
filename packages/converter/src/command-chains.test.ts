@@ -711,9 +711,10 @@ it("compiles block reads after delegated writes, including nested functions, wit
   tree.children!.execute!.children!.unless = condition;
   tree.children!.gamerule = {type: "literal", children: {commandblockoutput: {type: "literal", executable: true}}};
   const parser = new CommandParser(tree, {textFormat: "snbt"});
-  const mappings = new MappingLookup({schemaVersion: 1,
+  const tables: ConstructorParameters<typeof MappingLookup>[0] = {schemaVersion: 1,
     source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}},
-    blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []});
+    blocks: [{java: {id: "minecraft:stone", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}], items: []};
+  let mappings = new MappingLookup(tables);
   const parse = (source: string) => {
     const parsed = parser.parse(source);
     if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
@@ -744,6 +745,18 @@ it("compiles block reads after delegated writes, including nested functions, wit
   expect(compile("function t:entry")).toMatchObject({reason: "ブロック条件に対応する Java ブロックが対応表にない"});
   functions.functions.set("t:read", [parse("execute if blocks 1 2 3 2 2 3 4 2 3 all")]);
   expect(compile("function t:entry")).toMatchObject({deferred: "reads", chain: {deferred: true}});
+  // The runtime checks a condition with a Bedrock predicate itself, still in the writable phase (#1411).
+  const delegated = (source: string) => {
+    const result = compile(source);
+    if (!("chain" in result)) throw Error(result.reason);
+    expect(result.deferred).toBe("reads");
+    return result.chain.nativeCommands;
+  };
+  expect(delegated("execute if block 1 2 3 minecraft:stone run scoreboard players set #yes flag 1")).toEqual([]);
+  // Without one, BE still evaluates it: here two Java blocks share the Bedrock block.
+  mappings = new MappingLookup({...tables, blocks: [...tables.blocks, {java: {id: "minecraft:other", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}]});
+  expect(delegated("execute if block 1 2 3 minecraft:stone run scoreboard players set #yes flag 1")).toEqual([
+    ["execute if block 1 2 3 minecraft:stone", "execute if block 1 2 3 minecraft:stone run gamerule commandblockoutput"]]);
 });
 
 it("routes supported selector NBT to runtime and reports unsupported keys at the command block", () => {
