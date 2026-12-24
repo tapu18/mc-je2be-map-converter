@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { selectBedrockBeta, selectCarpet, type CarpetRelease, type FabricMeta } from "./version-canary-select.ts";
+import { axisConfig, canaryServerJobs, representativeTests, selectAxes, selectBedrockBeta, selectCarpet, type CanaryConfig, type CarpetRelease, type FabricMeta } from "./version-canary-select.ts";
+import { maxServerJobs } from "./server-test-plan.ts";
+import { geyserSeriesMismatches } from "./version-series.ts";
 
 it("selects a beta matching the BDS stable series, not a newer preview or another series", () => {
   const versions = ["2.9.0-beta.1.26.66-stable", "2.10.0-beta.1.26.66-stable", "2.11.0-beta.1.26.70-preview.1", "2.12.0-beta.1.26.70-stable"];
@@ -44,5 +46,54 @@ describe("selectCarpet (#854)", () => {
   it("fails on an unexpected upstream format", () => {
     expect(() => selectCarpet("26.4", [release("v26.4", "fabric-carpet-26.4+v261209.jar", null)], fabric)).toThrow("SHA-256 missing");
     expect(() => selectCarpet("26.4", [stable], { ...fabric, loader: [] })).toThrow("stable Fabric Loader");
+  });
+});
+
+describe("candidate axes (#1286)", () => {
+  const item = (version: string) => ({ version, url: `https://example.invalid/${version}` });
+  const config = (java: string, bedrock: string, chunker: string): CanaryConfig =>
+    ({ java: item(java), carpet: { minecraftVersion: java }, bedrock: item(bedrock), chunker: { ...item(chunker), sha256: chunker } });
+  const previous = config("26.3", "1.26.70.3", "1.21.0");
+  const npm = (candidate: string) => ({ "@minecraft/server": { previous: "beta-1", latestBeta: "preview", candidate } });
+  const statuses = (candidate: CanaryConfig, beta = "beta-1") => {
+    const geyser = { javaVersion: "26.3", bedrockVersion: "1.26.70" };
+    const axes = selectAxes(previous, candidate, npm(beta), geyserSeriesMismatches(geyser, { java: candidate.java, bedrock: previous.bedrock }));
+    return [axes.bedrock.status, axes.chunker.status, axes.java.status];
+  };
+
+  it("runs BDS and Chunker while Java waits for the Geyser mappings (12/21 candidates)", () => {
+    expect(statuses(config("26.4.1", "1.26.71.1", "1.22.1"), "beta-2")).toEqual(["candidate", "candidate", "waiting"]);
+  });
+
+  it("does not make Java wait for a Bedrock series mismatch", () => {
+    expect(statuses(config("26.3.1", "1.26.80.1", "1.21.0"))).toEqual(["candidate", "unchanged", "candidate"]);
+  });
+
+  it("skips axes that still match the pins, and notices a new beta or a replaced file", () => {
+    expect(statuses(previous)).toEqual(["unchanged", "unchanged", "unchanged"]);
+    expect(statuses(previous, "beta-2")).toEqual(["candidate", "unchanged", "unchanged"]);
+    expect(statuses({ ...previous, chunker: { ...previous.chunker, sha256: "other" } })).toEqual(["unchanged", "candidate", "unchanged"]);
+  });
+
+  it("moves only the selected axis, and Carpet together with Java", () => {
+    const candidate = config("26.4.1", "1.26.71.1", "1.22.1");
+    expect(axisConfig(previous, candidate, "bedrock")).toEqual({ ...previous, bedrock: candidate.bedrock });
+    expect(axisConfig(previous, candidate, "chunker")).toEqual({ ...previous, chunker: candidate.chunker });
+    expect(axisConfig(previous, candidate, "java")).toEqual({ ...previous, java: candidate.java, carpet: candidate.carpet });
+  });
+
+  it("splits every axis like the PR CI and leaves Java measurements out of the Chunker axis", () => {
+    const files = (axis: "bedrock" | "chunker" | "java") => {
+      const jobs = canaryServerJobs(axis, false);
+      expect(jobs.length).toBeLessThanOrEqual(maxServerJobs);
+      expect(jobs.flatMap((job) => job.skipJava).sort()).toEqual(jobs.flatMap((job) => job.scenarios).sort());
+      return jobs.flatMap((job) => job.files);
+    };
+    const measurement = "poc/damage/java.servers.test.ts";
+    expect(files("bedrock")).toContain(measurement);
+    expect(files("java")).toContain(measurement);
+    expect(files("chunker")).not.toContain(measurement);
+    expect(files("chunker")).toContain("poc/terrain-converter/chunker.servers.test.ts");
+    expect(canaryServerJobs("bedrock", true).map((job) => job.files)).toEqual([representativeTests]);
   });
 });
