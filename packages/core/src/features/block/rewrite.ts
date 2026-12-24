@@ -3,6 +3,7 @@ import { lecternJavaVersion, lecternPlacement } from "../lectern/placement.ts";
 import { testsLostFacing } from "./remembered.ts";
 import type { ArgumentValue } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
+import type { BedrockBlockState } from "../../mappings/mappings.ts";
 import type { RewriteIRContext as RewriteContext } from "../../command/rewrite-ir.ts";
 
 /** BE's condition for a block that the runtime selects itself with its remembered facing (#1341). It names all candidates. */
@@ -39,7 +40,8 @@ export function rewriteBlockState(v: Value<"block">, ctx: RewriteContext, ed: Bl
 }
 
 export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed: BlockEditor): string | undefined {
-  if (v.tag) return ed.unsupported(`ブロックタグ #${v.id} の展開は未実装`), undefined;
+  // A `fill` that the runtime runs never gets here (`fillFilters`). BE has no block tags, and one command holds one block.
+  if (v.tag) return ed.unsupported(`ブロックタグ #${v.id} は BE のコマンド1個に書けない`), undefined;
   if (v.nbt) return ed.unsupported(`ブロックの NBT の条件（${v.id}{...}）はランタイムで評価する（未実装）`), undefined;
   const m = ctx.mappings.blockPredicate(v.id, v.states);
   if (m.status === "inexact") {
@@ -57,20 +59,60 @@ export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed
   return m.target.id + beStates(m.target.states);
 }
 
+/** The blocks of a tag, as the source world's Java loads it. */
+export interface BlockTagSource {
+  members(id: string): readonly string[] | undefined;
+  /** Why `members` has no answer. */
+  absence(id: string): string;
+}
+
+/** Blocks that the BE command parser rejects, although the game has them (BDS 1.26.71.1, #1422). One would fail the whole fill. */
+const unnamedInCommands = /^minecraft:(?:moving_block|end_gateway|unknown|\w+_(?:wool|concrete)_double_slab)$/;
+
+/** The BE predicates of a tag filter, with what they lose, or why there are none (#1422). */
+function tagTargets(v: Value<"block">, ctx: RewriteContext, ed: BlockEditor): BedrockBlockState[] | undefined {
+  const name = `#${v.id}${Object.keys(v.states).length ? JSON.stringify(v.states) : ""}`;
+  if (v.nbt) return ed.unsupported(`ブロックの NBT の条件（${name}{...}）はランタイムで評価する（未実装）`), undefined;
+  if (!ctx.blockTags) return ed.unsupported(`ブロックタグ ${name} の中身を読み取れない`), undefined;
+  const members = ctx.blockTags.members(v.id);
+  if (!members) return ed.unsupported(`ブロックタグ ${name} を使えない（${ctx.blockTags.absence(v.id)}）`), undefined;
+  const found = ctx.mappings.blockTagTargets(members, v.states);
+  if (found.status !== "mapped") return ed.unsupported(`ブロックタグ ${name} の条件に一致する状態と一致しない状態が、BE で同じ状態になる`), undefined;
+  if (!found.targets.length) {
+    const missing = found.unmapped.length ? `。対応表にない Java のブロック: ${found.unmapped.join(", ")}` : "";
+    return ed.unsupported(`ブロックタグ ${name} の条件に一致するブロックがなく、何も変えずに失敗する${missing}`), undefined;
+  }
+  if (found.unmapped.length) ed.warn(`ブロックタグ ${name} のうち、対応表にない Java のブロックは置き換えない: ${found.unmapped.join(", ")}`);
+  if (found.shared.length) ed.warn(`ブロックタグ ${name} の外の Java のブロックも、BE で同じブロックになるため置き換える: ${found.shared.join(", ")}`);
+  return found.targets;
+}
+
 /**
- * The BE predicates of a `fill … replace <filter>` whose Java block spreads over several BE block IDs (#1085), or
- * undefined when one predicate is enough or none is exact. The one that matches the placed state comes first:
- * a later fill would otherwise match the blocks placed by an earlier one.
+ * The BE predicates of a `fill … replace <filter>` that selects a block tag (#1422), or a Java block that spreads over
+ * several BE block IDs (#1085). Undefined when one predicate is enough or none is exact. The one that matches the
+ * placed state comes first: a later fill would otherwise match the blocks placed by an earlier one.
  */
-export function fillFilters(nodes: ParsedNode[], ctx: RewriteContext): string[] | undefined {
+export function fillFilters(nodes: ParsedNode[], ctx: RewriteContext, ed: BlockEditor): string[] | undefined {
   const filter = arg(nodes, "filter")?.value, block = arg(nodes, "block")?.value;
-  if (filter?.kind !== "block" || block?.kind !== "block" || filter.tag || filter.nbt) return;
-  const split = ctx.mappings.blockPredicateTargets(filter.id, filter.states);
-  if (split.status !== "mapped" || split.targets.length < 2) return;
+  if (filter?.kind !== "block" || block?.kind !== "block") return;
+  let targets: BedrockBlockState[] | undefined;
+  if (filter.tag) targets = tagTargets(filter, ctx, ed);
+  else if (!filter.nbt) {
+    const split = ctx.mappings.blockPredicateTargets(filter.id, filter.states);
+    if (split.status === "mapped" && split.targets.length > 1) targets = split.targets;
+  }
+  if (!targets) return;
+  const unnamed = targets.filter(({ id }) => unnamedInCommands.test(id));
+  if (unnamed.length) {
+    const ids = [...new Set(unnamed.map(({ id }) => id))].join(", ");
+    targets = targets.filter(target => !unnamed.includes(target));
+    if (!targets.length) return ed.unsupported(`fill の条件のブロックを BE のコマンドで指定できない: ${ids}`), undefined;
+    ed.warn(`fill の条件のうち、BE のコマンドで指定できないブロックは置き換えない: ${ids}`);
+  }
   const placed = ctx.mappings.block(block.id, { ...(ctx.blockDefaults(block.id) ?? {}), ...block.states });
-  const matchesPlaced = ({ id, states }: typeof split.targets[number]) => placed.status === "mapped" && placed.target.id === id
+  const matchesPlaced = ({ id, states }: BedrockBlockState) => placed.status === "mapped" && placed.target.id === id
     && Object.entries(states).every(([key, value]) => placed.target.states[key] === value);
-  return [...split.targets.filter(matchesPlaced), ...split.targets.filter(target => !matchesPlaced(target))]
+  return [...targets.filter(matchesPlaced), ...targets.filter(target => !matchesPlaced(target))]
     .map(target => target.id + beStates(target.states));
 }
 

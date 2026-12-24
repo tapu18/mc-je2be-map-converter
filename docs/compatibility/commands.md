@@ -155,6 +155,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `scoreboard objectives add`（統計の基準） | [対応する評価基準](#スコアの評価基準)だけ。ほかの基準の目的は作れず、行が失敗する | [実測](../findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) |
 | `scoreboard players operation` | 割り算と余りの丸め方、桁あふれは BE のコマンドと Java で違うが、ランタイムが Java の結果に合わせる | [実測](../findings/05-コマンドの意味の違い/01-コマンドの意味の違い.md) |
 | `execute if block`（ブロックタグ） | バニラとデータパックのタグを、変換元の Java の版で解決して使う。タグの中と外の Java ブロックが BE で同じブロックになるとき（`kelp` と `kelp_plant`、`flower_pot` と植木鉢の植物など）は判定できず、`if` も `unless` も失敗する。変換レポートの `DP_BLOCK_TAG_AMBIGUOUS` などに出す | [実測](../findings/35-execute-if-unless-の条件-377/05-ブロックタグの条件-1275.md) |
+| `fill … replace #<タグ>` | バニラとデータパックのタグを、変換元の Java の版で解決し、BE の ID ごとに `fill` を実行する。成否と変更数は Java に合う。BE で同じブロックになるタグの外のブロックも置き換わり、対応表にないブロックと、BE のコマンドで指定できないブロック（`moving_piston`、`end_gateway`、羊毛・コンクリートの重ねたハーフブロックなど）は置き換わらない。どちらも変換レポートの警告に出す。`clone … filtered #<タグ>` は未対応 | [実測](../findings/05-コマンドの意味の違い/1422-fill-block-tag.md) |
 | `if\|unless block`・`fill … replace`・`clone … filtered`（床・天井のボタンとレバーの `facing`） | BE のブロックに向きが残らないため、ランタイムが座標ごとに覚えて判定する。プレイヤーが置いたものなど、向きがわからないときは失敗する。[詳細](#be-のブロックに残らない状態) | [実測](../findings/35-execute-if-unless-の条件-377/06-失われる向きの条件-1341.md) |
 | `if\|unless block`・`fill … replace`・`clone … filtered`（そのほかの、BE に残らない状態） | 状態が違うブロックを見分けられず、条件は `if` も `unless` も失敗する。[対象の一覧](#be-のブロックに残らない状態) | 同上 |
 | `execute if block`・`blocks`（空気） | BE の空気は1種類なので、`air`・`cave_air`・`void_air` を同じ空気とみなす | [実測](../findings/35-execute-if-unless-の条件-377/04-空気の条件-1223.md) |
@@ -349,8 +350,8 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
 | `clone <begin> <end> <destination>` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
-| `clone <begin> <end> <destination> filtered <filter>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ランタイムにも BE コマンドにも実装がない |
-| `clone <begin> <end> <destination> filtered <filter> (force\|normal)` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ランタイムにも BE コマンドにも実装がない |
+| `clone <begin> <end> <destination> filtered <filter>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックタグ #minecraft:logs は BE のコマンド1個に書けない |
+| `clone <begin> <end> <destination> filtered <filter> (force\|normal)` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックタグ #minecraft:logs は BE のコマンド1個に書けない |
 | `clone <begin> <end> <destination> filtered <filter> move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
 | `clone <begin> <end> <destination> (masked\|replace)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
 | `clone <begin> <end> <destination> (masked\|replace) (force\|normal)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
@@ -492,7 +493,7 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 | `fill <from> <to> <block>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
 | `fill <from> <to> <block> (destroy\|hollow\|keep\|outline)` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応。`hollow` と `outline` は 32,768 ブロックまでで、変更数を読むと 1 になる。`destroy` と `keep` は 32,768 ブロックを超えるとランタイムが分割して実行する |
 | `fill <from> <to> <block> replace` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応 |
-| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`、`#minecraft:logs`。受け付けない理由: このブロック NBT に未対応。条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ |
+| `fill <from> <to> <block> replace <filter>` | △ | 受け付けない値の例: `minecraft:chest{Items:[]}`、`minecraft:jukebox{RecordItem:{}}`。受け付けない理由: このブロック NBT に未対応／ブロックタグ #minecraft:logs は BE のコマンド1個に書けない。条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）とブロックタグ（`#<タグ>`）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ |
 | `fill <from> <to> <block> replace <filter> destroy` | × | fill の replace と destroy の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> hollow` | × | fill の replace と hollow の組み合わせは BE にない |
 | `fill <from> <to> <block> replace <filter> outline` | × | fill の replace と outline の組み合わせは BE にない |

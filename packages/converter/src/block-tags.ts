@@ -59,7 +59,8 @@ export class BlockTags {
     }))];
   }
 
-  private absence(id: string): string {
+  /** Why `members` has no answer. */
+  absence(id: string): string {
     if (this.loaded && "error" in this.loaded) return this.loaded.error;
     const missing = this.loaded?.missing.get(id);
     return missing ? `必須の参照先がなく、Java でも読み込まれない: ${missing.join(", ")}` : "変換元のワールドの Java にもない";
