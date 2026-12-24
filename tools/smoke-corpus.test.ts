@@ -64,8 +64,8 @@ it("reports tick times of both runs and breaks down only the slow ones (#1302)",
   expect(tickBreakdown(stats(60))).toEqual([
     {name: "entities", ms: 30, calls: 4}, {name: "runNative", ms: 5, calls: 2}, {name: "ホスト操作の外（解釈など）", ms: 26, calls: null}]);
   const text = markdown(result);
-  expect(text).toContain("| 0 | 0 | なし | 10 | 20 / 25 / 29 | 0 | 21 / 26 / 30 | 0 | 10.0 |");
-  expect(text).toContain("| 0 | 0 | あり | 10 | 60 / 65 / 69 | 10 | 61 / 66 / 70 | 10 | 10.0 |");
+  expect(text).toContain("| 0 | 0 | なし | 1 / 1 | 10 | 20 / 25 / 29 | 0 | 21 / 26 / 30 | 0 | 10.0 |");
+  expect(text).toContain("| 0 | 0 | あり | 1 / 1 | 10 | 60 / 65 / 69 | 10 | 61 / 66 / 70 | 10 | 10.0 |");
   expect(text).toContain("| 0 | 0 | あり | entities | 30.0 | 4.0 |");
   expect(text).not.toContain("| 0 | 0 | なし | entities");
   const {changed, stable} = compare(result, result);

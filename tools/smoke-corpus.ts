@@ -332,14 +332,14 @@ export function tickBreakdown(stats: SmokeStats): {name: string; ms: number; cal
 
 /** Tick times of every run, and what the ticks of a run with a median over 50 ms spent their time on (#1302). */
 function tickSummary(report: Report): string[] {
-  const rows = ["## tick の所要時間", "", "ms。`runTick` は状態の保存を含まず、「保存まで」は `runTick` の始めから状態の保存の終わりまで。どちらも計時の費用を含む。", "",
-    "| 作品 | ワールド | プレイヤー | tick 数 | runTick 中央値 / 95% / 最大 | 50 ms 超 | 保存まで 中央値 / 95% / 最大 | 50 ms 超 | TPS |",
-    "| --- | --- | --- | ---: | --- | ---: | --- | ---: | ---: |"];
+  const rows = ["## tick の所要時間", "", "ms。`runTick` は状態の保存を含まず、「保存まで」は `runTick` の始めから状態の保存の終わりまで。どちらも計時の費用を含む。開始した関数が少ない回の時間は、仕掛けが動いていないときの時間で、負荷の見込みにならない。", "",
+    "| 作品 | ワールド | プレイヤー | 開始した関数 | tick 数 | runTick 中央値 / 95% / 最大 | 50 ms 超 | 保存まで 中央値 / 95% / 最大 | 50 ms 超 | TPS |",
+    "| --- | --- | --- | ---: | ---: | --- | ---: | --- | ---: | ---: |"];
   const times = (t: SmokeStats["runTick"] | undefined) => t ? `${t.median ?? "—"} / ${t.p95 ?? "—"} / ${t.max ?? "—"} | ${t.over50}` : "— | —";
   const slow = [];
   for (const [name, label, {stats}] of observations(report)) {
     const tps = stats?.window && stats.window.ms > 0 ? (stats.window.ticks * 1000 / stats.window.ms).toFixed(1) : "—";
-    rows.push(`| ${name} | ${label} | ${stats?.runTick.ticks ?? "—"} | ${times(stats?.runTick)} | ${times(stats?.withCommit)} | ${tps} |`);
+    rows.push(`| ${name} | ${label} | ${stats ? `${stats.started.tick} / ${stats.functions}` : "—"} | ${stats?.runTick.ticks ?? "—"} | ${times(stats?.runTick)} | ${times(stats?.withCommit)} | ${tps} |`);
     if (!stats || ((stats.withCommit ?? stats.runTick).median ?? 0) <= 50) continue;
     for (const {name: operation, ms, calls} of tickBreakdown(stats)) {
       if (ms >= 0.1) slow.push(`| ${name} | ${label} | ${operation} | ${ms.toFixed(1)} | ${calls?.toFixed(1) ?? "—"} |`);
