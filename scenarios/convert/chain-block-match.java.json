@@ -1,0 +1,31 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "m": {
+        "relative": 1,
+        "clone_if": 1,
+        "plate_if": 1,
+        "relative_unless": 1,
+        "plate_unless": 1,
+        "button_if": 1,
+        "clone_unless": 1,
+        "repeater_unless": 1,
+        "lever_on_unless": 1,
+        "local": 1,
+        "chain": 1,
+        "lamp_if": 1,
+        "chain_air": 1,
+        "button_unless": 1,
+        "chain_conditional": 1,
+        "lever_off_unless": 1,
+        "lamp_unless": 1,
+        "air_unless": 1,
+        "lever_off_if": 1,
+        "air_if": 1,
+        "lever_on_if": 1,
+        "repeater_if": 1
+      }
+    }
+  }
+}
