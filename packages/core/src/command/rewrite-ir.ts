@@ -551,8 +551,9 @@ const COMMANDS: Record<string, CommandHandler> = {
     if (!target) return ed.unsupported(`BE のコマンドで区別できる対応がないアイテム ${item.value.id}`);
     const n = count?.value?.kind === "number" ? count.value.value : 1;
     const data = target.data ?? 0;
-    // BE は give <対象> <アイテム> [数] [データ値]。ID が同じでデータ値がなければ元のまま
-    if (target.bedrockId === item.value.id && !data) return;
+    // BE は give <対象> <アイテム> [数] [データ値]。書かれた ID が同じでデータ値がなければ元のまま。旧版の ID は正規化で変わっている（#1401）
+    const written = ed.source.slice(item.start, item.end);
+    if (!data && (written === target.bedrockId || `minecraft:${written}` === target.bedrockId)) return;
     ed.replace(item.start, count?.end ?? item.end, `${target.bedrockId}${data || count ? ` ${n}` : ""}${data ? ` ${data}` : ""}`);
   },
 };

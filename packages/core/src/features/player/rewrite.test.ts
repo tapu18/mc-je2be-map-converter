@@ -1,6 +1,7 @@
 import { expect, it } from "vitest";
 import { CommandParser, toCommandIR, type CommandTreeNode } from "../../command/parser.ts";
 import { MappingLookup } from "../../mappings/mappings.ts";
+import { normalizeCommandIR } from "../../command/normalize-command.ts";
 import { rewriteCommand } from "../../command/rewrite.ts";
 import { itemRuntime } from "../item/command.ts";
 
@@ -17,6 +18,7 @@ const ctx = {
   parser: new CommandParser(tree, {version: "26.3", textFormat: "snbt"}),
   mappings: new MappingLookup({schemaVersion: 1, source: {repository: "test", revision: "test", javaVersion: "26.3", bedrockVersion: "test", sha256: {}}, blocks: [], items: [
     {javaId: "minecraft:diamond_sword", bedrockId: "minecraft:diamond_sword"},
+    {javaId: "minecraft:iron_chain", bedrockId: "minecraft:iron_chain"},
     {javaId: "minecraft:white_wool", bedrockId: "minecraft:wool", data: 0},
     {javaId: "minecraft:red_wool", bedrockId: "minecraft:wool", data: 14},
     {javaId: "minecraft:white_bed", bedrockId: "minecraft:bed"},
@@ -70,3 +72,23 @@ it("makes spawnpoint defaults explicit and warns when dropping rotation", () => 
   expect(rw("spawnpoint @a[distance=..3]")).toMatchObject({command: "spawnpoint @a[r=3] ~ ~ ~"});
   expect(rw("spawnpoint @s 1 2 3 90 0")).toMatchObject({command: "spawnpoint @s 1 2 3", issues: [{severity: "warning"}]});
 });
+
+it("names the iron chain in give and clear from Java before 1.21.9 (#1401)", () => {
+  const from = (sourceVersion: string, source: string) => rewriteCommand(source, {...ctx, sourceVersion});
+  for (const version of ["1.20.4", "1.21.8"]) {
+    expect(from(version, "give @s minecraft:chain")).toMatchObject({command: "give @s minecraft:iron_chain"});
+    expect(from(version, "give @s chain 3")).toMatchObject({command: "give @s minecraft:iron_chain 3"});
+    expect(from(version, "clear @s minecraft:chain 2")).toMatchObject({command: "clear @s minecraft:iron_chain -1 2"});
+  }
+  expect(from("1.21.8", "give @s diamond_sword")).toMatchObject({command: "give @s diamond_sword"});
+  // Java 1.21.9 has no such item, and a tag keeps its own name.
+  expect(from("1.21.9", "give @s minecraft:chain")).toMatchObject({status: "unsupported"});
+  expect(normalizeCommandIR(toCommandIR("", read("clear @s #minecraft:chain")), "1.21.8"))
+    .toMatchObject({ir: {command: {nodes: [{}, {value: {tag: true, id: "minecraft:chain"}}]}}});
+});
+
+function read(source: string) {
+  const parsed = ctx.parser.parse(source);
+  if (!parsed.ok) throw new Error(parsed.error.message);
+  return parsed.nodes;
+}
