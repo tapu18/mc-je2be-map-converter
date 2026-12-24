@@ -32,10 +32,10 @@ export function collectDatapacks(world: string, rewrite?: DatapackRewrite) {
   const converted = rewrite && collection.recipeSources.size ? convertRecipes(collection.recipeSources, collection.itemTags, rewrite.mappings, loadVanillaRecipes()) : undefined;
   for (const problem of converted?.problems ?? []) diagnostics.push(problem);
   for (const report of collection.recipeLines) report(converted?.recipes.known ?? {});
-  const native = resolveNativeDelegation(collection, converted?.recipes.known);
+  const blockTags = new BlockTags(() => readBlockTags(context, inputs.worldGrammar, collection.tagPacks), rewrite?.mappings);
+  const native = resolveNativeDelegation(collection, blockTags, converted?.recipes.known);
   settleFunctionTags(collection);
   const entityTypeTags = collectEntityTypeTags(context, inputs.worldGrammar, collection.tagPacks, diagnostics);
-  const blockTags = new BlockTags(() => readBlockTags(context, inputs.worldGrammar, collection.tagPacks), rewrite?.mappings);
   checkBlockTags(blockTags, collection);
   checkReferences(collection);
   checkFunctionCalls(collection);

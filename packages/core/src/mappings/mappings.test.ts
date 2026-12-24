@@ -127,6 +127,29 @@ describe("mapping lookup", () => {
     expect(lookup.blockPredicate("minecraft:piston", { extended: "true" })).toEqual({ status: "inexact", reason: "collapsed-states" });
   });
 
+  it("selects the blocks of a tag with disjoint Bedrock conditions (#1422)", () => {
+    const block = (java: string, bedrock: string, states: Record<string, string> = {}, bedrockStates: Record<string, string | number> = {}) =>
+      ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: bedrockStates } });
+    const lookup = new MappingLookup({ ...tables(), blocks: [
+      block("air", "air"), block("cave_air", "air"), block("kelp", "kelp"), block("kelp_plant", "kelp"), block("stone", "stone"),
+      block("glass", "glass", {}, { tint: 0 }), block("tinted_glass", "glass", {}, { tint: 1 }),
+      ...["x", "y"].map(axis => block("log", "log", { axis }, { axis })), ...["1", "2"].map(distance => block("leaves", "leaves", { distance })),
+    ] });
+    const select = (names: string[], states?: Record<string, string>) => lookup.blockTagTargets(names.map(name => `minecraft:${name}`), states);
+    const target = (id: string, states = {}) => ({ id: `minecraft:${id}`, states });
+    const exact = { status: "mapped", shared: [], unmapped: [] };
+    // Bedrock has one air, so nothing outside the tag is lost with it (#1223).
+    expect(select(["air", "stone", "kelp", "kelp_plant"])).toEqual({ ...exact, targets: [target("air"), target("stone"), target("kelp")] });
+    expect(select(["glass"])).toEqual({ ...exact, targets: [target("glass", { tint: 0 })] });
+    expect(select(["glass", "tinted_glass"])).toEqual({ ...exact, targets: [target("glass")] });
+    // Java matches no block that lacks a written state.
+    expect(select(["log", "stone"], { axis: "x" })).toEqual({ ...exact, targets: [target("log", { axis: "x" })] });
+    expect(select(["stone"], { axis: "x" })).toEqual({ ...exact, targets: [] });
+    expect(select([])).toEqual({ ...exact, targets: [] });
+    expect(select(["kelp", "grass"])).toEqual({ status: "mapped", targets: [target("kelp")], shared: ["minecraft:kelp"], unmapped: ["minecraft:grass"] });
+    expect(select(["leaves"], { distance: "1" })).toEqual({ status: "inexact", reason: "collapsed-states" });
+  });
+
   it("reads every piston head as not short, and still places a short one (#1414)", () => {
     const head = (type: string, short: string) => ({ java: { id: "minecraft:piston_head", states: { short, type } }, bedrock: { id: `minecraft:${type}_arm`, states: { facing_direction: 1 } } });
     const lookup = new MappingLookup({ ...tables(), blocks: ["normal", "sticky"].flatMap((type) => ["true", "false"].map((short) => head(type, short))) });
