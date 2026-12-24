@@ -6,6 +6,7 @@
 - [`execute` の修飾句と条件](#execute-の修飾句と条件)
 - [セレクタ](#セレクタ)
 - [既知の誤差](#既知の誤差)
+- [BE のブロックに残らない状態](#be-のブロックに残らない状態)
 - [スコアの評価基準](#スコアの評価基準)
 - [ゲームルール](#ゲームルール)
 - [コマンドごとの形](#コマンドごとの形)
@@ -154,6 +155,8 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `scoreboard objectives add`（統計の基準） | [対応する評価基準](#スコアの評価基準)だけ。ほかの基準の目的は作れず、行が失敗する | [実測](../findings/05-コマンドの意味の違い/scoreboard-の評価基準-385.md) |
 | `scoreboard players operation` | 割り算と余りの丸め方、桁あふれは BE のコマンドと Java で違うが、ランタイムが Java の結果に合わせる | [実測](../findings/05-コマンドの意味の違い/01-コマンドの意味の違い.md) |
 | `execute if block`（ブロックタグ） | バニラとデータパックのタグを、変換元の Java の版で解決して使う。タグの中と外の Java ブロックが BE で同じブロックになるとき（`kelp` と `kelp_plant`、`flower_pot` と植木鉢の植物など）は判定できず、`if` も `unless` も失敗する。変換レポートの `DP_BLOCK_TAG_AMBIGUOUS` などに出す | [実測](../findings/35-execute-if-unless-の条件-377/05-ブロックタグの条件-1275.md) |
+| `if\|unless block`・`fill … replace`・`clone … filtered`（床・天井のボタンとレバーの `facing`） | BE のブロックに向きが残らないため、ランタイムが座標ごとに覚えて判定する。プレイヤーが置いたものなど、向きがわからないときは失敗する。[詳細](#be-のブロックに残らない状態) | [実測](../findings/35-execute-if-unless-の条件-377/06-失われる向きの条件-1341.md) |
+| `if\|unless block`・`fill … replace`・`clone … filtered`（そのほかの、BE に残らない状態） | 状態が違うブロックを見分けられず、条件は `if` も `unless` も失敗する。[対象の一覧](#be-のブロックに残らない状態) | 同上 |
 | `execute if block`・`blocks`（空気） | BE の空気は1種類なので、`air`・`cave_air`・`void_air` を同じ空気とみなす | [実測](../findings/35-execute-if-unless-の条件-377/04-空気の条件-1223.md) |
 | `execute if biome`・`loaded` | 読み込み範囲の境界は Java と比べていない | [実測](../findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md) |
 | `execute on controller` | プレイヤーが乗った場合は Java と比べていない | [実測](../findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md) |
@@ -163,6 +166,42 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `spectate` | 視点は、対象の目の位置と向きに毎 tick 合わせるカメラで近似する。成否・追従・解除の条件は一致した。クリーパーなどモブ固有の画面効果、プレイヤーの操作による観戦対象の切り替えは再現しない。牛など目の高さが違う種類がある（#801） | [実測](../findings/05-コマンドの意味の違い/1137-spectate.md) |
 | `trigger`（プレイヤーの入力） | BE では `/je2be:trigger <名前>` と入力する（警告 `SCORE_TRIGGER_INPUT`） | [実測](../findings/04-Script-API/724-player-trigger-input.md) |
 | 大量の分岐 | 1 回の実行で分岐 250（`load` は 10,000）、命令 100,000、入れ子 128 を超えた処理は止まる | [実測](../findings/08-性能/682-tick-budget.md) |
+
+## BE のブロックに残らない状態
+
+Java のブロックの状態のうち、BE のブロックにないものは、条件で名指ししても直接は比べられない。
+
+**対応する種類**：床・天井（`face=floor`・`ceiling`）の全種類のボタンとレバーの `facing`。壁のものは BE にも向きが残る。
+
+- 向きは、保存された地形、`setblock`、`fill`、`clone`、`place template`、`LOAD` のストラクチャーブロックで置いたときに覚える。`clone` の移動と、構造物の回転・反転にも従い、再起動の後も残る。
+- 覚えるのは、作品のコマンドが `facing` を条件に書いた種類だけ。それを置くか写すコマンドブロックは、チェーンごとランタイムで動かす。動かせなければ警告 `CMD_FACING_UNTRACKED` を出す。
+- プレイヤーが置いた・壊した、爆発で壊れたときは忘れる。向きがわからないブロックの条件は `if` も `unless` も失敗し、`fill … replace` と `clone … filtered` は範囲に1つでもあれば何も書かずに失敗する。
+- BE のコンソールのコマンドや、BE 側に直接書いたスクリプトで置いたものは追えない。前に覚えた向きで判定することがある。
+- ブロックタグ（`#buttons[facing=…]`）、`if blocks`、マクロの引数で渡した条件だけに `facing` が出る種類は覚えない。predicate の location の条件は変換時に未対応にする。
+
+**対応しない種類**（主なもの。変換に使う対応表で、違う状態が BE の同じブロックになるもの）：
+
+| ブロック | 状態 |
+| --- | --- |
+| ドア、フェンスゲート、トラップドアなど | `powered` |
+| シュルカーボックス | `facing` |
+| 葉 | `distance` |
+| チェスト、トラップチェスト、銅のチェスト | `type` |
+| 頭 | `powered`・`rotation` |
+| キノコブロックと柄の6面 | BE の模様で表せない組み合わせ |
+| スカルクセンサー、調律されたスカルクセンサー、的 | `power` |
+| 草ブロック、ポドゾル、菌糸 | `snowy` |
+| 焚き火、魂の焚き火 | `signal_fire` |
+| ピストン、粘着ピストン | `extended` |
+| ピストンの頭、動いているピストン | `short`、`facing`・`type` |
+| 竹、マングローブの芽 | `stage` |
+| 銅のゴーレム像 | `copper_golem_pose` |
+| 飾り壺、ジュークボックス、ツタ | `cracked`、`has_record`、`up` |
+| 音符ブロック、テストブロック | `note`・`instrument`、`mode` |
+
+書見台の `has_book` も BE の状態にはないが、ランタイムが中身から読んで判定する。
+
+`if|unless block` の行には、変換レポートが状態の名前つきで警告 `DP_BLOCK_STATE_LOST`（関数）・`CHAIN_BLOCK_STATE_LOST`（コマンドブロック）・`SIGN_CLICK_BLOCK_STATE_LOST`（看板）を出す。`fill … replace` と `clone … filtered` の行は未対応として報告する。
 
 ## スコアの評価基準
 

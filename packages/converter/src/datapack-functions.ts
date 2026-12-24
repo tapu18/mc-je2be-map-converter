@@ -1,9 +1,9 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type ArgumentValue, type CommandIR,
 } from "@je2be/core";
 import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
-import { approximationReason, lineRejectionReasons, macroRejectionReasons } from "./datapack-diagnostics.ts";
+import { approximationReason, blockStateLost, lineRejectionReasons, macroRejectionReasons } from "./datapack-diagnostics.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { readFunctionLines, type FunctionLine } from "./mcfunction-lines.ts";
 import type { ConvertedRecipes } from "./recipes.ts";
@@ -74,7 +74,8 @@ function diagnoseDimensionConditions({ collection }: PackReader, ir: CommandIR, 
   for (const id of customDimensions(ir).conditions) collection.diagnostics.push({...site, reason: "custom dimension condition never matches", error: id});
 }
 
-function collectBlockTags({ collection }: PackReader, ir: CommandIR, site: LineSite): void {
+function checkBlockConditions({ collection, rewrite }: PackReader, ir: CommandIR, site: LineSite): void {
+  if (rewrite) for (const error of lostStateWarnings(ir, rewrite.mappings)) collection.diagnostics.push({...site, reason: blockStateLost, error});
   if (ir.source.includes("#") && /\bblock\b/.test(ir.source)) collection.blockTagSites.push({...site, ir});
 }
 
@@ -97,7 +98,7 @@ function compileMacroLine(reader: PackReader, draft: FunctionDraft, { text, line
   diagnoseDimensionConditions(reader, template.ir, site);
   const blocks = macroStaticBlocks(template.ir);
   judgeMacroLine(reader, template.ir, blocks, site);
-  collectBlockTags(reader, template.ir, site);
+  checkBlockConditions(reader, template.ir, site);
   if (nativeContext) for (const id of blocks) collection.macroBlocks.set(id, nativeContext.blockDefaults);
   addLine(reader, draft, template.ir, number);
   return true;
@@ -147,7 +148,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   const rejection = lineRejection(reader, ir, placed);
   if (rejection) diagnostics.push({...site, ...rejection});
   else {
-    collectBlockTags(reader, ir, site);
+    checkBlockConditions(reader, ir, site);
     diagnoseSummons(reader, ir, site);
     for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
     for (const error of selectorNameWarnings(ir)) diagnostics.push({...site, reason: "selector name unchecked", error});
