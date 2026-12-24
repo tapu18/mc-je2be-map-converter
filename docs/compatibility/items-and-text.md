@@ -53,6 +53,21 @@
 - Java と比べたのは代表的な値だけ（[名前・エンチャント・本・`custom_data`](../findings/04-Script-API/417-item-commands.md)、[損傷・`can_break`・`custom_model_data` など](../findings/04-Script-API/895-item-components.md)）。`predicate` と進捗で使える条件は[別の表](datapacks.md#アイテムの条件)。
 - 変換前から容器・書見台・飾り壺・額縁などに入っているアイテムは、地形変換器が落とすデータのうち `custom_data`・`custom_model_data`・`enchantment_glint_override`・`item_name`・`custom_name`・`lore`・`unbreakable`・`can_break`・`can_place_on` を、`give` と同じ形で変換器が補う。旧 `tag` の同じデータとアイテムの中の中身も同じ（[実測](../findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/906-容器のアイテムの補完.md)）。残りは `ITEM_*` の警告に出る。
 
+### 旧アイテム `tag` への書き込み
+
+1.20.4 以前のワールドで、`data modify|remove` と `execute store` がアイテムの `tag` の中のパス（`Item.tag.…`、`Items[…].tag.…`、`HandItems[…].tag.…` など）に書く行は、次のとおり新しいパスに直す（[Java 1.20.4 との照合](../findings/09-コマンドの文法-Java-26-3/1418-item-tag-writes.md)）。直した後に書けるかどうかは、対象ごとの範囲（[エンティティ](entities.md)、[容器](commands.md)）に従う。
+
+| 書き込み先 | 直した後 | 範囲 |
+| --- | --- | --- |
+| 作品が独自に決めたキー（`tag.UUID`・`tag.data.x` など） | `components."minecraft:custom_data"` の下 | `set`・`merge`・`append`・`prepend`・`insert`・`remove`・`execute store` |
+| `tag.display.Name` | `components."minecraft:custom_name"` | `set`・`remove` |
+| `tag.display.Lore` と、その行（`Lore[0]`・`Lore[]`） | `components."minecraft:lore"` | 全体は `set`・`append`・`prepend`・`insert`・`remove`、行は `set`・`remove` |
+| `tag.CustomModelData`・`tag.Enchantments`・`tag.display.color` など、バニラが意味を持つほかのキー | 直さない | 警告 `CMD_VERSION_UPGRADE`（要対応） |
+| `tag` 全体、`tag.display` 全体 | 直さない | 同上 |
+
+- 名前と説明に直接書いた値が JSON テキストの文字列でない行は直さず、同じ警告を出す。Java 1.20.4 はその値を `tag` に残すが、新しい版では残せない。
+- ほかの場所から写す値（`set from`）は変換時に分からない。ランタイムが JSON テキストとして読み、読めなければその行を失敗させる。看板の文（`front_text.messages`）から写す行は、看板の NBT を読めないため失敗する（[#1141](https://github.com/tapu18/silkport/issues/1141)）。
+
 ## テキスト
 
 <!-- generated:text-parts -->
