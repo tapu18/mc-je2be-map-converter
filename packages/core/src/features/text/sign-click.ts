@@ -5,7 +5,7 @@ import type { RewriteContext } from "../../command/rewrite.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import type { NbtTag } from "../../nbt/nbt.ts";
 import { compileClickCommand } from "./prepare-click.ts";
-import type { SignClickLine, SignClicks } from "./sign-click-table.ts";
+import { standingSignFacing, wallSignFacing, type SignClickLine, type SignClicks, type SignFacing } from "./sign-click-table.ts";
 
 /**
  * Java 26.3 (DataVersion 5023) runs sign click commands only when the block entity has allow_op_features; 26.2
@@ -23,25 +23,10 @@ const aboveGamemaster = new Set([
 const string = (t: NbtTag | undefined) => t?.type === "string" ? t.value : undefined;
 
 /** Java SignBlock.getYRotationDegrees and getSignHitboxCenterPosition (x, z) for the block state. */
-export function signFacing(javaId: string, states: Readonly<Record<string, string | number | boolean>>): {yaw: number; center: [number, number]} | undefined {
-  const id = javaId.replace(/^minecraft:/, "");
-  if (!/_sign$/.test(id)) return;
-  const facingYaw: Record<string, number> = {south: 0, west: 90, north: 180, east: 270};
-  if (id.endsWith("_wall_sign") && !id.endsWith("_wall_hanging_sign")) {
-    const facing = String(states.facing);
-    const yaw = facingYaw[facing];
-    if (yaw === undefined) return;
-    // WallSignBlock shapes: a 2-pixel plate against the block behind the front face.
-    const center: Record<string, [number, number]> = {north: [0.5, 0.9375], south: [0.5, 0.0625], west: [0.9375, 0.5], east: [0.0625, 0.5]};
-    return {yaw, center: center[facing]!};
-  }
-  if (id.endsWith("_wall_hanging_sign")) {
-    const yaw = facingYaw[String(states.facing)];
-    return yaw === undefined ? undefined : {yaw, center: [0.5, 0.5]};
-  }
-  const rotation = Number(states.rotation);
-  if (!Number.isInteger(rotation) || rotation < 0 || rotation > 15) return;
-  return {yaw: rotation * 22.5, center: [0.5, 0.5]};
+export function signFacing(javaId: string, states: Readonly<Record<string, string | number | boolean>>): SignFacing | undefined {
+  if (!/_sign$/.test(javaId)) return;
+  const hanging = javaId.endsWith("_wall_hanging_sign");
+  return hanging || javaId.endsWith("_wall_sign") ? wallSignFacing(String(states.facing), hanging) : standingSignFacing(Number(states.rotation));
 }
 
 function lineTag(input: NbtTag | undefined, format: TextFormat): NbtTag | undefined {

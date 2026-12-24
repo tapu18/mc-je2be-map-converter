@@ -6,7 +6,7 @@ import { CommandParser, toCommandIR, type CommandTreeNode } from "./parser.ts";
 import { prepareSignPlacement } from "../features/text/prepare-sign.ts";
 import { toRawText } from "../features/text/rawtext.ts";
 import { signFacing } from "../features/text/sign-click.ts";
-import { signSideFacing } from "../features/text/sign-click-table.ts";
+import { bedrockSignFacing, signSideFacing } from "../features/text/sign-click-table.ts";
 import { StringReader } from "./reader.ts";
 import { rewriteCommand, rewriteSelector, type RewriteContext } from "./rewrite.ts";
 import { rewriteRuntimeNative } from "./runtime-native.ts";
@@ -230,6 +230,20 @@ describe("command sign text", () => {
     expect(signFacing("minecraft:oak_wall_sign", { facing: "north" })).toEqual({ yaw: 180, center: [0.5, 0.9375] });
     expect(signFacing("minecraft:oak_sign", { rotation: "12" })).toEqual({ yaw: 270, center: [0.5, 0.5] });
     expect(signFacing("minecraft:stone", {})).toBeUndefined();
+  });
+
+  it("reads the same facing from the states of the Bedrock sign (#1348)", () => {
+    const north = { yaw: 180, center: [0.5, 0.5] };
+    expect(bedrockSignFacing({ ground_sign_direction: 12 })).toEqual(signFacing("minecraft:oak_sign", { rotation: "12" }));
+    for (const [direction, facing] of [[2, "north"], [3, "south"], [4, "west"], [5, "east"]] as const) {
+      expect(bedrockSignFacing({ facing_direction: direction })).toEqual(signFacing("minecraft:oak_wall_sign", { facing }));
+      // The rotation of a hanging sign on the side of a block and the direction of one below a block mean nothing.
+      expect(bedrockSignFacing({ hanging: false, attached_bit: false, facing_direction: direction, ground_sign_direction: 1 }))
+        .toEqual(signFacing("minecraft:oak_wall_hanging_sign", { facing }));
+      expect(bedrockSignFacing({ hanging: true, attached_bit: false, facing_direction: direction, ground_sign_direction: 8 })).toEqual(north);
+    }
+    expect(bedrockSignFacing({})).toBeUndefined();
+    expect(bedrockSignFacing({ facing_direction: 0 })).toBeUndefined();
   });
 
   it("identifies the face, line and unsupported component in the conversion diagnostic", () => {

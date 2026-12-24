@@ -100,7 +100,7 @@ it("cancels a click on a converted sign and runs it when the session starts", ()
   const clicks: SignClicks = {id: fake.blockType, front: [line], back: [line], yaw: 0, center: [0.5, 0.5]};
   setSignClickRegistry(new SignClickRegistry([[signClickKey("minecraft:overworld", position), clicks]], [], () => {}));
   const event = {isFirstEvent: true, cancel: false, player: being("Alice", "minecraft:player"),
-    block: {x: 1, y: 2, z: 3, location: {x: 1, y: 2, z: 3}, typeId: fake.blockType, dimension: {id: "minecraft:overworld"}}};
+    block: {x: 1, y: 2, z: 3, location: {x: 1, y: 2, z: 3}, typeId: fake.blockType, permutation: {getAllStates: () => ({})}, dimension: {id: "minecraft:overworld"}}};
   fire("before.playerInteractWithBlock", event);
   expect(event.cancel).toBe(true);
   runLater();
