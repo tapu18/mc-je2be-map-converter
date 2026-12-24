@@ -19,6 +19,8 @@ const tree: CommandTreeNode = { type: "root", children: {
       storage: literal({ target: arg("minecraft:resource_location", { path }) }),
     }),
     remove: literal({ entity: literal(entityPath) }),
+    merge: literal({ entity: literal({ target: arg("minecraft:entity", { nbt: arg("minecraft:nbt_compound_tag") }) }) }),
+    modify: literal({ entity: literal({ target: arg("minecraft:entity", { targetPath: arg("minecraft:nbt_path", { set: literal({ value: literal({ value: arg("minecraft:nbt_tag") }) }) }) }) }) }),
   }),
   execute: literal({
     if: literal({ data: literal({ entity: literal({
@@ -75,6 +77,13 @@ it.each([
   ["particle shriek 5 ~ ~ ~", "particle shriek{delay:5} ~ ~ ~"],
   ["particle vibration 1.5 -2.5 3 20 ~ ~ ~", 'particle vibration{destination:{type:"minecraft:block",pos:[I;1,-3,3]},arrival_in_ticks:20} ~ ~ ~'],
   ["particle flame ~ ~ ~", "particle flame ~ ~ ~"],
+  ['data modify entity @s Item set value {id:"minecraft:barrier",Count:1b,tag:{entity:"item"}}',
+    'data modify entity @s Item set value {id:"minecraft:barrier",components:{"minecraft:custom_data":{entity:"item"}},count:1}'],
+  ['data merge entity @s {Item:{id:"minecraft:barrier",Count:1b,tag:{foo:1b}}}',
+    'data merge entity @s {Item:{id:"minecraft:barrier",components:{"minecraft:custom_data":{foo:1b}},count:1}}'],
+  // A tag without a conversion stays, and the line reports it.
+  ['data modify entity @s Item set value {id:"minecraft:stone",Count:1b,tag:{HideFlags:32}}',
+    'data modify entity @s Item set value {id:"minecraft:stone",Count:1b,tag:{HideFlags:32}}'],
 ])("normalizes %s to the 1.20.5 IR", (before, after) => {
   const original = parse(old, before);
   const result = normalize1_20_5ItemsAndText(original);

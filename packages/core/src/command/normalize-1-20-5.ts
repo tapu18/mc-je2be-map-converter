@@ -119,11 +119,13 @@ function normalizeBlockStacks(tag: NbtTag): NbtTag {
   return { type: "compound", value };
 }
 
-/** Convert the `item` of an item display in entity NBT from `{id, Count, tag}`. */
-export function legacyDisplayItem<T extends NbtTag>(tag: T): T | NbtCompound {
-  const item = tag.type === "compound" ? tag.value.get("item") : undefined;
-  return tag.type === "compound" && item ? { type: "compound", value: new Map([...tag.value, ["item", normalizeBlockStacks(item)]]) } : tag;
+function legacyEntityItem<T extends NbtTag>(tag: T, key: string): T | NbtCompound {
+  const item = tag.type === "compound" ? tag.value.get(key) : undefined;
+  return tag.type === "compound" && item ? { type: "compound", value: new Map([...tag.value, [key, normalizeBlockStacks(item)]]) } : tag;
 }
+
+/** Convert the `item` of an item display in entity NBT from `{id, Count, tag}`. */
+export const legacyDisplayItem = <T extends NbtTag>(tag: T): T | NbtCompound => legacyEntityItem(tag, "item");
 
 const SELECTOR_ITEMS = new Set(["Item", "SelectedItem", "Inventory"]);
 /** Carried and dropped stacks of `nbt=`. One with CustomModelData stays as written: later versions store other types for it. */
@@ -252,7 +254,10 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
   }
   if (value?.kind === "nbt" && (owner === "summon" || owner === "data" && nodes[1]?.name === "entity")) {
     const path = owner === "data" && nodes[0]?.name === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
-    const stack = keyOf(path[0]) === "item" && path.length === 1 ? normalizeBlockStacks(value.value) : legacyDisplayItem(value.value);
+    const root = path.length === 1 ? keyOf(path[0]) : undefined;
+    // `item` of an item display, `Item` of a dropped item or an item frame (#1417).
+    const stack = root === "item" || root === "Item" ? normalizeBlockStacks(value.value)
+      : owner === "data" && !path.length ? legacyEntityItem(legacyDisplayItem(value.value), "Item") : legacyDisplayItem(value.value);
     return stack === value.value ? undefined : { ...value, value: stack };
   }
   // `data merge|modify block` and the stacks `setblock` writes.
