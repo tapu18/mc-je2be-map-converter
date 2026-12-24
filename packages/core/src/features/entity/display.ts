@@ -4,7 +4,7 @@ import type { CommandIR } from "../../command/parser.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { resolvePosition } from "../../runtime/context.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
-import type { ExecutionContext } from "../../runtime/context.ts";
+import type { ExecutionContext, Position } from "../../runtime/context.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { decodeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
@@ -204,10 +204,12 @@ export const displayRuntime = {
     let initial = entry.initial, textFormat = irTextFormat(ir);
     const text = entry.type.endsWith(":text_display") ? initial.value.get("text") : undefined;
     if (text) {
-      // Java resolves the text while the new entity still stands at the origin of the dimension.
+      // Java resolves the text before it moves the new entity to the command's position: at its `Pos`, or else the origin (#1358).
       let resolved: NbtTag | undefined;
       try {
-        resolved = displayText(text, textFormat, runtimeTextSource(state, {position: [0, 0, 0], dimension: context.dimension}));
+        const own = initial.value.get("Pos");
+        const position = (own && numbers(own, 3) || [0, 0, 0]) as Position;
+        resolved = displayText(text, textFormat, runtimeTextSource(state, {position, dimension: context.dimension}));
       } catch (error) {
         return {success: false as const, error: error instanceof Error ? error.message : String(error)};
       }

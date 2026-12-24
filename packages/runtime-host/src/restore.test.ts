@@ -90,6 +90,11 @@ describe.each([["je2be:marker", spawnMarker], ["je2be:interaction", spawnInterac
     expect(fake.entities).not.toContain(unfinished);
   });
 
+  it("summons at the position of the command, not at `Pos` (#1358)", () => {
+    spawn("overworld", {x: 8.5, y: -50, z: 8.5}, nbt.compound({Pos: nbt.list("double", [20.5, -40, 20.5].map(nbt.double))}));
+    expect(fake.entities.map(entity => entity.location)).toEqual([{x: 8.5, y: -50, z: 8.5}]);
+  });
+
   it("still rejects a summon whose Java UUID is in use anywhere", async () => {
     await restoreEntities([placed(type, 1)]);
     expect(() => spawn("overworld", {x: 500, y: 64, z: 500}, nbt.compound({}), uuid(1))).toThrow("already exists");
