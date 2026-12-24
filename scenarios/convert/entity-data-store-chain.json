@@ -1,0 +1,43 @@
+{
+  "description": "#1379。コマンドブロックから呼ぶ関数で、marker と interaction の data の中の値に execute store で数を書く。書いた値をその関数の後ろの行が読む",
+  "setup": ["scoreboard objectives add r dummy"],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "scoreboard players set #done r 1",
+        "summon minecraft:marker 4.5 -58 10.5 {Tags:[\"m\"],data:{switch:1b,timer:3b,kept:5}}",
+        "summon minecraft:interaction 6.5 -58 10.5 {Tags:[\"i\"],data:{n:2}}",
+        "execute as @e[type=minecraft:marker,tag=m] store result entity @s data.switch byte -1 run data get entity @s data.switch",
+        "execute as @e[type=minecraft:marker,tag=m] store result entity @s data.timer byte 0.999999 run data get entity @s data.timer",
+        "execute as @e[type=minecraft:marker,tag=m] at @s store result entity @s data.count byte 10 if entity @e[type=minecraft:marker,distance=..0.01]",
+        "execute as @e[type=minecraft:marker,tag=m] store success entity @s data.made.deep int 4 run scoreboard players get #done r",
+        "execute as @e[type=minecraft:marker,tag=m] store result entity @s data.failed int 1 run scoreboard players get #nobody r",
+        "execute as @e[type=minecraft:marker,tag=m] store result entity @s data.kept.under int 1 run scoreboard players get #done r",
+        "execute as @e[type=minecraft:interaction,tag=i] store result entity @s data.n short 1.5 run data get entity @s data.n 3",
+        "execute store result score #switch r run data get entity @e[type=minecraft:marker,tag=m,limit=1] data.switch",
+        "execute store result score #timer r run data get entity @e[type=minecraft:marker,tag=m,limit=1] data.timer",
+        "execute store result score #count r run data get entity @e[type=minecraft:marker,tag=m,limit=1] data.count",
+        "execute store result score #deep r run data get entity @e[type=minecraft:marker,tag=m,limit=1] data.made.deep",
+        "execute if data entity @e[type=minecraft:marker,tag=m,limit=1] data.failed run scoreboard players set #failed_exists r 1",
+        "execute store result score #kept r run data get entity @e[type=minecraft:marker,tag=m,limit=1] data.kept",
+        "execute store result score #interaction r run data get entity @e[type=minecraft:interaction,tag=i,limit=1] data.n",
+        "execute as @e[type=minecraft:marker,tag=m] if data entity @s {data:{switch:-1b,timer:2b}} run scoreboard players set #typed r 1",
+        "scoreboard players add #after r 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:start" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": { "scores": ["r"] },
+  "requiredObservations": ["scores.r"]
+}

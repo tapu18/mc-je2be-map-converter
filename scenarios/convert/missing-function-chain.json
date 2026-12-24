@@ -1,0 +1,80 @@
+{
+  "description": "#1379。コマンドブロックから呼ぶ関数の奥に、存在しない関数を呼ぶ行がある。その行だけが失敗し、後ろの行が動くか。その行の成否を execute store・if function・return run・条件付きブロックが使う形も並べる",
+  "setup": ["scoreboard objectives add r dummy"],
+  "datapack": {
+    "functions": {
+      "t:tick": ["execute unless score #done r matches 1 run function t:start"],
+      "t:start": [
+        "scoreboard players set #done r 1",
+        "function t:before",
+        "execute positioned 4 -58 10 if block ~ ~ ~ minecraft:air run function t:missing",
+        "scoreboard players add #after_missing r 1",
+        "function #t:missing_tag",
+        "scoreboard players add #after_tag r 1",
+        "setblock 4 -58 10 minecraft:gold_block"
+      ],
+      "t:before": ["scoreboard players add #before r 1"],
+      "t:outcome": [
+        "scoreboard players set #success r 7",
+        "scoreboard players set #result r 7",
+        "execute store success score #success r run function t:missing",
+        "execute store result score #result r run function t:missing",
+        "execute if function t:missing run scoreboard players set #if r 1",
+        "execute unless function t:missing run scoreboard players set #unless r 1",
+        "scoreboard players set #returned r 7",
+        "execute store success score #returned r run function t:returns",
+        "scoreboard players set #returned_tag r 7",
+        "execute store result score #returned_tag r run function t:returns_tag",
+        "scoreboard players set #returned_execute r 7",
+        "execute store result score #returned_execute r run function t:returns_execute",
+        "scoreboard players set #returned_twice r 7",
+        "execute store result score #returned_twice r run function t:returns_twice",
+        "scoreboard players set #returned_other r 7",
+        "execute store result score #returned_other r run function t:returns_other",
+        "execute if function t:returns run scoreboard players set #if_returns r 1",
+        "execute unless function t:returns run scoreboard players set #unless_returns r 1",
+        "scoreboard players set #returned_condition r 7",
+        "execute store result score #returned_condition r run function t:returns_condition",
+        "execute if function #t:both run scoreboard players set #if_tagged r 1",
+        "execute unless function #t:both run scoreboard players set #unless_tagged r 1",
+        "execute if function #t:void run scoreboard players set #if_void r 1",
+        "execute unless function #t:void run scoreboard players set #unless_void r 1",
+        "scoreboard players set #tagged r 7",
+        "execute store result score #tagged r run function #t:both",
+        "scoreboard players add #after_outcome r 1"
+      ],
+      "t:returns_tag": ["return run function #t:missing_tag", "scoreboard players add #past_return r 1"],
+      "t:returns_execute": ["return run execute if score #success r matches 0 run function t:missing", "scoreboard players add #past_return r 1"],
+      "t:returns_twice": ["return run function t:returns", "scoreboard players add #past_return r 1"],
+      "t:returns_other": ["return run scoreboard players get #nobody r", "scoreboard players add #past_return r 1"],
+      "t:returns_condition": ["return run execute if function t:missing run return 1", "scoreboard players add #past_condition r 1"],
+      "t:three": ["return 3"],
+      "t:returns": [
+        "scoreboard players add #returns r 1",
+        "return run function t:missing",
+        "scoreboard players add #past_return r 1"
+      ]
+    },
+    "functionTags": { "t:both": { "values": ["t:returns", "t:three"] }, "t:void": { "values": ["t:before", "t:returns"] } }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "repeat", "facing": "south", "alwaysActive": false, "command": "function t:tick" },
+        { "pos": [4, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:outcome" },
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:missing" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #conditional r 1" },
+        { "pos": [6, -58, 4], "kind": "chain", "facing": "south", "command": "scoreboard players set #unconditional r 1" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 4 -58 1 minecraft:redstone_block" },
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": { "scores": ["r"], "blocks": [{ "from": [4, -58, 10], "to": [4, -58, 10] }] },
+  "requiredObservations": ["scores.r", "blocks"]
+}

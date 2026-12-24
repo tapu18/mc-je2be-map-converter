@@ -1,0 +1,28 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#success": 0,
+        "#result": 0,
+        "#returns": 9,
+        "#returned_execute": 7,
+        "#returned_other": 0,
+        "#tagged": 3,
+        "#unconditional": 1,
+        "#returned_tag": 7,
+        "#after_tag": 1,
+        "#returned": 7,
+        "#after_outcome": 1,
+        "#before": 3,
+        "#returned_twice": 7,
+        "#returned_condition": 7,
+        "#done": 1,
+        "#after_missing": 1
+      }
+    },
+    "blocks": {
+      "4,-58,10": "minecraft:gold_block"
+    }
+  }
+}
