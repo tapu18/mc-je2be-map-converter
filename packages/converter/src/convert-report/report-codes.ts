@@ -4,7 +4,7 @@ import {
   CHAIN_BLOCK_SKIPPED, CMD_DISPLAY_MODEL, CMD_INVALID, CMD_REWRITE_CHANGED, DP_SELECTOR_NAME_RULE, DP_VOLUME_TOUCH_RULE,
   functionDirectoryRule, GAME_RULE_SUMMARIES, GENERATED_STRUCTURE_RULES, HAZARD_RULES, ITEM_CONTAINER_LOCK,
   ITEM_RULES, LOAD_BLOCK_RULES, omittedRule, runtimeRule, SAVED_BLOCK_RULES, SCORE_OBJECTIVE_RULES, SCORE_TEAM_UNSUPPORTED,
-  SCORE_TRIGGER_INPUT, SELECTOR_NAME_RULE, TIER3_BEDROCK, TIER3_REJECTED, VOLUME_TOUCH_RULE, WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION,
+  SCORE_TRIGGER_INPUT, SELECTOR_NAME_RULE, FACING_UNTRACKED_RULE, TIER3_BEDROCK, TIER3_REJECTED, VOLUME_TOUCH_RULE, WORLD_BORDER_UNSUPPORTED, WORLD_CUSTOM_DIMENSION,
   WORLD_DIFFICULTY_LOCK_UNSUPPORTED, WORLD_GENERATED_STRUCTURES, WORLD_RESOURCE_PACK,
 } from "./fixed-rules.ts";
 import { RULES } from "./reason-rules.ts";
@@ -21,7 +21,7 @@ export function reportCodes(): ReportCode[] {
   for (const [area, rules] of Object.entries(RULES) as [WarningArea, Rule[]][]) for (const rule of rules) {
     add(area, { code: rule.code, message: "summary" in rule ? rule.summary : rule.message, ...(rule.remedy === undefined ? {} : { remedy: rule.remedy }) });
   }
-  for (const rule of [CMD_INVALID, CMD_REWRITE_CHANGED, VOLUME_TOUCH_RULE, SELECTOR_NAME_RULE, CMD_DISPLAY_MODEL, HAZARD_RULES.command_block_write]) add("command_block", rule);
+  for (const rule of [CMD_INVALID, CMD_REWRITE_CHANGED, VOLUME_TOUCH_RULE, SELECTOR_NAME_RULE, FACING_UNTRACKED_RULE, CMD_DISPLAY_MODEL, HAZARD_RULES.command_block_write]) add("command_block", rule);
   for (const reason of [undefined, deferredSuccess, deferredNbt, deferredMacro, deferredBedrock, deferredReward, deferredRepeatOrder, deferredTrigger, sharedStatePrefix, ""]) {
     add("chain", { ...runtimeRule({ ...(reason === undefined ? {} : { deferred: true }), reason: reason ?? "" }), remedy: "不要" });
   }

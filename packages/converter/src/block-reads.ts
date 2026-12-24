@@ -1,49 +1,105 @@
-import { bedrockIdsReading, compactBlockReads, deserializeCommandIR, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
+import { bedrockIdsReading, compactBlockReads, deserializeCommandIR, lostFacingFilter, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
 
-/**
- * The Java blocks that the runtime may read back from a BE block (#1069), or `"all"` when it may read any block.
- * The runtime reads blocks for `execute if|unless block` without a Bedrock predicate or with NBT, for `if|unless blocks`,
- * and for location predicates without a Bedrock predicate (`execute-steps.ts`, `location-predicate.ts`). Other
- * conditions use `matchBlock` and never read the table.
- */
-export function blockReadNeeds(values: readonly unknown[]): Set<string> | "all" {
-  const ids = new Set<string>();
-  let all = false;
-  const step = (s: ExecuteStep, macro: CommandIR["macro"]) => {
-    if (s.kind !== "if" && s.kind !== "unless") return;
-    const [sub, , predicate] = s.nodes;
-    if (sub?.name === "blocks") { all = true; return; }
-    if (sub?.name !== "block" || !predicate) return;
-    const block = predicate.value;
-    // A macro slot holds a placeholder value, so the line can test any block.
-    if (block?.kind !== "block" || block.tag || macro?.arguments.some(a => a.start === predicate.start)) { all = true; return; }
-    if (block.nbt || !block.bedrockPredicate) ids.add(block.id);
-  };
-  const location = (test: {blocks?: unknown; bedrock?: unknown}) => {
-    if (test.bedrock !== undefined) return;
-    if (!Array.isArray(test.blocks)) { all = true; return; }
-    for (const id of test.blocks) {
-      if (typeof id !== "string" || id.startsWith("#")) all = true;
-      else ids.add(id);
-    }
-  };
-  const visit = (value: any, macro?: CommandIR["macro"]): void => {
-    if (all) return;
+type Macro = CommandIR["macro"];
+type LocationTest = {blocks?: unknown; bedrock?: unknown};
+type RuntimeDataVisitor = {
+  /** Whether to decode a serialized string. Test plain words only; nested IR is escaped once per level. */
+  mayMatch(serialized: string): boolean;
+  step(step: ExecuteStep, macro: Macro): void;
+  location?(test: LocationTest): void;
+  command?(command: NonNullable<CommandIR["command"]>, macro: Macro): void;
+};
+
+/** Visit the execute steps and the block tests of location predicates in runtime data. */
+function visitRuntimeData(values: readonly unknown[], visitor: RuntimeDataVisitor): void {
+  const visit = (value: any, macro?: Macro): void => {
     if (typeof value === "string") {
-      if (!value.startsWith("{") && !value.startsWith("[") || !value.includes("block")) return;
+      if (!value.startsWith("{") && !value.startsWith("[") || !visitor.mayMatch(value)) return;
       const decoded = deserializeCommandIR(value);
       if (decoded.ok) { visit(decoded.document.ir); return; }
       try { visit(JSON.parse(value)); } catch { /* Ordinary source text. */ }
     } else if (Array.isArray(value)) { for (const item of value) visit(item, macro); }
     else if (value && typeof value === "object" && !(value instanceof Map)) {
       const slots = value.macro ?? macro;
-      if (Array.isArray(value.context) && typeof value.source === "string") for (const s of value.context) step(s, slots);
+      if (Array.isArray(value.context) && typeof value.source === "string") for (const s of value.context) visitor.step(s, slots);
+      if (typeof value.command?.name === "string") visitor.command?.(value.command, slots);
       const block = value.block;
-      if (block && typeof block === "object" && !Array.isArray(block) && block.state && typeof block.state === "object" && block.kind === undefined) location(block);
+      if (block && typeof block === "object" && !Array.isArray(block) && block.state && typeof block.state === "object" && block.kind === undefined) visitor.location?.(block);
       for (const item of Object.values(value)) visit(item, slots);
     }
   };
   for (const value of values) visit(value);
+}
+
+const isCondition = (step: ExecuteStep) => step.kind === "if" || step.kind === "unless";
+
+/** The block tags that the runtime's `execute if|unless block` conditions name (#1275). A macro hole cannot be in one: the line does not compile. */
+export function namedBlockTags(values: readonly unknown[]): Set<string> {
+  const tags = new Set<string>();
+  visitRuntimeData(values, {
+    mayMatch: serialized => serialized.includes("block") && serialized.includes("#"),
+    step(step) {
+      const block = step.nodes[2]?.value;
+      if (isCondition(step) && step.nodes[0]?.name === "block" && block?.kind === "block" && block.tag) tags.add(block.id);
+    },
+  });
+  return tags;
+}
+
+/** The blocks whose lost `facing` a condition or a filter tests (#1341). A filter with a macro hole can name any block. */
+export function lostFacingBlocks(values: readonly unknown[]): Set<string> {
+  const ids = new Set<string>();
+  const fixed = (node: ExecuteStep["nodes"][number] | undefined, macro: Macro) => !!node && !macro?.arguments.some(hole => hole.start < node.end && hole.end > node.start);
+  visitRuntimeData(values, {
+    mayMatch: serialized => serialized.includes("facing"),
+    step(step, macro) {
+      const node = step.nodes[2], block = node?.value;
+      if (isCondition(step) && step.nodes[0]?.name === "block" && block?.kind === "block" && testsLostFacing(block) && fixed(node, macro)) ids.add(block.id);
+    },
+    command(command, macro) {
+      const filter = lostFacingFilter(command);
+      if (filter && fixed(command.nodes.find(node => node.value === filter), macro)) ids.add(filter.id);
+    },
+  });
+  return ids;
+}
+
+/**
+ * The Java blocks that the runtime may read back from a BE block (#1069), or `"all"` when it may read any block.
+ * The runtime reads blocks for `execute if|unless block` without a Bedrock predicate or with NBT, for `if|unless blocks`,
+ * and for location predicates without a Bedrock predicate (`execute-steps.ts`, `location-predicate.ts`). Other
+ * conditions use `matchBlock` and never read the table. A condition on a tag that `members` does not know fails unread.
+ */
+export function blockReadNeeds(values: readonly unknown[], members: (tag: string) => readonly string[] | undefined = () => undefined): Set<string> | "all" {
+  const ids = new Set<string>();
+  let all = false;
+  visitRuntimeData(values, {
+    mayMatch: serialized => !all && serialized.includes("block"),
+    step(step, macro) {
+      if (!isCondition(step)) return;
+      const [sub, , predicate] = step.nodes;
+      if (sub?.name === "blocks") { all = true; return; }
+      if (sub?.name !== "block" || !predicate) return;
+      const block = predicate.value;
+      // A macro slot holds a placeholder value, so the line can test any block.
+      if (block?.kind !== "block" || macro?.arguments.some(a => a.start === predicate.start)) all = true;
+      else if (block.tag) {
+        const tagged = members(block.id);
+        for (const id of tagged ?? []) ids.add(id);
+        // An empty tag matches nothing, but the runtime still reads the position, which needs a table.
+        if (tagged && !tagged.length) ids.add("minecraft:air");
+      }
+      else if (block.nbt || !block.bedrockPredicate) ids.add(block.id);
+    },
+    location(test) {
+      if (test.bedrock !== undefined) return;
+      if (!Array.isArray(test.blocks)) { all = true; return; }
+      for (const id of test.blocks) {
+        if (typeof id !== "string" || id.startsWith("#")) all = true;
+        else ids.add(id);
+      }
+    },
+  });
   return all ? "all" : ids;
 }
 

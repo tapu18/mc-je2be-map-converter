@@ -1,0 +1,89 @@
+{
+  "description": "関数の中で絵画の variant を書いた後の行でも、@s が同じ絵画を指す。タグ・スコア・data get・tp・kill と、呼び出し元の後続の行を Java と照合する（#1350）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "scoreboard objectives add s dummy",
+    "fill 0 -60 8 31 -50 8 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:place": [
+        "summon painting 2 -57 9 {variant:\"minecraft:kebab\",facing:0b,Tags:[\"art\",\"p.a\"]}",
+        "summon painting 8 -57 9 {variant:\"minecraft:kebab\",facing:0b,Tags:[\"art\",\"p.b\",\"pair\"]}",
+        "summon painting 14 -57 9 {variant:\"minecraft:kebab\",facing:0b,Tags:[\"art\",\"p.c\",\"pair\"]}",
+        "summon painting 20 -57 9 {variant:\"minecraft:kebab\",facing:0b,Tags:[\"art\",\"p.d\"]}",
+        "summon painting 26 -57 9 {variant:\"minecraft:kebab\",facing:0b,Tags:[\"art\",\"p.e\"]}",
+        "scoreboard players set @e[type=painting] s 5"
+      ],
+      "t:start": [
+        "execute as @e[tag=p.a] at @s run function t:outer",
+        "execute as @e[tag=pair] run function t:pair",
+        "execute as @e[tag=p.d] if function t:condition run tag @s add d.branch",
+        "execute as @e[tag=p.e] run function t:kill"
+      ],
+      "t:outer": [
+        "data modify entity @s variant set value \"minecraft:alban\"",
+        "tag @s add a.tag",
+        "execute store success score #a.tagged t if entity @s[tag=a.tag,type=painting]",
+        "scoreboard players add @s s 2",
+        "scoreboard players operation #a.score t = @s s",
+        "execute store success score #a.get t run data get entity @s variant",
+        "data modify storage t:o a set from entity @s variant",
+        "execute store result score #a.facing t run data get entity @s facing",
+        "function t:inner",
+        "tag @s add a.outer",
+        "scoreboard players add @s s 10",
+        "data modify storage t:o a2 set from entity @s variant",
+        "execute at @s run tp @s ~ ~2 ~",
+        "execute as @s run tag @s add a.last"
+      ],
+      "t:inner": [
+        "data modify entity @s variant set value \"minecraft:graham\"",
+        "tag @s add a.inner",
+        "data merge entity @s {variant:\"minecraft:aztec\"}",
+        "tag @s remove p.none",
+        "scoreboard players add @s s 100"
+      ],
+      "t:pair": [
+        "data modify entity @s variant set value \"minecraft:wanderer\"",
+        "execute if entity @s[tag=p.b] run scoreboard players set @s s 21",
+        "execute if entity @s[tag=p.c] run scoreboard players set @s s 22",
+        "tag @s add pair.done",
+        "scoreboard players operation #pair t += @s s",
+        "execute if entity @s[tag=p.b] run data modify storage t:o b set from entity @s variant",
+        "execute if entity @s[tag=p.c] run data modify storage t:o c set from entity @s variant"
+      ],
+      "t:condition": [
+        "data modify entity @s variant set value \"minecraft:bomb\"",
+        "return 1"
+      ],
+      "t:kill": [
+        "data modify entity @s variant set value \"minecraft:plant\"",
+        "kill @s",
+        "scoreboard players set #e.end t 1"
+      ],
+      "t:read": [
+        "execute store result score #a.end t run scoreboard players get @e[tag=p.a,limit=1] s",
+        "execute store result score #b.end t run scoreboard players get @e[tag=p.b,limit=1] s",
+        "execute store result score #c.end t run scoreboard players get @e[tag=p.c,limit=1] s",
+        "data modify storage t:o d set from entity @e[tag=p.d,limit=1] variant",
+        "execute store result score #killed t if entity @e[tag=p.e]"
+      ]
+    }
+  },
+  "actions": [
+    {"run": "function t:place"},
+    {"run": "scoreboard players set #pair t 0"},
+    {"run": "function t:start"},
+    {"ticks": 5},
+    {"run": "function t:read"},
+    {"run": "execute store result score #total t if entity @e[type=painting,tag=art]"}
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": ["t"],
+    "storage": ["t:o"],
+    "entityTags": ["art"],
+    "entityPoses": ["p.a", "p.b", "p.c", "p.d"]
+  }
+}

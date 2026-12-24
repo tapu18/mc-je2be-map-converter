@@ -2,6 +2,7 @@
 // ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
 export type { ItemBlocks, NbtPathNode, TextFormat } from "./command/arguments.ts";
+export { facings, loadedFacing, lostFacingFilter, rememberedFacing, type BlockValue, type HorizontalFacing, type FacingList, type RememberedBlocks } from "./features/block/remembered.ts";
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";
@@ -54,7 +55,7 @@ export type { TriggerOperation } from "./features/score/trigger-input.ts";
 export { clickText } from "./features/text/click.ts";
 export type { ClickChoice } from "./features/text/click.ts";
 export { toRawText } from "./features/text/rawtext.ts";
-export { signClickKey, signSideFacing } from "./features/text/sign-click-table.ts";
+export { bedrockSignFacing, signClickKey, signSideFacing } from "./features/text/sign-click-table.ts";
 export type { SignClickTable, SignClicks } from "./features/text/sign-click-table.ts";
 export type { SignPlacement } from "./features/text/sign.ts";
 export { child, entityUuid } from "./java/world.ts";
@@ -80,5 +81,5 @@ export { matchesItem } from "./runtime/item-predicate.ts";
 export type { EquippedItem, ItemTest } from "./runtime/item-predicate.ts";
 export { eventCriterion } from "./runtime/scores.ts";
 export { scoreboardView } from "./runtime/scoreboard-view.ts";
-export type { EventCriterion } from "./runtime/scores.ts";
+export type { EventCriterion, ScoreChanges, ScoreWatch } from "./runtime/scores.ts";
 export type { RecipeTable } from "./features/recipe/rewrite.ts";

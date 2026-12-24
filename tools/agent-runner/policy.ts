@@ -1,5 +1,6 @@
 import { checkPending, checksSucceeded, latestChecks } from './checks.ts';
 import type { Check } from './checks.ts';
+import type { Task } from './state.ts';
 
 export interface Issue {
   number: number;
@@ -167,8 +168,8 @@ export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: Work
   return checksSucceeded(pr.statusCheckRollup);
 }
 
-/** Base CI events that judge the fixed versions on the base: pushes and the nightly schedule (#1086). */
-export const isBaseEvent = (event: string) => event === 'push' || event === 'schedule';
+/** Only pushes (npm run check) judge the base. Scheduled full runs file issues without stopping merges (#1343, full-ci.ts). */
+export const isBaseEvent = (event: string) => event === 'push';
 
 // Nightly runs also run quarantined jobs (`servers / quarantine-*`), whose failures do not
 // make the base red. Judge a run by its mainline jobs only (#1086).
@@ -178,11 +179,11 @@ export function mainlineConclusion(jobs: { name: string; conclusion: string | nu
   return jobs.some(job => !isQuarantineJob(job.name) && bad.includes(job.conclusion ?? '')) ? 'failure' : 'success';
 }
 
-// Runs are newest first and belong to one branch. A newer push or schedule can supersede
-// a cancellation even while its own CI is still pending.
-export function latestBaseRun(runs: WorkflowRun[]): WorkflowRun | undefined {
-  const latestBase = runs.findIndex(run => isBaseEvent(run.event));
-  return runs.find((run, index) => isBaseEvent(run.event) && run.status === 'completed' &&
+// Runs are newest first and belong to one branch. A newer push can supersede a
+// cancellation even while its own CI is still pending.
+export function latestBaseRun(runs: WorkflowRun[], counts: (event: string) => boolean = isBaseEvent): WorkflowRun | undefined {
+  const latestBase = runs.findIndex(run => counts(run.event));
+  return runs.find((run, index) => counts(run.event) && run.status === 'completed' &&
     (run.conclusion !== 'cancelled' || index === latestBase));
 }
 
@@ -210,6 +211,22 @@ export function baseMergeDecision(runs: WorkflowRun[], baseChanges: string[], pr
 export function recoveryIssueFor(issues: Pick<Issue, 'number' | 'title'>[], runId: number): number | undefined {
   const token = new RegExp(`(^|[^0-9])${runId}([^0-9]|$)`);
   return issues.filter(item => token.test(item.title)).sort((a, b) => a.number - b.number)[0]?.number;
+}
+
+/** How often the runner tries to start a pull_request CI that never registered before it only reports (#1291). */
+export const missingCiMaxRestarts = 2;
+const missingCiWaitMs = 15 * 60_000;
+
+/** No pull_request CI for 15 minutes since the head was first seen or since the last attempt to start it. */
+export function missingCiTooLong(missing: Task['missingPrCi'], now = Date.now()): boolean {
+  return missing !== undefined && now - Math.max(missing.since, missing.restarts?.at(-1)?.at ?? 0) >= missingCiWaitMs;
+}
+
+/** PRs the runner can no longer move because their CI stays unregistered; PM reports them. */
+export function stuckPrs(tasks: Task[], now = Date.now()): string[] {
+  return tasks.flatMap(({ issue, phase, missingPrCi: missing }) =>
+    phase === 'review' && missing && (missing.restarts?.length ?? 0) >= missingCiMaxRestarts && missingCiTooLong(missing, now)
+      ? [`#${issue} の PR #${missing.pr}（head ${missing.headSha}）：pull_request の CI が登録されず、起こし直し ${missingCiMaxRestarts} 回でも復旧しない`] : []);
 }
 
 /** The latest attempt the runner may start by itself for a job GitHub never gave a runner (#1245). */

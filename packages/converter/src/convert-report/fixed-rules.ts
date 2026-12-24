@@ -78,9 +78,16 @@ export const SELECTOR_NAME_RULE: FixedRule = {
   remedy: "名前に色などの書式がある場合や、種類の名前で選んでいる場合は、Java 側で name= の代わりに tag= や type= を使う",
 };
 export const DP_SELECTOR_NAME_RULE: FixedRule = { ...SELECTOR_NAME_RULE, code: "DP_SELECTOR_NAME" };
+/** command-rewrite.ts の untrackedFacing（#1341） */
+const FACING_UNTRACKED = /^床・天井のボタンとレバーの向きをランタイムが追えない/;
+export const FACING_UNTRACKED_RULE: FixedRule = {
+  code: "CMD_FACING_UNTRACKED",
+  message: "床・天井のボタンかレバーを置くか写すコマンドが BE のコマンドブロックに残り、ランタイムが向き（facing）を覚えられない。その位置の facing を調べる条件は、失敗するか、前の向きで判定する",
+  remedy: "Java 側でこのコマンドをデータパックの関数に移す",
+};
 /** core の書き換えの警告のうち、専用のコードを持つもの */
 export const rewriteWarningRule = (message: string, area: "command_block" | "datapack"): FixedRule | undefined =>
-  VOLUME_TOUCH.test(message) ? area === "datapack" ? DP_VOLUME_TOUCH_RULE : VOLUME_TOUCH_RULE
+  FACING_UNTRACKED.test(message) ? FACING_UNTRACKED_RULE : VOLUME_TOUCH.test(message) ? area === "datapack" ? DP_VOLUME_TOUCH_RULE : VOLUME_TOUCH_RULE
     : SELECTOR_NAME.test(message) ? area === "datapack" ? DP_SELECTOR_NAME_RULE : SELECTOR_NAME_RULE : undefined;
 
 export const CMD_INVALID: FixedRule = { code: "CMD_INVALID", message: "ワールドの版の Java コマンドとして読めない", remedy: "Java 側でこのコマンドが動くか確かめる" };

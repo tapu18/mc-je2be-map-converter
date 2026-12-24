@@ -1,5 +1,6 @@
 import { visitSerializedCommands } from "./serialized-commands.ts";
-import { blockReadNeeds, blockReadTable } from "./block-reads.ts";
+import { blockReadNeeds, blockReadTable, namedBlockTags } from "./block-reads.ts";
+import { localPathRemover } from "./local-paths.ts";
 import { LecternStructures } from "./lectern-structures.ts";
 // Java ワールドを BE ワールドに変換する（#61、design.md 4章・5.10）。
 // 地形・ブロック・コマンドブロック・額縁・絵画は Chunker に任せ、スコアとほかの対応エンティティは、
@@ -7,8 +8,8 @@ import { LecternStructures } from "./lectern-structures.ts";
 // コマンドブロックのコマンドは、Chunker に渡す前の Java ワールドのコピーで BE の書き方に書き換える（#62）。
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
-import { isSupportedCriterion, loadDatapacks, RuntimeState, serializeStorage, type Datapacks, type MappingTables, type ObjectiveScores, type PlacedEntity, type RuntimeChain, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
+import { join, relative } from "node:path";
+import { isSupportedCriterion, loadDatapacks, RuntimeState, serializeStorage, type Datapacks, type MappingTables, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeChain, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
 import { unavailableTemplates } from "./load-blocks.ts";
 import { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION } from "./bedrock-target.ts";
 import { runChunker } from "./chunker-process.ts";
@@ -158,7 +159,8 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], runtim
 /** Read and encode initial storage, retaining per-file and per-entry failures. */
 export function collectInitialStorage(source: JavaWorld) {
   const storageErrors: { source: string; reason: string }[] = [];
-  const storage = source.storage((file, error) => storageErrors.push({ source: file, reason: String(error) }));
+  const withoutWorld = localPathRemover([source.dir]);
+  const storage = source.storage((file, error) => storageErrors.push({ source: relative(source.dir, file), reason: withoutWorld(String(error)) }));
   const storageEntries: { id: string; chunks: string[] }[] = [];
   for (const [id, value] of [...storage].sort(([a], [b]) => a.localeCompare(b))) {
     try {
@@ -234,6 +236,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
     let runtimeChains: Record<string, RuntimeChain> | undefined;
     let signClicks: SignClickTable = [];
     let containerLocks: ContainerLockTable = [];
+    let remembered: RememberedBlocks | undefined;
     let loadBlocks: LoadBlockTable = [];
     let structureTemplates: [string, string][] = [];
     let templateContents: [string, TemplateContents][] = [];
@@ -249,12 +252,13 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       if (hasEntitiesToRemove) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (stopSpawners) new JavaWorld(input).stopSpawnersInChunkerCopy();
       if (opts.rewrite) {
-        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, functionSites: datapacks.functionSites, savedEntities: () => [...placed.entities, ...datapacks.templates?.entities() ?? []], placeTemplate: datapacks.templates?.rewrite, ...(datapacks.recipes && {recipes: datapacks.recipes.known}) });
+        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, blockTags: datapacks.blockTags, functionSites: datapacks.functionSites, omittedFunctions: datapacks.omittedFunctions, savedEntities: () => [...placed.entities, ...datapacks.templates?.entities() ?? []], placeTemplate: datapacks.templates?.rewrite, ...(datapacks.recipes && {recipes: datapacks.recipes.known}) });
         commands = prepared.report;
         datapacks.report.diagnostics.push(...prepared.executorLines);
         runtimeChains = prepared.runtimeChains;
         signClicks = prepared.signClicks;
         containerLocks = prepared.containerLocks;
+        remembered = prepared.remembered;
         placedItems = prepared.placedItems;
         itemRestores.push(...prepared.itemRestores);
         savedBlocks = prepared.savedBlocks;
@@ -297,10 +301,23 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       if (!existsSync(join(outDir, "level.dat"))) throw new Error(`Chunker の出力に level.dat がない: ${outDir}`);
       if (savedLoot) writeSavedLoot(join(outDir, "db"), savedLoot);
       const hasRuntime = datapackData.packs.length > 0 || rewrites.length > 0 || Object.keys(runtimeChains ?? {}).length > 0 || signClicks.length > 0;
-      const blockStates = hasRuntime && mappings ? blockReadTable(mappings.blockReadMappings(), blockReadNeeds([datapackData, runtimeChains, signClicks])) : undefined;
+      const runtimeData = [datapackData, runtimeChains, signClicks];
+      const blockTags = Object.fromEntries([...namedBlockTags(runtimeData)].sort().flatMap((id): [string, string[]][] => {
+        const members = datapacks.blockTags.members(id);
+        return members ? [[id, [...members]]] : [];
+      }));
+      if (Object.keys(blockTags).length) datapackData.registryTags = {...datapackData.registryTags, block: {tags: blockTags}};
+      const needs = blockReadNeeds(runtimeData, id => blockTags[id]);
+      // The runtime also reads the blocks that a `fill` or `clone` selects by their remembered facing.
+      if (remembered && needs !== "all") for (const [id] of remembered.types) needs.add(id);
+      const blockStates = hasRuntime && mappings ? blockReadTable(mappings.blockReadMappings(), needs) : undefined;
+      if (remembered && datapacks.templates) {
+        const structures = datapacks.templates.facings(new Set(remembered.types.map(([id]) => id)));
+        if (structures.length) remembered.structures = structures;
+      }
       displayCommands = writeInitPack(outDir, {
         objectives, entities: placed.entities, datapacks: datapackData, storageData: JSON.stringify(storageEntries), nativeCommands: datapacks.nativeCommands,
-        ...(runtimeChains && {chains: runtimeChains}), items, lecterns, ...(blockStates && {blockStates}), ...(datapacks.macroBlocks && {macroBlocks: datapacks.macroBlocks}),
+        ...(runtimeChains && {chains: runtimeChains}), items, lecterns, ...(blockStates && {blockStates}), ...(datapacks.macroBlocks && {macroBlocks: datapacks.macroBlocks}), ...(remembered && {rememberedBlocks: remembered}),
         signClicks, savedForceload: forceload.areas, ...(datapacks.templates && {templates: datapacks.templates.assets}), containerLocks,
         ...(loadBlocks.length && {loads: {loadBlocks, structureTemplates, ...(templateContents.length && {templateContents})}}),
         ...(datapacks.recipes && {recipes: datapacks.recipes}), rewrites, ...(maxBlockModifications !== undefined && {maxBlockModifications}), ...(savedLoot && {loot: savedLoot}),

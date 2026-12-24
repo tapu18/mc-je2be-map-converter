@@ -1,4 +1,4 @@
-import type { AdvancementDefinition, BlockDefaults, CommandParser, LineJumps, LootTable, MappingLookup, Predicate, RewriteContext } from "@je2be/core";
+import type { AdvancementDefinition, BlockDefaults, CommandIR, CommandParser, LineJumps, LootTable, MappingLookup, Predicate, RewriteContext } from "@je2be/core";
 import type { Diagnostic } from "./datapack-diagnostics.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import type { ConvertedRecipes, RecipeSource } from "./recipes.ts";
@@ -12,11 +12,16 @@ export type CollectedPack = { name: string; grammar?: string; functions: Record<
 /** A function line offered for delegation to BE. */
 export type NativeLine = {line: string; path: string; start: number; end: number};
 
+export type FunctionCall = {pack: string; path: string; command: string; /** The function the line is in. */ caller: string; id: string};
+
 /** What reading the packs gathers, in pack order, for the checks that need every pack (`datapack-checks.ts`). */
 export function newCollection() {
   return {
     packs: [] as CollectedPack[],
-    entityTypePacks: [] as {name: string; entityTypeTags: Record<string, unknown>}[],
+    /** The registry tags of each pack, in the pack order that `packOrder` indexes. */
+    tagPacks: [] as {name: string; entityTypeTags: Record<string, unknown>; blockTags: Record<string, unknown>}[],
+    /** Lines with block conditions, whose tags resolve once every pack is read (#1275). */
+    blockTagSites: [] as {pack: string; path: string; command: string; ir: CommandIR}[],
     diagnostics: [] as Diagnostic[],
     functionSites: new Map<string, {pack: string; path: string}>(),
     predicateSites: [] as {pack: string; path: string; id: string}[],
@@ -39,6 +44,10 @@ export function newCollection() {
     macroBlocks: new Map<string, BlockDefaults>(),
     /** Whether the top-most definition of each function converted. Java uses only that definition (#630). */
     functionStatus: new Map<string, boolean>(),
+    /** Functions, and tags as `#id`, of packs that could not be read at all (#772). */
+    unreadFunctions: new Set<string>(),
+    /** Where a function line calls or schedules a function, or tests its return value (#1379). */
+    functionCalls: [] as FunctionCall[],
     /** Tag file of each pack, for diagnostics. */
     tagPaths: new Map<string, Map<string, string>>(),
   };
@@ -52,6 +61,7 @@ export type PackReader = {
   parser: CommandParser;
   pack: CollectedPack;
   entityTypeTags: Record<string, unknown>;
+  blockTags: Record<string, unknown>;
   collection: DatapackCollection;
   rewrite: DatapackRewrite | undefined;
   nativeContext: (RewriteContext & {sourceVersion: string; blockDefaults: BlockDefaults; mappings: MappingLookup}) | undefined;

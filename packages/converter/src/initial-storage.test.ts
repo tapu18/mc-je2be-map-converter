@@ -20,6 +20,9 @@ describe("initial storage", () => {
       writeFileSync(join(dir, "data", "command_storage_bad.dat"), "bad");
       const result = collectInitialStorage(new JavaWorld(dir));
       expect(result.storageErrors).toHaveLength(1);
+      expect(result.storageErrors[0]!.source).toBe(join("data", "command_storage_bad.dat"));
+      expect(result.storageErrors[0]!.reason).toContain("を展開できません");
+      expect(result.storageErrors[0]!.reason).not.toContain(dir);
       const entry = result.storageEntries[0]!;
       expect(entry.id).toBe("test:large");
       expect(entry.chunks.length).toBeGreaterThan(1);

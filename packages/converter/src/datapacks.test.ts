@@ -23,6 +23,10 @@ vi.mock("./entity-type-tags.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("./entity-type-tags.ts")>(),
   collectEntityTypeTags: () => undefined,
 }));
+vi.mock("./block-tags.ts", async (importOriginal) => ({
+  ...await importOriginal<typeof import("./block-tags.ts")>(),
+  readBlockTags: () => ({ error: "タグを読み取れない" }),
+}));
 vi.mock("./java-grammars.ts", async (importOriginal) => ({
   ...await importOriginal<typeof import("./java-grammars.ts")>(),
   fixedJavaDataVersion: 1,
@@ -111,6 +115,7 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
       }},
     }}}},
     say: { type: "literal", executable: true },
+    return: { type: "literal", children: { run: { type: "literal" } } },
     particle: {type: "literal", children: {name: {type: "argument", parser: "minecraft:particle", executable: true, children: {pos: {type: "argument", parser: "minecraft:vec3", executable: true}}}}},
     fill: {type: "literal", children: {from: {type: "argument", parser: "minecraft:block_pos", children: {to: {type: "argument", parser: "minecraft:block_pos", children: {
       block: {type: "argument", parser: "minecraft:block_state", children: {replace: {type: "literal", children: {filter: {type: "argument", parser: "minecraft:block_predicate", executable: true}}}}},
@@ -516,7 +521,7 @@ it("reports item components the runtime cannot read and accepts the readable one
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
-it("warns about the selector argument or block tag at fault, not the execute subcommand (#783)", () => {
+it("warns about the selector argument at fault, not the execute subcommand, and about block tags that cannot be read (#783, #1275)", () => {
   const lines = [
     "execute as @e[gamemode=hardcore] run say", "execute if entity @e[sort=sideways] run say", "execute unless block ~ ~ ~ #minecraft:logs run say",
     // Evaluated by the runtime since #581.
@@ -528,7 +533,7 @@ it("warns about the selector argument or block tag at fault, not the execute sub
     expect(diagnostics).toEqual([
       {pack: "one", path: "data/demo/function/a.mcfunction:1", reason: "selector argument unsupported", command: lines[0], error: "unsupported selector argument: gamemode (execute as)"},
       {pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "selector argument unsupported", command: lines[1], error: "unsupported selector argument: sort (execute if entity)"},
-      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "block tag condition unsupported", command: lines[2], error: "unsupported block tag: #minecraft:logs (execute unless block)"},
+      {pack: "one", path: "data/demo/function/a.mcfunction:3", reason: "block tag condition unsupported", command: lines[2], error: "unsupported block tag: #minecraft:logs (タグを読み取れない)"},
     ]);
     expect(diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(["DP_SELECTOR_ARGUMENT", "DP_SELECTOR_ARGUMENT", "DP_BLOCK_TAG"]);
   } finally { rmSync(world, {recursive: true, force: true}); }
@@ -1077,6 +1082,24 @@ it("reports a pack without a grammar once and reads none of its contents (#772)"
     expect(result.report.diagnostics).toEqual(["one", "two"].map(pack => ({ pack, path: "pack.mcmeta", reason: "unavailable", error: expect.stringContaining("対象外の版") })));
     expect(result.packs).toEqual(["one", "two"].map(name => ({ name, functions: {}, tags: {} })));
     expect(result.report).toMatchObject({ functions: 0, omitted: [] });
+    expect([...result.omittedFunctions].sort()).toEqual(["#minecraft:load", "#minecraft:tick", "demo:a", "demo:b", "demo:c"]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("tells calls of functions the packs never had from calls of functions the converter left out (#1379)", () => {
+  const world = packWorld([
+    ["one", 42, "function", { "a.mcfunction": "say\nfunction demo:none\nreturn run function demo:bad\nfunction demo:b\n", "b.mcfunction": "say\n", "over.mcfunction": "function demo:none\n" }],
+    ["two", 42, "function", { "bad.mcfunction": "invalid\nfunction demo:none\n", "over.mcfunction": "say\n" }],
+  ], 1);
+  try {
+    const result = collectDatapacks(world);
+    expect(result.report.diagnostics.filter(({ reason }) => reason.startsWith("called function"))).toEqual([
+      { pack: "one", path: "data/demo/function/a.mcfunction:2", command: "function demo:none", reason: "called function missing", error: "demo:none" },
+      { pack: "one", path: "data/demo/function/a.mcfunction:3", command: "return run function demo:bad", reason: "called function omitted", error: "demo:bad" },
+    ]);
+    expect([...result.omittedFunctions]).toEqual(["demo:bad"]);
+    expect(classifyReason("datapack", "called function missing")).toMatchObject({ code: "DP_FUNCTION_MISSING" });
+    expect(classifyReason("datapack", "called function omitted")).toMatchObject({ code: "DP_FUNCTION_OMITTED" });
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 

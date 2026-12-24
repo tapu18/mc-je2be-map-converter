@@ -1,0 +1,128 @@
+{
+  "description": "関数の clear の結果の値を Java と照合する：上限なし・上限あり・上限 0（照会）・所持なし・対象なし・複数の対象・防具とオフハンド・BE のデータ値で分かれるアイテム（#1316）",
+  "players": [
+    "A",
+    "B",
+    "C",
+    "D",
+    "E"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "scoreboard objectives add ok dummy",
+    "scoreboard players set #absent r -1",
+    "scoreboard players set #absent ok -1",
+    "scoreboard players set #absent_query r -1",
+    "scoreboard players set #absent_query ok -1",
+    "scoreboard players set #nobody r -1",
+    "scoreboard players set #nobody ok -1",
+    "scoreboard players set #nobody_query r -1",
+    "scoreboard players set #nobody_query ok -1"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:prepare": [
+        "clear A",
+        "clear B",
+        "clear C",
+        "clear D",
+        "clear E",
+        "give A diamond 70",
+        "give A stone 3",
+        "give A diamond 4",
+        "give B diamond 5",
+        "give B red_bed",
+        "give B white_bed",
+        "give B white_bed",
+        "give B arrow 7",
+        "item replace entity B weapon.offhand with arrow 4",
+        "item replace entity C armor.head with iron_helmet",
+        "item replace entity C armor.feet with iron_boots",
+        "item replace entity C weapon.offhand with shield",
+        "give C stone 10",
+        "give D diamond 5",
+        "give D stone 2",
+        "give E diamond 6"
+      ],
+      "probe:clear": [
+        "execute store result score #query r run clear A diamond 0",
+        "execute store success score #query ok run clear A diamond 0",
+        "execute store result score #limited r run clear A diamond 66",
+        "execute store result score #after_limited r run clear A diamond 0",
+        "execute store result score #over r run clear A diamond 1000",
+        "execute as A store result score @s r run clear @s stone",
+        "execute store result score #absent r run clear A emerald",
+        "execute store success score #absent ok run clear A emerald",
+        "execute store result score #absent_query r run clear A emerald 0",
+        "execute store success score #absent_query ok run clear A emerald 0",
+        "execute store result score #red_query r run clear B red_bed 0",
+        "execute store result score #white_query r run clear B white_bed 0",
+        "execute store result score #arrow_query r run clear B arrow 0",
+        "execute store result score #white r run clear B white_bed",
+        "execute store result score #red_after r run clear B red_bed 0",
+        "execute store result score #red r run clear B red_bed 5",
+        "execute store result score #arrow r run clear B arrow",
+        "execute store result score #worn_query r run clear C iron_helmet 0",
+        "execute store result score #worn r run clear C iron_helmet",
+        "execute as C store result score @s r run clear",
+        "execute store result score #many_query r run clear @a diamond 0",
+        "execute store result score #many_limited r run clear @a diamond 2",
+        "execute store result score #many_after r run clear @a diamond 0",
+        "execute store result score #nobody r run clear @a[name=Nobody] diamond",
+        "execute store success score #nobody ok run clear @a[name=Nobody] diamond",
+        "execute store result score #nobody_query r run clear @a[name=Nobody] diamond 0",
+        "execute store success score #nobody_query ok run clear @a[name=Nobody] diamond 0",
+        "execute store result score #called r run function probe:returned",
+        "execute if function probe:held run scoreboard players set #if_held ok 1",
+        "execute unless function probe:missing run scoreboard players set #if_missing ok 1"
+      ],
+      "probe:returned": [
+        "return run clear D diamond 1"
+      ],
+      "probe:held": [
+        "return run clear D stone 0"
+      ],
+      "probe:missing": [
+        "return run clear D emerald 0"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:prepare"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function probe:clear"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "observe": {
+    "players": [
+      "A",
+      "B",
+      "C",
+      "D",
+      "E"
+    ],
+    "scores": [
+      "r",
+      "ok"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "players.A",
+    "players.B",
+    "players.C",
+    "players.D",
+    "players.E",
+    "scores.r",
+    "scores.ok"
+  ]
+}

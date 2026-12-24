@@ -20,6 +20,12 @@ export interface SummonInitial { type: string; tags: string[]; rotation: Rotatio
 export const noBedrockSummon = (type: string): string =>
   `BE に対応のない召喚エンティティ ${type}`;
 
+/** Why a summon without NBT is left to the runtime although Bedrock's own command accepts the type. */
+export function runtimeSummonReason(type: string): string | undefined {
+  if (summonedBabyChance.has(type)) return "BE では幼体が無作為に混ざる種類の summon はランタイムで扱う";
+  if (type === "minecraft:wandering_trader") return "BE では連れのラマが付く行商人の summon はランタイムで扱う";
+}
+
 /** Java has one type per wood. Bedrock's summon always makes an oak one. */
 export function summonBoat(javaId: string): {type: string; oak: boolean} | undefined {
   const [, wood, chest, kind] = /^minecraft:([a-z_]+?)_(chest_)?(boat|raft)$/.exec(javaId) ?? [];
@@ -28,6 +34,12 @@ export function summonBoat(javaId: string): {type: string; oak: boolean} | undef
 }
 export const boatWarning = "ボートの木の種類は再現せず、オークのボートになる";
 export const boatApproximation = `summon NBT 近似キー: id (${boatWarning})`;
+/** The NBT of a summon that cannot be read: the command fails. The converter has a report rule for the list (#1301). */
+export const summonShapeErrors = {
+  compound: "summon NBT must be a compound",
+  tags: "summon Tags requires nonempty strings shorter than 256 characters",
+  rotation: "summon Rotation requires two finite numbers",
+} as const;
 export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string[]}) | {error: string} | undefined {
   if (ir.command?.name !== "summon") return;
   const nodes = ir.command.nodes;
@@ -35,21 +47,21 @@ export function summonInitial(ir: CommandIR): (SummonInitial & {warnings: string
   const initial = nodes.find(node => node.value?.kind === "nbt")?.value;
   if (entity?.kind !== "resource" || isDisplayType(entity.id) || ["minecraft:marker", "minecraft:interaction"].includes(entity.id)) return;
   const other = isSpecialSummon(entity.id);
-  // Without NBT, Bedrock's own command does unless it spawns babies where Java does not (#1029).
-  if (initial?.kind !== "nbt" && !other && !summonedBabyChance.has(entity.id)) return;
+  // Without NBT, Bedrock's own command does unless it adds babies (#1029) or a trader's llamas (#1305) that Java does not.
+  if (initial?.kind !== "nbt" && !other && !runtimeSummonReason(entity.id)) return;
   const source = initial?.kind === "nbt" ? initial.value : nbt.compound({});
   const boat = summonBoat(entity.id);
   const type = boat?.type ?? bedrockEntityType(entity.id);
   if (!type || UNSUMMONABLE.has(entity.id) && !other) return {error: noBedrockSummon(entity.id)};
-  if (source.type !== "compound") return {error: "summon NBT must be a compound"};
+  if (source.type !== "compound") return {error: summonShapeErrors.compound};
   const tags = source.value.get("Tags");
   const rotation = source.value.get("Rotation");
   if (tags && (tags.type !== "list" || tags.value.some(tag => tag.type !== "string" || !tag.value.length || tag.value.length >= 256))) {
-    return {error: "summon Tags requires nonempty strings shorter than 256 characters"};
+    return {error: summonShapeErrors.tags};
   }
   if (rotation && (rotation.type !== "list" || rotation.value.length !== 2
     || rotation.value.some(tag => !["float", "double", "int", "short", "byte"].includes(tag.type) || !Number.isFinite(tag.value)))) {
-    return {error: "summon Rotation requires two finite numbers"};
+    return {error: summonShapeErrors.rotation};
   }
   const own = other ? prepareSpecialSummon(ir, entity.id, source) : undefined;
   if (own && "error" in own) return own;

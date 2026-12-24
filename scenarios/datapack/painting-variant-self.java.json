@@ -1,0 +1,81 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#b.end": 21,
+        "#c.end": 22,
+        "#a.score": 7,
+        "#a.tagged": 1,
+        "#killed": 0,
+        "#a.end": 117,
+        "#total": 4,
+        "#e.end": 1,
+        "#pair": 43,
+        "#a.facing": 0,
+        "#a.get": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "a": "minecraft:alban",
+        "a2": "minecraft:aztec",
+        "b": "minecraft:wanderer",
+        "c": "minecraft:wanderer",
+        "d": "minecraft:bomb"
+      }
+    },
+    "entities": {
+      "minecraft:painting a.inner,a.last,a.outer,a.tag,art,p.a": 1,
+      "minecraft:painting art,p.b,pair,pair.done": 1,
+      "minecraft:painting art,p.c,pair,pair.done": 1,
+      "minecraft:painting art,d.branch,p.d": 1
+    },
+    "entityPoses": {
+      "p.a": {
+        "pos": [
+          2.5,
+          -54.5,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "p.b": {
+        "pos": [
+          8.5,
+          -56,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "p.c": {
+        "pos": [
+          14.5,
+          -56,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "p.d": {
+        "pos": [
+          20.5,
+          -56.5,
+          9.031
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      }
+    }
+  }
+}

@@ -37,6 +37,7 @@ function writeRegion(dir: string, chunkZ: number, blocks: FixtureBlock[]) {
     states[i >> 4] = states[i >> 4]! | (BigInt(index + 1) << BigInt((i % 16) * 4));
   }
   const body = writeNbt({ name: "", tag: nbt.compound({
+    xPos: nbt.int(0), zPos: nbt.int(chunkZ),
     sections: nbt.list("compound", [nbt.compound({ Y: nbt.byte(0), block_states: nbt.compound({
       palette: nbt.list("compound", palette), data: { type: "longArray", value: states },
     }) })]),
@@ -887,6 +888,56 @@ it("fails what neither the runtime nor BE can run instead of rejecting the chain
   expect(compile(write, "")).toEqual({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: setblock"});
 });
 
+it("keeps a chain whose functions call a missing function or store numbers in entity data (#1379)", () => {
+  const tree = structuredClone(readTree);
+  const execute = tree.children!.execute!.children!;
+  const path = {type: "argument" as const, parser: "minecraft:nbt_path", children: {byte: {type: "literal" as const, children: {
+    scale: {type: "argument" as const, parser: "brigadier:double", redirect: ["execute"]},
+  }}}};
+  execute.store = {type: "literal", children: {result: {type: "literal", children: {
+    score: {type: "literal", children: {targets: {type: "argument", parser: "minecraft:score_holder", properties: {amount: "multiple"}, children: {
+      objective: {type: "argument", parser: "minecraft:objective", redirect: ["execute"]},
+    }}}},
+    entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {amount: "single", type: "entities"}, children: {path}}}},
+  }}}};
+  const parser = new CommandParser(tree, {textFormat: "snbt"});
+  const mappings = new MappingLookup({
+    schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [],
+  });
+  const parse = (source: string) => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw Error(`${source}: ${parsed.error.message}`);
+    return toCommandIR(source, parsed.nodes);
+  };
+  const score = "scoreboard players set #a flag 1", stored = "execute store result score #s flag run ";
+  const functions = new RuntimeState();
+  const define = (id: string, ...lines: string[]) => functions.functions.set(id, lines.map(parse));
+  define("t:calls", "function t:none", score, "function #t:none", score);
+  define("t:stores", `${stored}function t:none`, score);
+  define("t:omitted", "function t:left_out", score);
+  define("t:stores_omitted", `${stored}function t:left_out`);
+  define("t:data", `execute store result entity @s data.count byte 0.1 run ${score}`, score);
+  define("t:whole", `execute store result entity @s data byte 1 run ${score}`, score);
+  const omitted = new Set(["t:left_out", "#t:left_out"]);
+  const at = (z: number) => ({dimension: "minecraft:overworld", pos: [0, 0, z] as [number, number, number]});
+  const compile = (...commands: string[]) => compileRuntimeChain(commands.map((command, z) => ({
+    ...at(z), kind: z ? "chain" as const : "impulse" as const, facing: "south" as const,
+    conditional: command.startsWith("?"), auto: true, trackOutput: false, command: command.replace(/^\?/, ""),
+  })) as Parameters<typeof compileRuntimeChain>[0], {parser, mappings, blockDefaults: () => undefined}, fixedJavaVersion, "snbt", functions, new Map(), undefined, undefined, omitted);
+
+  // The call fails in Java too, so whatever uses its outcome sees the same failure.
+  for (const id of ["t:calls", "t:stores"]) expect(compile(`function ${id}`), id).toMatchObject({deferred: false, skipped: []});
+  expect(compile("function t:none", `?${score}`, score)).toMatchObject({skipped: [{at: at(0), reason: "呼び出し先の関数が見つからない: t:none"}]});
+  expect(compile("function t:none")).toEqual({at: at(0), reason: "呼び出し先の関数が見つからない: t:none"});
+  // Java may run a function the converter left out: its line fails alone only when nothing uses the outcome.
+  expect(compile("function t:omitted")).toMatchObject({deferred: false, skipped: []});
+  expect(compile("function t:stores_omitted")).toEqual({at: at(0), reason: "呼び出し先の関数が変換から除外されている: t:left_out"});
+  expect(compile("function #t:left_out", `?${score}`)).toEqual({at: at(0), reason: "呼び出し先の関数タグが変換から除外されている: #t:left_out"});
+  // The runtime writes a number inside the custom data, but not in place of all of it.
+  expect(compile("function t:data")).toMatchObject({deferred: "nbt", skipped: []});
+  expect(compile("function t:whole")).toMatchObject({reason: expect.stringMatching(/^unsupported entity NBT: numeric stores need/)});
+});
+
 it("follows functions that call themselves and rejects only the outcomes the runtime cannot tell (#1340)", () => {
   const tree = structuredClone(readTree);
   tree.children!.execute!.children!.store = {type: "literal", children: {result: {type: "literal", children: {score: {type: "literal", children: {
@@ -1126,6 +1177,48 @@ it("runs chains that can power a LOAD block in the runtime and reports those it 
     // Bedrock must not load the template a second time.
     const saved = blockEntities(new JavaWorld(dir).chunk("minecraft:overworld", 0, 31)!).map(nbtToPlain);
     expect(saved).toContainEqual(expect.objectContaining({id: "minecraft:structure_block", name: ""}));
+  } finally {
+    rmSync(dir, {recursive: true, force: true});
+  }
+});
+
+it("gives the runtime the chains that place a button whose facing a condition names (#1341)", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-facings-"));
+  try {
+    mkdirSync(join(dir, "region"));
+    writeFileSync(join(dir, "level.dat"), gzipSync(writeNbt({ name: "", tag: nbt.compound({ Data: nbt.compound({ DataVersion: nbt.int(fixedJavaDataVersion) }) }) }, "java")));
+    const argument = (parser: string, rest: Partial<CommandTreeNode>): CommandTreeNode => ({ type: "argument", parser, ...rest });
+    const tree: CommandTreeNode = { type: "root", children: {
+      setblock: { type: "literal", children: { pos: argument("minecraft:block_pos", { children: { block: argument("minecraft:block_state", { executable: true }) } }) } },
+      execute: { type: "literal", children: { if: { type: "literal", children: { block: { type: "literal", children: {
+        pos: argument("minecraft:block_pos", { children: { block: argument("minecraft:block_predicate", { executable: true }) } }) } } } } } },
+    } };
+    const commandsJson = join(dir, "commands.json"), blocksJson = join(dir, "blocks.json");
+    writeFileSync(commandsJson, JSON.stringify(tree));
+    writeFileSync(blocksJson, "{}");
+    const states = (face: string, facing: string) => ({ face, facing, powered: "false" });
+    const mappings = new MappingLookup({
+      schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, items: [],
+      blocks: [{ java: { id: "minecraft:stone", states: {} }, bedrock: { id: "minecraft:stone", states: {} } }, ...["north", "south", "west", "east"].map(facing => (
+        { java: { id: "minecraft:stone_button", states: states("floor", facing) }, bedrock: { id: "minecraft:stone_button", states: { button_pressed_bit: false, facing_direction: 1 } } }))],
+    });
+    const convert = (condition: string) => {
+      writeRegion(join(dir, "region"), 0, [
+        { x: 0, z: 5, command: `execute if block 9 0 9 stone_button[${condition}]`, facing: "south" },
+        { x: 2, z: 5, command: "setblock 9 0 9 stone_button[face=floor,facing=east,powered=false]", facing: "south" },
+        { x: 4, z: 5, command: "setblock 9 0 9 stone", facing: "south" },
+        { x: 9, z: 9, command: "", facing: undefined, block: { name: "minecraft:stone_button", properties: states("floor", "west") } },
+      ]);
+      const {report, remembered} = prepareWorldCommands(dir, { commandsJson, blocksJson, mappingsJson: "" }, mappings, { datapacks: { schemaVersion: 1, packs: [] }, nativeCommands: [] });
+      return { remembered, chains: Object.fromEntries(report.chains.map(chain => [chain.head.pos[0], [chain.status, chain.reason]])) };
+    };
+    expect(convert("face=floor,facing=south")).toMatchObject({
+      remembered: { types: [["minecraft:stone_button", "minecraft:stone_button"]], saved: [["minecraft:overworld", [9, 0, 9, 2]]] },
+      chains: { 0: ["runtime", expect.anything()], 2: ["runtime", expect.stringContaining("向きを覚える")], 4: ["native", expect.anything()] },
+    });
+    const without = convert("face=floor");
+    expect(without.remembered).toBeUndefined();
+    expect(without.chains[2]).toEqual(["native", expect.anything()]);
   } finally {
     rmSync(dir, {recursive: true, force: true});
   }

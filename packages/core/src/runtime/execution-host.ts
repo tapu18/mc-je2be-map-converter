@@ -65,8 +65,8 @@ export type EntityRelation = typeof entityRelations[number];
 export type SummonResult = ExecutionResult & {entity?: string};
 export type BlockNbtRead = NbtCompound | Extract<ExecutionResult, {success: false}> | undefined;
 
-/** What a selection requires of every entity it can match: each of `tags`, and being a player with `playersOnly`. */
-export interface EntityHint { tags: readonly string[]; playersOnly: boolean }
+/** What a selection requires of every entity it can match: each of `tags`, being a player with `playersOnly`, and the Java `type`. */
+export interface EntityHint { tags: readonly string[]; playersOnly: boolean; type?: string }
 
 /** The reward function of an advancement that a command achieved, and what it runs as. */
 export type RewardCall = {id: string; context: ExecutionContext};
@@ -173,8 +173,9 @@ export interface ExecutionHost {
   /**
    * Java-format block entity data exposed by the host, including coordinates when available. Undefined without such data;
    * a failure when the block has data that could not be read now, so that no condition on it may hold (#1033).
+   * With `shared`, the caller only reads the result, so the host may return the value it gave before (#1320).
    */
-  readBlockNbt?(dimension: string, position: Position): BlockNbtRead;
+  readBlockNbt?(dimension: string, position: Position, shared?: boolean): BlockNbtRead;
   /**
    * Let `edit` change the NBT of a container, then write the changed slots. A failed edit or an item the host cannot
    * represent leaves the container as it was. `blocks` are those that `can_break` and `can_place_on` of written items name.

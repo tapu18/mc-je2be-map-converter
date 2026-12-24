@@ -14,10 +14,15 @@ export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
   blockNbt: "block NBT unsupported",
   itemCondition: "item condition unsupported",
   selectorArgument: "selector argument unsupported",
-  blockTag: "block tag condition unsupported",
   executeStep: "execute step unsupported",
   runtimeCommand: "runtime command unsupported",
 };
+
+/** Block conditions with a tag that is not defined, or that Bedrock's blocks cannot tell (#1275). */
+export const blockTagReasons = {unsupported: "block tag condition unsupported", ambiguous: "block tag condition ambiguous"} as const;
+
+/** Block conditions on states that Bedrock does not have (#1341). */
+export const blockStateLost = "block state condition ambiguous";
 
 /** The same for macro lines, including terminals only the converter judges on other lines (#808). */
 export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> = {

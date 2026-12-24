@@ -87,6 +87,11 @@ export type ItemMappingResult =
   | { status: "mapped"; target: ItemMapping; sharedBy: number; verification: "unverified" }
   | { status: "unknown-item" };
 
+/** ランタイムの逆引きで、同じ BE のブロックの候補に並び得る 2 行か。waterlogged と has_book は BE の状態の外から読む */
+const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id === b.bedrock.id
+  && Object.entries(a.bedrock.states).every(([k, v]) => !Object.hasOwn(b.bedrock.states, k) || b.bedrock.states[k] === v)
+  && ["waterlogged", "has_book"].every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
+
 /** mapped は表に行があるという意味であり、挙動が等価という判定ではない。 */
 export class MappingLookup {
   private blocks = new Map<string, BlockMapping>();
@@ -150,7 +155,9 @@ export class MappingLookup {
       const sharedType = sharedBy > 1 || this.itemTargets.get(bedrockId)!.size > 1;
       return {javaId: id, bedrockId, ...(sharedType && {data: 0})};
     }
-    return sharedBy === 1 ? target : undefined;
+    if (sharedBy !== 1) return;
+    // The table omits data 0. Without it, clearing a white bed would clear the beds of every color (#1316).
+    return target.data === undefined && this.itemTargets.get(target.bedrockId)!.size > 1 ? {...target, data: 0} : target;
   }
 
   blockReadMappings(): BlockReadMappings {
@@ -255,6 +262,32 @@ export class MappingLookup {
       return conflicts || (wanted(r) && Object.entries(target.states).every(([k, v]) => r.bedrock.states[k] === v));
     });
     return unique ? target : undefined;
+  }
+
+  /**
+   * タグの条件（どれかの Java ブロックで、指定した状態だけを比べる）を、BE のブロックの逆引きで判定できない組み合わせ（#1275）。
+   * `ambiguous` は、条件に一致する Java の状態と一致しない状態が同じ BE の状態になる BE の ID。`unmapped` は対応表にない Java の ID。
+   * 逆引きが BE の状態の外から読む waterlogged と has_book の違いは見分けられる。
+   */
+  blockTagProblems(ids: readonly string[], states: Record<string, string> = {}): { ambiguous: string[]; unmapped: string[] } {
+    const members = new Set(ids);
+    if (ids.some(isAirId)) for (const id of airIds) members.add(id);
+    const wanted = (r: BlockMapping) => members.has(r.java.id) && Object.entries(states).every(([k, v]) => r.java.states[k] === v);
+    const ambiguous: string[] = [];
+    for (const bedrockId of new Set(ids.flatMap((id) => (this.rowsByJava.get(id) ?? []).map((r) => r.bedrock.id)))) {
+      const rows = this.rowsByBedrock.get(bedrockId)!;
+      const matches = rows.filter(wanted), others = rows.filter((r) => !wanted(r));
+      if (matches.some((r) => others.some((other) => readAlike(r, other)))) ambiguous.push(bedrockId);
+    }
+    return { ambiguous, unmapped: ids.filter((id) => !this.properties.has(id)) };
+  }
+
+  /** 条件の状態のうち、BE で失われ、ランタイムの逆引きでも条件に一致するか決められないものの名前（#1341） */
+  lostConditionStates(id: string, states: Record<string, string>): string[] {
+    const rows = this.rowsByJava.get(id) ?? [];
+    const wanted = (r: BlockMapping) => Object.entries(states).every(([k, v]) => r.java.states[k] === v);
+    const matches = rows.filter(wanted), others = rows.filter((r) => !wanted(r));
+    return Object.keys(states).filter((k) => others.some((other) => other.java.states[k] !== states[k] && matches.some((r) => readAlike(r, other))));
   }
 
   sound(id: string): string | undefined {

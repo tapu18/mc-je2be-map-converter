@@ -6,6 +6,7 @@ import { forgetContainerLock, trackLockedBlocks } from "./container-locks.ts";
 import { forgetPotsForCommand, replacingPot, watchPotsForCommand } from "./decorated-pot.ts";
 import { attempt } from "./host-result.ts";
 import { forgetLoadBlock, trackLoadBlocks } from "./load-blocks.ts";
+import { forgetFacing, rememberStructure } from "./remembered-blocks.ts";
 import { forgetSavedLoot, trackSavedLoot } from "./saved-loot.ts";
 import { forgetSignClicks, trackSignClicks } from "./sign-clicks.ts";
 
@@ -23,6 +24,7 @@ export function trackBlockWrite(dimension: string, origin: Position | undefined,
     forgetPotsForCommand(dimension, origin, command);
     if (!applied) return;
     for (const settle of kept) settle?.();
+    rememberStructure(dimension, origin, command);
     invalidateBookshelvesForCommand(dimension, origin, command);
     // Last, because it can place a template over the same blocks.
     settleLoads?.();
@@ -35,6 +37,7 @@ export function writingBlock<T>(dimension: string, at: Position, mode: string, w
   const settles = [trackLockedBlocks, trackSignClicks, trackSavedLoot, trackLoadBlocks].map(track => track(dimension, undefined, command));
   try { return replacingPot(dimension, at, mode, write); } finally {
     forgetPotsForCommand(dimension, undefined, command);
+    forgetFacing(dimension, {x, y, z});
     const type = attempt(() => world.getDimension(dimension).getBlock({x, y, z})?.typeId);
     if (type.ok && type.value !== undefined && type.value !== bookshelfType) invalidateBookshelfAt(dimension, {x, y, z});
     for (const settle of settles) settle?.();
@@ -42,7 +45,7 @@ export function writingBlock<T>(dimension: string, at: Position, mode: string, w
 }
 
 function forgetBlock(dimension: string, at: Vector3): void {
-  for (const forget of [forgetContainerLock, forgetSignClicks, forgetSavedLoot, forgetLoadBlock, invalidateBookshelfAt]) forget(dimension, at);
+  for (const forget of [forgetContainerLock, forgetSignClicks, forgetSavedLoot, forgetLoadBlock, forgetFacing, invalidateBookshelfAt]) forget(dimension, at);
   forgetPotsForCommand(dimension, undefined, `setblock ${at.x} ${at.y} ${at.z} block`);
 }
 

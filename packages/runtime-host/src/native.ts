@@ -1,6 +1,7 @@
 import { dimensionId, hasBedrockDimension, type CommandIR, nativeCommandLines, type CommandResult, type ExecutionContext, type Position } from "@je2be/core/host";
 import { world } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
+import { countHeld, heldTotal } from "./clear-count.ts";
 import { countFill } from "./fill-count.ts";
 import { blockBox, fillBox, splitBox, volume, writable } from "./fill-split.ts";
 import { hasFrames, settleFrames } from "./frames.ts";
@@ -8,6 +9,8 @@ import { attempt } from "./host-result.ts";
 import { mayHaveWritten, runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
+import { currentEntity } from "./paintings.ts";
+import { watchRemembered, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
 import { watchSpectators } from "./spectators.ts";
 import { trackBlockWrite } from "./written-blocks.ts";
 
@@ -20,8 +23,12 @@ export type NativeCommand = {
   command: string; completion: "synchronous" | "deferred";
   /** A `fill`: its corners, Java's limit when the command runs, and whether the number of changed blocks is read. */
   fill?: {corners: readonly [Position, Position]; limit: number; count: boolean};
+  /** A `clear` whose number is read: count what it removes, or for `maxCount` 0 what these players hold. */
+  clear?: "removed" | {players: readonly string[]};
   /** A block write with `^` coordinates: the same command with the resolved ones, to know what it writes. */
   written?: string;
+  /** A write that places, moves or selects blocks whose facing the pack remembers (#1341). */
+  remembered?: RememberedWrite;
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -65,10 +72,12 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
       lines = boxes.flatMap(part => lines.map(line => fillBox(line, part)));
     }
   }
+  const {remembered} = native;
+  if (remembered?.selects) return writeSelected(dimension, remembered, native.command, native.fill?.limit);
   const contextFree = lines.every(contextFreeCommand);
   const source = () => {
     if (context.executor === undefined) return world.getDimension(dimension);
-    const executor = world.getEntity(context.executor);
+    const executor = currentEntity(context.executor);
     if (!executor?.isValid) throw Error(`executor ${context.executor} is unavailable`);
     return contextFree ? world.getDimension(dimension) : executor;
   };
@@ -82,7 +91,16 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   }
   const commands = lines.map(line => contextFree ? line : `${prefix} run ${line}`);
   const count = native.fill?.count ? countFill(dimension, boxes, native.command) : undefined;
+  const {clear} = native;
+  if (clear && clear !== "removed") {
+    // The query changes nothing, so the runtime answers it without Bedrock's command.
+    const held = attempt(() => countHeld(clear.players, native.command));
+    if (!held.ok) return {success: false, error: held.error.message};
+    return held.value > 0 ? {success: true, result: held.value} : {success: false, error: NATIVE_FAILED};
+  }
+  const held = clear && attempt(heldTotal);
   const settleBlocks = trackBlockWrite(dimension, context.position, native.written ?? native.command);
+  const settleRemembered = remembered && watchRemembered(dimension, remembered, native.command);
   const settleSpectators = watchSpectators();
   let result = runNative(source, commands[0]!, native.completion);
   let applied = mayHaveWritten(result);
@@ -95,20 +113,39 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   }
   settleSpectators?.();
   settleBlocks?.(applied);
+  // Bedrock changes nothing, and fails, where only the facing that it does not have differs.
+  const turned = settleRemembered?.(applied) ?? 0;
   if (applied && hasFrames() && /(?:^|\brun )(?:tp|teleport) /.test(native.command)) settleFrames();
   yieldActionBar(native.command);
   if (!result.ok) return {success: false, error: result.error.message};
   if (result.value.status === "unknown") return result.value;
+  if (turned) return {success: true, result: remembered!.name === "clone" ? result.value.successCount || turned : turned};
+  const left = held?.ok && result.value.successCount > 0 ? attempt(heldTotal) : undefined;
+  const removed = held?.ok && left?.ok ? held.value - left.value : undefined;
   return result.value.successCount > 0
-    ? {success: true, result: count || result.value.successCount}
+    ? {success: true, result: count || removed || result.value.successCount}
     : {success: false, error: NATIVE_FAILED};
 }
 
 /**
- * Java terminals that can neither read nor change scoreboard values (#648): block writes, and particles shown to the
- * default or named viewers. Their BE delegate is a translation of the same line. Delegating one needs no score
- * projection first; the next projection writes the same final values, and nothing reads BE scores between two
- * projections in the same synchronous callback.
+ * Java terminals that can neither read nor change scoreboard values (#648): block writes, particles shown to the
+ * default or named viewers, and `tag` and `tp` that name no entity but `@s` (#1365). Their BE delegate is a translation of
+ * the same line. Delegating one needs no score projection first; the next projection writes the same final values, and
+ * nothing reads BE scores between two projections in the same synchronous callback. A `tp` must stay in the dimension:
+ * BE loses an entity sent to an unloaded chunk of another one at once, and then its scores cannot be written. Within the
+ * dimension it takes them until the callback ends (score-blind-tp.servers.test.ts).
  */
-export const scoreBlindTerminal = (command: NonNullable<CommandIR["command"]>): boolean => ["setblock", "fill", "clone"].includes(command.name)
-  || command.name === "particle" && !command.nodes.some(node => node.value?.kind === "selector");
+export function scoreBlindTerminal(command: NonNullable<CommandIR["command"]>, context: ExecutionContext): boolean {
+  const {name, nodes} = command;
+  if (["setblock", "fill", "clone"].includes(name)) return true;
+  if (name === "particle") return !nodes.some(node => node.value?.kind === "selector");
+  const teleport = name === "tp" || name === "teleport";
+  if (!teleport && name !== "tag") return false;
+  if (nodes.some(({value}) => value?.kind === "name" || value?.kind === "selector" && (value.selector.variable !== "s" || value.selector.arguments.length > 0))) return false;
+  return !teleport || staysInDimension(context);
+}
+function staysInDimension({executor, dimension}: ExecutionContext): boolean {
+  if (executor === undefined) return false;
+  const current = attempt(() => currentEntity(executor)?.dimension.id);
+  return current.ok && current.value === `minecraft:${bedrockDimension(dimension)}`;
+}

@@ -2,17 +2,20 @@ import { system, world, type Entity, type Player } from "@minecraft/server";
 import type { ProbeConfigs, SmokeClick, SmokeItem, SmokeStats, TickStages } from "../../../bridge/src/probe-contract.ts";
 import { entities } from "../data.js";
 import { dispatchEntityInteraction, probeHooks, RuntimeSession, session } from "../main.js";
+import { failureReason } from "./failure-reasons.ts";
 
 declare const PROBE_CONFIG: ProbeConfigs["smoke-corpus"];
 const {marker, ticks, player: playerName, clicks = 0} = PROBE_CONFIG;
 
 const send = (...fields: (string | number)[]) => console.warn(marker + fields.join(" "));
-const failures = new Map<string, [events: number, lines: number]>(), seen = new Set<string>();
+type FailureCounts = Map<string, [events: number, lines: number]>;
+// By function and code, and by code and reason (#1283).
+const failures: FailureCounts = new Map(), reasons: FailureCounts = new Map(), seen = new Set<string>();
 let phase = "startup", ids: ReadonlyMap<string, number> = new Map(), remaining = ticks, interval: number | undefined;
 let ended = false, tickTag = false, repeated = false;
 // What started and how long runTick took in the window (#1300).
 const started = new Set<string>(), startedBy = {startup: 0, load: 0, tick: 0};
-const runTicks: number[] = [];
+const runTicks: number[] = [], committedTicks: number[] = [];
 let runStart = 0, maxBranches = 0;
 // Real time and game ticks of the window, for its TPS (#1313).
 let windowStart: {ms: number; tick: number} | undefined, windowEnd: {ms: number; tick: number} | undefined;
@@ -20,9 +23,19 @@ let windowStart: {ms: number; tick: number} | undefined, windowEnd: {ms: number;
 let clickStarted: Set<string> | undefined;
 
 const flush = () => {
-  for (const [key, [events, lines]] of failures) send("line", key, events, lines);
-  failures.clear();
+  for (const [event, counts] of [["line", failures], ["reason", reasons]] as const) {
+    for (const [key, [events, lines]] of counts) send(event, key, events, lines);
+    counts.clear();
+  }
 };
+/** Count one failure, and its line the first time. `line` is 0 for a function that failed as a whole. */
+function count(counts: FailureCounts, key: string, fn: number, line: number): void {
+  const entry = counts.get(key) ?? [0, 0];
+  entry[0]++;
+  const location = `${key} ${fn} ${line}`;
+  if (line > 0 && !seen.has(location)) { seen.add(location); entry[1]++; }
+  counts.set(key, entry);
+}
 const fn = (id: string) => `fn-${ids.get(id) ?? 0}`;
 
 function completedAdvancements(): Set<string> {
@@ -34,14 +47,19 @@ function completedAdvancements(): Set<string> {
   return result;
 }
 
-function stats(): SmokeStats {
-  const sorted = [...runTicks].sort((a, b) => a - b);
+function tickTimes(times: readonly number[]): SmokeStats["runTick"] {
+  const sorted = [...times].sort((a, b) => a - b);
   const at = (q: number) => sorted.length ? sorted[Math.min(sorted.length - 1, Math.ceil(q * sorted.length) - 1)]! : null;
+  return {ticks: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null, over50: sorted.filter(ms => ms > 50).length};
+}
+
+function stats(): SmokeStats {
   startedBy[phase as keyof typeof startedBy] = started.size;
   return {
     functions: ids.size, started: startedBy,
     advancements: {defined: session?.state.advancements.definitions.size ?? 0, completed: completedAdvancements().size},
-    runTick: {ticks: sorted.length, median: at(0.5), p95: at(0.95), max: sorted.at(-1) ?? null, over50: sorted.filter(ms => ms > 50).length},
+    runTick: tickTimes(runTicks),
+    withCommit: tickTimes(committedTicks),
     maxBranches,
     ...(windowStart && windowEnd && {window: {ms: windowEnd.ms - windowStart.ms, ticks: windowEnd.tick - windowStart.tick}}),
     stages: {...stages},
@@ -156,16 +174,11 @@ probeHooks.smoke = {
   tickTag() { if (!ended) tickTag = true; },
   repeat() { if (!ended && !repeated) { send("repeat"); repeated = true; } },
   // The runtime classifies the failure (packages/runtime-host/src/diagnostics.ts).
-  functionFailure(id, line, code) {
+  functionFailure(id, line, code, error) {
     if (ended) return;
-    const key = [phase, ids.get(id) ?? 0, code].join(" ");
-    const count = failures.get(key) ?? [0, 0];
-    count[0]++;
-    if (line > 0) {
-      const location = key + " " + line;
-      if (!seen.has(location)) { seen.add(location); count[1]++; }
-    }
-    failures.set(key, count);
+    const number = ids.get(id) ?? 0;
+    count(failures, `${phase} ${number} ${code}`, number, line);
+    count(reasons, `${phase} ${code} ${failureReason(code, error)}`, number, line);
   },
   functionStarted(id) {
     if (!ended) started.add(id);
@@ -254,5 +267,5 @@ probeHooks.tick = {
     if (!ended) { nbtBlocksSum += nbtBlocks.size; nbtBlocksMax = Math.max(nbtBlocksMax, nbtBlocks.size); }
     nbtBlocks.clear();
   },
-  committed() {},
+  committed() { if (!ended) committedTicks.push(Date.now() - runStart); },
 };

@@ -1,0 +1,148 @@
+{
+  "description": "コマンドブロックのチェーンと、そこから呼ぶ関数の execute if|unless block のブロックタグ（バニラ、データパック、入れ子、条件付きブロック、未定義のタグ）を変換後のランタイムで評価する（#1275）",
+  "setup": [
+    "scoreboard objectives add tag dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "blk:check": [
+        "setblock 20 -58 24 minecraft:birch_stairs",
+        "execute if block 20 -58 24 #minecraft:stairs run scoreboard players set function tag 1",
+        "execute unless block 20 -58 24 #blk:nested run scoreboard players set function_unless tag 1"
+      ]
+    },
+    "blockTags": {
+      "blk:nested": {
+        "values": [
+          "#minecraft:logs",
+          "minecraft:stone"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "setblock 20 -58 20 minecraft:oak_log"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 20 -58 20 #minecraft:logs run scoreboard players set vanilla tag 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 20 -58 20 #minecraft:logs run scoreboard players set wrong tag 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 20 -58 20 #blk:nested run scoreboard players set nested tag 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 20 -58 22 #blk:nested run scoreboard players set unless tag 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 20 -58 22 #air"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set air tag 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "function blk:check"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 20 -58 20 #blk:undefined run scoreboard players set wrong tag 2"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set after tag 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "tag"
+    ]
+  },
+  "requiredObservations": [
+    "scores.tag"
+  ]
+}

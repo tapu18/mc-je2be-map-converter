@@ -1,6 +1,7 @@
+import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  achievableAdvancements, blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep,
+  achievableAdvancements, blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep,
   volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
@@ -61,6 +62,10 @@ export type ChainAssessmentOptions = {
   functions: RuntimeState;
   datapackNative: ReadonlyMap<string, string>;
   lecterns?: LecternStructures | undefined;
+  /** Without them, the block tags of conditions are not checked (#1275). */
+  blockTags?: BlockTags | undefined;
+  /** Functions, and tags as `#id`, of the data packs that the converter left out. Java may run them, so what a call returns is unknown (#1379). */
+  omittedFunctions?: ReadonlySet<string> | undefined;
   /** A lone block has no rest of the chain to keep, so a line that cannot run rejects it instead of being skipped. */
   single: boolean;
 };
@@ -181,6 +186,10 @@ export class ChainAssessment {
     if (condition) return condition;
     const unsupported = unsupportedChainStep(ir);
     if (unsupported) return this.skip(`ランタイムで未対応の execute ${unsupported.kind} ${unsupported.nodes[0]?.name ?? ""}`.trimEnd(), own);
+    const tag = this.options.blockTags?.rejection(ir);
+    if (tag) return this.skip(tag, own);
+    // A function line's ambiguous tag is in the data pack report.
+    if (!frame.stack.size) this.blockUnresolved ??= this.options.blockTags?.warnings(ir)[0] ?? lostStateWarnings(ir, mappings)[0];
     // Predicate resources can hide block/entity reads behind references. Evaluate the whole chain in the writable
     // phase, so native writes earlier in the chain (or an earlier fork) are visible through those resources.
     if (predicateReferences(ir).length) this.deferred = true;
@@ -243,7 +252,7 @@ export class ChainAssessment {
       if (reason) return reason;
       if (isCondition(step) && step.nodes[0]?.name === "function") {
         // `if function` passes on a nonzero return value, which a delegation gives exactly when it succeeds.
-        const reason = this.assessFunction(step.nodes[1]?.value, "success", frame.stack, executorAfter(ir.context.slice(0, index), frame.executor));
+        const reason = this.assessFunction(step.nodes[1]?.value, { ...frame, consumes: "success", executor: executorAfter(ir.context.slice(0, index), frame.executor) });
         if (reason) return reason;
       }
     }
@@ -256,7 +265,7 @@ export class ChainAssessment {
   }
 
   private assessCommand(ir: CommandIR, command: NonNullable<CommandIR["command"]>, frame: Frame): string | undefined {
-    if (command.name === "function") return this.assessFunction(command.nodes[0]?.value, frame.consumes, frame.stack, frame.executor);
+    if (command.name === "function") return this.assessFunction(command.nodes[0]?.value, frame);
     if (command.name === "return") return command.run && this.assess(command.run, frame);
     const { lecterns } = this.options;
     const lectern = lecternPlacement(command);
@@ -303,13 +312,13 @@ export class ChainAssessment {
   }
 
   /** The reward functions of the advancements a command grants. */
-  private assessRewards({ mode, id }: NonNullable<ReturnType<typeof readAdvancementCommand>>, { stack }: Frame): string | undefined {
+  private assessRewards({ mode, id }: NonNullable<ReturnType<typeof readAdvancementCommand>>, frame: Frame): string | undefined {
     const { advancements, functions } = this.options.functions;
     const rewards = new Set(advancements.select(mode, id).map(granted => advancements.definitions.get(granted)?.reward));
     for (const reward of rewards) {
       if (!reward || !functions.has(reward)) continue;
       this.rewardDepth++;
-      const reason = this.assessFunction({ kind: "resource", id: reward, tag: false }, false, stack, executorKinds.player);
+      const reason = this.assessFunction({ kind: "resource", id: reward, tag: false }, { ...frame, consumes: false, executor: executorKinds.player });
       this.rewardDepth--;
       if (reason) return reason;
     }
@@ -337,8 +346,8 @@ export class ChainAssessment {
     const volume = volumeIssue(command, true);
     if (volume?.severity === "unsupported") return this.skip(volume.message, frame);
     if (native === undefined) return this.skip(`ランタイム実行・BE への委譲ともに未対応: ${command.name}`, frame);
-    // The runtime knows the result of a game rule setting once BE accepts it (#898), and counts filtered fills (#1085).
-    if (frame.consumes === "result" && gameRuleSettingResult(command) === undefined && !countsFilledBlocks(command)) return delegatedResult;
+    // The runtime knows the result of a game rule setting once BE accepts it (#898), and counts filtered fills (#1085) and cleared items (#1316).
+    if (frame.consumes === "result" && gameRuleSettingResult(command) === undefined && !countsFilledBlocks(command) && command.name !== "clear") return delegatedResult;
     // A reward can delegate without making the grant's own result unknown.
     if (this.rewardDepth) this.deferred = this.rewardDeferred = true;
     // The command achieves an advancement at once, and Java runs the reward before the next line (#1239).
@@ -351,13 +360,27 @@ export class ChainAssessment {
     this.record(command);
   }
 
-  private assessFunction(target: Nodes[number]["value"], consumes: Consumer, stack: Set<string>, executor: ExecutorKinds): string | undefined {
+  /**
+   * A call of a function the packs do not have fails alone at run time, with the outcome Java gives it, so a later step
+   * may consume it (#1379). What a function the converter left out would return in Java is unknown.
+   */
+  private assessMissingFunction(id: string, frame: Frame): string | undefined {
+    const kind = id.startsWith("#") ? "関数タグ" : "関数";
+    if (this.options.omittedFunctions?.has(id)) return this.skip(`呼び出し先の${kind}が変換から除外されている: ${id}`, frame);
+    return this.skip(`呼び出し先の${kind}が見つからない: ${id}`, { ...frame, consumes: false });
+  }
+
+  private assessFunction(target: Nodes[number]["value"], frame: Frame): string | undefined {
+    const { consumes, stack, executor } = frame;
     const { functions, functionTags, bedrockFunctions } = this.options.functions;
-    const ids = target?.kind === "resource" ? (target.tag ? functionTags.get(target.id) : [target.id]) : undefined;
-    if (!ids) return "呼び出し先の関数・タグが見つからない";
+    if (target?.kind !== "resource") return "呼び出し先の関数・タグが見つからない";
+    const ids = target.tag ? functionTags.get(target.id) : [target.id];
+    if (!ids) return this.assessMissingFunction(`#${target.id}`, frame);
+    // One missing function fails the whole call before any other function of the tag runs.
+    const missing = ids.find(id => !functions.has(id));
+    if (missing !== undefined) return this.assessMissingFunction(missing, frame);
     for (const id of ids) {
-      const lines = functions.get(id);
-      if (!lines) return `呼び出し先の関数が見つからない: ${id}`;
+      const lines = functions.get(id)!;
       if (bedrockFunctions.has(id)) {
         // The implementation runs synchronously in the writable phase, so later reads see its writes (#1152).
         // Its writes are unknown, like a delegated macro line (#1173).

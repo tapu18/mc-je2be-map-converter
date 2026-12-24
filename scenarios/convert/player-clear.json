@@ -307,6 +307,40 @@
           "facing": "south",
           "alwaysActive": false,
           "command": "execute store result score #absent result run clear Absent minecraft:emerald"
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "execute store result score #removed result run clear Filtered minecraft:stone 2",
+          "conditional": false,
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute store result score #removed_after result run clear Filtered minecraft:stone 0",
+          "conditional": false
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set #removed_success result 1",
+          "conditional": true
         }
       ]
     }
@@ -323,6 +357,9 @@
     },
     {
       "run": "setblock 11 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 14 -60 1 minecraft:redstone_block"
     },
     {
       "ticks": 10
@@ -360,10 +397,5 @@
     "Zero",
     "Absent",
     "Filtered"
-  ],
-  "knownDiffs": {
-    "scores.result.#limited": "BE の runCommand は成功件数しか返さず、除去・所持個数の数値 result は変換器が未対応と診断する（成否と所持品は別途照合）",
-    "scores.result.#zero": "BE の runCommand は成功件数しか返さず、除去・所持個数の数値 result は変換器が未対応と診断する（成否と所持品は別途照合）",
-    "scores.result.#absent": "BE の runCommand は成功件数しか返さず、除去・所持個数の数値 result は変換器が未対応と診断する（成否と所持品は別途照合）"
-  }
+  ]
 }

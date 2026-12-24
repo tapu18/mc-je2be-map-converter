@@ -1,6 +1,7 @@
-import { mergeFunctionTags, missingLootTable, predicateProblems, readFunctionTagEntry, resolveFunctionTags, rewriteNativeCommand, type FunctionTagEntry } from "@je2be/core";
+import { mergeFunctionTags, missingLootTable, predicateProblems, readFunctionTagEntry, resolveFunctionTags, rewriteNativeCommand, type CommandIR, type FunctionTagEntry } from "@je2be/core";
+import type { BlockTags } from "./block-tags.ts";
 import type { DatapackCollection, NativeLine } from "./datapack-collection.ts";
-import { lineRejectionReasons } from "./datapack-diagnostics.ts";
+import { blockTagReasons, lineRejectionReasons } from "./datapack-diagnostics.ts";
 import type { ConvertedRecipes } from "./recipes.ts";
 
 /** `reason` is set when this site's own rewrite failed. */
@@ -59,6 +60,17 @@ export function reportNativeDelegation({ commands, sites, candidates }: NativeDe
   return counts;
 }
 
+/** Block tags that the runtime cannot judge, by line (#1275). */
+export function checkBlockTags(tags: BlockTags, { blockTagSites, diagnostics }: DatapackCollection): void {
+  for (const { ir, ...site } of blockTagSites) {
+    for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
+      const rejection = tags.rejection(line);
+      if (rejection) diagnostics.push({ ...site, reason: blockTagReasons.unsupported, error: rejection });
+      else for (const error of tags.warnings(line)) diagnostics.push({ ...site, reason: blockTagReasons.ambiguous, error });
+    }
+  }
+}
+
 /** References between resources that resolve only once every pack is read. */
 export function checkReferences({ packs, predicateSites, lootSites, diagnostics }: DatapackCollection): void {
   const definitions = new Map(packs.flatMap(pack => Object.entries(pack.predicates ?? {})));
@@ -84,6 +96,25 @@ export function checkReferences({ packs, predicateSites, lootSites, diagnostics 
         });
       }
     }
+  }
+}
+
+/** The functions the packs define but the converted packs lack. Java uses only the top-most definition of each. */
+export function omittedFunctions({ packs, functionStatus, unreadFunctions }: DatapackCollection): Set<string> {
+  const omitted = [...unreadFunctions, ...[...functionStatus].flatMap(([id, ok]) => ok ? [] : [id])];
+  return new Set(omitted.filter(id => !packs.some(pack => Object.hasOwn(pack.functions, id))));
+}
+
+/**
+ * Report calls whose line fails because the function is missing (#1379): one the packs never had, which fails the same
+ * way in Java, or one the converter left out. Runs after `settleFunctionTags` removes the hidden definitions.
+ */
+export function checkFunctionCalls(collection: DatapackCollection): void {
+  const { packs, functionCalls, functionSites, diagnostics } = collection;
+  const defined = new Set(packs.flatMap(pack => Object.keys(pack.functions))), omitted = omittedFunctions(collection);
+  for (const { caller, id, ...site } of functionCalls) {
+    if (defined.has(id) || !defined.has(caller) || functionSites.get(caller)?.pack !== site.pack) continue;
+    diagnostics.push({ ...site, reason: omitted.has(id) ? "called function omitted" : "called function missing", error: id });
   }
 }
 

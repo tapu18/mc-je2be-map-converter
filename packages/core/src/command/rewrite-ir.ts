@@ -50,6 +50,8 @@ export interface RewriteIRContext {
   /** 元の文法版。渡す IR は呼び出し側で正規化しておく。 */
   sourceVersion?: string;
   mappings: MappingLookup;
+  /** The runtime runs the result, so it can select blocks by what it remembers of them (#1341). Set by `rewriteIR`. */
+  delegated?: boolean;
   /** Java のブロックの既定の状態（データ生成の blocks.json）。`setblock ... oak_stairs[facing=east]` の省いた状態を補う */
   blockDefaults: BlockDefaults;
 }
@@ -587,6 +589,7 @@ export const nativeCommandLines = (command: string): string[] => command.split("
 /** `delegated`: the runtime runs the result, so it may hold several commands (`nativeCommandLines`). */
 export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext, start: number, delegated = false): RewriteResult {
   const ed = new Editor(ir.source);
+  ctx = {...ctx, delegated};
   setIrTextFormat(ir, ctx.parser.options.textFormat);
   prepareItemBlocks(ir, ctx.mappings);
   prepareFallingBlocks(ir, ctx);
