@@ -1,6 +1,7 @@
 import { world, type Entity, type Player } from "@minecraft/server";
 import type { CloudState } from "@je2be/core/host";
 import { attempt } from "./host-result.ts";
+import { savedProperty, saveLeaving } from "./leaving.ts";
 
 // Summoned area effect clouds (#964). Bedrock ends its own clouds by data that scripts cannot write, so the structure file has
 // one that stays, and the runtime counts its age, gives the effects and removes it as Java does (poc/summon-types).
@@ -14,17 +15,16 @@ const saveInterval = 200;
 interface Cloud extends CloudState { victims: Map<string, number> }
 const clouds = new Map<string, Cloud>();
 
-function save(entity: Entity, {victims, ...state}: Cloud): void {
-  entity.setDynamicProperty(property, JSON.stringify({...state, victims: [...victims]}));
-}
+const encoded = ({victims, ...state}: Cloud) => JSON.stringify({...state, victims: [...victims]});
+function save(entity: Entity, cloud: Cloud): void { entity.setDynamicProperty(property, encoded(cloud)); }
 export function startCloud(entity: Entity, state: CloudState): void {
   const cloud = {...state, victims: new Map<string, number>()};
   save(entity, cloud);
   clouds.set(entity.id, cloud);
 }
 function restore(entity: Entity): void {
-  const saved = entity.typeId === "minecraft:area_effect_cloud" && !clouds.has(entity.id) ? entity.getDynamicProperty(property) : undefined;
-  if (typeof saved !== "string") return;
+  const saved = entity.typeId === "minecraft:area_effect_cloud" && !clouds.has(entity.id) ? savedProperty(entity, property) : undefined;
+  if (saved === undefined) return;
   const {victims, ...state} = JSON.parse(saved) as CloudState & {victims: [string, number][]};
   clouds.set(entity.id, {...state, victims: new Map(victims)});
 }
@@ -88,7 +88,7 @@ export function trackClouds(): void {
   world.afterEvents.entityLoad.subscribe(({entity}) => { if (entity.isValid) restore(entity); });
   world.beforeEvents.entityRemove.subscribe(({removedEntity}) => {
     const cloud = clouds.get(removedEntity.id);
-    if (cloud) save(removedEntity, cloud);
+    if (cloud) saveLeaving(removedEntity, property, encoded(cloud));
   });
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => { clouds.delete(removedEntityId); });
 }

@@ -64,8 +64,7 @@ it("measures item lifetimes, respawning and baby events", async () => {
     }
     if (long) expect(of("growth").find(row => row.name === "plain")!.ticks).toBeGreaterThanOrEqual(24000);
     // #1112: a property written in beforeEvents.entityRemove while the chunk unloads is sometimes not saved (1 in 42
-    // runs on CI), so only what always holds is expected: the item leaves and comes back. `early`, written 100 ticks
-    // before, is only printed: whether it survives such a run is not known yet (#1267).
+    // runs on CI), so only what always holds is expected: the item leaves and comes back. The next test measures the loss.
     const away = JSON.stringify([...of("unload"), ...of("reload")]);
     console.log(`entity-age away: ${away}`);
     expect(of("unload")[0], away).toMatchObject({ valid: false, removed: { before: expect.stringMatching(/^remove /) } });
@@ -74,6 +73,26 @@ it("measures item lifetimes, respawning and baby events", async () => {
     expect(of("load after restart").map(row => row.saved)).toContainEqual(expect.stringMatching(/^remove /));
   } finally { rmSync(pack, { recursive: true, force: true }); }
 }, 2_000_000);
+
+// #1267. Few items lose what beforeEvents.entityRemove wrote (1 to 11 of 1800), so the number is only printed and recorded.
+it("goes back to the last ordinary write when a value written while unloading is lost", async () => {
+  const pack = mkdtempSync(join(tmpdir(), "je2be-unload-"));
+  try {
+    cpSync(join(here, "pack"), pack, { recursive: true });
+    await build({ entryPoints: [join(here, "unload-probe.ts")], outfile: join(pack, "scripts/main.js"), bundle: true, format: "esm", external: ["@minecraft/server"] });
+    const bds = await BedrockServer.start({ behaviorPacks: [pack], betaApis: true });
+    try {
+      bds.console("scriptevent probe:unload 2 400");
+      await bds.waitForLog(line => /UNLOAD_(DONE|ERROR)/.test(line), 180_000, "unload");
+    } finally { await bds.stop(); }
+    expect(bds.log.filter(line => line.includes("UNLOAD_ERROR"))).toEqual([]);
+    const rows = jsonLines<Row>(bds.log, "UNLOAD_ROW"), total = rows.find(row => row.kind === "total")!, lost = rows.filter(row => row.kind === "lost");
+    console.log(`entity-age unload: ${JSON.stringify(rows)}`);
+    if (record) writeFileSync(join(here, "unload-results.json"), "[\n" + rows.map(row => JSON.stringify(row)).join(",\n") + "\n]\n");
+    expect((total.tally.kept ?? 0) + lost.length).toBe(1800);
+    for (const row of lost) expect(row).toMatchObject({ last: true, ids: ["probe:early", "probe:last"] });
+  } finally { rmSync(pack, { recursive: true, force: true }); }
+}, 300_000);
 
 it("lists the Java entity types that save Age", async () => {
   const types = Object.keys(JSON.parse(readFileSync(join(dirname(paths.blocksReport), "registries.json"), "utf8"))["minecraft:entity_type"].entries).sort();

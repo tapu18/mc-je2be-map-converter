@@ -1,0 +1,5 @@
+[
+{"kind":"lost","site":8,"round":0,"chunk":48,"sinceLast":201,"last":true,"ids":["probe:early","probe:last"]},
+{"kind":"lost","site":2,"round":1,"chunk":34,"sinceLast":201,"last":true,"ids":["probe:early","probe:last"]},
+{"kind":"total","tally":{"kept":1798,"lost":2}}
+]
