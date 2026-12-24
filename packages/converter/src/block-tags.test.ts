@@ -1,0 +1,72 @@
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import AdmZip from "adm-zip";
+import { MappingLookup, type CommandIR } from "@je2be/core";
+import { afterEach, beforeEach, expect, it } from "vitest";
+import { BlockTags, readBlockTags } from "./block-tags.ts";
+import { readRegistryTag } from "./entity-type-tags.ts";
+import type { JavaGrammarInstallation } from "./java-grammars.ts";
+
+let dir: string;
+beforeEach(() => { dir = mkdtempSync(join(tmpdir(), "je2be-block-tags-")); });
+afterEach(() => { rmSync(dir, {recursive: true, force: true}); });
+
+const mappings = new MappingLookup({
+  schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [],
+  blocks: [["stone", "stone"], ["dirt", "dirt"], ["kelp", "kelp"], ["kelp_plant", "kelp"]].map(([java, bedrock]) =>
+    ({java: {id: `minecraft:${java}`, states: {}}, bedrock: {id: `minecraft:${bedrock}`, states: {}}})),
+});
+const condition = (id: string): CommandIR => ({source: `execute if block ~ ~ ~ #${id}`, context: [{kind: "if", nodes: [
+  {kind: "literal", name: "block", start: 0, end: 0}, {kind: "argument", name: "pos", start: 0, end: 0},
+  {kind: "argument", name: "block", start: 0, end: 0, value: {kind: "block", id, states: {}, tag: true}},
+]}]} as unknown as CommandIR);
+
+function load(version: string, dataVersion: number) {
+  const current = dataVersion >= 3953, directory = current ? "block" : "blocks";
+  const reports = join(dir, "reports");
+  mkdirSync(reports);
+  const grammar: JavaGrammarInstallation = {
+    version, dataVersion, packFormat: 41, packMinor: 0, textFormat: "json", java: "",
+    commandsPath: join(reports, "commands.json"), commandsSha256: "", serverDirectory: dir,
+    source: {version, functionDirectory: current ? "function" : "functions", url: "", sha1: ""},
+  };
+  writeFileSync(join(reports, "registries.json"), JSON.stringify({"minecraft:block": {entries: Object.fromEntries(
+    ["stone", "dirt", "kelp", "kelp_plant", "chain"].map(id => [`minecraft:${id}`, {}]))}}));
+  const vanilla = new AdmZip();
+  vanilla.addFile(`data/minecraft/tags/${directory}/ground.json`, Buffer.from('{"values":["dirt"]}'));
+  const bundle = new AdmZip();
+  bundle.addFile(`META-INF/versions/${version}/server-${version}.jar`, vanilla.toBuffer());
+  bundle.writeZip(join(dir, "server.jar"));
+  const tag = (json: string) => readRegistryTag(Buffer.from(json), "test:tag");
+  const packs = [
+    {blockTags: {"minecraft:ground": tag('{"values":["stone"]}'), "t:nested": tag('{"values":["#ground",{"id":"#t:none","required":false}]}'),
+      "t:broken": tag('{"values":["stone","minecraft:grass"]}'), "t:sea": tag('{"values":["kelp_plant","chain"]}'), "t:replaced": tag('{"values":["stone"]}')}},
+    {blockTags: {"t:replaced": tag('{"replace":true,"values":["dirt"]}')}},
+  ];
+  return new BlockTags(() => readBlockTags({
+    world: dir, dataVersion, datapacks: [], enabled: [], disabled: [], packOrder: [{builtin: "vanilla"}, {datapack: 0}, {datapack: 1}],
+  }, grammar, packs), mappings);
+}
+
+it("merges vanilla and pack tags and reports undefined and ambiguous ones", () => {
+  const tags = load("1.21.4", 4189);
+  expect(tags.members("minecraft:ground")).toEqual(["minecraft:dirt", "minecraft:stone"]);
+  expect(tags.members("t:nested")).toEqual(["minecraft:dirt", "minecraft:stone"]);
+  expect(tags.members("t:replaced")).toEqual(["minecraft:dirt"]);
+  expect(tags.rejection(condition("t:nested"))).toBeUndefined();
+  expect(tags.warnings(condition("t:nested"))).toEqual([]);
+  expect(tags.rejection(condition("t:broken"))).toMatch(/^unsupported block tag: #t:broken \(.*minecraft:grass\)$/);
+  expect(tags.rejection(condition("t:none"))).toMatch(/^unsupported block tag: #t:none /);
+  expect(tags.warnings(condition("t:sea"))).toEqual([expect.stringMatching(/^ambiguous block tag: #t:sea \(.*minecraft:kelp \/ .*minecraft:chain\)$/)]);
+});
+
+it("gives an undefined tag no blocks before Java 1.21.2, as Java does", () => {
+  const tags = load("1.20.6", 3839);
+  expect(tags.members("t:nested")).toEqual(["minecraft:dirt", "minecraft:stone"]);
+  for (const id of ["t:broken", "t:none"]) {
+    expect(tags.members(id)).toEqual([]);
+    expect(tags.rejection(condition(id))).toBeUndefined();
+    expect(tags.warnings(condition(id))).toEqual([]);
+  }
+});

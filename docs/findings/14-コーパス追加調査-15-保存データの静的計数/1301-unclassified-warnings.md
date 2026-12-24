@@ -1,6 +1,6 @@
 # 変換レポートの分類できない警告の件数（#1301）
 
-2026-12-24、`sample-map/` の配布 ZIP 20 本を `convert` CLI で変換し、`<出力>.report.json` の `warnings` のうち `code` が `UNCLASSIFIED` のものを数えた（Chunker 1.21.0、`setup:grammars` で導入した JE 1.20.4〜26.3 の文法。BE の起動はしていない）。
+2026-12-24、main `f3cd0679` に #1301 の変更を載せた変換器で、`sample-map/` の配布 ZIP 20 本を `convert` CLI で変換し、`<出力>.report.json` の `warnings` のうち `code` が `UNCLASSIFIED` のものを数えた（Chunker 1.21.0、`setup:grammars` で導入した JE 1.20.4〜26.3 の文法。BE の起動はしていない）。
 
 | 作品 | 変換 | 警告 | `UNCLASSIFIED` |
 | --- | --- | ---: | ---: |

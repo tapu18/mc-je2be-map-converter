@@ -1,8 +1,9 @@
 import { mergeFunctionTags, predicateProblems, readAdvancementDefinition, readLootTable, readPredicate, testsComponents, type AdvancementDefinition } from "@je2be/core";
 import type { PackReader } from "./datapack-collection.ts";
 import { approximationReason, type Diagnostic } from "./datapack-diagnostics.ts";
+import { blockTagPath } from "./block-tags.ts";
 import { compileFunction } from "./datapack-functions.ts";
-import { entityTypeTagPath, readEntityTypeTag } from "./entity-type-tags.ts";
+import { entityTypeTagPath, readRegistryTag } from "./entity-type-tags.ts";
 import { templatePath } from "./template-structures.ts";
 
 function parseJson(bytes: Buffer): unknown {
@@ -25,6 +26,7 @@ type ResourceKind = {
 const resourceKinds: ResourceKind[] = [
   { pattern: /^data\/([a-z0-9_.-]+)\/(recipes?)\/([a-z0-9_./-]+)\.json$/, directories: ["recipes", "recipe"], needsRewrite: true, read: readRecipe },
   { pattern: entityTypeTagPath, directories: ["entity_types", "entity_type"], parent: "tags/", read: readEntityTypes },
+  { pattern: blockTagPath, directories: ["blocks", "block"], parent: "tags/", read: readBlockTag },
   { pattern: /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]+)\.json$/, directories: ["predicates", "predicate"], read: readPredicateFile },
   { pattern: /^data\/([a-z0-9_.-]+)\/(loot_tables?)\/([a-z0-9_./-]+)\.json$/, directories: ["loot_tables", "loot_table"], read: readLootTableFile },
   { pattern: /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/, directories: ["advancements", "advancement"], read: readAdvancement },
@@ -93,8 +95,13 @@ function readRecipe({ name, grammar, collection }: PackReader, { key, namespace,
 }
 
 function readEntityTypes({ name, entityTypeTags, collection }: PackReader, { key, id, bytes }: ResourceFile): void {
-  try { entityTypeTags[id] = readEntityTypeTag(bytes, id); }
+  try { entityTypeTags[id] = readRegistryTag(bytes, id); }
   catch (error) { collection.diagnostics.push({pack: name, path: key, reason: "invalid entity type tag JSON", error: String(error)}); }
+}
+
+function readBlockTag({ name, blockTags, collection }: PackReader, { key, id, bytes }: ResourceFile): void {
+  try { blockTags[id] = readRegistryTag(bytes, id); }
+  catch (error) { collection.diagnostics.push({pack: name, path: key, reason: "invalid block tag JSON", error: String(error)}); }
 }
 
 function readPredicateFile({ name, pack, grammar, rewrite, collection }: PackReader, { key, id, bytes }: ResourceFile): void {
