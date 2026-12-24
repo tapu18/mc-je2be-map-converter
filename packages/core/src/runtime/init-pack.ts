@@ -24,6 +24,8 @@ export interface PlacedEntity {
   interactionNbt?: string;
   /** 表示エンティティの仮想 NBT（`prepareDisplay` で正規化し `serializeStorage` した値） */
   displayNbt?: string;
+  /** The Java UUID of the display this mob rides (#1426). It comes right before the mob. */
+  vehicle?: string;
   /** The frame whose block Chunker placed (#1416). */
   savedFrame?: SavedFrame;
   initialState?: EntityInitialState;

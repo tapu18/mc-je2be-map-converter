@@ -63,3 +63,25 @@ describe("item fields in the root filter of a condition (#1424)", () => {
     expect(equipmentReadProblem(path("{Item:{}}"), "minecraft:cow")).toBeUndefined();
   });
 });
+
+describe("Passengers in a condition (#1426)", () => {
+  const entity = {id: "1", type: "minecraft:text_display", tags: [], dimension: "minecraft:overworld", position: [1, 2, 3], rotation: [0, 0], eyeHeight: 0} satisfies RuntimeEntity;
+  const count = (types: string[], text: string) => {
+    const host = {relatedEntities: () => types.map((_, i) => String(i)), entityById: (id: string) => ({...entity, id, type: types[Number(id)]})} as unknown as ExecutionHost;
+    const result = matchVirtualEntityPath(host, entity, path(text));
+    return result.ok ? result.values.length : result.error;
+  };
+
+  it("counts the riders, without the players, which Java does not save", () => {
+    for (const text of ["Passengers", "Passengers[0]", "Passengers[-1]", "Passengers[]"]) {
+      expect(unsupportedEntityCondition(path(text)), text).toBeUndefined();
+      expect([count(["minecraft:villager"], text), count([], text), count(["minecraft:player"], text)], text).toEqual([1, 0, 0]);
+    }
+    expect(count(["minecraft:villager"], "Passengers[1]")).toBe(0);
+  });
+
+  it("does not read what a passenger holds, nor the passengers outside a condition", () => {
+    for (const text of ["Passengers[0].id", 'Passengers[{id:"minecraft:villager"}]', "{Passengers:[{}]}"]) expect(unsupportedEntityCondition(path(text)), text).toContain("Passengers");
+    expect(unsupportedEntityPath(path("Passengers"))).toContain("Passengers");
+  });
+});

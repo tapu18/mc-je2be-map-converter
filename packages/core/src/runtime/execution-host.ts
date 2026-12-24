@@ -91,7 +91,8 @@ export interface ExecutionHost {
   broadcast?(message: string): void;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): SummonResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): SummonResult;
-  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): SummonResult;
+  /** `passenger` is the mob that rides the display (#1426). */
+  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat, passenger?: SummonInitial): SummonResult;
   /** `name` is the `CustomName` of `initial`, unless Bedrock cannot hold it. */
   summonMarker?(dimension: string, position: Position, initial: NbtCompound, name?: EntityInitialState["name"]): SummonResult;
   /** Kill one entity as Java would: BE's `kill @s`, except types whose BE kill drops items Java's does not (#709). */

@@ -312,9 +312,22 @@ export function writeVirtualEntity(
   return {success: true, result: merge ? 1 : changed};
 }
 
+const passengersKey = "Passengers";
+/** `Passengers`, `Passengers[]` and `Passengers[0]`: whether there is one, not what its NBT holds (#1426). */
+const isPassengerPath = ([first, second, ...rest]: readonly NbtPathNode[]): boolean => first?.kind === "key" && first.key === passengersKey
+  && !rest.length && (!second || second.kind === "index" || second.kind === "all");
+
+/** The entities of `execute on passengers`, without the players, which Java does not save with their vehicle. */
+function matchPassengers(host: ExecutionHost | undefined, entity: RuntimeEntity, path: readonly NbtPathNode[]): VirtualMatches {
+  const riders = host?.relatedEntities?.(entity.id, "passengers")?.filter(id => host.entityById?.(id)?.type !== "minecraft:player");
+  if (!riders) return {ok: false, error: `unsupported entity NBT: ${passengersKey} is unavailable from the host`};
+  return {ok: true, values: riders.length ? getNbtPath(nbt.list("compound", riders.map(() => nbt.compound({}))), path.slice(1)) : []};
+}
+
 /** A root predicate can inspect a subset of the Java fields without assembling the whole entity tag. */
 export function unsupportedEntityCondition(path: readonly NbtPathNode[]): string | undefined {
   const [first, ...rest] = path;
+  if (isPassengerPath(path)) return;
   if (first?.kind !== "filter" || first.filter.type !== "compound") return unsupportedEntityPath(path);
   for (const [key, tag] of first.filter.value) {
     if (itemPatternFields.has(key)) {
@@ -336,6 +349,7 @@ type VirtualMatches = {ok: true; values: NbtTag[]} | Extract<VirtualRead, {ok: f
 export function matchVirtualEntityPath(host: ExecutionHost | undefined, entity: RuntimeEntity, path: readonly NbtPathNode[], textFormat?: TextFormat): VirtualMatches {
   if (itemPathKey(path)) return host?.readEntityItemNbt?.(entity.id, path)
     ?? {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
+  if (isPassengerPath(path)) return matchPassengers(host, entity, path);
   const [first, ...rest] = path;
   if (first?.kind === "filter" && first.filter.type === "compound") {
     const root = nbt.compound({}), fields = nbt.compound({}), items: [string, NbtTag][] = [];
