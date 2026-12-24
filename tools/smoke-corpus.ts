@@ -59,6 +59,9 @@ export interface PlayerObservation {
 interface Work { map: number; archive: "ok" | "no_world" | "failed"; worlds: WorldResult[] }
 export interface Report { schemaVersion: 1; ticks: number; works: Work[] }
 
+/** The report code of a reason that no rule of the converter matches. */
+export const UNCLASSIFIED = "UNCLASSIFIED";
+
 const add = (counts: Counts, code: string, n = 1) => { counts[code] = (counts[code] ?? 0) + n; };
 const byPhase = <T>(make: () => T): Record<Phase, T> => ({startup: make(), load: make(), tick: make()});
 
@@ -277,6 +280,16 @@ function failedLines(groups: Record<string, Record<string, {lines: number}>>): n
   return Object.values(groups).flatMap(group => Object.values(group)).reduce((n, item) => n + item.lines, 0);
 }
 
+/** Reasons without a report rule, by work: a converter defect to fix before the rest is read (#1301). */
+function unclassifiedSummary(report: Report): string {
+  const rows = report.works.map(({map, worlds}) => ({map, complete: worlds.length > 0 && worlds.every(world => world.warnings),
+    n: worlds.reduce((sum, world) => sum + (world.warnings?.[UNCLASSIFIED] ?? 0), 0)}));
+  const some = rows.filter(row => row.n).map(row => `作品 ${row.map}＝${row.n} 件`);
+  const missing = rows.filter(row => !row.complete).map(row => row.map);
+  return `分類できない警告（\`${UNCLASSIFIED}\`）：合計 ${rows.reduce((sum, row) => sum + row.n, 0)} 件${some.length ? `（${some.join("、")}）。変換レポートの規則を足す` : ""}。`
+    + (missing.length ? `変換レポートのないワールドがある作品：${missing.join("、")}。` : "");
+}
+
 const originNames: Record<ReasonOrigin, string> = {
   java: "Java でも起きる", conversion: "BE・変換由来", observation: "観測の作り方による", undetermined: "理由だけでは決まらない",
 };
@@ -354,7 +367,7 @@ function tickSummary(report: Report): string[] {
 
 const status = (value: boolean | null | undefined) => value == null ? "—" : value ? "1" : "0";
 export function markdown(report: Report, comparison?: ReturnType<typeof compare>): string {
-  const rows = ["# 配布マップ起動確認", "", `観測窓は load 後の ${report.ticks} tick。`, "",
+  const rows = ["# 配布マップ起動確認", "", unclassifiedSummary(report), "", `観測窓は load 後の ${report.ticks} tick。`, "",
     "| 作品 | ワールド | 変換 | 警告 | BDS | パック | load | tick 数 | 完走 | コンテンツエラー | load 失敗行 | tick 失敗行 | tick タグ | リピート |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"];
   const details = [];
