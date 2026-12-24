@@ -1,4 +1,4 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, pistonCandidates, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, pistonCandidates, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState, type SummonInitial } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
@@ -8,6 +8,7 @@ import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
 import { readExperience, writeExperience } from "./experience.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
+import { readFallingBlock } from "./falling-blocks.ts";
 import { withRememberedFacing } from "./remembered-blocks.ts";
 import { writingBlock } from "./written-blocks.ts";
 import { forgetSavedLoot } from "./saved-loot.ts";
@@ -26,6 +27,7 @@ import { entityItems } from "./item-nbt.ts";
 import { killEntity } from "./kill.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { spawnMarker } from "./marker.ts";
+import { mountDisplay } from "./passengers.ts";
 import { bedrockDimension, nativeNumber } from "./native.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
 import type { SessionOptions } from "./session.ts";
@@ -112,6 +114,49 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   };
   // The runtime recognizes unsupported constructs by the start of the message (#679).
   const thrown = (message: string) => ({success: false as const, error: message.replace(/^Error: (?=unsupported)/, "")});
+  const spawnMob = (dimension: string, position: Position, initial: SummonInitial): Entity | undefined => {
+    // Use the same reversible type IDs as item commands and entity NBT.
+    const equipment = (initial.state.equipment ?? []).flatMap(item => {
+      const type = itemIds.get(item.type) ?? (initial.type === mannequinType && itemIds.size === 0 ? item.type : undefined);
+      if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);
+      return type ? [{...item, type}] : [];
+    });
+    const target = world.getDimension(bedrockDimension(dimension));
+    const [yaw, pitch] = initial.rotation;
+    // A converted Java-only type such as `je2be:mannequin` already carries its namespace.
+    const spawnType = initial.type.includes(":") ? initial.type : `minecraft:${initial.type}`;
+    const type = javaEntityType(spawnType);
+    const natural = initial.natural && naturalBabyState(type, Math.random);
+    const state = {...initial.state, ...natural};
+    const special = initial.special && spawnSpecial(target, position, initial.type, initial.special, initial.tags, itemIds);
+    if (initial.special && !special) return;
+    const entity = special ?? spawnAged(type, spawnEvent => {
+      if (state.persistent !== undefined) {
+        return target.spawnEntity(scriptTypes.get(type) ?? spawnType, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
+      }
+      const before = new Set(target.getEntities().map(entity => entity.id));
+      if (!target.runCommand(`summon ${initial.type} ${position.map(nativeNumber).join(" ")} ${nativeNumber(yaw)} ${nativeNumber(pitch)}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
+      // A strider can come with a rider of its own type.
+      const created = target.getEntities().filter(entity => !before.has(entity.id) && javaEntityType(entity.typeId) === type
+        && !entity.getComponent("minecraft:riding"));
+      if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
+      return created[0]!;
+    }, initial.natural && !natural ? undefined : startsAsBaby(state));
+    if (!initial.natural) removeRiders(entity);
+    withoutLlamas(entity);
+    try {
+      applyEntityInitialState(entity, state);
+      applyEquipment(entity, equipment);
+      for (const tag of initial.tags) entity.addTag(tag);
+      // Java takes the yaw of a painting or a frame from its wall, and a flying projectile turns by itself.
+      if (!["painting", "frame", "projectile"].includes(initial.special?.kind ?? "")) applyTransform(entity, {rotation: initial.rotation});
+    } catch (error) {
+      // A half-initialized mannequin would be matched by later selectors; a retry creates it again (#1053).
+      if (entity.typeId === mannequinType) entity.remove();
+      throw error;
+    }
+    return entity;
+  };
   return {
     placeSign: (dimension, position, sign) => writingBlock(bedrockDimension(dimension), position, sign.mode, () => placeSign(dimension, position, sign)),
     itemCommand: operation => {
@@ -204,53 +249,26 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : undefined;
     },
     summonEntity: (dimension, position, initial) => {
-      const result = attempt(() => {
-        // Use the same reversible type IDs as item commands and entity NBT.
-        const equipment = (initial.state.equipment ?? []).flatMap(item => {
-          const type = itemIds.get(item.type) ?? (initial.type === mannequinType && itemIds.size === 0 ? item.type : undefined);
-          if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);
-          return type ? [{...item, type}] : [];
-        });
-        const target = world.getDimension(bedrockDimension(dimension));
-        const [yaw, pitch] = initial.rotation;
-        // A converted Java-only type such as `je2be:mannequin` already carries its namespace.
-        const spawnType = initial.type.includes(":") ? initial.type : `minecraft:${initial.type}`;
-        const type = javaEntityType(spawnType);
-        const natural = initial.natural && naturalBabyState(type, Math.random);
-        const state = {...initial.state, ...natural};
-        const special = initial.special && spawnSpecial(target, position, initial.type, initial.special, initial.tags, itemIds);
-        if (initial.special && !special) return;
-        const entity = special ?? spawnAged(type, spawnEvent => {
-          if (state.persistent !== undefined) {
-            return target.spawnEntity(scriptTypes.get(type) ?? spawnType, {x: position[0], y: position[1], z: position[2]}, {initialRotation: yaw, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent})});
-          }
-          const before = new Set(target.getEntities().map(entity => entity.id));
-          if (!target.runCommand(`summon ${initial.type} ${position.map(nativeNumber).join(" ")} ${nativeNumber(yaw)} ${nativeNumber(pitch)}${spawnEvent ? ` ${spawnEvent}` : ""}`).successCount) throw Error("summon failed");
-          // A strider can come with a rider of its own type.
-          const created = target.getEntities().filter(entity => !before.has(entity.id) && javaEntityType(entity.typeId) === type
-            && !entity.getComponent("minecraft:riding"));
-          if (created.length !== 1) throw Error("summon did not create exactly one identifiable entity");
-          return created[0]!;
-        }, initial.natural && !natural ? undefined : startsAsBaby(state));
-        if (!initial.natural) removeRiders(entity);
-        withoutLlamas(entity);
-        try {
-          applyEntityInitialState(entity, state);
-          applyEquipment(entity, equipment);
-          for (const tag of initial.tags) entity.addTag(tag);
-          // Java takes the yaw of a painting or a frame from its wall, and a flying projectile turns by itself.
-          if (!["painting", "frame", "projectile"].includes(initial.special?.kind ?? "")) applyTransform(entity, {rotation: initial.rotation});
-        } catch (error) {
-          // A half-initialized mannequin would be matched by later selectors; a retry creates it again (#1053).
-          if (entity.typeId === mannequinType) entity.remove();
-          throw error;
-        }
-        return entity.id;
-      });
+      const result = attempt(() => spawnMob(dimension, position, initial)?.id);
       return result.ok ? {success: true, result: 1, ...(result.value !== undefined && {entity: result.value})} : {success: false, error: result.error.message};
     },
-    summonDisplay: (dimension, [x,y,z], type, initial, textFormat) => {
-      const result = attempt(() => spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat).id);
+    summonDisplay: (dimension, position, type, initial, textFormat, passenger) => {
+      const [x, y, z] = position;
+      const result = attempt(() => {
+        const display = spawnDisplay(bedrockDimension(dimension), {x,y,z}, type, initial, textFormat);
+        if (!passenger) return display.id;
+        let rider: Entity | undefined;
+        try {
+          rider = spawnMob(dimension, position, passenger);
+          if (!rider) throw Error("Passengers: Bedrock did not summon the passenger");
+          mountDisplay(display, rider);
+        } catch (error) {
+          rider?.remove();
+          display.remove();
+          throw error;
+        }
+        return display.id;
+      });
       if (!result.ok) console.warn("[je2be] display summon failed: " + result.error.message);
       return result.ok ? {success:true, result:1, entity: result.value} : {success:false,error:result.error.message};
     },
@@ -319,6 +337,15 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         return entity?.isValid ? readEntityField(entity, key) : undefined;
       });
       return result.ok ? result.value : undefined;
+    },
+    readFallingBlock: id => {
+      const result = attempt(() => {
+        const entity = currentEntity(id);
+        if (!entity?.isValid) throw Error("entity is unavailable");
+        if (entity.typeId !== "minecraft:falling_block") return;
+        return readFallingBlock(entity) ?? {error: "unsupported entity NBT: Bedrock does not say which block is falling, and nothing the pack followed fell here"};
+      });
+      return result.ok ? result.value : {error: result.error.message};
     },
     readDisplayNbt: id => {
       const result = attempt(() => {

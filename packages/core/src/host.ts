@@ -13,7 +13,8 @@ export { templatePosition, templateStructure, templateYaw } from "./features/blo
 export type { TemplateContainer, TemplateContents, TemplateEntity, TemplateFrameStructures, TemplatePainting } from "./features/block_nbt/template-contents.ts";
 export { paintingBlock, paintingCenter, paintingSize, paintingStructureId, templateFacing, type PaintingFacing } from "./features/entity/painting.ts";
 export { frameAngles, frameCenter, frameSupport, type FrameSpec, type SavedFrame } from "./features/entity/frame.ts";
-export { fallingStructureId, summonStructureId, type CloudState, type FallState, type SpecialSummon } from "./features/entity/special-summon.ts";
+export type { SummonInitial } from "./features/entity/summon.ts";
+export { fallingStructureId, summonStructureId, type CloudState, type FallingJavaBlock, type FallState, type SpecialSummon } from "./features/entity/special-summon.ts";
 export { rollLoot } from "./features/loot/evaluate.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
 export { armorFactor, attributeValue, creativeModifiers, damageBeforeArmor, defaultBase, effectModifiers, spawnBase, sprintingModifier } from "./features/attribute/value.ts";
@@ -81,6 +82,7 @@ export { copyNbt, equalNbt, mergeNbt, nbtOrigin, setNbtOrigin, removeNbtPath, se
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
 export { matchesItem } from "./runtime/item-predicate.ts";
 export type { EquippedItem, ItemTest } from "./runtime/item-predicate.ts";
+export { countsWithTool, minedJavaBlock, type MinedBlockTable } from "./runtime/mined-blocks.ts";
 export { eventCriterion } from "./runtime/scores.ts";
 export { scoreboardView } from "./runtime/scoreboard-view.ts";
 export type { EventCriterion, ScoreChanges, ScoreWatch } from "./runtime/scores.ts";

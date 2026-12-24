@@ -9,6 +9,8 @@ export const lecternIds: InitPackData["lecternIds"];
 export const blockStates: InitPackData["blockStates"];
 export const rememberedBlocks: InitPackData["rememberedBlocks"];
 export const movingBlocks: InitPackData["movingBlocks"];
+export const minedBlocks: InitPackData["minedBlocks"];
+export const fallingBlocks: InitPackData["fallingBlocks"];
 export const macroBlocks: InitPackData["macroBlocks"];
 export const signClicks: InitPackData["signClicks"];
 export const containerLocks: InitPackData["containerLocks"];

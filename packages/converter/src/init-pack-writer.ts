@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { displayModelProperty, displayTypes, fireball, paintingStructures, summonStructures, summonsType, initPackDataModule, inRestoreOrder, movingBlockStructures, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BedrockBlockState, type BlockReadTable, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type NbtTag, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
+import { displayModelProperty, displayTypes, fireball, paintingStructures, summonStructures, summonsType, initPackDataModule, inRestoreOrder, movingBlockStructures, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BedrockBlockState, type BlockReadTable, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type MinedBlockTable, type NbtTag, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
 import { MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
@@ -21,6 +21,9 @@ export const INIT_PROPERTY = "je2be:initialized";
 /** 初期化を終えたときにコンテンツログへ出す印 */
 export const INIT_LOG_MARK = "[je2be] initialized";
 export const RUNTIME_HOST_BUNDLE = new URL("../../runtime-host/pack/scripts/main.js", import.meta.url);
+
+/** One mob rides a display (#1426). The families cover `passengerTypes` and leave out players, who would mount it by using it. */
+const displaySeat = {seat_count: 1, family_types: ["mob", "inanimate", "goat", "panda", "piglin"], seats: {position: [0, 0, 0]}};
 
 /** 初期化パックに入れるデータ。省略したものは空として扱う */
 export interface WriteInitPackOptions {
@@ -42,6 +45,7 @@ export interface WriteInitPackOptions {
   rememberedBlocks?: RememberedBlocks;
   /** Blocks that conditions compare with what a piston moves, with their Bedrock states (#1420) */
   movingBlocks?: readonly { id: string; states: readonly BedrockBlockState[] }[];
+  minedBlocks?: MinedBlockTable;
   signClicks?: SignClickTable;
   savedForceload?: SavedForceloadArea[];
   /** 構造物の ID と .mcstructure の中身 */
@@ -67,7 +71,7 @@ function fallingBlocks(commands: unknown): BedrockBlockState[] {
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
 export function writeInitPack(worldDir: string, options: WriteInitPackOptions = {}): DisplayCommandWarning[] {
   const {
-    objectives = [], entities = [], datapacks, storageData = "[]", nativeCommands = [], chains = {}, items = [], lecterns, blockStates, macroBlocks, rememberedBlocks, movingBlocks = [],
+    objectives = [], entities = [], datapacks, storageData = "[]", nativeCommands = [], chains = {}, items = [], lecterns, blockStates, macroBlocks, rememberedBlocks, movingBlocks = [], minedBlocks = [],
     signClicks = [], savedForceload = [], templates, containerLocks = [], loads, recipes, rewrites = [], maxBlockModifications, loot,
   } = options;
   // LOAD blocks bring their own entities, with other models and sizes (#1067).
@@ -79,7 +83,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: inRestoreOrder(entities), nativeCommands, chains, itemIds,
-    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(movingBlocks.length && {movingBlocks: movingBlocks.map(({id, states}): [string, number] => [id, states.length])}), ...(recipes && {recipes: recipes.known}),
+    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(movingBlocks.length && {movingBlocks: movingBlocks.map(({id, states}): [string, number] => [id, states.length])}), ...(commands.includes("BlockState") && {fallingBlocks: true as const}), ...(minedBlocks.length && {minedBlocks}), ...(recipes && {recipes: recipes.known}),
     ...(savedForceload.length && {savedForceload}),
     ...(maxBlockModifications !== undefined && {maxBlockModifications}),
     ...(modelIds.length && {displayModels: modelIds}),
@@ -101,6 +105,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
     const description = definition["minecraft:entity"].description;
     description.identifier = `je2be:${kind}`;
+    definition["minecraft:entity"].components["minecraft:rideable"] = displaySeat;
     if (kind !== "text_display" && counts.has(kind)) description.properties = {
       [displayModelProperty]: {type: "int", range: [0, counts.get(kind)!], default: 0, client_sync: true},
     };

@@ -24,7 +24,7 @@ const alternatives: Record<string, string[]> = {
   "minecraft:component": ['{storage:"a:b",nbt:"c"}'],
   "minecraft:loot_predicate": ["a:b"],
   "minecraft:score_holder": ["@s", "*"],
-  "minecraft:objective_criteria": ["minecraft.mined:minecraft.stone", "health"],
+  "minecraft:objective_criteria": ["minecraft.mined:minecraft.stone", "minecraft.mined:minecraft.red_bed", "health"],
   "minecraft:scoreboard_slot": ["sidebar.team.red"],
   "minecraft:particle": ["minecraft:dust{color:[1,0,0],scale:1}"],
   "minecraft:item_slot": ["weapon.mainhand"],

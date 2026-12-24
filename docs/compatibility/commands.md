@@ -88,6 +88,7 @@
 | `nbt`（`OnGround`） | ○ | ○ | × |  |
 | `nbt`（`fall_distance`・`FallDistance`） | ○ | ○ | × |  |
 | `nbt`（`SleepTimer`） | ○ | ○ | × |  |
+| `nbt`（`data`・`BlockState`・`active_effects`） | ○ | ○ | × | `marker` と `interaction` の `data`、[落下ブロックの種類](entities.md#落下ブロックの-blockstate)、効果の `id` だけ |
 | `nbt`（`SelectedItem`・`Item`） | ○ | ○ | × | `id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる |
 | `nbt`（プレイヤーの `Inventory`・`equipment`） | ○ | ○ | × | `@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ |
 | `nbt`（`Tags`） | × | × | × |  |
@@ -237,11 +238,27 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 
 <!-- generated:score-criteria -->
 
-対応する評価基準：`dummy`、`trigger`、`deathCount`、`minecraft.custom:minecraft.deaths`、`minecraft.custom:minecraft.leave_game`、`minecraft.custom:minecraft.play_time`、`minecraft.custom:minecraft.sneak_time`、`minecraft.used:minecraft.carrot_on_a_stick`、`minecraft.used:minecraft.warped_fungus_on_a_stick`、`minecraft.used:minecraft.iron_pickaxe`、`minecraft.used:minecraft.stone_pickaxe`、`minecraft.mined:minecraft.oak_log`、`minecraft.mined:minecraft.iron_ore`、`minecraft.mined:minecraft.wheat`、`minecraft.mined:minecraft.red_mushroom`、`minecraft.mined:minecraft.brown_mushroom`
+対応する評価基準：`dummy`、`trigger`、`deathCount`、`minecraft.custom:minecraft.deaths`、`minecraft.custom:minecraft.leave_game`、`minecraft.custom:minecraft.play_time`、`minecraft.custom:minecraft.sneak_time`、`minecraft.used:minecraft.carrot_on_a_stick`、`minecraft.used:minecraft.warped_fungus_on_a_stick`、`minecraft.used:minecraft.iron_pickaxe`、`minecraft.used:minecraft.stone_pickaxe`、`minecraft.mined:minecraft.<ブロック>`（下の表のブロックを除く）
 
 <!-- /generated -->
 
 `health`・`food`・`level` などプレイヤーの状態を映す基準と、ほかの統計は未対応。
+
+`minecraft.mined:minecraft.<ブロック>` は、サバイバルかアドベンチャーのプレイヤーがブロックを壊した回数を数える。
+
+- Java と同じく、そのブロックに合う道具を手に持って壊したときだけ数える。凝灰岩レンガならツルハシが要り、素手では数えない。道具の対応は Java 26.3 で全ブロックを測った表（`packages/core/src/runtime/mined-tools.ts`）による。アイテムの `tool` 成分で変えた道具の性質は反映しない。
+- クリエイティブで壊した分と、`setblock`・`fill` などコマンドで壊した分は数えない。
+- 次のブロックは、BE では壊した後にどの Java のブロックだったかを区別できないため、未対応にする。
+
+| 未対応のブロック | 区別できない理由 |
+| --- | --- |
+| `<色>_bed`（`straw_bed` は対応する）、`<色>_banner`、`<色>_wall_banner` | 色がブロックの状態にない |
+| `flower_pot`、`potted_<植物>` | 植えた植物がブロックの状態にない |
+| `kelp`・`kelp_plant`、`cave_vines`・`cave_vines_plant`、`twisting_vines`・`twisting_vines_plant`、`weeping_vines`・`weeping_vines_plant` | 先端と茎が BE では同じブロックになる |
+
+`dragon_egg` も未対応にする。叩くと別の場所へ移り、Java でも数えるかどうかが毎回変わるため。
+
+Java 26.3 にないブロックの名前（改名前の `grass` など）も未対応にする。
 
 ワールドに保存済みの目的変数も同じ基準で調べる。未対応の基準は `dummy` として値だけを移し、警告 `SCORE_CRITERION_UNSUPPORTED` を出す。ハート表示などの `RenderType` は数値で表示し、警告 `SCORE_RENDER_TYPE_UNSUPPORTED` を出す。
 
@@ -675,8 +692,8 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 
 | 形 | 判定 | 実行先・制限 |
 | --- | --- | --- |
-| `scoreboard objectives add <objective> <criteria>` | △ | 受け付けない値の例: `minecraft.mined:minecraft.stone`、`health`。受け付けない理由: この評価基準・数値書式に未対応 |
-| `scoreboard objectives add <objective> <criteria> <displayName>` | △ | 受け付けない値の例: `minecraft.mined:minecraft.stone`、`health`、`{storage:"a:b",nbt:"c"}`。受け付けない理由: この評価基準・数値書式に未対応／スコアボードの表示設定のこの形に未対応 |
+| `scoreboard objectives add <objective> <criteria>` | △ | 受け付けない値の例: `minecraft.mined:minecraft.red_bed`、`health`。受け付けない理由: この評価基準・数値書式に未対応 |
+| `scoreboard objectives add <objective> <criteria> <displayName>` | △ | 受け付けない値の例: `minecraft.mined:minecraft.red_bed`、`health`、`{storage:"a:b",nbt:"c"}`。受け付けない理由: この評価基準・数値書式に未対応／スコアボードの表示設定のこの形に未対応 |
 | `scoreboard objectives list` | × | スコアボードの表示設定のこの形に未対応 |
 | `scoreboard objectives modify <objective> displayautoupdate <value>` | × | スコアボードの表示設定のこの形に未対応 |
 | `scoreboard objectives modify <objective> displayname <displayName>` | △ | 受け付けない値の例: `{storage:"a:b",nbt:"c"}`。受け付けない理由: スコアボードの表示設定のこの形に未対応 |
