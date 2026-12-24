@@ -398,6 +398,7 @@ M0 の結論（#11、2026-11-15 確定）：
   - 同じ区分・重大度・分野・コードの警告は先頭の 20 件だけを表に出し、残りは件数にまとめる。全件は JSON の `warnings` に残す（#643）
   - JSON の `reason`・`issues` は全部、安定した警告コード（`CMD_NOT_NATIVE`、`DP_MACRO_SHAPE`、`ENTITY_JAVA_ONLY` など）と日本語の文に対応づけ、JSON の `warnings` にも同じ一覧を載せる。対応は `packages/converter/src/convert-report/` の規則表（`reason-rules.ts`・`fixed-rules.ts`）で、分類できない理由は `UNCLASSIFIED` になり試験で落とす。英語の内部の理由は Markdown に出さない
   - 警告がないことを動作の保証とは書かない
+  - 作者が公開の Issue に添えられるよう、変換した PC の絶対パスを書かない。JSON の `input`・`output`・`markdown` はファイル名だけにし、読み込みの失敗の理由などに入るパスは `local-paths.ts` で相対にする（#1310）
   - #321・#103 の振り分けの警告は、それぞれが JSON に足し、この規則表にコードを足す（#371 の静的な警告は `HAZARD_RULES`）
 
 ### 5.12 Tier3 の書き直し

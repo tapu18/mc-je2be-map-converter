@@ -3,11 +3,12 @@ import { crc32, gzipSync } from "node:zlib";
 import { writeNbt } from "@je2be/core";
 import { execFileSync } from "node:child_process";
 import { existsSync, linkSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
-import { dirname, join } from "node:path";
+import { homedir, tmpdir } from "node:os";
+import { basename, dirname, join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
 import { checkedOutputPaths, convertOutput, defaultOutputPath, packageMcworld, publishArchive } from "./convert-output.ts";
-import { convertWorld } from "./convert.ts";
+import { collectInitialStorage, convertWorld } from "./convert.ts";
+import { JavaWorld } from "./java-world.ts";
 import { runtimeHostPaths } from "./runtime-host-bundle.ts";
 import { fixedJavaDataVersion, loadJavaGrammars } from "./java-grammars.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
@@ -304,6 +305,49 @@ it("標準出力用の結果は診断を理由ごとの件数にし、全件は 
   expect(report.warnings.length).toBeGreaterThanOrEqual(5000);
 });
 
+it.each(["zip", "directory"])("レポートに入力・出力・書き直しの親ディレクトリを書かない（%s、#1310）", (kind) => {
+  const { dir } = fixture();
+  const inputs = join(dir, "input-parent"), outputs = join(dir, "output-parent"), bundle = join(dir, "bundle-parent", "rewrites");
+  const world = join(inputs, "配布 v1");
+  for (const path of [join(world, "data"), outputs, bundle]) mkdirSync(path, { recursive: true });
+  writeFileSync(join(world, "level.dat"), levelDat());
+  writeFileSync(join(world, "data", "command_storage_bad.dat"), "bad");
+  writeFileSync(join(bundle, "rewrites.json"), JSON.stringify({ schemaVersion: 1, rewrites: [{
+    id: "one", status: "unsupported", target: { kind: "function", pack: "p", functions: ["a:b"] }, files: [], differences: [],
+    reason: `ENOENT: open '${join(bundle, "packs", "a.mcfunction")}'`, summary: `記録は${join(inputs, "memo.txt")}`,
+    verification: { log: join(homedir(), "logs", "run.txt") },
+  }] }));
+  const input = kind === "zip" ? join(inputs, "配布 v1.zip") : world;
+  if (kind === "zip") writeWorldZip(world, input);
+  vi.mocked(convertWorld).mockImplementationOnce((java, out) => {
+    mkdirSync(out);
+    writeFileSync(join(out, "level.dat"), "bedrock");
+    // 実際の読み込みの失敗。理由に作業コピーのパスが入る。
+    const errors = collectInitialStorage(new JavaWorld(java)).storageErrors;
+    return { scores: { objectives: 0, participants: 0, skipped: [] }, storage: { entries: 0, errors }, entities: { scheduled: 0, skipped: [], fields: [] },
+      datapacks: { functions: 0, omitted: [], nativeLines: { delegated: 0, undelegated: 0 }, diagnostics: [
+        { pack: "p", path: "data/a/function/b.mcfunction:1", reason: `unknown failure at ${join(java, "level.dat")}`, command: "say /home 1/2", error: `open '${join(outputs, "x")}'` },
+      ] } };
+  });
+  const output = join(outputs, "変換.mcworld");
+  const result = convertOutput(input, output, { ...assets(dir), rewrites: bundle });
+  expect(result).toMatchObject({ output, report: `${output}.report.json`, markdown: `${output}.report.md` });
+  const json = readFileSync(result.report, "utf8"), markdown = readFileSync(result.markdown, "utf8");
+  const report = JSON.parse(json) as Record<string, unknown>;
+  expect(report).toMatchObject({ input: basename(input), output: "変換.mcworld", markdown: "変換.mcworld.report.md",
+    storage: { errors: [{ source: join("data", "command_storage_bad.dat") }] },
+    datapacks: { diagnostics: [{ reason: "unknown failure at level.dat", command: "say /home 1/2", error: "open 'x'" }] },
+    rewrites: [{ reason: `ENOENT: open '${join("packs", "a.mcfunction")}'`, summary: "記録はmemo.txt" }] });
+  expect(markdown).toContain("command_storage_bad.dat");
+  // JSON の中では Windows の区切りがエスケープされるため、区切りをそろえて比べる。
+  for (const text of [json, markdown]) {
+    const normalized = text.replace(/[\\/]+/g, "/");
+    for (const parent of [dir, inputs, outputs, dirname(bundle), homedir(), "input-parent", "output-parent", "bundle-parent", ".je2be-output-"]) {
+      expect(normalized).not.toContain(parent.replace(/[\\/]+/g, "/"));
+    }
+  }
+});
+
 const linkFailure = (code: string) => () => { throw Object.assign(new Error(`simulated ${code}`), { code }); };
 const stubConversion = () => vi.mocked(convertWorld).mockImplementationOnce((_, out) => {
   mkdirSync(out);
@@ -368,7 +412,7 @@ it("配布 ZIP を受け取り、出力先を省略すると隣に ZIP の名前
   const result = convertOutput(input, undefined, flags);
   expect(result.output).toBe(join(dir, "配布 v1.0.mcworld"));
   expect(new AdmZip(result.output).readAsText("level.dat")).toBe("bedrock");
-  expect(JSON.parse(readFileSync(result.report, "utf8"))).toMatchObject({ input, dataVersion: fixedJavaDataVersion });
+  expect(JSON.parse(readFileSync(result.report, "utf8"))).toMatchObject({ input: "配布 v1.0.ZIP", dataVersion: fixedJavaDataVersion });
   expect(copyWorldTree).not.toHaveBeenCalled();
   expect(readFileSync(input)).toEqual(original);
   expect(readdirSync(dir).sort()).toEqual(["assets", "java", "配布 v1.0.ZIP", "配布 v1.0.mcworld", "配布 v1.0.mcworld.report.json", "配布 v1.0.mcworld.report.md"].sort());
