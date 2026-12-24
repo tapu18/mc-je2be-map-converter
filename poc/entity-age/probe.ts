@@ -67,6 +67,9 @@ async function mobs() {
 }
 
 async function respawn() {
+  // #1332: while a player is in the world, the chunks around the world spawn keep their entities, though isChunkLoaded is
+  // false. Each new world has a random spawn, which was sometimes near the chunk that unload() needs to leave.
+  world.setDefaultSpawnLocation({ x: 8, y: -60, z: 8 });
   const player = spawnSimulatedPlayer({ x: 8.5, y: -59, z: 8.5, dimension: dim() }, "Probe", GameMode.Survival);
   await wait(20);
   world.scoreboard.addObjective("probe", "probe");
@@ -163,7 +166,7 @@ async function unload() {
   while (item.isValid && system.currentTick < start + 2000) await wait(1);
   const gone = system.currentTick, valid = item.isValid, chunk = dim().isChunkLoaded(far);
   await wait(400);
-  out("unload", { gone: gone - start, valid, chunk, removeArea, removed: removed.get(id) ? { tick: removed.get(id)!.tick - start, before: removed.get(id)!.before } : null });
+  out("unload", { gone: gone - start, valid, chunk, spawn: world.getDefaultSpawnLocation(), removeArea, removed: removed.get(id) ? { tick: removed.get(id)!.tick - start, before: removed.get(id)!.before } : null });
   dim().runCommand("tickingarea add 196 -60 196 204 -60 204 far");
   while (!world.getEntity(id)?.isValid && system.currentTick < gone + 3000) await wait(1);
   const back = system.currentTick;
