@@ -1,4 +1,4 @@
-import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { editActors } from "./bedrock-db.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
@@ -119,19 +119,27 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
   const paintingTags: PaintingTagRestore[] = [];
   const frames: SavedFrameEntity[] = [];
 
-  function collect(entity: NbtCompound, sourceDimension: string, passenger = false): void {
+  function collect(entity: NbtCompound, sourceDimension: string, vehicle?: PlacedEntity | string): void {
     const rawType = string(child(entity, "id")) ?? "(id なし)";
     const type = /^[a-z0-9_]+$/.test(rawType) ? `minecraft:${rawType}` : rawType;
     const uuid = entityUuid(entity);
     const [x, y, z] = list(child(entity, "Pos")).map(number);
     const pos = x === undefined || y === undefined || z === undefined ? undefined : { x, y, z };
     const source = { type, dimension: sourceDimension, ...(uuid ? { uuid } : {}), ...(pos ? { pos } : {}) };
-    const skip = (reason: string) => skipped.push({ ...source, field: "type", reason });
     const omit = (field: string, reason: string) => fields.push({ ...source, field, reason });
-    // 同乗関係の意味を変えないよう、乗客は種類と UUID を個別にレポートする。
-    for (const p of list(child(entity, "Passengers"))) if (p.type === "compound") collect(p, sourceDimension, true);
+    // 表示エンティティに乗る 1 体（#1426）以外の乗客は、種類と UUID を個別にレポートする。
+    const skipPassengers = (reason = "") => {
+      for (const p of list(child(entity, "Passengers"))) if (p.type === "compound") collect(p, sourceDimension, reason);
+    };
+    const found = DISPLAYS.has(type) ? displayPassengerTag(child(entity, "Passengers")) : undefined;
+    const rider = found && "source" in found && !template && uuid && vehicle === undefined ? found.source : undefined;
+    if (!rider) skipPassengers(found && "reason" in found ? found.reason : "");
+    const skip = (reason: string) => {
+      skipped.push({ ...source, field: "type", reason });
+      if (rider) skipPassengers("台の表示エンティティを再配置しない");
+    };
     const dimension = BEDROCK_DIMENSIONS.get(sourceDimension);
-    if (passenger) { skip("乗客の再配置は未対応"); return; }
+    if (typeof vehicle === "string") { if (vehicle) skip(`乗客の再配置は未対応: ${vehicle}`); else skip("乗客の再配置は未対応"); return; }
     if (!dimension) { skip("カスタムディメンションは未対応"); return; }
     if (chunkerHangingEntity(entity, sourceDimension)) {
       // TemplateContentReader takes the paintings (#1181) and the frames (#1196) of a template before they come here.
@@ -181,12 +189,14 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
         if (tag.type === "string" && tag.value.length > 0 && tag.value.length < 256) next.tags.push(tag.value);
         else omit("Tags", "空または長すぎるタグを省略");
       }
-      for (const [field, reason] of display.omitted) omit(field, reason);
+      for (const [field, reason] of display.omitted) if (field !== "Passengers") omit(field, reason);
       entities.push(next);
+      if (rider) collect(rider, sourceDimension, next);
       return;
     }
     const next: PlacedEntity = {
-      type: placed.type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
+      type: placed.type, dimension, pos: vehicle?.pos ?? pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
+      ...(vehicle?.uuid && { vehicle: vehicle.uuid }),
       ...(uuid ? { uuid } : {}), tags: [], persistent: false, equipment: [], scores: [],
     };
     if (type === "minecraft:marker") {

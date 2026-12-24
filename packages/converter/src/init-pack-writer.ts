@@ -22,6 +22,9 @@ export const INIT_PROPERTY = "je2be:initialized";
 export const INIT_LOG_MARK = "[je2be] initialized";
 export const RUNTIME_HOST_BUNDLE = new URL("../../runtime-host/pack/scripts/main.js", import.meta.url);
 
+/** One mob rides a display (#1426). The families cover `passengerTypes` and leave out players, who would mount it by using it. */
+const displaySeat = {seat_count: 1, family_types: ["mob", "inanimate", "goat", "panda", "piglin"], seats: {position: [0, 0, 0]}};
+
 /** 初期化パックに入れるデータ。省略したものは空として扱う */
 export interface WriteInitPackOptions {
   /** ワールドに名前で保存されたスコア（UUID のスコアは entities に移しておく） */
@@ -102,6 +105,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
     const definition = JSON.parse(readFileSync(new URL("../../runtime-host/pack/entities/marker.json", import.meta.url), "utf8"));
     const description = definition["minecraft:entity"].description;
     description.identifier = `je2be:${kind}`;
+    definition["minecraft:entity"].components["minecraft:rideable"] = displaySeat;
     if (kind !== "text_display" && counts.has(kind)) description.properties = {
       [displayModelProperty]: {type: "int", range: [0, counts.get(kind)!], default: 0, client_sync: true},
     };
