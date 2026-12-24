@@ -28,6 +28,16 @@ it("reports failures by phase, code and reason with the share of other (#1283)",
   expect(text).toContain("| tick | COMMAND_FAILED | no_entity | Java でも起きる | 2 | 2 |");
 });
 
+it("puts the unclassified warnings of each work at the top (#1301)", () => {
+  const result = report([]);
+  const world = result.works[0]!.worlds[0]!;
+  const top = () => markdown(result).split("\n")[2];
+  expect(top()).toBe("分類できない警告（`UNCLASSIFIED`）：合計 0 件。");
+  result.works.push({map: 1, archive: "ok", worlds: [{...world, warnings: {UNCLASSIFIED: 2, ENTITY_NAME: 5}}, {...world, world: 1, warnings: {UNCLASSIFIED: 1}}]},
+    {map: 2, archive: "no_world", worlds: []}, {map: 3, archive: "ok", worlds: [world, {...world, conversion: "failed", warnings: null, bedrock: null}]});
+  expect(top()).toBe("分類できない警告（`UNCLASSIFIED`）：合計 3 件（作品 1＝3 件）。変換レポートの規則を足す。変換レポートのないワールドがある作品：2、3。");
+});
+
 it("keeps anything but fixed names out of the report", () => {
   const result = report([
     "reason tick COMMAND_FAILED secret:id 1 1", "reason tick secret:code other 1 1", "reason secret other other 1 1",

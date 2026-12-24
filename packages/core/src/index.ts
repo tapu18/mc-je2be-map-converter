@@ -90,7 +90,7 @@ export { interactionSizeEvent, interactionNbtFields } from "./features/entity/in
 
 export * from "./features/entity/initial-state.ts";
 export { canStopType, noAiTypes, noAiTypeRejection } from "./features/entity/no-ai.ts";
-export { mannequinType, mannequinJavaType } from "./features/entity/mannequin.ts";
+export { mannequinReasons, mannequinType, mannequinJavaType } from "./features/entity/mannequin.ts";
 export { naturalBabyState, startsAsBaby, summonedBabyChance } from "./features/entity/babies.ts";
 export { noAiRejection } from "./features/entity_nbt/fields.ts";
 
