@@ -2,7 +2,7 @@ import { createHash } from "node:crypto";
 import { readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { gunzipSync } from "node:zlib";
-import { bedrockTemplate, buildMcstructure, readNbt, templateStructure, type ItemMapping, type MappingLookup, type NbtTag, type PlaceTemplate, type StructureSpec, type TemplateContents, type TemplateFrameStructures } from "@je2be/core";
+import { bedrockTemplate, buildMcstructure, readNbt, rememberedFacing, facings, templateStructure, type ItemMapping, type MappingLookup, type NbtTag, type PlaceTemplate, type RememberedBlocks, type StructureSpec, type TemplateContents, type TemplateFrameStructures } from "@je2be/core";
 import type { GeneratedStructures } from "./java-world.ts";
 import type { LoadBlockIssue } from "./load-blocks.ts";
 import { bedrockContainerTables } from "./saved-blocks.ts";
@@ -16,6 +16,8 @@ type Point = [number, number, number];
 /** What only a LOAD block restores. `losses` is what `place template` leaves out. */
 type Contents = { contents: TemplateContents; issues: ContentIssue[]; losses: string[] };
 type Template = { id: string; size: Point } & Contents | { reason: string };
+/** A button or lever whose facing the structure cannot hold (#1341). */
+type LostFacing = [id: string, x: number, y: number, z: number, facing: number];
 /** The structures of a template without its frames and with their items turned for mirrored loads (#1196). */
 type FrameSpecs = { withoutFrames: StructureSpec; mirrored?: StructureSpec };
 export type GeneratedStructureIssue = { path: string; id: string; kind: "collision" | "partial" | "skipped"; reason: string };
@@ -46,7 +48,7 @@ function entityCounts(counts: Map<string, number>): string {
   return [...counts].map(([id, count]) => `${id} ${count} 件`).join("、");
 }
 
-function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly ItemMapping[], issues: Set<string>): {spec: StructureSpec; frames?: FrameSpecs} & Contents {
+function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly ItemMapping[], issues: Set<string>): {spec: StructureSpec; frames?: FrameSpecs; lost: LostFacing[]} & Contents {
   const raw = gunzipSync(bytes, {maxOutputLength: maxTemplateBytes});
   const decoded = readNbt(raw, "java");
   if (decoded.length !== raw.length) throw Error("構造物の NBT に余分なデータがある");
@@ -68,6 +70,7 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly I
   const mapped = new Map<number, {java: {name: string; states: Record<string, string>}; target?: Omit<StructureSpec["blocks"][number], "pos">}>();
   const occupied = new Map<string, string>();
   let blocks: StructureSpec["blocks"] = [];
+  const lost: LostFacing[] = [];
   for (const raw of list(root.get("blocks"))) {
     const block = compound(raw);
     const pos = point(block.get("pos"));
@@ -97,6 +100,8 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly I
     occupied.set(key, java.name);
     const blockEntity = target && reader.block({pos, ...java, nbt: payload?.type === "compound" ? payload : undefined});
     if (payload && !blockEntity) countEntity(blockEntities, payload);
+    const facing = target && rememberedFacing(java.name, java.states);
+    if (facing) lost.push([java.name, ...pos, facings.indexOf(facing)]);
     if (target) blocks.push({pos, ...target, ...(blockEntity && {blockEntity})});
   }
   if (blockEntities.size) {
@@ -112,12 +117,12 @@ function structureSpec(bytes: Buffer, mappings: MappingLookup, items: readonly I
   }
   const unplaced = [...counts.values()].reduce((sum, count) => sum + count, 0);
   if (unplaced) losses.unshift(`構造物内エンティティ ${unplaced} 件は未対応: ${entityCounts(counts)}`);
-  if (!frames.length) return {spec: {size, blocks, fillAir: false}, losses, ...reader.result()};
+  if (!frames.length) return {spec: {size, blocks, fillAir: false}, lost, losses, ...reader.result()};
   const withoutFrames: StructureSpec = {size, blocks, fillAir: false};
   blocks = blocks.filter(({pos}) => !framed.has(pos.join(" ")));
   const turned = frames.some(({item, rotation}) => item && rotation % 4);
   return {
-    spec: {size, blocks: [...blocks, ...frames.map(frame => frameBlock(frame, false))], fillAir: false}, losses, ...reader.result(),
+    spec: {size, blocks: [...blocks, ...frames.map(frame => frameBlock(frame, false))], fillAir: false}, lost, losses, ...reader.result(),
     frames: {withoutFrames, ...(turned && {mirrored: {size, blocks: [...blocks, ...frames.map(frame => frameBlock(frame, true))], fillAir: false}})},
   };
 }
@@ -130,6 +135,7 @@ export class TemplateStructures {
   private readonly generatedDirectories = new Map<string, string>();
   private readonly files = new Map<string, {bytes: Buffer; path: string}>();
   private readonly converted = new Map<string, Template>();
+  private readonly lost = new Map<string, {size: Point; blocks: LostFacing[]}>();
   private readonly mappings: MappingLookup;
   private readonly items: readonly ItemMapping[];
   /** Templates that a converted `place template` names. */
@@ -188,11 +194,12 @@ export class TemplateStructures {
       try {
         const filename = join(world, path);
         if (statSync(filename).size > maxTemplateBytes) throw Error("構造物ファイルが 32 MiB の上限を超えている");
-        const {spec, frames, ...rest} = structureSpec(readFileSync(filename), this.mappings, this.items, issues);
+        const {spec, frames, lost, ...rest} = structureSpec(readFileSync(filename), this.mappings, this.items, issues);
         if (!spec.blocks.length) throw Error("配置するブロックがない");
         this.assets.set(id, buildMcstructure(spec));
+        if (lost.length) this.lost.set(id, {size: spec.size, blocks: lost});
         for (const parent of parents) if (!this.generatedDirectories.has(parent)) this.generatedDirectories.set(parent, path);
-        template = {id, size: spec.size, ...this.withFrames(rest, frames)};
+        template = {id, size: spec.size, ...this.withFrames(rest, frames, lost)};
       } catch (error) {
         issues.add(error instanceof Error ? error.message : String(error));
         template = {reason: `構造物 ${id}: ${[...issues].join(" / ")}`};
@@ -216,28 +223,38 @@ export class TemplateStructures {
     if (!file) return {reason: `データパックに構造物ファイルがない: ${id}`};
     try {
       const issues = new Set<string>();
-      const {spec, frames, ...rest} = structureSpec(file.bytes, this.mappings, this.items, issues);
+      const {spec, frames, lost, ...rest} = structureSpec(file.bytes, this.mappings, this.items, issues);
       if (issues.size) throw Error([...rest.losses, ...issues].join("、"));
       if (!spec.blocks.length) throw Error("配置するブロックがない");
-      return {id: this.addAsset(spec), size: spec.size, ...this.withFrames(rest, frames)};
+      return {id: this.addAsset(spec, lost), size: spec.size, ...this.withFrames(rest, frames, lost)};
     } catch (error) {
       return {reason: `構造物 ${id}: ${error instanceof Error ? error.message : String(error)}`};
     }
   }
 
   /** Adds a structure under an ID from its contents. */
-  private addAsset(spec: StructureSpec): string {
-    const output = buildMcstructure(spec);
-    let assetId = "je2be:template_" + createHash("sha256").update(output).digest("hex");
+  private addAsset(spec: StructureSpec, lost: LostFacing[]): string {
+    const output = buildMcstructure(spec), hash = createHash("sha256").update(output);
+    // Templates that differ only in what Bedrock loses are different structures for the runtime.
+    let assetId = "je2be:template_" + (lost.length ? hash.update(JSON.stringify(lost)) : hash).digest("hex");
     while (this.reservesAssetId(assetId)) assetId += "_";
     this.assets.set(assetId, output);
+    if (lost.length) this.lost.set(assetId, {size: spec.size, blocks: lost});
     return assetId;
   }
 
-  private withFrames(contents: Contents, frames: FrameSpecs | undefined): Contents {
+  private withFrames(contents: Contents, frames: FrameSpecs | undefined, lost: LostFacing[]): Contents {
     if (!frames) return contents;
-    const structures: TemplateFrameStructures = {withoutFrames: this.addAsset(frames.withoutFrames), ...(frames.mirrored && {mirrored: this.addAsset(frames.mirrored)})};
+    const structures: TemplateFrameStructures = {withoutFrames: this.addAsset(frames.withoutFrames, lost), ...(frames.mirrored && {mirrored: this.addAsset(frames.mirrored, lost)})};
     return {...contents, contents: {...contents.contents, frames: structures}};
+  }
+
+  /** The facings of these blocks in the structures of the output (#1341). */
+  facings(ids: ReadonlySet<string>): NonNullable<RememberedBlocks["structures"]> {
+    return [...this.lost].flatMap(([id, {size, blocks}]) => {
+      const kept = blocks.filter(([block]) => ids.has(block)).flatMap(([, ...block]) => block);
+      return kept.length && this.assets.has(id) ? [[id, size, kept] as [string, Point, number[]]] : [];
+    });
   }
 
   private template(id: string): Template {

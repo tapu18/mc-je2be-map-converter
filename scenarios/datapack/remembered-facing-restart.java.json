@@ -1,0 +1,21 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "f": {
+        "saved_north": 0,
+        "again_south": 1,
+        "saved_south": 1,
+        "cloned_east": 0,
+        "ceiling_east": 1,
+        "ceiling_south": 0,
+        "turned_west": 1,
+        "cloned_west": 1,
+        "again_west": 0,
+        "turned_east": 0,
+        "filled": 1,
+        "source_gone": 1
+      }
+    }
+  }
+}

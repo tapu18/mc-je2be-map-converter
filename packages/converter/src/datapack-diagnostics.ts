@@ -21,6 +21,9 @@ export const lineRejectionReasons: Record<LineRejection["kind"], string> = {
 /** Block conditions with a tag that is not defined, or that Bedrock's blocks cannot tell (#1275). */
 export const blockTagReasons = {unsupported: "block tag condition unsupported", ambiguous: "block tag condition ambiguous"} as const;
 
+/** Block conditions on states that Bedrock does not have (#1341). */
+export const blockStateLost = "block state condition ambiguous";
+
 /** The same for macro lines, including terminals only the converter judges on other lines (#808). */
 export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> = {
   ...lineRejectionReasons, itemCommand: "item command unsupported", lootCommand: "loot command unsupported", native: "native rewrite unsupported",
