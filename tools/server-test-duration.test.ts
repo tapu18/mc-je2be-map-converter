@@ -20,6 +20,10 @@ describe("server job duration monitoring", () => {
     expect(durationReport([{ ...job("servers / bridge-1", 900), started_at: null, completed_at: null }]).warnings).toEqual([]);
     expect(durationReport([]).warnings).toEqual([]);
   });
+  it("allows the queue and longer jobs of a periodic run limited by max-parallel (#1343)", () => {
+    expect(durationReport([job("servers / mixed-1", 900), job("servers / mixed-13", 900, 900)], true).warnings).toEqual([]);
+    expect(durationReport([job("servers / mixed-1", 1090)], true).warnings).toEqual([expect.stringContaining("1090s exceeds the 1080s")]);
+  });
   it("reports queue time and wall clock, and warns when jobs wait for a second wave", () => {
     const report = durationReport([job("servers / bridge-1", 452, 6), job("servers / bridge-6", 520, 279), job("check", 100, 900)]);
     expect(report.summary).toContain("Wall clock: 799s");

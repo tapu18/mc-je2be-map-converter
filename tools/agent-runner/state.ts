@@ -31,6 +31,8 @@ export interface State {
   codeWarning?: string;
   startupCode?: string[];
   baseRecovery?: Record<number, { rerunRequested?: true; issue?: number }>;
+  /** Red full runs (#1343): the rerun request, then the recovery issues that name their failures. */
+  fullRecovery?: Record<number, { rerunRequested?: true; issues?: number[] }>;
   /**
    * Recovery of failed Converter OS runs on the base by run ID (#1296): the last rerun request, the attempt
    * whose started steps failed first, and the issue that reports the run.
