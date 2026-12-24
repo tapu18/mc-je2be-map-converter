@@ -6,7 +6,7 @@
 node tools/agent-runner/prepare.ts
 # 9条件 × 既定上限の1tick試行と全行実行 × 独立したBDSプロセス3回。results-<ラベル>.json に保存する
 node poc/function-tick-cost/record.ts 682-after 3
-# CIと同じ意味的な検証（50行・0体、#1364 より前の分岐上限 250 の前後、上限で止まる 800行・200体。既存の結果ファイルを変更しない）
+# CIと同じ意味的な検証（50行・0体、#1364 より前の分岐上限 250 の前後、上限で止まる 800行・200体と、分岐の上限を外して時間の上限だけで止める `guarded`。既存の結果ファイルを変更しない）
 npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cost.servers.test.ts
 ```
 

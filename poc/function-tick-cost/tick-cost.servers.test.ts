@@ -95,8 +95,8 @@ it("measures converted synthetic tick functions and verifies effects and persist
     ...(recording
       ? [0, 50, 200].flatMap(entities => [50, 200, 800].map(lines => workload(lines, entities,
         lines === 800 && entities === 200 ? ["default", "guarded", "extended"] : ["default", "extended"])))
-      // 32,001 branches: stopped by the branch limit or, on a slower machine, by the deadline.
-      : [workload(50, 0, ["default"]), workload(800, 200, ["default"])]),
+      // 32,001 branches: stopped by the branch limit or, on a slower machine, by the deadline. "guarded" lifts the branch limit, so only the deadline stops it.
+      : [workload(50, 0, ["default"]), workload(800, 200, ["default", "guarded"])]),
   ];
   try {
     bds = await BedrockServer.start({behaviorPacks: [pack]});
