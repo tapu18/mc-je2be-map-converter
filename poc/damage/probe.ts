@@ -13,7 +13,12 @@ let next = 0;
 
 function spawn(type: string): Entity {
   const index = next++;
-  return overworld().spawnEntity(type, {x: 2.5 + index % 14 * 4, y: -60, z: 14.5 + Math.floor(index / 14) % 11 * 4});
+  for (;;) {
+    const entity = overworld().spawnEntity(type, {x: 2.5 + index % 14 * 4, y: -60, z: 14.5 + Math.floor(index / 14) % 11 * 4});
+    // A few percent of husks spawn as babies, which mount a nearby cow and then take no knockback (#1268).
+    if (type !== "husk" || !entity.hasComponent("minecraft:is_baby")) return entity;
+    entity.remove();
+  }
 }
 /** What the entity lost, or the error. */
 function hurt(entity: Entity, amount: number, options?: Parameters<Entity["applyDamage"]>[1]): string {
