@@ -364,6 +364,19 @@ it.each(scenarioIds)("%s matches the recorded Java state through CommandIR", id 
   expect(actual).toEqual(expected);
 });
 
+it("ends a function that returns a missing function without a result, as Java records it (#1379)", () => {
+  const scenario = loadScenarios().find(({id}) => id === "convert/missing-function-chain")!;
+  const {state} = new FakeHost();
+  for (const line of scenario.setup) expect(executeCommand(state, parse(line)).success, line).toBe(true);
+  for (const [name, lines] of Object.entries(scenario.datapack!.functions)) state.functions.set(name, lines.map(parse));
+  for (const [name, tag] of Object.entries(scenario.datapack!.functionTags!)) state.functionTags.set(name, tag.values.map(value => typeof value === "string" ? value : value.id));
+  executeCommand(state, parse("function t:outcome"));
+  const actual = Object.fromEntries(state.scores.objectives.get("r") ?? []);
+  // The other command blocks of the scenario set these, and one of the three calls that count `#before`.
+  const {"#done": _done, "#after_missing": _missing, "#after_tag": _tag, "#unconditional": _next, ...golden} = readGolden(scenario)!.state.scores!.r!;
+  expect(actual).toEqual({...golden, "#before": 2});
+});
+
 it("filters player gamemodes, team membership and runtime scores before applying limit", () => {
   const candidates = ([
     {id: "entity-1", type: "minecraft:player", name: "Builder", gamemode: "creative", team: "red"},

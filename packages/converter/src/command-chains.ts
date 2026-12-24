@@ -150,11 +150,12 @@ export function compileRuntimeChain(
   datapackNative: ReadonlyMap<string, string>,
   lecterns?: LecternStructures,
   blockTags?: BlockTags,
+  omittedFunctions?: ReadonlySet<string>,
 ): CompiledChain | SkippedBlock {
   const conditional = conditionalRejection(blocks);
   if (conditional) return conditional;
   const single = blocks.length < 2;
-  const assessment = new ChainAssessment({ ctx, grammarVersion, functions, datapackNative, lecterns, blockTags, single });
+  const assessment = new ChainAssessment({ ctx, grammarVersion, functions, datapackNative, lecterns, blockTags, omittedFunctions, single });
   // Blocks that fail like a Java command failing at run time (#747). Only a chain with other blocks keeps them.
   const skipped: SkippedBlock[] = [];
   const unresolved: SkippedBlock[] = [];
