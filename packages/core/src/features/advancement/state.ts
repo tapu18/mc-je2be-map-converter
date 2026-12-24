@@ -1,5 +1,5 @@
 import type { MappingLookup } from "../../mappings/mappings.ts";
-import { readAdvancementTrigger, type AdvancementTrigger } from "./triggers.ts";
+import { readAdvancementTrigger, type AdvancementTrigger, type Trigger } from "./triggers.ts";
 
 export interface AdvancementDefinition {
   criteria: string[];
@@ -73,13 +73,17 @@ export class AdvancementState {
   #changed = new Set<string>();
   /** Return the players changed since the previous call and start a new set (#877). */
   takeChanged(): ReadonlySet<string> { const changed = this.#changed; this.#changed = new Set(); return changed; }
+  /** The triggers that some definition listens to. */
+  readonly triggers = new Set<Trigger>();
   private readonly children = new Map<string, string[]>();
 
   setDefinitions(definitions: ReadonlyMap<string, AdvancementDefinition>): void {
     this.definitions.clear();
     this.children.clear();
+    this.triggers.clear();
     for (const [id, definition] of definitions) {
       this.definitions.set(id, definition);
+      for (const trigger of Object.values(definition.triggers ?? {})) if ("trigger" in trigger) this.triggers.add(trigger.trigger);
       const parent = definition.parent;
       if (parent === undefined) continue;
       const siblings = this.children.get(parent) ?? [];

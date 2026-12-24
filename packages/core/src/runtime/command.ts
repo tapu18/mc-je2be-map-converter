@@ -18,7 +18,7 @@ import { scheduleRuntime } from "../features/schedule/registration.ts";
 import { ScheduleState } from "../features/schedule/runtime.ts";
 import { entityNbtRejection, entityNbtRuntime } from "../features/entity_nbt/registration.ts";
 
-import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine } from "./context.ts";
+import { defaultExecutionContext, dimensionId, type ExecutionContext, type ExecutionHost, type FunctionLine, type RewardCall } from "./context.ts";
 import { applyStores, compileModifier, type ExecuteBranch } from "./execute-steps.ts";
 import { staticExecuteRejection } from "./line-capability.ts";
 import { runtimeCommandRejection } from "./runtime-command.ts";
@@ -29,7 +29,7 @@ import { expandMacro } from "../command/macro-arguments.ts";
 import { readFunctionArguments } from "./function-arguments.ts";
 import type { EntityTypeTags } from "./datapacks.ts";
 
-export type { ExecutionContext, FunctionLine } from "./context.ts";
+export type { ExecutionContext, FunctionLine, RewardCall } from "./context.ts";
 export { defaultExecutionContext } from "./context.ts";
 
 import { PredicateState } from "./predicates.ts";
@@ -152,7 +152,6 @@ export function describeBudget(budget: BudgetDiagnostic): string {
 }
 // Measured BDS fan-out cost and headroom for the rest of the tick: docs/findings/08-性能/682-tick-budget.md.
 export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 250};
-export type RewardCall = {id: string; context: ExecutionContext};
 export type Outcome = ExecutionResult & {returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[]};
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
 type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
@@ -191,8 +190,15 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       if (request.depth > budget.depth) return exceeded("depth", origin, line);
       const family = directFamily(state, request.ir);
       // Same outcome as the frame below for a plain line whose terminal a synchronous family evaluates, without a generator.
-      if (family) value = family.execute(state, request.ir, request.context);
-      else {
+      if (family) {
+        value = family.execute(state, request.ir, request.context);
+        const rewards = state.host?.takeRewards?.();
+        if (rewards?.length) {
+          origins.push(origin);
+          lines.push(line);
+          frames.push(runRewards(rewards, request.depth, value));
+        }
+      } else {
         origins.push(origin);
         lines.push(line);
         frames.push(execute(state, request.ir, request.depth, request.context));
@@ -226,6 +232,12 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
     return unknown ? {status: "unknown"}
       : value.success ? {success: true, result: value.result} : {success: false, error: value.error};
   }
+}
+
+/** Run reward functions after the command that achieved them. The command's own outcome stays. */
+function* runRewards(rewards: readonly RewardCall[], depth: number, outcome: Outcome): Frame {
+  for (const reward of rewards) yield {kind: "command", ir: functionCall(reward.id), depth: depth + 1, context: reward.context};
+  return outcome;
 }
 
 /** The family that `execute` would call for a line without macro, rejection or execute modifiers. */
@@ -275,13 +287,11 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
       outcome = {...outcome, error: SKIPPED + outcome.error};
     }
     applyStores(branch, outcome);
-    if (outcome.rewards) {
-      const {rewards, ...result} = outcome;
-      // Java applies the grant result and all criterion updates before running the reward functions.
-      for (const reward of rewards) {
-        yield {kind: "command", ir: functionCall(reward.id), depth: depth + 1, context: reward.context};
-      }
-      outcome = result;
+    const achieved = state.host?.takeRewards?.();
+    if (outcome.rewards || achieved?.length) {
+      const {rewards = [], ...result} = outcome;
+      // Java applies the command's result and all criterion updates before running the reward functions.
+      outcome = yield* runRewards([...rewards, ...achieved ?? []], depth, result);
     }
     if (outcome.returned) return outcome;
     last = outcome;

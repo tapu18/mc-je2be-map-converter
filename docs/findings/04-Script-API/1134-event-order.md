@@ -1,6 +1,8 @@
 # 進捗の報酬・看板クリックと通常 tick の実行順（#1134）
 
-Java 26.3（オフラインの実クライアント接続、Carpet なし）と BDS 1.26.70.3（GameTest のプレイヤー）で、同じデータパックの実行順を記録した。根拠は [比較テスト](../../../packages/runtime-host/src/event-order.servers.test.ts)、[シナリオ定義](../../../packages/bridge/src/scenario/runtime-host/event-order.ts)、[Java の記録](../../../packages/runtime-host/src/event-order.java.json)、[差が残る試行の BDS の記録](../../../packages/runtime-host/src/event-order.bedrock.json)。記録を固定した後、比較テストを3回連続で実行し、3回とも同じ記録と一致した。
+> 下の表の BDS の列は #1134 の時点の記録。命令が達成した進捗の差は #1239 で直し、全試行が Java と一致する（[#1239 の実測](1239-command-rewards.md)）。
+
+Java 26.3（オフラインの実クライアント接続、Carpet なし）と BDS 1.26.70.3（GameTest のプレイヤー）で、同じデータパックの実行順を記録した。根拠は [比較テスト](../../../packages/runtime-host/src/event-order.servers.test.ts)、[シナリオ定義](../../../packages/bridge/src/scenario/runtime-host/event-order.ts)、[Java の記録](../../../packages/runtime-host/src/event-order.java.json)。記録を固定した後、比較テストを3回連続で実行し、3回とも同じ記録と一致した。
 
 各段階は1つの storage のリストに名前を追記する。報酬関数はスコア・storage・タグも書き、後続行・`schedule`・次の tick 関数は、読めたものを追記する。`before`・`after` は呼び出し元の関数の最初と最後の行、`sched` は呼び出し元が入れた 1t 後の予約、`late` は報酬関数が入れた 1t 後の予約、`tick` は次の tick 関数。
 
@@ -29,7 +31,7 @@ Java 26.3（オフラインの実クライアント接続、Carpet なし）と 
 ## 直したことと残した差
 
 - BDS は一撃で倒した攻撃を `entityHurt`、`entityDie` の順に通知し、修正前は被弾の報酬が撃破の報酬より先に動いた（Java は逆）。`packages/runtime-host/src/advancement-triggers.ts` で、体力が 0 になった攻撃の被弾の評価を、同じ原因の `entityDie` の後に回した。攻撃で弱らせた後に `kill` で倒した場合は、Java と同じ「被弾 → 撃破」のまま。比較テストの `slay`・`kill` が両方の順を確かめる。
-- 命令が達成した進捗の報酬を次の行の前に実行するには、中核の実行器とホストの契約の変更が要る。#1239 で扱う。それまでは、差が残る11試行を `event-order.bedrock.json` に固定し、一致した試行が増えても減ってもテストが失敗する。
+- 命令が達成した進捗の報酬を次の行の前に実行するには、中核の実行器とホストの契約の変更が要る。#1239 で扱う。当時は差が残る11試行を `event-order.bedrock.json` に固定した（#1239 で削除）。
 
 ## 確かめていないこと
 

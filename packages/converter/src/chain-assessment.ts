@@ -1,6 +1,6 @@
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep,
+  achievableAdvancements, blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep,
   volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
@@ -17,7 +17,7 @@ export const readAfterDelegation = "委譲したブロックの書き込みの�
 /** How a later step uses an outcome. `result` needs the value; `success` only whether it succeeded. */
 export type Consumer = false | "success" | "result";
 /** Why a chain moves whole to the writable phase, or false when it runs in place. */
-export type ChainDeferral = false | "reads" | "success" | "nbt" | "reward" | "macro" | "bedrock";
+export type ChainDeferral = false | "reads" | "success" | "nbt" | "reward" | "trigger" | "macro" | "bedrock";
 type ExecuteStep = CommandIR["context"][number];
 /** How a line is reached: who consumes its outcome, whose rewrites delegate it, the functions it is in, and what executes it. */
 type Frame = { consumes: Consumer; origin: "block" | "datapack"; stack: Set<string>; executor: ExecutorKinds };
@@ -80,6 +80,7 @@ export class ChainAssessment {
   private successDeferred = false;
   private nbtDeferred = false;
   private rewardDeferred = false;
+  private triggerDeferred = false;
   private macroDeferred = false;
   private bedrockDeferred = false;
   private rewardDepth = 0;
@@ -95,6 +96,7 @@ export class ChainAssessment {
     if (this.successDeferred) return "success";
     if (this.nbtDeferred) return "nbt";
     if (this.rewardDeferred) return "reward";
+    if (this.triggerDeferred) return "trigger";
     if (this.macroDeferred) return "macro";
     if (this.bedrockDeferred) return "bedrock";
     return this.deferred ? "reads" : false;
@@ -335,6 +337,9 @@ export class ChainAssessment {
     if (frame.consumes === "result" && gameRuleSettingResult(command) === undefined && !countsFilledBlocks(command)) return delegatedResult;
     // A reward can delegate without making the grant's own result unknown.
     if (this.rewardDepth) this.deferred = this.rewardDeferred = true;
+    // The command achieves an advancement at once, and Java runs the reward before the next line (#1239).
+    const { advancements } = this.options.functions;
+    if (achievableAdvancements(command, advancements.definitions).some(id => advancements.definitions.get(id)!.reward)) this.deferred = this.triggerDeferred = true;
     if (frame.consumes) this.deferForSuccess();
     const previous = this.delegates.get(ir.source);
     if (previous !== undefined && previous !== native) return "同一の命令に複数の BE への委譲先がある";
