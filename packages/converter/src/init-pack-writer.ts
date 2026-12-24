@@ -3,7 +3,7 @@
 import { createHash } from "node:crypto";
 import { cpSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { displayModelProperty, displayTypes, fireball, paintingStructures, summonStructures, summonsType, initPackDataModule, inRestoreOrder, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BedrockBlockState, type BlockReadTable, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type NbtTag, type ObjectiveScores, type PlacedEntity, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
+import { displayModelProperty, displayTypes, fireball, paintingStructures, summonStructures, summonsType, initPackDataModule, inRestoreOrder, objectiveEntry, scriptItemMappings, nbt, readBedrockLevelDat, writeBedrockLevelDat, type BedrockBlockState, type BlockReadTable, type ContainerLockTable, type Datapacks, type InitPackData, type ItemMapping, type NbtTag, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeBlockTable, type RuntimeChain, type SavedForceloadArea, type SignClickTable } from "@je2be/core";
 import { MIN_ENGINE_VERSION, SCRIPT_API_VERSION, SCRIPT_UI_VERSION } from "./bedrock-target.ts";
 import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
@@ -39,6 +39,7 @@ export interface WriteInitPackOptions {
   lecterns?: LecternStructures;
   blockStates?: BlockReadTable;
   macroBlocks?: RuntimeBlockTable;
+  rememberedBlocks?: RememberedBlocks;
   signClicks?: SignClickTable;
   savedForceload?: SavedForceloadArea[];
   /** 構造物の ID と .mcstructure の中身 */
@@ -64,7 +65,7 @@ function fallingBlocks(commands: unknown): BedrockBlockState[] {
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
 export function writeInitPack(worldDir: string, options: WriteInitPackOptions = {}): DisplayCommandWarning[] {
   const {
-    objectives = [], entities = [], datapacks, storageData = "[]", nativeCommands = [], chains = {}, items = [], lecterns, blockStates, macroBlocks,
+    objectives = [], entities = [], datapacks, storageData = "[]", nativeCommands = [], chains = {}, items = [], lecterns, blockStates, macroBlocks, rememberedBlocks,
     signClicks = [], savedForceload = [], templates, containerLocks = [], loads, recipes, rewrites = [], maxBlockModifications, loot,
   } = options;
   // LOAD blocks bring their own entities, with other models and sizes (#1067).
@@ -76,7 +77,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
     objectives: objectives.map(objectiveEntry), entities: inRestoreOrder(entities), nativeCommands, chains, itemIds,
-    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(recipes && {recipes: recipes.known}),
+    lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(recipes && {recipes: recipes.known}),
     ...(savedForceload.length && {savedForceload}),
     ...(maxBlockModifications !== undefined && {maxBlockModifications}),
     ...(modelIds.length && {displayModels: modelIds}),

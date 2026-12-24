@@ -1,8 +1,16 @@
 // Block arguments and placement commands (#387, #179). Server evidence: block-placement.servers.test.ts.
 import { lecternJavaVersion, lecternPlacement } from "../lectern/placement.ts";
+import { testsLostFacing } from "./remembered.ts";
 import type { ArgumentValue } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { RewriteIRContext as RewriteContext } from "../../command/rewrite-ir.ts";
+
+/** BE's condition for a block that the runtime selects itself with its remembered facing (#1341). It names all candidates. */
+function rememberedCandidates(v: Value<"block">, ctx: RewriteContext): string | undefined {
+  if (!ctx.delegated || !testsLostFacing(v) || !ctx.mappings.blockProperties(v.id)) return;
+  const all = ctx.mappings.blockPredicate(v.id);
+  return all.status === "mapped" ? all.target.id + beStates(all.target.states) : undefined;
+}
 
 interface BlockEditor {
   replace(start: number, end: number, text: string): void;
@@ -35,6 +43,8 @@ export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed
   if (v.nbt) return ed.unsupported(`ブロックの NBT の条件（${v.id}{...}）はランタイムで評価する（未実装）`), undefined;
   const m = ctx.mappings.blockPredicate(v.id, v.states);
   if (m.status === "inexact") {
+    const candidates = rememberedCandidates(v, ctx);
+    if (candidates !== undefined) return candidates;
     const reason = {
       "multiple-ids": "対応先が複数の BE ブロック ID にまたがる",
       overlap: "共通する BE プロパティでは別の状態にも一致する",

@@ -1,4 +1,4 @@
-import { bedrockIdsReading, compactBlockReads, deserializeCommandIR, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
+import { bedrockIdsReading, compactBlockReads, deserializeCommandIR, lostFacingFilter, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
 
 type Macro = CommandIR["macro"];
 type LocationTest = {blocks?: unknown; bedrock?: unknown};
@@ -7,6 +7,7 @@ type RuntimeDataVisitor = {
   mayMatch(serialized: string): boolean;
   step(step: ExecuteStep, macro: Macro): void;
   location?(test: LocationTest): void;
+  command?(command: NonNullable<CommandIR["command"]>, macro: Macro): void;
 };
 
 /** Visit the execute steps and the block tests of location predicates in runtime data. */
@@ -21,6 +22,7 @@ function visitRuntimeData(values: readonly unknown[], visitor: RuntimeDataVisito
     else if (value && typeof value === "object" && !(value instanceof Map)) {
       const slots = value.macro ?? macro;
       if (Array.isArray(value.context) && typeof value.source === "string") for (const s of value.context) visitor.step(s, slots);
+      if (typeof value.command?.name === "string") visitor.command?.(value.command, slots);
       const block = value.block;
       if (block && typeof block === "object" && !Array.isArray(block) && block.state && typeof block.state === "object" && block.kind === undefined) visitor.location?.(block);
       for (const item of Object.values(value)) visit(item, slots);
@@ -42,6 +44,24 @@ export function namedBlockTags(values: readonly unknown[]): Set<string> {
     },
   });
   return tags;
+}
+
+/** The blocks whose lost `facing` a condition or a filter tests (#1341). A filter with a macro hole can name any block. */
+export function lostFacingBlocks(values: readonly unknown[]): Set<string> {
+  const ids = new Set<string>();
+  const fixed = (node: ExecuteStep["nodes"][number] | undefined, macro: Macro) => !!node && !macro?.arguments.some(hole => hole.start < node.end && hole.end > node.start);
+  visitRuntimeData(values, {
+    mayMatch: serialized => serialized.includes("facing"),
+    step(step, macro) {
+      const node = step.nodes[2], block = node?.value;
+      if (isCondition(step) && step.nodes[0]?.name === "block" && block?.kind === "block" && testsLostFacing(block) && fixed(node, macro)) ids.add(block.id);
+    },
+    command(command, macro) {
+      const filter = lostFacingFilter(command);
+      if (filter && fixed(command.nodes.find(node => node.value === filter), macro)) ids.add(filter.id);
+    },
+  });
+  return ids;
 }
 
 /**

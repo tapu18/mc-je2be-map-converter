@@ -104,6 +104,7 @@ const patterns: readonly (readonly [RegExp, FailureReason])[] = [
   [/^unknown objective: /, "unknown_objective"],
   [/^the target does not have slot /, "wrong_target"],
   [/^too many blocks in the specified area /, "area_too_large"],
+  [/^ambiguous Java block state: /, "ambiguous_block_state"],
   [/^(?:invalid integer: |invalid entity NBT)/, "invalid_value"],
   [/^(?:missing macro argument |invalid macro argument |function \S+ arguments unavailable$)/, "macro_arguments"],
   [/^macro value (?:matches a literal|can be read as another argument|changes argument boundaries)/, "macro_shape"],

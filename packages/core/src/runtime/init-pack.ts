@@ -5,6 +5,7 @@ import type { EntityInitialState } from "../features/entity/initial-state.ts";
 import type { RuntimeBlockTable } from "../command/runtime-native.ts";
 import type { ContainerLockTable } from "../features/block_nbt/lock.ts";
 import type { LoadBlockTable } from "../features/block_nbt/load-block.ts";
+import type { RememberedBlocks } from "../features/block/remembered.ts";
 import type { TemplateContents } from "../features/block_nbt/template-contents.ts";
 import type { SignClickTable } from "../features/text/sign-click-table.ts";
 import type { BlockReadTable } from "../mappings/block-reads.ts";
@@ -101,6 +102,8 @@ export interface InitPackData {
   /** Reverse block table: the compact form from the converter (#1069), or the object form of hand-written packs. */
   blockStates?: BlockReadTable;
   macroBlocks?: RuntimeBlockTable;
+  /** Facings of buttons and levers that Bedrock loses, when conditions of this world test them (#1341). */
+  rememberedBlocks?: RememberedBlocks;
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
   recipes?: RecipeTable;
   savedForceload?: SavedForceloadArea[];
@@ -110,7 +113,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {
