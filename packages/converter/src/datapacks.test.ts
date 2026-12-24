@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { zipSync } from "fflate";
-import { CommandParser, damageTypeUnsupported, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, frameStructureId, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, plainFrameItem, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, damageTypeUnsupported, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, frameStructureId, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, plainFrameItem, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag, type PlacedEntity } from "@je2be/core";
 import { clickText } from "@je2be/core/host";
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
@@ -1331,13 +1331,13 @@ it("reports what a write of a dropped item's stack does not keep (#1353), and th
 });
 
 it("reports the frame selectors and the frame keys that Bedrock cannot reproduce (#1222)", () => {
-  const lines = ["execute as @e[type=item_frame,tag=a] run say", "execute as @e[type=!item_frame,tag=a] run say", "execute as @e[tag=a] run say",
+  const lines = ["execute as @e[type=item_frame,tag=!a] run say", "execute as @e[type=item_frame,tag=a] run say", "execute as @e[type=!item_frame] run say", "execute as @e[tag=a] run say",
     "summon item_frame ~ ~ ~ {Tags:[a],Fixed:1b,Invisible:1b,Invulnerable:1b}", "summon item_frame ~ ~ ~ {Tags:[a]}"];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
   try {
     const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
     const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
-    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_FRAME_SELECTOR", "caution"], ...Array<unknown>(3).fill([lines[3], "DP_SUMMON_NBT", "caution"])]);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_FRAME_SELECTOR", "caution"], ...Array<unknown>(3).fill([lines[4], "DP_SUMMON_NBT", "caution"])]);
     for (const key of ["Fixed", "Invisible", "Invulnerable"]) expect(warnings.some(w => w.detail?.includes(`${key} (`)), key).toBe(true);
     expect(classifyReason("chain", report.diagnostics[0]!.error!)).toMatchObject({ code: "CHAIN_FRAME_SELECTOR" });
   } finally { rmSync(world, { recursive: true, force: true }); }
@@ -1360,9 +1360,10 @@ it("makes structures for the items that lines write into frames (#1417)", () => 
   const ids = new Map(["clock", "apple", "stick", "emerald"].map(id => ["minecraft:" + id, "minecraft:" + id]));
   const items = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [...ids].map(([javaId, bedrockId]) => ({javaId, bedrockId}))});
   const named = nbt.compound({id: nbt.string("minecraft:clock"), count: nbt.int(1)}), target = "@e[type=glow_item_frame,limit=1]";
+  const saved: PlacedEntity[] = [];
   const made = (...lines: string[]) => {
     const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
-    try { return frameStructures(collectDatapacks(world, {mappings: items, blocksJson: ""}), ids, new Map([["a:t", {pools: [{rolls: 1, entries: [{kind: "item", id: "minecraft:emerald"}]}]}]])).map(([id]) => id).sort(); }
+    try { return frameStructures(collectDatapacks(world, {mappings: items, blocksJson: ""}), ids, new Map([["a:t", {pools: [{rolls: 1, entries: [{kind: "item", id: "minecraft:emerald"}]}]}]]), saved).map(([id]) => id).sort(); }
     finally { rmSync(world, {recursive: true, force: true}); }
   };
   const shows = (turned: number, ...list: (string | NbtTag)[]) => list.map(item => frameStructureId(true, turned, typeof item === "string" ? plainFrameItem("minecraft:" + item) : item)).sort();
@@ -1375,4 +1376,7 @@ it("makes structures for the items that lines write into frames (#1417)", () => 
   // Nothing summons a frame, and dropped items need no structure.
   expect(made(`${write} set value {id:"minecraft:clock",count:1}`)).toEqual([]);
   expect(made(frame, 'data modify entity @e[type=item,limit=1] Item.id set value "minecraft:apple"')).toEqual([]);
+  // A saved frame gets the structures in its own rotation, though nothing summons one.
+  saved.push({type: "je2be:glow_item_frame", dimension: "minecraft:overworld", pos: {x: 0, y: 0, z: 0}, rot: {x: 0, y: 0}, tags: ["a"], persistent: true, equipment: [], scores: [], savedFrame: {facing: 1, turned: 3}});
+  expect(made(`${write} set value {id:"minecraft:clock",count:1}`)).toEqual(shows(3, "clock", named));
 });

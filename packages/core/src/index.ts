@@ -21,7 +21,8 @@ export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./feat
 export { containerLockKey, lockFamily, lockRejection, lockTest, normalizeLock, type ContainerLock, type ContainerLockTable } from "./features/block_nbt/lock.ts";
 export { bedrockTemplate, structureName, templateMirror, templateRotation, type LoadBlock, type LoadBlockTable } from "./features/block_nbt/load-block.ts";
 export { templatePosition, templateStructure, templateYaw, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplateFrameStructures, type TemplatePainting } from "./features/block_nbt/template-contents.ts";
-export { frameAngles, frameLooks, frameSelectorWarnings, frameStructureId, isFrameType, plainFrameItem, type FrameSpec } from "./features/entity/frame.ts";
+export { frameAngles, frameLooks, frameSelectorWarnings, frameStructureId, isFrameType, plainFrameItem, selectsUntaggedFrames, type FrameSpec, type SavedFrame } from "./features/entity/frame.ts";
+export { legacyParts } from "./features/loot/legacy-tag.ts";
 export { fireball, isSpecialSummon, itemStack, prepareFallingBlocks, summonStructures, summonsType } from "./features/entity/special-summon.ts";
 export { boatWarning, summonBoat, summonShapeErrors, summonInitial as prepareSummon, type SummonInitial } from "./features/entity/summon.ts";
 export { bedrockMotif, paintingSize, paintingStructures, paintingVariantIds, type PaintingFacing } from "./features/entity/painting.ts";

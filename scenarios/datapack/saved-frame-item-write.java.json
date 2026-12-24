@@ -1,0 +1,230 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#r.f.has": 1,
+        "#s.c.has": 1,
+        "#a.set": 1,
+        "#r.a.nbt": 1,
+        "#a.id": 1,
+        "#u.g.has": 1,
+        "#s.items": 0,
+        "#s.b.items": 0,
+        "#s.a.has": 1,
+        "#r.c.has": 1,
+        "#s.f.has": 1,
+        "#u.b.items": 1,
+        "#e.item": 1,
+        "#u.e.has": 1,
+        "#r.a.has": 1,
+        "#u.a.has": 0,
+        "#r.e.has": 1,
+        "#c.loot": 1,
+        "#r.b.items": 0,
+        "#u.c.has": 1,
+        "#g.set": 1,
+        "#s.d.has": 1,
+        "#r.g.has": 1,
+        "#a.same": 0,
+        "#u.a.nbt": 0,
+        "#d.data": 1,
+        "#s.b.has": 0,
+        "#u.f.has": 1,
+        "#b.refill": 1,
+        "#r.b.has": 0,
+        "#r.items": 0,
+        "#s.e.has": 1,
+        "#u.d.has": 1,
+        "#f.copy": 1,
+        "#u.items": 0,
+        "#s.g.has": 1,
+        "#s.a.nbt": 1,
+        "#u.b.has": 1,
+        "#r.d.has": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "r": {
+          "a": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "c": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "d": {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "extra": 2,
+                "k": 7
+              }
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          },
+          "e": {
+            "components": {
+              "minecraft:custom_data": {
+                "r": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "f": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "g": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "s": {
+          "a": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "c": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "d": {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "extra": 2,
+                "k": 7
+              }
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          },
+          "e": {
+            "components": {
+              "minecraft:custom_data": {
+                "r": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "f": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "g": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        },
+        "u": {
+          "b": {
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "c": {
+            "components": {
+              "minecraft:custom_data": {
+                "who": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:player_head"
+          },
+          "d": {
+            "components": {
+              "minecraft:damage": 7,
+              "minecraft:custom_data": {
+                "extra": 2,
+                "k": 7
+              }
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          },
+          "e": {
+            "components": {
+              "minecraft:custom_data": {
+                "r": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:emerald"
+          },
+          "f": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          },
+          "g": {
+            "components": {
+              "minecraft:custom_data": {
+                "entity": "item"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:clock"
+          }
+        }
+      }
+    },
+    "entities": {
+      "minecraft:glow_item_frame a,fr": 1,
+      "minecraft:glow_item_frame b,fr": 1,
+      "minecraft:item_frame c,fr": 1,
+      "minecraft:item_frame d,fr": 1,
+      "minecraft:item_frame e,fr": 1,
+      "minecraft:item_frame f,fr": 1,
+      "minecraft:item_frame fr,g": 1
+    }
+  }
+}

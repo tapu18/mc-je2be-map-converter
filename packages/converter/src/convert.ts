@@ -25,7 +25,7 @@ import { assertMappingNotices, writeMappingNotices } from "./license-notices.ts"
 import { JavaWorld, type CustomDimension, type GeneratedStructures, type SavedWorldBorder, type WorldResourcePack } from "./java-world.ts";
 import { collectSavedForceload, type SavedForceloadReport } from "./saved-forceload.ts";
 import { assertPlainWorldTree, copyWorldTree } from "./world-copy.ts";
-import { collectPlacedEntities, restorePaintingTags, type PlacedEntityReport } from "./placed-entities.ts";
+import { collectPlacedEntities, keepFrames, restorePaintingTags, type PlacedEntityReport } from "./placed-entities.ts";
 import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
 import { restorePlacedItems, type PlacedItemReport, type PlacedItemRestore } from "./placed-items.ts";
@@ -225,7 +225,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const placed = collectPlacedEntities(source, legacy, version, items, mappings);
   // Frames stay in the copy, but without the data that makes Chunker drop them.
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0 || placed.report.frameItems !== undefined;
-  const { objectives, skipped } = selectScores(source.scoreboard(), placed.entities, placed.chunkerUuids);
+  const { objectives, skipped } = selectScores(source.scoreboard(), [...placed.entities, ...placed.frames.map(({entity}) => entity)], placed.chunkerUuids);
   const unsupported = unsupportedObjectives(objectives);
   const teams = source.teams();
   const work = !opts.ownedInput && (opts.rewrite || hasEntitiesToRemove || stopSpawners) ? mkdtempSync(join(tmpdir(), "je2be-convert-")) : undefined;
@@ -252,7 +252,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       if (hasEntitiesToRemove) new JavaWorld(input).removeEntitiesFromChunkerCopy(legacy);
       if (stopSpawners) new JavaWorld(input).stopSpawnersInChunkerCopy();
       if (opts.rewrite) {
-        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, blockTags: datapacks.blockTags, functionSites: datapacks.functionSites, omittedFunctions: datapacks.omittedFunctions, savedEntities: () => [...placed.entities, ...datapacks.templates?.entities() ?? []], placeTemplate: datapacks.templates?.rewrite, ...(datapacks.recipes && {recipes: datapacks.recipes.known}) });
+        const prepared = prepareWorldCommands(input, opts.rewrite, mappings, { datapacks: datapackData, nativeCommands: datapacks.nativeCommands, lecterns, blockTags: datapacks.blockTags, functionSites: datapacks.functionSites, omittedFunctions: datapacks.omittedFunctions, savedEntities: () => [...placed.entities, ...placed.frames.map(({entity}) => entity), ...datapacks.templates?.entities() ?? []], placeTemplate: datapacks.templates?.rewrite, ...(datapacks.recipes && {recipes: datapacks.recipes.known}) });
         commands = prepared.report;
         datapacks.report.diagnostics.push(...prepared.executorLines);
         runtimeChains = prepared.runtimeChains;
@@ -288,6 +288,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       try { loadDatapacks(state, datapackData); } catch { /* Reported as a function tag cycle; the functions are already loaded. */ }
       datapacks.report.diagnostics.push(...executorDiagnostics(state, datapacks.functionSites, () => undefined));
     }
+    const entities = [...placed.entities, ...keepFrames(placed, [datapackData, signClicks], commands?.commandBlocks.map(block => block.java))];
     let displayCommands: DisplayCommandWarning[] = [];
     // Display model warnings are cautions. All action warnings are available before emitting a BE world.
     if (outDir !== undefined) {
@@ -316,7 +317,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
         if (structures.length) remembered.structures = structures;
       }
       displayCommands = writeInitPack(outDir, {
-        objectives, entities: placed.entities, datapacks: datapackData, storageData: JSON.stringify(storageEntries), nativeCommands: datapacks.nativeCommands,
+        objectives, entities, datapacks: datapackData, storageData: JSON.stringify(storageEntries), nativeCommands: datapacks.nativeCommands,
         ...(runtimeChains && {chains: runtimeChains}), items, lecterns, ...(blockStates && {blockStates}), ...(datapacks.macroBlocks && {macroBlocks: datapacks.macroBlocks}), ...(remembered && {rememberedBlocks: remembered}),
         signClicks, savedForceload: forceload.areas, ...(datapacks.templates && {templates: datapacks.templates.assets}), containerLocks,
         ...(loadBlocks.length && {loads: {loadBlocks, structureTemplates, ...(templateContents.length && {templateContents})}}),
@@ -336,7 +337,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       ...(initial.worldBorders.length ? { worldBorders: initial.worldBorders } : {}),
       storage: { entries: storageEntries.length, errors: storageErrors },
       scores: { objectives: objectives.length, participants: objectives.reduce((n, o) => n + o.scores.length, 0)
-        + placed.entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(unsupported.length ? { unsupported } : {}), ...(triggers.length ? { triggers } : {}), ...(teams.length ? { teams } : {}) },
+        + entities.reduce((n, e) => n + e.scores.length, 0), skipped, ...(unsupported.length ? { unsupported } : {}), ...(triggers.length ? { triggers } : {}), ...(teams.length ? { teams } : {}) },
       entities: placed.report,
       ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
       ...(customDimensions.length ? { customDimensions } : {}),

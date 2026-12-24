@@ -1,4 +1,5 @@
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
+import { attachFrame } from "./frames.ts";
 import { placeDisplay, randomUuid } from "./display.ts";
 import { placeInteraction } from "./interaction.ts";
 import { placeMarker } from "./marker.ts";
@@ -168,6 +169,18 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
       // An entity is placed within one tick, so a saved one is complete. Scores are saved apart from entities.
       for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
         world.scoreboard.getObjective(objective)!.setScore(restored, score);
+      });
+      return;
+    }
+    if (entry.savedFrame) {
+      const frame = attachFrame(dimension, entry.pos, entry.type, entry.savedFrame, attempt);
+      if (entry.uuid) attempt("UUID", () => frame.setDynamicProperty(javaUuidProperty, entry.uuid));
+      if (entry.initialState) applyEntityInitialState(frame, entry.initialState, attempt);
+      for (const tag of entry.tags) attempt("Tags", () => {
+        if (!frame.addTag(tag) && !frame.hasTag(tag)) throw Error("tag was rejected: " + tag);
+      });
+      for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
+        world.scoreboard.getObjective(objective)!.setScore(frame, score);
       });
       return;
     }

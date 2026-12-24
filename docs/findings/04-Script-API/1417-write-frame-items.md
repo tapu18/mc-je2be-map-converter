@@ -1,9 +1,10 @@
-# 召喚した額縁の中身の書き換え（#1417）
+# 額縁の中身の書き換え（#1417）
 
 Java 26.3、BDS 1.26.71.1、`@minecraft/server` 2.11.0（安定版の範囲）で 2026-12-25 に測った。
 
 - **向き**：[turn.servers.test.ts](../../../poc/item-frame/turn.servers.test.ts) と[結果](../../../poc/item-frame/results.turn.json)。BDS だけ
 - **書き換え**：シナリオ [`datapack/frame-item-write`](../../../scenarios/datapack/frame-item-write.json)。Java の記録と BE の結果を比べる。再起動の後の中身も含む
+- **保存済みの額縁の書き換え**：シナリオ [`datapack/saved-frame-item-write`](../../../scenarios/datapack/saved-frame-item-write.json)。額縁を召喚する行のないパックで、[#1416](1416-saved-frames.md) のエンティティが付いた額縁に書く
 
 ## 置いた額縁の向きを変える（向き）
 
@@ -37,3 +38,9 @@ Java 26.3、BDS 1.26.71.1、`@minecraft/server` 2.11.0（安定版の範囲）�
 - 使える構造物がなければ、何も変えずに命令を失敗させる。
 
 シナリオ `datapack/frame-item-write` の Java の記録と BE の結果は一致した。
+
+## 保存済みの額縁
+
+変換器は、エンティティを付ける保存済みの額縁の種類と `ItemRotation` についても構造物を作る。シナリオ `datapack/saved-frame-item-write` で、中身のある額縁・空の額縁・`Item.id` を空気にした額縁・横向きの額縁・レバーと同じブロックの額縁の書き換えと、再起動の後の中身が、Java の記録と一致した。
+
+BE で画面に出る `ItemRotation` は Script API で読めないため、このシナリオでは比べていない。構造物に保存した回転が入ることは `packages/converter/src/datapacks.test.ts` で確かめている。

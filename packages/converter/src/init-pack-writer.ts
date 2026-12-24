@@ -143,7 +143,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   // A painting of a template is placed, and a new variant replaces it, from one structure per variant and facing (#1181).
   const paintings = loads?.templateContents?.some(([, contents]) => contents.paintings?.length) ? paintingStructures() : [];
   // The runtime places what BE's summon refuses from structures too (#964).
-  const placed = new Map([...paintings, ...frameStructures([chains, datapacks, signClicks], new Map(itemIds), new Map((datapacks?.packs ?? []).flatMap(pack => Object.entries(pack.lootTables ?? {})))), ...summonStructures(commands, fallingBlocks([chains, datapacks, signClicks]))]);
+  const placed = new Map([...paintings, ...frameStructures([chains, datapacks, signClicks], new Map(itemIds), new Map((datapacks?.packs ?? []).flatMap(pack => Object.entries(pack.lootTables ?? {}))), entities), ...summonStructures(commands, fallingBlocks([chains, datapacks, signClicks]))]);
   if (lecterns?.assets.size || templates?.size || placed.size) {
     const structures = join(dir, "structures");
     const assets = [...(lecterns?.assets ?? [])].map(([name, bytes]) => [`je2be:${name}`, bytes] as const);

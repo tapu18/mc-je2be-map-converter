@@ -1,5 +1,6 @@
 import { BlockPermutation, ItemStack, StructureSaveMode, system, world, type Block, type Container, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { frameAngles, frameCenter, frameStructureId, frameSupport, plainFrameItem, type FrameSpec, type NbtTag, type Position } from "@je2be/core/host";
+import { deserializeStorage, frameAngles, frameCenter, frameStructureId, frameSupport, plainFrameItem, type FrameSpec, type NbtTag, type Position, type SavedFrame } from "@je2be/core/host";
+import { buildStack } from "./item-command.ts";
 
 // Item frames that `summon` created (#1222, poc/item-frame). Bedrock's frame is a block. A script can read only the type of the
 // item in it, so an entity in the same block carries the tags and scores and keeps the whole stack in its one slot. The block
@@ -13,7 +14,7 @@ interface Frame {
   facing: number; glow: boolean; block: Position; dimension: string;
   /** Whether the frame has its Bedrock block. Java allows another block in its place, and a frame that nothing holds for a while. */
   shown: boolean;
-  /** Java's `ItemRotation` when the frame was summoned. Scripts cannot see that a player turned the item. */
+  /** Java's `ItemRotation` when the frame was summoned or converted. Scripts cannot see that a player turned the item. */
   turned?: number;
 }
 interface Tracked extends Frame { /** What a player holds while clicking the empty frame, with its whole amount. */ offered?: ItemStack; /** How many checks in a row found nothing that holds the frame. */ loose?: number }
@@ -87,6 +88,25 @@ export function spawnFrame(dimension: Dimension, position: Position, type: strin
     frames.set(entity.id, frame);
     return entity;
   } catch (error) { entity.remove(); throw error; }
+}
+
+/** Give a frame that the converter left as a block the entity that commands select (#1416). */
+export function attachFrame(dimension: Dimension, position: Vector3, type: string, {facing, turned, item}: SavedFrame, attempt: (field: string, run: () => void) => void): Entity {
+  const at = blockOf(position), glow = type === "je2be:glow_item_frame", block = dimension.getBlock(vector(at));
+  if (!block) throw Error(`the block of the item frame at ${at.join(" ")} is not loaded`);
+  const entity = dimension.spawnEntity(type as "minecraft:pig", vector(frameCenter(at, facing)));
+  // Java allows several frames, or a frame and another block, in one place. Bedrock shows one of them.
+  const shown = block.typeId === blockType(glow) && block.permutation.getState("facing_direction") === facing && !frameAt(block);
+  const frame: Frame = {facing, glow, block: at, dimension: dimension.id, shown, ...(turned && {turned})};
+  if (!shown) console.warn(`[je2be] the saved item frame at ${at.join(" ")} is not visible: ${block.typeId} is in its place`);
+  save(entity, frame);
+  frames.set(entity.id, frame);
+  entity.setRotation({x: 0, y: frameAngles[facing]![0]});
+  if (item) attempt("Item", () => {
+    const {components, ...spec} = item, stored = components === undefined ? undefined : deserializeStorage(components);
+    slotOf(entity).setItem(0, buildStack({...spec, ...(stored?.type === "compound" && {compared: stored})}, id => id));
+  });
+  return entity;
 }
 
 /** A frame takes one item. The event before the click cannot change a stack, so its copy still has the whole amount. */
@@ -246,9 +266,13 @@ export function trackFrames(): void {
   };
   world.afterEvents.playerBreakBlock.subscribe(broken);
   world.afterEvents.blockExplode.subscribe(broken);
+  // One check costs about 30 µs, so a round over many saved frames is spread over its ticks (#1416).
+  let round: [string, Tracked][] = [], next = 0;
   system.runInterval(() => {
-    for (const [id, frame] of [...frames]) {
+    if (system.currentTick % checkInterval === 0) { round = [...frames]; next = 0; }
+    for (const end = next + Math.ceil(round.length / checkInterval); next < Math.min(end, round.length); next++) {
+      const [id, frame] = round[next]!;
       try { checkFrame(id, frame); } catch (error) { console.warn(`[je2be] item frame at ${frame.block.join(" ")}: ${error}`); }
     }
-  }, checkInterval);
+  }, 1);
 }

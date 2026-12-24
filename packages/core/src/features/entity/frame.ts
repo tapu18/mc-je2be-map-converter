@@ -19,13 +19,22 @@ export interface FrameSpec {
   shown?: {stack: StackSpec; item: NbtTag};
 }
 
+/** A frame of the Java world. Chunker already placed its block with the item. */
+export interface SavedFrame {
+  facing: number;
+  /** Java's `ItemRotation`, 0 to 7, unless 0. A write of another item places the frame again with it (#1417). */
+  turned?: number;
+  /** The item with its Bedrock ID, for conditions and reads. `components` are its `customData` and `compared`, serialized. */
+  item?: Omit<StackSpec, "customData" | "compared"> & {components?: string};
+}
+
 const directions: readonly Position[] = [[0, -1, 0], [0, 1, 0], [0, 0, -1], [0, 0, 1], [-1, 0, 0], [1, 0, 0]];
 /** The block that holds a frame. */
 export const frameSupport = (block: Readonly<Position>, facing: number): Position => block.map((n, axis) => n - directions[facing]![axis]!) as Position;
 /** Where Java keeps a frame: 1/32 off the block that holds it. */
 export const frameCenter = (block: Readonly<Position>, facing: number): Position => block.map((n, axis) => n + 0.5 - directions[facing]![axis]! * 0.46875) as Position;
 /** Yaw and pitch of a frame by `Facing`. */
-export const frameAngles: readonly [yaw: number, pitch: number][] = [[0, 90], [0, -90], [180, 0], [0, 0], [90, 0], [-90, 0]];
+export const frameAngles: readonly [yaw: number, pitch: number][] = [[0, 90], [0, -90], [180, 0], [0, 0], [90, 0], [270, 0]];
 
 /** Saved values of a frame that Bedrock's frame block has no place for. They change the look or what players can do. */
 export const frameLooks = {
@@ -48,15 +57,22 @@ export const frameStructureId = (glow: boolean, turned: number, item: NbtTag): s
 /** In place of the NBT: any stack of a Bedrock type, without a name or data (#1417). */
 export const plainFrameItem = (bedrockId: string): NbtTag => nbt.string(bedrockId);
 
-/** Bedrock's other frames, such as the saved ones, are blocks without an entity. */
-export function frameSelectorWarnings(ir: CommandIR): string[] {
+/**
+ * Whether a selector of the line names a frame type without a tag. Only such a line can reach frames that have no tag, and only
+ * those are missing in Bedrock: untagged saved frames that the converter leaves alone, and the frames that players place.
+ */
+export function selectsUntaggedFrames(ir: CommandIR): boolean {
   for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
     for (const {value} of [...line.context.flatMap(step => step.nodes), ...line.command?.nodes ?? []]) {
-      if (value?.kind === "selector" && value.selector.arguments.some(({key, value, negated}) => key === "type" && !negated && value.kind === "resource" && !value.tag
-        && isFrameType(value.id.includes(":") ? value.id : `minecraft:${value.id}`))) {
-        return ["type=item_frame: only frames that summon created can be selected; saved frames and those that players place are blocks in Bedrock"];
-      }
+      if (value?.kind !== "selector") continue;
+      const {arguments: args} = value.selector;
+      if (args.some(({key, value, negated}) => key === "type" && !negated && value.kind === "resource" && !value.tag && isFrameType(value.id.includes(":") ? value.id : `minecraft:${value.id}`))
+        && !args.some(({key, value, negated}) => key === "tag" && !negated && value.kind === "string" && value.value !== "")) return true;
     }
   }
-  return [];
+  return false;
 }
+
+/** The frames that players place are blocks without an entity. */
+export const frameSelectorWarnings = (ir: CommandIR): string[] => selectsUntaggedFrames(ir)
+  ? ["type=item_frame: frames that players place cannot be selected; they are blocks in Bedrock"] : [];

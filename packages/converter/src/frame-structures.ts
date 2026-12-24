@@ -1,6 +1,6 @@
 import {
   buildMcstructure, frameStructureId, irTextFormat, isFrameType, itemStack, itemWrites, lootCommandTable, lootItems, nbt, plainFrameItem, prepareSummon,
-  type CommandIR, type LootTable, type NbtTag, type StackSpec,
+  type CommandIR, type LootTable, type NbtTag, type PlacedEntity, type StackSpec,
 } from "@je2be/core";
 import { isSingleStack, restoreItem } from "./item-restore.ts";
 import { visitSerializedCommands } from "./serialized-commands.ts";
@@ -22,11 +22,11 @@ function savedItem({damage, name, lore, unbreakable, canBreak, canPlaceOn, custo
 const namedIds = (text: string): string[] => [...new Set(text.match(/[a-z0-9_]+/g))].map(word => "minecraft:" + word);
 
 /**
- * One structure per item that the packs can show in the frames they summon (#1222) or write into them (#1417), because no
+ * One structure per item that the packs can show in the frames they summon (#1222) or write into them and the saved frames (#1417), because no
  * script can put an item into a frame. The item as a command names it also has its name and data in the block, which players
  * take out; the plain ones only show the type.
  */
-export function frameStructures(commands: unknown, itemIds: ReadonlyMap<string, string>, tables: ReadonlyMap<string, LootTable>): [string, Uint8Array][] {
+export function frameStructures(commands: unknown, itemIds: ReadonlyMap<string, string>, tables: ReadonlyMap<string, LootTable>, saved: readonly PlacedEntity[] = []): [string, Uint8Array][] {
   /** What the frames look like without their item. */
   const looks = new Map<string, {glow: boolean; turned: number}>(), items = new Map<string, [item: NbtTag, stack: StackSpec, bedrock: string]>(), made = new Map<string, Uint8Array>();
   const add = ({glow, turned}: {glow: boolean; turned: number}, item: NbtTag, stack: StackSpec, bedrock: string) => {
@@ -43,6 +43,7 @@ export function frameStructures(commands: unknown, itemIds: ReadonlyMap<string, 
     look(frame.glow, frame.turned);
     if (bedrock) add(frame, frame.shown!.item, frame.shown!.stack, bedrock);
   });
+  for (const {type, savedFrame} of saved) if (savedFrame) look(type === "je2be:glow_item_frame", savedFrame.turned ?? 0);
   if (!looks.size) return [];
   const plain = new Set<string>();
   let copied = false;
