@@ -2,6 +2,7 @@ import { system, world, type Entity } from "@minecraft/server";
 import { javaEntityType, nbt } from "@je2be/core/host";
 import { ageClock } from "./age-clock.ts";
 import { attempt } from "./host-result.ts";
+import { savedProperty, saveLeaving } from "./leaving.ts";
 import type { FieldRead } from "./entity-state.ts";
 
 // Java counts the `Age` of a mob towards 0: a baby has a negative one and an adult that bred a positive one.
@@ -39,17 +40,19 @@ const ageOf = ({age, at}: Growth) => {
 function growthOf(entity: Entity): Growth | undefined {
   const growth = growths.get(entity.id);
   if (growth) return growth;
-  const saved = entity.getDynamicProperty(ageProperty);
-  if (typeof saved !== "string") return;
+  const saved = savedProperty(entity, ageProperty);
+  if (saved === undefined) return;
   const [age, native] = JSON.parse(saved) as [number, number | null];
   const loaded = {age, at: ageClock.tick, born: native === null ? -Infinity : system.currentTick - native};
   growths.set(entity.id, loaded);
   return loaded;
 }
-function save(entity: Entity, growth: Growth): void {
+/** Nothing for an age of 0, the usual one. */
+function encoded(growth: Growth): string | undefined {
   const age = ageOf(growth), native = system.currentTick - growth.born;
-  entity.setDynamicProperty(ageProperty, age ? JSON.stringify([age, Number.isFinite(native) ? native : null]) : undefined);
+  return age ? JSON.stringify([age, Number.isFinite(native) ? native : null]) : undefined;
 }
+function save(entity: Entity, growth: Growth): void { entity.setDynamicProperty(ageProperty, encoded(growth)); }
 
 /** A baby sulfur cube has no `is_baby`. To Java a tadpole is no baby (#1029). */
 const nativeBaby = (entity: Entity) => entity.typeId !== "minecraft:tadpole" && !!(entity.getComponent("minecraft:is_baby") ?? entity.getComponent("minecraft:ageable"));
@@ -153,8 +156,9 @@ export function tickMobs(): void {
 export function trackMobAge(): void {
   world.afterEvents.entityLoad.subscribe(({entity}) => { if (entity.isValid) growthOf(entity); });
   world.beforeEvents.entityRemove.subscribe(({removedEntity}) => {
-    const growth = growths.get(removedEntity.id);
-    if (growth) save(removedEntity, growth);
+    const growth = growths.get(removedEntity.id), value = growth && encoded(growth);
+    // The tick that reached 0 has saved it.
+    if (value) saveLeaving(removedEntity, ageProperty, value);
   });
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => { growths.delete(removedEntityId); });
 }
