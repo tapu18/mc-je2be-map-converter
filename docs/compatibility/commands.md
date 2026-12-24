@@ -255,6 +255,8 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 | `flower_pot`、`potted_<植物>` | 植えた植物がブロックの状態にない |
 | `kelp`・`kelp_plant`、`cave_vines`・`cave_vines_plant`、`twisting_vines`・`twisting_vines_plant`、`weeping_vines`・`weeping_vines_plant` | 先端と茎が BE では同じブロックになる |
 
+`dragon_egg` も未対応にする。叩くと別の場所へ移り、Java でも数えるかどうかが毎回変わるため。
+
 Java 26.3 にないブロックの名前（改名前の `grass` など）も未対応にする。
 
 ワールドに保存済みの目的変数も同じ基準で調べる。未対応の基準は `dummy` として値だけを移し、警告 `SCORE_CRITERION_UNSUPPORTED` を出す。ハート表示などの `RenderType` は数値で表示し、警告 `SCORE_RENDER_TYPE_UNSUPPORTED` を出す。

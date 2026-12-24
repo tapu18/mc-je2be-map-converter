@@ -19,7 +19,8 @@ it("supports exactly the blocks that Bedrock tells apart", () => {
   }
   const shared = new Set([...byState.values()].filter(ids => ids.size > 1).flatMap(ids => [...ids]));
   expect(measured.filter(id => !countedWhenMined(id)).sort()).toEqual([...shared].filter(id => !unmined.has(id)).sort());
-  expect(countedWhenMined("grass")).toBe(false);
+  // An old name, and the block whose count is random in Java.
+  expect(["grass", "dragon_egg"].map(countedWhenMined)).toEqual([false, false]);
 });
 
 it("finds the Java block of every mapped Bedrock state", () => {

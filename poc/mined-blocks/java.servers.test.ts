@@ -36,7 +36,8 @@ ${wrap(unmined).replace(/^ {2}/gm, "")}
 
 it("knows the tools with which Java counts each mined block (#1425)", async () => {
   const report = (name: string) => JSON.parse(readFileSync(join(dirname(paths.commandsReport), name), "utf8"));
-  const blocks = Object.keys(report("blocks.json")).sort();
+  // A dug dragon egg teleports, which makes its own count random and drops blocks without support where it lands.
+  const blocks = Object.keys(report("blocks.json")).filter(id => id !== "minecraft:dragon_egg").sort();
   const items = Object.keys(report("registries.json")["minecraft:item"].entries);
   const tools = ["hand", ...items.filter(id => /_(pickaxe|axe|shovel|hoe|sword)$|:shears$/.test(id)).map(short).sort()];
   const width = Math.ceil(Math.sqrt(blocks.length));
@@ -102,9 +103,11 @@ it("knows the tools with which Java counts each mined block (#1425)", async () =
     }
   }
   console.log(`MINED left=${left.join(" ")}\nunmined=${unmined.join(" ")}\n${[...groups].map(([used, ids]) => `${used || "any"}: ${ids.length}`).join("\n")}`);
-  // Every block that counts with some tool broke with every tool. The egg teleports away instead.
-  expect(unmined.filter(id => !left.includes(id))).toEqual(["dragon_egg"]);
+  // The blocks that never count are those that did not break.
+  expect(unmined).toEqual(left);
   expect(left.filter(id => !unmined.includes(id))).toEqual([]);
+  // No block counts by hand but not with some tool: a gap is a block that dropped before it was dug.
+  expect([...groups].filter(([used]) => used.startsWith("hand"))).toEqual([]);
   const sorted = [...groups].sort(([a], [b]) => a < b ? -1 : 1);
   if (process.env.JE2BE_RECORD === "1") writeFileSync(golden, moduleSource(sorted, unmined));
   else {

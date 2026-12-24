@@ -28,12 +28,12 @@ export const minedTools: readonly (readonly [tools: string, blocks: readonly str
     "dark_oak_button dark_oak_door dark_oak_fence dark_oak_fence_gate dark_oak_hanging_sign dark_oak_leaves dark_oak_log dark_oak_planks",
     "dark_oak_pressure_plate dark_oak_sapling dark_oak_shelf dark_oak_sign dark_oak_slab dark_oak_stairs dark_oak_trapdoor dark_oak_wall_hanging_sign",
     "dark_oak_wall_sign dark_oak_wood daylight_detector dead_bush decorated_pot detector_rail dirt dirt_path dragon_head dragon_wall_head dried_ghast",
-    "dried_kelp_block end_rod ender_chest exposed_copper_door exposed_copper_golem_statue exposed_copper_lantern farmland fire fire_coral fire_coral_fan",
-    "fire_coral_wall_fan firefly_bush fletching_table flower_pot flowering_azalea flowering_azalea_leaves frogspawn frosted_ice glass glass_pane glow_lichen",
-    "glowstone golden_dandelion grass_block gravel gray_banner gray_bed gray_candle gray_candle_cake gray_carpet gray_concrete_powder gray_shulker_box",
-    "gray_stained_glass gray_stained_glass_pane gray_wall_banner gray_wool gray_wool_slab gray_wool_stairs green_banner green_bed green_candle",
-    "green_candle_cake green_carpet green_concrete_powder green_shulker_box green_stained_glass green_stained_glass_pane green_wall_banner green_wool",
-    "green_wool_slab green_wool_stairs hanging_roots hay_block heavy_core heavy_weighted_pressure_plate honey_block honeycomb_block horn_coral",
+    "dried_kelp_block end_rod ender_chest exposed_copper_door exposed_copper_golem_statue exposed_copper_lantern farmland fern fire fire_coral",
+    "fire_coral_fan fire_coral_wall_fan firefly_bush fletching_table flower_pot flowering_azalea flowering_azalea_leaves frogspawn frosted_ice glass",
+    "glass_pane glow_lichen glowstone golden_dandelion grass_block gravel gray_banner gray_bed gray_candle gray_candle_cake gray_carpet gray_concrete_powder",
+    "gray_shulker_box gray_stained_glass gray_stained_glass_pane gray_wall_banner gray_wool gray_wool_slab gray_wool_stairs green_banner green_bed",
+    "green_candle green_candle_cake green_carpet green_concrete_powder green_shulker_box green_stained_glass green_stained_glass_pane green_wall_banner",
+    "green_wool green_wool_slab green_wool_stairs hanging_roots hay_block heavy_core heavy_weighted_pressure_plate honey_block honeycomb_block horn_coral",
     "horn_coral_fan horn_coral_wall_fan ice infested_chiseled_stone_bricks infested_cobblestone infested_cracked_stone_bricks infested_deepslate",
     "infested_mossy_stone_bricks infested_stone infested_stone_bricks iron_door jack_o_lantern jukebox jungle_button jungle_door jungle_fence",
     "jungle_fence_gate jungle_hanging_sign jungle_leaves jungle_log jungle_planks jungle_pressure_plate jungle_sapling jungle_shelf jungle_sign jungle_slab",
@@ -171,13 +171,10 @@ export const minedTools: readonly (readonly [tools: string, blocks: readonly str
   ["diamond_pickaxe netherite_pickaxe", [
     "ancient_debris crying_obsidian netherite_block obsidian respawn_anchor",
   ]],
-  ["hand copper_axe copper_hoe copper_pickaxe copper_shovel copper_sword diamond_axe diamond_hoe diamond_pickaxe diamond_shovel diamond_sword golden_axe golden_hoe golden_shovel golden_sword iron_axe iron_hoe iron_pickaxe iron_shovel iron_sword netherite_axe netherite_hoe netherite_pickaxe netherite_shovel netherite_sword shears stone_axe stone_hoe stone_pickaxe stone_shovel stone_sword wooden_axe wooden_hoe wooden_pickaxe wooden_shovel wooden_sword", [
-    "fern",
-  ]],
 ];
 
 /** The blocks that Java did not count with any tool in survival mode. */
 export const unminedBlocks: readonly string[] = [
-  "air barrier bedrock cave_air chain_command_block command_block dragon_egg end_gateway end_portal end_portal_frame jigsaw lava light moving_piston",
-  "nether_portal repeating_command_block structure_block test_block test_instance_block void_air water",
+  "air barrier bedrock cave_air chain_command_block command_block end_gateway end_portal end_portal_frame jigsaw lava light moving_piston nether_portal",
+  "repeating_command_block structure_block test_block test_instance_block void_air water",
 ];
