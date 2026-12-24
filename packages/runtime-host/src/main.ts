@@ -104,7 +104,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       const report = state.host!.functionFailure!;
       state.host!.functionFailure = (id, line, error, source) => {
         report(id, line, error, source);
-        smoke.functionFailure(id, line, failureCode(line, error));
+        smoke.functionFailure(id, line, failureCode(line, error), error);
       };
       state.host!.functionStarted = id => smoke.functionStarted(id);
       state.host!.executionCharged = (_, branches) => smoke.charged(branches);
