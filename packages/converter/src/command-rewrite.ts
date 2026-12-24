@@ -20,6 +20,7 @@ import {
   commandBlocksInChunk,
   CommandParser,
   loadDatapacks,
+  lostStateWarnings,
   MappingLookup,
   nbt,
   normalizeCommandIR,
@@ -375,13 +376,14 @@ export function rewriteWorldCommands(javaDir: string, res: RewriteResources, map
   return prepareWorldCommands(javaDir, res, mappings).report;
 }
 
-/** Block tags in the click commands of signs that the runtime cannot judge (#1275). */
-function reportSignBlockTags(table: SignClickTable, reports: readonly SignClickReport[], tags: BlockTags): void {
+/** Block tags (#1275) and lost block states (#1341) in the click commands of signs that the runtime cannot judge. */
+function reportSignBlockConditions(table: SignClickTable, reports: readonly SignClickReport[], tags: BlockTags, mappings: MappingLookup | undefined): void {
   const clicks = new Map(table);
   for (const report of reports) {
     const sign = clicks.get(signClickKey(report.dimension, report.pos));
     for (const {command} of sign ? [...sign.front, ...sign.back] : []) {
       const decoded = deserializeCommandIR(command);
+      if (decoded.ok && mappings) report.issues.push(...lostStateWarnings(decoded.document.ir, mappings));
       for (let ir: CommandIR | undefined = decoded.ok ? decoded.document.ir : undefined; ir; ir = ir.command?.run) {
         const rejection = tags.rejection(ir);
         report.issues.push(...rejection ? [rejection] : tags.warnings(ir));
@@ -451,7 +453,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     const signs = signClicksInChunk(chunk, dimension, ctx, dataVersion, ctx?.blockDefaults);
     signClicks.push(...signs.table);
     signReports.push(...signs.report);
-    if (blockTags) reportSignBlockTags(signs.table, signs.report, blockTags);
+    if (blockTags) reportSignBlockConditions(signs.table, signs.report, blockTags, mappings ?? ctx?.mappings);
     if (BEDROCK_DIMENSIONS.has(dimension)) {
       itemRestores.push(...placedItemsInChunk(chunk, dimension, dataVersion, placedItems, mappings ?? ctx?.mappings));
       savedBlocksInChunk(chunk, dimension, savedBlocks, ctx?.blockDefaults);

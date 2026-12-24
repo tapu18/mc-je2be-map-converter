@@ -87,6 +87,11 @@ export type ItemMappingResult =
   | { status: "mapped"; target: ItemMapping; sharedBy: number; verification: "unverified" }
   | { status: "unknown-item" };
 
+/** ランタイムの逆引きで、同じ BE のブロックの候補に並び得る 2 行か。waterlogged と has_book は BE の状態の外から読む */
+const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id === b.bedrock.id
+  && Object.entries(a.bedrock.states).every(([k, v]) => !Object.hasOwn(b.bedrock.states, k) || b.bedrock.states[k] === v)
+  && ["waterlogged", "has_book"].every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
+
 /** mapped は表に行があるという意味であり、挙動が等価という判定ではない。 */
 export class MappingLookup {
   private blocks = new Map<string, BlockMapping>();
@@ -270,12 +275,17 @@ export class MappingLookup {
     for (const bedrockId of new Set(ids.flatMap((id) => (this.rowsByJava.get(id) ?? []).map((r) => r.bedrock.id)))) {
       const rows = this.rowsByBedrock.get(bedrockId)!;
       const matches = rows.filter(wanted), others = rows.filter((r) => !wanted(r));
-      const together = (a: BlockMapping, b: BlockMapping) =>
-        Object.entries(a.bedrock.states).every(([k, v]) => !Object.hasOwn(b.bedrock.states, k) || b.bedrock.states[k] === v)
-        && ["waterlogged", "has_book"].every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
-      if (matches.some((r) => others.some((other) => together(r, other)))) ambiguous.push(bedrockId);
+      if (matches.some((r) => others.some((other) => readAlike(r, other)))) ambiguous.push(bedrockId);
     }
     return { ambiguous, unmapped: ids.filter((id) => !this.properties.has(id)) };
+  }
+
+  /** 条件の状態のうち、BE で失われ、ランタイムの逆引きでも条件に一致するか決められないものの名前（#1341） */
+  lostConditionStates(id: string, states: Record<string, string>): string[] {
+    const rows = this.rowsByJava.get(id) ?? [];
+    const wanted = (r: BlockMapping) => Object.entries(states).every(([k, v]) => r.java.states[k] === v);
+    const matches = rows.filter(wanted), others = rows.filter((r) => !wanted(r));
+    return Object.keys(states).filter((k) => others.some((other) => other.java.states[k] !== states[k] && matches.some((r) => readAlike(r, other))));
   }
 
   sound(id: string): string | undefined {
