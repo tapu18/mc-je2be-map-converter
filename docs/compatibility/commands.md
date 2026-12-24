@@ -193,7 +193,6 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 | スカルクセンサー、調律されたスカルクセンサー、的 | `power` |
 | 草ブロック、ポドゾル、菌糸 | `snowy` |
 | 焚き火、魂の焚き火 | `signal_fire` |
-| ピストン、粘着ピストン | `extended` |
 | 動いているピストン | `facing`・`type` |
 | 竹、マングローブの芽 | `stage` |
 | 銅のゴーレム像 | `copper_golem_pose` |
@@ -207,6 +206,13 @@ Java のブロックの状態のうち、BE のブロックにないものは、
 - `short=true` を名指しする `if` はいつも失敗し、`unless` は読み込み済みの位置でいつも成立する。変換レポートは下の警告を出す。`fill … replace` と `clone … filtered` の `short=true` は未対応として報告する。
 
 書見台の `has_book` も BE の状態にはないが、ランタイムが中身から読んで判定する。
+
+**ピストンの台の `extended`**：BE の状態にはないが、ランタイムがピストンの部品から読んで判定する（[実測](../findings/35-execute-if-unless-の条件-377/08-ピストンの台の-extended-1421.md)）。
+
+- 対応するのは、`if|unless block` の ID（`piston[extended=true]`）とブロックタグ（`#…[extended=true]`）の条件。この条件を書いたコマンドブロックは、チェーンごとランタイムで動かす。
+- 伸び始めから `extended=true` になる。縮む途中の 2 tick は、Java と同じくピストンではないものとして扱い、`extended` のどちらの値の `if` も失敗し、`unless` は成立する。
+- BE のコマンドのまま動くチェーンの `if block … piston`（`extended` なし）は、縮む途中も成立する。
+- `fill … replace` と `clone … filtered` の `extended` は未対応として報告する。predicate の location の条件も、変換時に未対応にする。
 
 `if|unless block` の行には、変換レポートが状態の名前つきで警告 `DP_BLOCK_STATE_LOST`（関数）・`CHAIN_BLOCK_STATE_LOST`（コマンドブロック）・`SIGN_CLICK_BLOCK_STATE_LOST`（看板）を出す。`fill … replace` と `clone … filtered` の行は未対応として報告する。
 

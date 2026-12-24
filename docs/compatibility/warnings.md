@@ -60,7 +60,7 @@
 | `CHAIN_FRAME_SELECTOR` | チェーンのセレクタの type=item_frame・type=glow_item_frame は、ワールドに保存されていた額縁とコマンドで召喚した額縁を選ぶ。BE の額縁はブロックのため、プレイヤーが置いた額縁は選ばれない | 対象が保存された額縁か summon で作った額縁なら不要。プレイヤーに額縁を置かせる仕掛けは、Java 側で summon で作った額縁を使うように直す |
 | `CHAIN_BLOCK_TAG` | チェーンの execute if\|unless block のブロックタグ（#…）が Java で定義されていないか、変換時に読み取れない | JSON レポートの error で該当するタグと理由を確認し、Java 側でタグを定義するか、個々のブロックを調べる条件に書き換える |
 | `CHAIN_BLOCK_STATE_LOST` | チェーンの execute if\|unless block が、BE のブロックに残らない状態（チェストの type、頭の rotation、葉の distance など）を調べている。状態が違うブロックを見分けられず、その位置では if も unless も失敗する。ボタンとレバーの facing は対象外で、ランタイムが覚えて判定する。ピストンの頭は、いつも short=false とみなす | JSON レポートの error で該当するブロックと状態を確認し、Java 側で、その状態を条件から外すか、スコアやタグに記録して調べる |
-| `CHAIN_BLOCK_TAG_AMBIGUOUS` | チェーンの execute if\|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない | JSON レポートの error で該当するブロックを確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身か使うブロックを変える |
+| `CHAIN_BLOCK_TAG_AMBIGUOUS` | チェーンの execute if\|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックと、条件の状態の違いが残らない BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない | JSON レポートの error で該当するブロックと状態を確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身・条件の状態・使うブロックのどれかを変える |
 | `CHAIN_ENTITY_NBT` | エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_BLOCK_NBT` | ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name だけ | 対処は未定（変換器の対応を待つ） |
 | `CHAIN_RUNTIME_COMMAND_SCORE_CRITERION` | scoreboard objectives add の判定基準（health や統計など）に、ランタイムが対応していないものがある。目的変数が作られないため、これを使う後の命令も失敗する。BE に任せるとランタイムの状態とずれるため任せない | Java 側で、判定基準を dummy にしてコマンドで値を更新する形にできるか確かめる |
@@ -142,7 +142,7 @@
 | `DP_SELECTOR_ARGUMENT` | 関数の行の execute に、ランタイムが対応していないセレクタ引数がある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当する引数名を確認し、Java 側で別の引数に書き換える |
 | `DP_BLOCK_TAG` | 関数の行の execute if\|unless block のブロックタグ（#…）が Java で定義されていないか、変換時に読み取れない。関数は同梱したが、この行は実行時に失敗する（Java 1.21.2 以降は、定義されていないタグを使う関数を丸ごと読み込まない） | JSON レポートの error で該当するタグと理由を確認し、Java 側でタグを定義するか、個々のブロックを調べる条件に書き換える |
 | `DP_BLOCK_STATE_LOST` | 関数の行の execute if\|unless block が、BE のブロックに残らない状態（チェストの type、頭の rotation、葉の distance など）を調べている。状態が違うブロックを見分けられず、その位置では if も unless も失敗する。ボタンとレバーの facing は対象外で、ランタイムが覚えて判定する。ピストンの頭は、いつも short=false とみなす | JSON レポートの error で該当するブロックと状態を確認し、Java 側で、その状態を条件から外すか、スコアやタグに記録して調べる |
-| `DP_BLOCK_TAG_AMBIGUOUS` | 関数の行の execute if\|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない | JSON レポートの error で該当するブロックを確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身か使うブロックを変える |
+| `DP_BLOCK_TAG_AMBIGUOUS` | 関数の行の execute if\|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックと、条件の状態の違いが残らない BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない | JSON レポートの error で該当するブロックと状態を確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身・条件の状態・使うブロックのどれかを変える |
 | `DP_BLOCK_TAG_JSON` | ブロックタグの JSON を読み取れない | Java 側でタグの JSON の書式を直す |
 | `DP_EXECUTE_STEP` | 関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する | JSON レポートの error で該当するサブコマンドを確認する |
 | `DP_ENTITY_EQUIPMENT_TARGET` | 関数の行の equipment（旧版の HandItems・ArmorItems を含む）の読み取りで、対象の種類を確認できない。BE ではプレイヤーの装備はすべて読めるが、モブは防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけが、スロットのアイテムの種類と個数を読める。ほかの形やほかのモブでは命令が失敗する | JSON レポートの詳細で読める対象を確認する。対象がプレイヤーなら、Java 側でセレクタに type=player を付けるか @a・@p で選ぶ。モブが対象なら、手持ちの成分を読む代わりにタグやスコアで状態を記録する |
@@ -261,7 +261,7 @@
 | --- | --- | --- |
 | `SIGN_CLICK_BLOCK_TAG` | 看板のクリック命令の execute if\|unless block のブロックタグ（#…）が Java で定義されていないか、変換時に読み取れない | JSON レポートの error で該当するタグと理由を確認し、Java 側でタグを定義するか、個々のブロックを調べる条件に書き換える |
 | `SIGN_CLICK_BLOCK_STATE_LOST` | 看板のクリック命令の execute if\|unless block が、BE のブロックに残らない状態（チェストの type、頭の rotation、葉の distance など）を調べている。状態が違うブロックを見分けられず、その位置では if も unless も失敗する。ボタンとレバーの facing は対象外で、ランタイムが覚えて判定する。ピストンの頭は、いつも short=false とみなす | JSON レポートの error で該当するブロックと状態を確認し、Java 側で、その状態を条件から外すか、スコアやタグに記録して調べる |
-| `SIGN_CLICK_BLOCK_TAG_AMBIGUOUS` | 看板のクリック命令の execute if\|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない | JSON レポートの error で該当するブロックを確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身か使うブロックを変える |
+| `SIGN_CLICK_BLOCK_TAG_AMBIGUOUS` | 看板のクリック命令の execute if\|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックと、条件の状態の違いが残らない BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない | JSON レポートの error で該当するブロックと状態を確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身・条件の状態・使うブロックのどれかを変える |
 | `SIGN_CLICK_DISABLED` | Java でも実行されない看板のクリック命令は登録していない | 不要 |
 | `SIGN_CLICK_PERMISSION` | Java でも権限不足で失敗する看板のクリック命令は登録していない | 不要 |
 | `SIGN_CLICK_ACTION` | コマンド実行以外の看板のクリック操作は BE で再現しない | 対処は未定（変換器の対応を待つ） |

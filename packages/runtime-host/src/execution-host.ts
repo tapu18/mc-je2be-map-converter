@@ -1,4 +1,4 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, pistonCandidates, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
@@ -48,7 +48,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   // Rows per Bedrock ID with their states as arrays. BDS runs scripts in an interpreter, where
   // destructuring and Object.entries on every row cost about as much as the block read itself (#676).
   type ReadRow = {keys: string[]; values: (string | number | boolean)[]; id: string; states: Record<string, string>; waterlogged: string | undefined; hasBook: string | undefined};
-  type ReadRows = {rows: ReadRow[]; waterlogged: boolean; book: boolean};
+  type ReadRows = {rows: ReadRow[]; waterlogged: boolean; book: boolean; piston: boolean};
   const readRows = new Map<string, ReadRows | null>();
   // The converter writes only the rows that the conditions can read (#1069), decoded here on first use.
   const table = blockReadLookup(options.blockStates);
@@ -61,6 +61,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         waterlogged: rows.some(row => row[2].waterlogged !== undefined),
         // BE keeps the lectern book in the block's inventory, not in a block state (#695).
         book: id === "minecraft:lectern",
+        piston: rows.some(row => row[2].extended !== undefined),
       } : null;
       readRows.set(id, entry);
     }
@@ -103,6 +104,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         }} as Block);
       }
       if (!candidates.length) return {success: false, error: `no Java block mapping for ${id} ${JSON.stringify(observed)}`};
+      if (entry?.piston) return pistonCandidates(candidates, block.getComponent("minecraft:piston")?.state);
       return withRememberedFacing(dimension, position, id, candidates);
     } catch (error) {
       return {success: false, error: String(error)};
