@@ -6,7 +6,7 @@ import type { Store } from './state.ts';
 
 export type BaseCi = ReturnType<typeof createBaseCi>;
 
-/** Watches the base branch's push and nightly schedule CI: reruns or files failures and stops merges onto a broken base. */
+/** Watches the base branch's push CI (npm run check): reruns or files failures and stops merges onto a broken base. */
 export function createBaseCi({ config, log }: Pick<Context, 'config' | 'log'>, github: GitHub, { state, save }: Pick<Store, 'state' | 'save'>) {
   const { api, baseRuns, gh, git, hasMarker, issue, json } = github;
   const reportBaseFailure = async (run: WorkflowRun) => {
@@ -85,10 +85,10 @@ export function createBaseCi({ config, log }: Pick<Context, 'config' | 'log'>, g
     if (baseBlocked && baseBlocked.repairIssue !== item.number) return false;
     const runs = await baseRuns();
     const latest = latestBaseRun(runs);
-    if (!latest) { log(`${config.base} の完了した push/schedule CI がないため自動マージ停止`); return false; }
+    if (!latest) { log(`${config.base} の完了した push CI がないため自動マージ停止`); return false; }
     if (latest.conclusion !== 'success' && latest.conclusion !== 'failure') {
       baseBlocked = {};
-      const reason = latest.conclusion === 'cancelled' ? '（より新しい push/schedule CI がないため失敗扱い）' : '';
+      const reason = latest.conclusion === 'cancelled' ? '（より新しい push CI がないため失敗扱い）' : '';
       const runId = latest.databaseId === undefined ? '' : ` run ${latest.databaseId}`;
       log(`${config.base} ${latest.event} CI${runId} ${latest.headSha}: ${latest.conclusion}${reason}。自動マージ停止`);
       await reportBaseFailure(latest);

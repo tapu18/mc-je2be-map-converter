@@ -11,6 +11,7 @@ import { createSpawnedPlayerPack } from "../packages/bridge/src/simulated-player
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { ServerProcess } from "../packages/bridge/src/process.ts";
 import { DirLock, freeUdpPort } from "../packages/bridge/src/resources.ts";
+import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
 import { isFailureReason, reasonOrigins, type FailureReason, type ReasonOrigin } from "../packages/runtime-host/src/probe/failure-reasons.ts";
 import { failureCodes, installProbe, phases, repeatEvidence, type Counts, type Phase } from "./smoke-corpus-probe.ts";
 
@@ -40,6 +41,8 @@ interface WorldResult {
     /** The run with a simulated player at the world spawn (handoff:worlds, #1300). */
     player?: PlayerObservation;
   } | null;
+  /** The same world with a simulated player at its spawn (`--player`, #1302). */
+  bedrockPlayer?: WorldResult["bedrock"];
 }
 export interface PlayerObservation {
   spawned: boolean;
@@ -55,6 +58,9 @@ export interface PlayerObservation {
 }
 interface Work { map: number; archive: "ok" | "no_world" | "failed"; worlds: WorldResult[] }
 export interface Report { schemaVersion: 1; ticks: number; works: Work[] }
+
+/** The report code of a reason that no rule of the converter matches. */
+export const UNCLASSIFIED = "UNCLASSIFIED";
 
 const add = (counts: Counts, code: string, n = 1) => { counts[code] = (counts[code] ?? 0) + n; };
 const byPhase = <T>(make: () => T): Record<Phase, T> => ({startup: make(), load: make(), tick: make()});
@@ -242,8 +248,10 @@ function flatten(value: unknown, parent = "", out = new Map<string, string | boo
 }
 
 export function compare(previous: Report, current: Report) {
-  const before = flatten(previous.works);
-  const after = flatten(current.works);
+  // Per-operation timing has hundreds of keys that differ in every run; report.json keeps it.
+  const values = (report: Report) => new Map([...flatten(report.works)].filter(([key]) => !/\.stats\.(stages|hostByFunction)\./.test(key)));
+  const before = values(previous);
+  const after = values(current);
   const stable: string[] = [];
   const changed = [];
   for (const key of [...new Set([...before.keys(), ...after.keys()])].sort()) {
@@ -252,9 +260,10 @@ export function compare(previous: Report, current: Report) {
     const measured = (report: Report) => {
       const [map, , world] = prefix.split(".");
       const row = report.works[Number(map)]?.worlds[Number(world)];
+      const bedrock = key.split(".")[3] === "bedrockPlayer" ? row?.bedrockPlayer : row?.bedrock;
       // Reports older than #1283 did not count reasons.
-      if (key.includes(".failureReasons.") && !row?.bedrock?.failureReasons) return false;
-      return key.includes(".warnings.") ? row?.warnings != null : row?.bedrock?.observationCompleted === true;
+      if (key.includes(".failureReasons.") && !bedrock?.failureReasons) return false;
+      return key.includes(".warnings.") ? row?.warnings != null : bedrock?.observationCompleted === true;
     };
     const a = before.get(key) ?? (sum && typeof after.get(key) === "number" && measured(previous) ? 0 : before.get(key));
     const b = after.get(key) ?? (sum && typeof before.get(key) === "number" && measured(current) ? 0 : after.get(key));
@@ -269,6 +278,16 @@ const total = (counts: Counts) => Object.values(counts).reduce((a, b) => a + b, 
 const codes = (counts: Counts | null) => counts ? Object.entries(counts).sort().map(([code, n]) => `${code}=${n}`).join(", ") || "0" : "—";
 function failedLines(groups: Record<string, Record<string, {lines: number}>>): number {
   return Object.values(groups).flatMap(group => Object.values(group)).reduce((n, item) => n + item.lines, 0);
+}
+
+/** Reasons without a report rule, by work: a converter defect to fix before the rest is read (#1301). */
+function unclassifiedSummary(report: Report): string {
+  const rows = report.works.map(({map, worlds}) => ({map, complete: worlds.length > 0 && worlds.every(world => world.warnings),
+    n: worlds.reduce((sum, world) => sum + (world.warnings?.[UNCLASSIFIED] ?? 0), 0)}));
+  const some = rows.filter(row => row.n).map(row => `作品 ${row.map}＝${row.n} 件`);
+  const missing = rows.filter(row => !row.complete).map(row => row.map);
+  return `分類できない警告（\`${UNCLASSIFIED}\`）：合計 ${rows.reduce((sum, row) => sum + row.n, 0)} 件${some.length ? `（${some.join("、")}）。変換レポートの規則を足す` : ""}。`
+    + (missing.length ? `変換レポートのないワールドがある作品：${missing.join("、")}。` : "");
 }
 
 const originNames: Record<ReasonOrigin, string> = {
@@ -301,9 +320,54 @@ function reasonSummary(report: Report): string[] {
       .map(({phase, code, reason, events, lines}) => `| ${phase} | ${code} | ${reason} | ${originNames[reasonOrigins[reason]]} | ${lines} | ${events} |`)];
 }
 
+type Observed = [name: string, label: string, bedrock: Observation];
+function observations(report: Report): Observed[] {
+  return report.works.flatMap(work => work.worlds.flatMap(({world, bedrock, bedrockPlayer}) => {
+    const name = `${work.map} | ${world}`, runs: Observed[] = [];
+    if (bedrock) runs.push([name, "なし", bedrock]);
+    if (bedrockPlayer) runs.push([name, bedrockPlayer.player?.spawned ? "あり" : "あり（入れず）", bedrockPlayer]);
+    return runs;
+  }));
+}
+
+/** Time and calls per tick of each kind of host operation, largest first, and the rest of runTick (#1302). */
+export function tickBreakdown(stats: SmokeStats): {name: string; ms: number; calls: number | null}[] {
+  const ticks = stats.runTick.ticks, operations = new Map<string, [ms: number, calls: number]>();
+  for (const [key, [ms, calls]] of Object.entries(stats.hostByFunction ?? {})) {
+    const name = key.slice(key.indexOf(" ") + 1), sum = operations.get(name) ?? [0, 0];
+    operations.set(name, [sum[0] + ms, sum[1] + calls]);
+  }
+  const top = Object.entries(stats.stages ?? {}).filter(([key]) => !key.includes(">")).reduce((n, [, [ms]]) => n + ms, 0);
+  const host = [...operations.values()].reduce((n, [ms]) => n + ms, 0);
+  return [...[...operations].sort(([, a], [, b]) => b[0] - a[0]).map(([name, [ms, calls]]) => ({name, ms: ms / ticks, calls: calls / ticks})),
+    {name: "ホスト操作の外（解釈など）", ms: (top - host) / ticks, calls: null}];
+}
+
+/** Tick times of every run, and what the ticks of a run with a median over 50 ms spent their time on (#1302). */
+function tickSummary(report: Report): string[] {
+  const rows = ["## tick の所要時間", "", "ms。`runTick` は状態の保存を含まず、「保存まで」は `runTick` の始めから状態の保存の終わりまで。どちらも計時の費用を含む。開始した関数が少ない回の時間は、仕掛けが動いていないときの時間で、負荷の見込みにならない。", "",
+    "| 作品 | ワールド | プレイヤー | 開始した関数 | tick 数 | runTick 中央値 / 95% / 最大 | 50 ms 超 | 保存まで 中央値 / 95% / 最大 | 50 ms 超 | TPS |",
+    "| --- | --- | --- | ---: | ---: | --- | ---: | --- | ---: | ---: |"];
+  const times = (t: SmokeStats["runTick"] | undefined) => t ? `${t.median ?? "—"} / ${t.p95 ?? "—"} / ${t.max ?? "—"} | ${t.over50}` : "— | —";
+  const slow = [];
+  for (const [name, label, {stats}] of observations(report)) {
+    const tps = stats?.window && stats.window.ms > 0 ? (stats.window.ticks * 1000 / stats.window.ms).toFixed(1) : "—";
+    rows.push(`| ${name} | ${label} | ${stats ? `${stats.started.tick} / ${stats.functions}` : "—"} | ${stats?.runTick.ticks ?? "—"} | ${times(stats?.runTick)} | ${times(stats?.withCommit)} | ${tps} |`);
+    if (!stats || ((stats.withCommit ?? stats.runTick).median ?? 0) <= 50) continue;
+    for (const {name: operation, ms, calls} of tickBreakdown(stats)) {
+      if (ms >= 0.1) slow.push(`| ${name} | ${label} | ${operation} | ${ms.toFixed(1)} | ${calls?.toFixed(1) ?? "—"} |`);
+    }
+  }
+  rows.push("", "### 中央値が 50 ms を超えた回の内訳", "");
+  if (slow.length) rows.push("`runTick` の 1 tick あたりの平均。0.1 ms 未満の操作は省く。`runNative` はコマンドの委譲。", "",
+    "| 作品 | ワールド | プレイヤー | 操作 | ms | 回 |", "| --- | --- | --- | --- | ---: | ---: |", ...slow);
+  else rows.push("なし。");
+  return rows;
+}
+
 const status = (value: boolean | null | undefined) => value == null ? "—" : value ? "1" : "0";
 export function markdown(report: Report, comparison?: ReturnType<typeof compare>): string {
-  const rows = ["# 配布マップ起動確認", "", `観測窓は load 後の ${report.ticks} tick。`, "",
+  const rows = ["# 配布マップ起動確認", "", unclassifiedSummary(report), "", `観測窓は load 後の ${report.ticks} tick。`, "",
     "| 作品 | ワールド | 変換 | 警告 | BDS | パック | load | tick 数 | 完走 | コンテンツエラー | load 失敗行 | tick 失敗行 | tick タグ | リピート |",
     "| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |"];
   const details = [];
@@ -327,7 +391,7 @@ export function markdown(report: Report, comparison?: ReturnType<typeof compare>
       }
     }
   }
-  rows.push("", ...reasonSummary(report));
+  rows.push("", ...tickSummary(report), "", ...reasonSummary(report));
   rows.push("", "| 作品 | ワールド | 区間 | 関数 | コード別件数 |", "| --- | --- | --- | --- | --- |", ...details);
   if (comparison) {
     rows.push("", `前回から一致した項目 ${comparison.stable.length} 件、変化した項目 ${comparison.changed.length} 件。`, "",
@@ -339,7 +403,7 @@ export function markdown(report: Report, comparison?: ReturnType<typeof compare>
 
 async function main() {
   const {values} = parseArgs({options: {input: {type: "string", default: "sample-map"}, out: {type: "string"},
-    previous: {type: "string"}, ticks: {type: "string", default: "600"}}});
+    previous: {type: "string"}, player: {type: "boolean", default: false}, ticks: {type: "string", default: "600"}}});
   const ticks = Number(values.ticks);
   if (!values.out || !/^\d+$/.test(values.ticks) || ticks < 1 || ticks > 72_000) throw Error("invalid options");
   const input = realpathSync(values.input);
@@ -353,6 +417,8 @@ async function main() {
   if (previous && (previous.schemaVersion !== 1 || previous.ticks !== ticks || previous.works.length !== files.length)) throw Error("incompatible previous run");
   const uninstalled = uninstalledGrammarWarning();
   if (uninstalled) console.error(uninstalled);
+  // Another worktree's servers would slow the ticks down. A server test that calls this tool holds the lock itself.
+  const releaseServers = process.env.VITEST ? undefined : await acquireServerTestLock();
   const bdsLock = new DirLock(paths.bedrockServer);
   bdsLock.acquire();
   const temp = mkdtempSync(join(tmpdir(), "je2be-smoke-"));
@@ -383,8 +449,12 @@ async function main() {
         for (const world of worlds) {
           const output = join(dir, `bedrock-${world}`);
           const converted = convert(join(sources, String(world)), output);
-          const bedrock = converted.conversion === "ok" ? await observe(output, bdsDir, ticks) : null;
-          work.worlds.push({world, ...converted, bedrock});
+          const ok = converted.conversion === "ok", playerCopy = `${output}-player`;
+          // observe moves the world away.
+          if (ok && values.player) cpSync(output, playerCopy, {recursive: true});
+          const bedrock = ok ? await observe(output, bdsDir, ticks) : null;
+          const bedrockPlayer = ok && values.player ? await observe(playerCopy, bdsDir, ticks, {clicks: 0}) : null;
+          work.worlds.push({world, ...converted, bedrock, ...(values.player && {bedrockPlayer})});
         }
       }
       rmSync(dir, {recursive: true, force: true});
@@ -399,6 +469,7 @@ async function main() {
   } finally {
     rmSync(temp, {recursive: true, force: true});
     bdsLock.release();
+    releaseServers?.();
   }
 }
 
