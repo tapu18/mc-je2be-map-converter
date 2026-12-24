@@ -20,6 +20,7 @@ export const MEASUREMENT_TESTS = [
   "poc/advancement-triggers/bedrock.servers.test.ts",
   "poc/advancement-triggers/java.servers.test.ts",
   "poc/advancement-triggers/projectile-stress.servers.test.ts",
+  "poc/advancement-triggers/use-cooldown.servers.test.ts",
   "poc/attribute-command/bedrock.servers.test.ts",
   "poc/attribute-command/java.servers.test.ts",
   "poc/block-nbt-keys/java.servers.test.ts",

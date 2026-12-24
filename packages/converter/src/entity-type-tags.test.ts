@@ -3,7 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import AdmZip from "adm-zip";
 import { expect, it } from "vitest";
-import { collectEntityTypeTags, readEntityTypeTag, type EntityTypeTagDiagnostic } from "./entity-type-tags.ts";
+import { collectEntityTypeTags, readRegistryTag, type EntityTypeTagDiagnostic } from "./entity-type-tags.ts";
 import type { JavaGrammarInstallation } from "./java-grammars.ts";
 
 it("merges vanilla and enabled packs in order, resolves required and optional entries, and honors replace", () => {
@@ -25,7 +25,7 @@ it("merges vanilla and enabled packs in order, resolves required and optional en
     const bundle = new AdmZip();
     bundle.addFile(`META-INF/versions/${version}/server-${version}.jar`, vanilla.toBuffer());
     bundle.writeZip(join(dir, "server.jar"));
-    const tag = (json: string) => readEntityTypeTag(Buffer.from(json), "test:tag");
+    const tag = (json: string) => readRegistryTag(Buffer.from(json), "test:tag");
     const packs = [
       {name: "low", entityTypeTags: {"minecraft:farm": tag('{"replace":true,"values":["cow"]}'),
         "test:nested": tag('{"values":["#farm",{"id":"test:absent","required":false}]}'),

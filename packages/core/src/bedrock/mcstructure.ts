@@ -23,7 +23,7 @@ export interface StructureSpec {
   entities?: NbtCompound[];
 }
 
-// BDS 1.26.63.1〜1.26.70.3 が保存した値。製品バージョンから計算しない（poc/mcstructure-version/）。
+// BDS 1.26.63.1〜1.26.71.1 が保存した値。製品バージョンから計算しない（poc/mcstructure-version/）。
 export const DEFAULT_BLOCK_VERSION = 18168865; // 0x01153c21
 
 function stateTag(v: BlockStateValue): NbtTag {
