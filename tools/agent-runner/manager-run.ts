@@ -4,6 +4,7 @@ import { agentInput, AgentLaunchError } from './agent.ts';
 import { managerArguments } from './config.ts';
 import { managerDue, managerPrompt, managerReport, managerUrgency, urgencyCandidate } from './manager.ts';
 import type { ManagerState, UrgencyIssue } from './manager.ts';
+import { stuckPrs } from './policy.ts';
 import type { Issue } from './policy.ts';
 import { command, CommandError } from './process.ts';
 import { followProgress } from './progress.ts';
@@ -63,13 +64,15 @@ export function createManagerRun(context: Context, github: GitHub, { state, save
     await save(); // Record before spawning: restarting must not repeatedly launch PM.
     const logfile = join(stateDir, `manager-${manager.lastStartedAt}.log`);
     log(`[PM] ${reasons.length ? `前倒し（${reasons.join('、')}）` : idle ? '着手可能な作業なし' : '定期巡回'}: ${config.manager.agent} 起動（本日 ${manager.runs}/${config.manager.maxRunsPerDay}）、log=${logfile}`);
+    const stuck = stuckPrs(state.tasks);
     const progress = await followProgress(logfile, message => log(`[PM] ${message}`));
     try {
       await command(config.manager.agent, managerArgs, {
         onSpawn: pid => { manager.pid = pid; save().catch(error => log(`状態の保存に失敗: ${String(error)}`)); },
         cwd: root, timeoutMs: config.manager.timeoutSeconds * 1000, signal, log: logfile,
         input: agentInput(config.manager.agent, managerPrompt(config.repo, config.base, config.milestones?.join('、'), config.manager.instructions, join(stateDir, 'manager-latest.md')) +
-          (reasons.length ? `\n\n## 今回の前倒しの理由\n${reasons.map(reason => `- ${reason}`).join('\n')}` : '') + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
+          (reasons.length ? `\n\n## 今回の前倒しの理由\n${reasons.map(reason => `- ${reason}`).join('\n')}` : '') +
+          (stuck.length ? `\n\n## 止まっている PR\n管理プログラムでは復旧できません。報告の「止まっている PR」に載せてください。\n${stuck.map(line => `- ${line}`).join('\n')}` : '') + (state.codeWarning ? `\n\n${state.codeWarning}` : '')),
       });
       const report = await managerReport(logfile);
       const document = `# PM 巡回報告\n\n${new Date().toISOString()} / ${config.manager.agent}\n\n${report}\n`;

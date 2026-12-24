@@ -12,7 +12,7 @@ function select(variable: string, args: Argument[]) {
   const hints: (EntityHint | undefined)[] = [];
   const honoring: ExecutionHost = {entities: hint => {
     hints.push(hint);
-    return all.filter(e => (!hint?.playersOnly || e.type === "minecraft:player") && (hint?.tags ?? []).every(t => e.tags.includes(t)));
+    return all.filter(e => (!hint?.playersOnly || e.type === "minecraft:player") && (hint?.type === undefined || e.type === hint.type) && (hint?.tags ?? []).every(t => e.tags.includes(t)));
   }, readBlock: () => undefined};
   const target = entityTarget({kind: "selector", selector: {variable, arguments: args}})!;
   const result = selectEntities(honoring, defaultExecutionContext(), target);
@@ -28,5 +28,13 @@ it("narrows @e enumeration to the positive tags and to players for player select
   expect(select("a", [tag("a"), tag("b", true), tag("", true)])).toEqual({hint: {tags: ["a"], playersOnly: true}, ids: ["3"]});
   expect(select("e", [tag("", false)])).toEqual({hint: undefined, ids: ["4"]});
   expect(select("e", [{negated: false, key: "level", value: {kind: "range", range: {min: 0}}}]).hint).toEqual({tags: [], playersOnly: true});
-  expect(select("e", [{negated: false, key: "type", value: {kind: "resource", id: "minecraft:pig", tag: false}}])).toEqual({hint: undefined, ids: ["2", "4"]});
+});
+
+it("narrows @e enumeration to a positive type, but not to a negated one or a tag (#1321)", () => {
+  const type = (id: string, negated = false): Argument => ({negated, key: "type", value: {kind: "resource", id, tag: false}});
+  expect(select("e", [type("minecraft:pig")])).toEqual({hint: {tags: [], playersOnly: false, type: "minecraft:pig"}, ids: ["2", "4"]});
+  expect(select("e", [type("minecraft:pig"), tag("a")])).toEqual({hint: {tags: ["a"], playersOnly: false, type: "minecraft:pig"}, ids: ["2"]});
+  expect(select("e", [type("minecraft:player")])).toEqual({hint: {tags: [], playersOnly: true}, ids: ["1", "3"]});
+  expect(select("a", [type("minecraft:pig")])).toEqual({hint: {tags: [], playersOnly: true}, ids: []});
+  expect(select("e", [type("minecraft:pig", true)])).toEqual({hint: undefined, ids: ["1", "3"]});
 });
