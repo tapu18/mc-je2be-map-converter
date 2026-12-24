@@ -40,6 +40,8 @@ export interface SmokeStats {
   advancements: { defined: number; completed: number };
   /** runTick of each tick of the window, in ms at 1 ms resolution, by Date.now(). */
   runTick: { ticks: number; median: number | null; p95: number | null; max: number | null; over50: number };
+  /** The same ticks from the start of runTick to the end of the state commit; ticks that stopped are absent (#1302). */
+  withCommit?: SmokeStats["runTick"];
   /** The most branches one execution charged in the tick window, to compare with the tick branch budget. */
   maxBranches: number;
   /** Real time and game ticks (`system.currentTick`) from the start of the tick phase to the end of the window (#1313). */
