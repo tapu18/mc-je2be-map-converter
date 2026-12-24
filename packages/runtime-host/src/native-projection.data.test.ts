@@ -114,6 +114,18 @@ it("projects before a delegated particle with viewers or any other terminal, and
   expect(fake.commands.every(entry => entry.command.startsWith("execute in overworld positioned "))).toBe(true);
 });
 
+it("does not project before tp and tag of a plain @s, and projects before any other target (#1365)", () => {
+  const seen = (source: string) => {
+    fake.commands.length = 0;
+    fake.objectives.clear();
+    session(["scoreboard players set #a clock 5", source], {[source]: source}).run();
+    return fake.commands.map(entry => entry.seen);
+  };
+  for (const source of ["tp @s ~ ~ ~1", "tp ~ ~ ~1", "teleport @s 1 2 3 90 0", "tp @s 1 2 3 facing 4 5 6", "tag @s add a", "tag @s remove a"]) expect(seen(source), source).toEqual([undefined]);
+  for (const source of ["tp @s @e[scores={clock=5},limit=1]", "tp @s[scores={clock=5}] ~ ~ ~1", "tp @e[scores={clock=5}] 1 2 3", "tp @s 1 2 3 facing entity @e[scores={clock=5},limit=1]",
+    "tp Steve 1 2 3", "tag @s[scores={clock=5}] add a", "tag @e[scores={clock=5}] add a", "kill @s"]) expect(seen(source), source).toEqual([5]);
+});
+
 it("reuses prepared lines across ticks without changing their results", () => {
   const {runtime, run} = session([
     "scoreboard players add #a clock 1",

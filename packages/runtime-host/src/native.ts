@@ -128,10 +128,13 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
 }
 
 /**
- * Java terminals that can neither read nor change scoreboard values (#648): block writes, and particles shown to the
- * default or named viewers. Their BE delegate is a translation of the same line. Delegating one needs no score
- * projection first; the next projection writes the same final values, and nothing reads BE scores between two
- * projections in the same synchronous callback.
+ * Java terminals that can neither read nor change scoreboard values (#648): block writes, particles shown to the
+ * default or named viewers, and `tp` and `tag` that name no entity but `@s` (#1365). Their BE delegate is a translation of
+ * the same line. Delegating one needs no score projection first; the next projection writes the same final values, and
+ * nothing reads BE scores between two projections in the same synchronous callback. An entity that `tp` sends to an
+ * unloaded chunk or another dimension still takes scores in that callback (score-blind-tp.servers.test.ts).
  */
 export const scoreBlindTerminal = (command: NonNullable<CommandIR["command"]>): boolean => ["setblock", "fill", "clone"].includes(command.name)
-  || command.name === "particle" && !command.nodes.some(node => node.value?.kind === "selector");
+  || command.name === "particle" && !command.nodes.some(node => node.value?.kind === "selector")
+  || ["tp", "teleport", "tag"].includes(command.name) && command.nodes.every(({value}) => value?.kind !== "name"
+    && (value?.kind !== "selector" || value.selector.variable === "s" && !value.selector.arguments.length));
