@@ -2,6 +2,7 @@
 // ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
 export type { ItemBlocks, NbtPathNode, TextFormat } from "./command/arguments.ts";
+export { pistonCandidates, type PistonState } from "./features/block/piston.ts";
 export { facings, loadedFacing, lostFacingFilter, rememberedFacing, type BlockValue, type HorizontalFacing, type FacingList, type RememberedBlocks } from "./features/block/remembered.ts";
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
