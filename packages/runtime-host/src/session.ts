@@ -520,7 +520,7 @@ export class RuntimeSession {
     const outer = this.writing;
     const writing = this.writing = {
       flush, timeExpired: this.timeExpired ?? limits?.timeExpired,
-      beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
+      beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command, request.context) || blockConditionSource(request.source)) || flush().ok ? undefined
         : {success: false, error: "score projection failed before native command"},
     } satisfies NonNullable<RuntimeSession["writing"]>;
     let core: ReturnType<typeof executeCommand>;

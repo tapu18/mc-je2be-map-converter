@@ -18,6 +18,7 @@ class Objective {
 }
 const fake = vi.hoisted(() => ({
   objectives: new Map<string, Objective>(),
+  entities: new Map<string, unknown>(),
   commands: [] as {command: string; seen: number | undefined}[],
   writes: 0,
 }));
@@ -33,16 +34,18 @@ vi.mock("@minecraft/server", () => ({
       removeObjective: (id: string) => fake.objectives.delete(id),
     },
     getPlayers: () => [],
-    getEntity: () => undefined,
+    getEntity: (id: string) => fake.entities.get(id),
     getDimension: () => ({runCommand: (command: string) => {
       fake.commands.push({command, seen: fake.objectives.get("clock")?.scores.get("#a")});
       return {successCount: 1};
     }}),
   },
 }));
+import { defaultExecutionContext } from "@je2be/core";
 import { RuntimeState } from "../../core/src/runtime/command.ts";
 import { RuntimeSession } from "./host.ts";
 import { runFunctionTag } from "./loop.ts";
+import { scoreBlindTerminal } from "./native.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -63,6 +66,7 @@ function session(lines: string[], natives: Record<string, string>) {
 
 beforeEach(() => {
   fake.objectives.clear();
+  fake.entities.clear();
   fake.commands.length = 0;
   fake.writes = 0;
 });
@@ -114,16 +118,25 @@ it("projects before a delegated particle with viewers or any other terminal, and
   expect(fake.commands.every(entry => entry.command.startsWith("execute in overworld positioned "))).toBe(true);
 });
 
-it("does not project before tp and tag of a plain @s, and projects before any other target (#1365)", () => {
-  const seen = (source: string) => {
-    fake.commands.length = 0;
-    fake.objectives.clear();
-    session(["scoreboard players set #a clock 5", source], {[source]: source}).run();
-    return fake.commands.map(entry => entry.seen);
-  };
-  for (const source of ["tp @s ~ ~ ~1", "tp ~ ~ ~1", "teleport @s 1 2 3 90 0", "tp @s 1 2 3 facing 4 5 6", "tag @s add a", "tag @s remove a"]) expect(seen(source), source).toEqual([undefined]);
+it("needs no projection before tag and tp of a plain @s, and needs one before any other target (#1365)", () => {
+  fake.entities.set("7", {isValid: true, dimension: {id: "minecraft:nether"}});
+  const blind = (source: string, dimension = "minecraft:the_nether", executor: string | undefined = "7") =>
+    scoreBlindTerminal(parse(source).command!, {...defaultExecutionContext(), dimension, executor});
+  for (const source of ["tp @s ~ ~ ~1", "tp ~ ~ ~1", "teleport @s 1 2 3 90 0", "tp @s 1 2 3 facing 4 5 6", "tag @s add a", "tag @s remove a"]) expect(blind(source), source).toBe(true);
   for (const source of ["tp @s @e[scores={clock=5},limit=1]", "tp @s[scores={clock=5}] ~ ~ ~1", "tp @e[scores={clock=5}] 1 2 3", "tp @s 1 2 3 facing entity @e[scores={clock=5},limit=1]",
-    "tp Steve 1 2 3", "tag @s[scores={clock=5}] add a", "tag @e[scores={clock=5}] add a", "kill @s"]) expect(seen(source), source).toEqual([5]);
+    "tp Steve 1 2 3", "tag @s[scores={clock=5}] add a", "tag @e[scores={clock=5}] add a", "kill @s"]) expect(blind(source), source).toBe(false);
+  // An entity that leaves the dimension can be out of reach at once.
+  expect(blind("tp @s 1 2 3", "minecraft:overworld")).toBe(false);
+  expect(blind("tp @s 1 2 3", "minecraft:the_nether", "8")).toBe(false);
+  expect(blind("tag @s add a", "minecraft:overworld")).toBe(true);
+});
+
+it("projects once for several changes around a tag of @s (#1365)", () => {
+  const {run} = session(["scoreboard players set #a clock 1", "tag @s add a", "scoreboard players set #a clock 2"], {"tag @s add a": "tag @s add a"});
+  run();
+  expect(fake.commands.map(entry => entry.seen)).toEqual([undefined]);
+  expect(fake.writes).toBe(1);
+  expect(fake.objectives.get("clock")!.scores.get("#a")).toBe(2);
 });
 
 it("reuses prepared lines across ticks without changing their results", () => {
