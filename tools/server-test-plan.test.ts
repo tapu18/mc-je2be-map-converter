@@ -59,7 +59,7 @@ describe("server-test matrix", () => {
     } finally {
       rmSync(dir, { recursive: true, force: true });
     }
-  });
+  }, 60_000); // Spawns git about 20 times (commit, clone, fetch): exceeded the default 5 s on a busy CI runner (#1377).
   it("includes quarantine on the nightly schedule or explicit manual request only", () => {
     expect(includesQuarantine("schedule", undefined, nightlyCron)).toBe(true);
     expect(includesQuarantine("schedule", undefined, "23 0,3,6,9,12,15,21 * * *")).toBe(false);
