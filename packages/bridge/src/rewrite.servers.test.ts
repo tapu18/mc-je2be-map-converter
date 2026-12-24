@@ -93,6 +93,8 @@ const UNCHANGED = [
   "fill 0 -60 0 3 -60 3 minecraft:red_concrete hollow",
   "clone 0 -61 0 1 -61 1 5 -61 5 masked move",
   "give @p minecraft:red_wool 4",
+  "give @p minecraft:iron_chain 3",
+  "clear @p minecraft:iron_chain",
   "scoreboard objectives add t dummy",
   "scoreboard objectives setdisplay sidebar t",
   "scoreboard players reset * t",
