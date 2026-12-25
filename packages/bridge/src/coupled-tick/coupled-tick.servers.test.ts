@@ -46,3 +46,20 @@ test("a coupled tick of functions, entities, macros, command-block chains and sc
     rmSync(temporary, { recursive: true, force: true });
   }
 }, 600_000);
+
+// 分岐の上限が 250 だったときは、83体から正しく動く処理を止めていた（#1242、#1364）。上限を差し替えずに動かす。
+test("83 coupled units match Java within the product's own limits", async () => {
+  const temporary = mkdtempSync(join(tmpdir(), "je2be-coupled-tick-83-"));
+  try {
+    const section = (await runRepresentativeMap(coupledTickMap(83), join(temporary, "out"))).sections[0]!;
+    if (!("checkpoints" in section)) throw new Error(JSON.stringify(section));
+    const active = activeTicks(section.tickSamples);
+    console.log(`coupled-tick 83: ${section.status} [run, commit, instructions, branches, max branches] ${JSON.stringify(active)}`);
+    expect(Math.max(...active.map((sample) => sample.at(-1)!))).toBeGreaterThan(250);
+    for (const { id, comparison } of section.checkpoints) {
+      expect(comparison, `${id}\n${JSON.stringify(comparison.diffs, null, 2)}`).toMatchObject({ passed: true, completeMatch: true });
+    }
+  } finally {
+    rmSync(temporary, { recursive: true, force: true });
+  }
+}, 600_000);

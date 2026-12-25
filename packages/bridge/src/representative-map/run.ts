@@ -263,7 +263,7 @@ export interface TickCost {
   /** 区画の終わりの動的プロパティの合計バイト数とキー数 */
   propertyBytes: number;
   propertyKeys: number;
-  /** tick ごとの消費（コマンドブロックからの起動を含む）と、1回の実行の最大の分岐数（上限 250 と比べる値。#1135） */
+  /** tick ごとの消費（コマンドブロックからの起動を含む）と、1回の実行の最大の分岐数（上限 10,000 と比べる値。#1135） */
   instructions: Stats;
   branches: Stats;
   maxBranches: Stats;

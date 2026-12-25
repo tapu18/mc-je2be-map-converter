@@ -152,15 +152,15 @@ export function describeBudget(budget: BudgetDiagnostic): string {
   const where = budget.origin ? `${budget.origin.function} line ${budget.origin.line} (${budget.source})` : budget.source;
   return `${where}: ${budget.branches} branches, ${budget.instructions} instructions, depth ${budget.depth}`;
 }
-// Measured BDS fan-out cost and headroom for the rest of the tick: docs/findings/08-性能/682-tick-budget.md.
-export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 250};
+// Slow work is the host deadline's to stop: no branch count matches a time (docs/findings/08-性能/1242-branch-budget.md, #1364).
+export const defaultExecutionBudget: ExecutionBudget = {instructions: 100000, depth: 128, branches: 10000};
 export type Outcome = ExecutionResult & {
   returned?: boolean; explicitReturn?: boolean; rewards?: RewardCall[];
   /** `return run` of a missing function: the function ends, but nothing that waits for its result hears of it (#1379). */
   abandoned?: boolean;
 };
 type NativeRequest = {kind: "native"; command: NonNullable<CommandIR["command"]>; context: ExecutionContext; source: string};
-type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
+type Request = {kind: "command"; ir: CommandIR; depth: number; context: ExecutionContext; origin?: FunctionLine} | {kind: "branch"} | {kind: "checkTime"} | NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext};
 export type Frame<T = Outcome> = Generator<Request, T, Outcome>;
 /** Called before each delegated command or click display, with the request, so a host can project state the command may read. */
 type BeforeNative = (request: NativeRequest | {kind: "click"; ir: CommandIR; context: ExecutionContext}) => Extract<ExecutionResult, {success: false}> | undefined;
@@ -223,7 +223,7 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       // A native `tp` runs as the entity it moves. Settling an entity that did not move changes nothing.
       const executor = request.kind === "native" && value.success && ["tp", "teleport"].includes(request.command.name) ? request.context.executor : undefined;
       if (executor !== undefined) state.host?.settleTeleport?.(executor);
-    } else if (++branches > budget.branches) return exceeded("branches", origins[origins.length - 1], lines[lines.length - 1]!);
+    } else if (request.kind === "branch" && ++branches > budget.branches) return exceeded("branches", origins[origins.length - 1], lines[lines.length - 1]!);
     while (frames.length) {
       state.executing = origins[origins.length - 1];
       const next = frames[frames.length - 1]!.next(value);
@@ -266,6 +266,8 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
     const next: ExecuteBranch[] = [];
     const terminal = !ir.command && index === modifiers.length - 1;
     for (const branch of branches) {
+      // Many branches can each run a slow step that yields nothing, so let the deadline stop between them (#1364).
+      if (branches.length > 1) yield {kind: "checkTime"};
       const result = yield* modifier!(state, branch, depth, ir.source, terminal);
       if ("success" in result) {
         if (result.error !== "condition failed") return result;
@@ -286,6 +288,7 @@ function* execute(state: RuntimeState, ir: CommandIR, depth: number, context: Ex
   let succeeded = false;
   let last: Outcome = failure;
   for (const branch of branches) {
+    if (branches.length > 1) yield {kind: "checkTime"};
     let outcome: Outcome = branch.conditionOutcome ?? (yield* executeTerminal(state, ir, depth, branch.context));
     if (!outcome.success && outcome.error.startsWith("unsupported")) {
       if (!state.host?.unsupportedLine) return outcome;
