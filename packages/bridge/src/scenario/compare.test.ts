@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { assessComparison, compareStates, unexpectedDiffs } from "./compare.ts";
-import { javaBlockString, minimalBlockMapper, parseJavaBlock, normalizeBedrock, normalizeJava, wrapYaw } from "./normalize.ts";
+import { currentJavaBlocks, javaBlockString, minimalBlockMapper, parseJavaBlock, normalizeBedrock, normalizeJava, wrapYaw } from "./normalize.ts";
 
 describe("scenario normalize/compare", () => {
   it("fails missing or incomparable required observations while allowing investigative comparisons", () => {
@@ -207,6 +207,17 @@ describe("scenario normalize/compare", () => {
     expect(assessComparison(javaLever(true), { blocks: { [pos]: { unmapped: "x" } } }, required)).toMatchObject({ required: { incomparable: 1 } });
     expect(normalizeBedrock({ blocks: [{ from: [4, -57, 10] }] }, { blocks: [{ pos: [4, -57, 10], type: "minecraft:lever", states: { open_bit: true } }] },
       () => [lever("north", true)]).blocks).toEqual({ [pos]: { unmapped: 'minecraft:lever{"open_bit":true}', candidates: [lever("north", true)] } });
+  });
+
+  it("compares a block recorded under its old name with the current name only (#1448)", () => {
+    const recorded = (block: string) => currentJavaBlocks({ blocks: { "1,2,3": block, "4,5,6": "minecraft:stone" } });
+    const bedrock = { blocks: { "1,2,3": "minecraft:iron_chain[axis=x,waterlogged=false]", "4,5,6": "minecraft:stone" } };
+    expect(assessComparison(recorded("minecraft:chain[axis=x,waterlogged=false]"), bedrock, ["blocks"])).toMatchObject({ passed: true, completeMatch: true });
+    // 名前のほかの違いは差分のまま残る
+    for (const other of ["minecraft:chain[axis=y,waterlogged=false]", "minecraft:iron_bars", "minecraft:chain_command_block[conditional=false,facing=up]"]) {
+      expect(assessComparison(recorded(other), bedrock, ["blocks"]).diffs.map(({ path }) => path), other).toEqual(["blocks.1,2,3"]);
+    }
+    expect(currentJavaBlocks({ scores: {} })).toEqual({ scores: {} });
   });
 
   it("formats Java block states in a stable order", () => {

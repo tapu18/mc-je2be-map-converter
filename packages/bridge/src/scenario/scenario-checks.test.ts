@@ -1,5 +1,5 @@
 // 省く指定（JE2BE_SCENARIO_SKIP_JAVA）があっても BE の照合が全件動き、正解データがなければ失敗する（#1331）
-import { mkdtempSync, rmSync } from "node:fs";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -25,6 +25,9 @@ it("registers every BE check even when all Java checks are skipped", () => {
   // 版別の記録は Java だけ
   expect(scenarioChecks(scenario("a"), new Set())).toHaveLength(2);
   expect(scenarioChecks(scenario("a"), new Set(), "1.20.6")).toEqual([{ kind: "java" }]);
+  // 作品の版のシナリオは、ほかの版では記録しない
+  expect(scenarioChecks(scenario("a", { java: { version: "1.20.4" } }), new Set())).toEqual([{ kind: "java" }, { kind: "bedrock" }]);
+  expect(scenarioChecks(scenario("a", { java: { version: "1.20.4" } }), new Set(), "1.20.6")).toMatchObject([{ kind: "skip" }]);
 });
 
 it("rejects skip lists outside the selected scenarios or combined with versioned recording", () => {
@@ -35,6 +38,16 @@ it("rejects skip lists outside the selected scenarios or combined with versioned
   expect(() => selectScenarios(all, { JE2BE_SCENARIO_SKIP_JAVA: "[]" })).toThrow(/Invalid/);
   expect(() => selectScenarios(all, { JE2BE_SCENARIO_SKIP_JAVA: '["a"]', JE2BE_JAVA_VERSION: "1.20.6" })).toThrow(/JE2BE_JAVA_VERSION/);
   expect(() => selectScenarios(all, { JE2BE_SCENARIO_IDS: '["a","c"]' })).toThrow(/Invalid scenario selection/);
+});
+
+it("rejects golden data that another Java version recorded (#1448)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-golden-version-"));
+  try {
+    writeFileSync(join(dir, "a.java.json"), JSON.stringify({ java: "26.3", state: {} }));
+    await expect(checkBedrockGolden(scenario("a", { java: { version: "1.20.4" } }), dir)).rejects.toThrow(/26\.3 .*1\.20\.4/);
+  } finally {
+    rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 it("fails the BE check of a scenario without golden data before starting a server", async () => {

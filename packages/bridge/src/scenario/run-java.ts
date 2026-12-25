@@ -94,6 +94,7 @@ export async function runJavaSetup(java: JavaServer, s: Scenario, log: string[])
 
 export async function runJava(s: Scenario, version?: ScenarioJavaVersion, start = JavaServer.start): Promise<{ state: NormalizedState; log: string[] }> {
   if (s.players?.length && version) throw new ScenarioError("試験プレイヤーは固定版 Carpet 専用。旧版の記録には使えない");
+  if (s.java && !version) throw new ScenarioError(`${s.id}: 作品の版（java）のシナリオは、その版のサーバーを渡して実行する`);
   const log: string[] = [];
   let java = await startScenarioJava(s.datapack, version, s.players?.length ? JavaServer.startCarpet : start);
   try {

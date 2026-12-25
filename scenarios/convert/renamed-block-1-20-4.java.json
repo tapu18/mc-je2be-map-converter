@@ -1,0 +1,16 @@
+{
+  "java": "1.20.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#found": 1
+      }
+    },
+    "blocks": {
+      "10,-58,10": "minecraft:chain[axis=x,waterlogged=false]",
+      "12,-58,10": "minecraft:chain[axis=y,waterlogged=false]",
+      "14,-58,10": "minecraft:chain[axis=z,waterlogged=false]",
+      "16,-58,10": "minecraft:chain[axis=x,waterlogged=false]"
+    }
+  }
+}

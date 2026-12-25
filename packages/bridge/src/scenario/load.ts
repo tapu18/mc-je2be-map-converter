@@ -25,6 +25,12 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
     .sort()
     .map((p) => {
       const s = { ...(JSON.parse(readFileSync(p, "utf8")) as Scenario), id: relative(dir, p).replace(/\.json$/, "") };
+      const packs = s.java?.enabledPacks ?? [];
+      if (s.java && (typeof s.java.version !== "string" || !/^\d+\.\d+(?:\.\d+)?$/.test(s.java.version) || !Array.isArray(packs)
+        || new Set(packs).size !== packs.length || packs.some(id => typeof id !== "string" || !/^[a-z0-9_.-]+$/.test(id) || id === "vanilla")
+        || s.players || s.bedrockRuntime)) {
+        throw new Error(`${s.id}: java は version と、vanilla 以外の組み込みのパック（enabledPacks）で書く。players、bedrockRuntime との併用はできない`);
+      }
       if (s.players && (!s.players.length || new Set(s.players).size !== s.players.length || s.players.some(name => !/^[a-z0-9_]{1,16}$/i.test(name)))) {
         throw new Error(`${s.id}: players は重複しないプレイヤー名の配列で書く`);
       }
@@ -78,10 +84,11 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
 /**
  * ボタンで操作する検証用マップ（playtest.servers.test.ts）にするシナリオ。
  * BE 側だけを書き直すシナリオ（bedrockRewrite）も、元のまま変換するマップには入れない（#1152）。
+ * 作品の版（java）のシナリオも、検証用マップは固定版で作るので入れない（#1448）。
  * プレイヤーが入力するコマンド（input）はボタンにできないので、そのシナリオ自体の照合だけで確かめる（#724）。
  */
 export function loadPlaytestScenarios(dir = scenariosDir): (Scenario & { id: string })[] {
-  return loadScenarios(dir).filter((s) => s.play?.length && !s.bedrockRewrite && !s.play.some((a) => "input" in a || "interact" in a || "useOn" in a));
+  return loadScenarios(dir).filter((s) => s.play?.length && !s.bedrockRewrite && !s.java && !s.play.some((a) => "input" in a || "interact" in a || "useOn" in a));
 }
 
 export function goldenPath(s: Scenario, dir = scenariosDir, version?: string): string {
