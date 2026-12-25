@@ -6,7 +6,7 @@ import type { CommandResult } from "../../packages/core/src/runtime/index.ts";
 
 // Script API を呼ばないホスト。ここで測った時間は、解釈（または生成コード）とごく軽い JS だけになる。
 
-export interface StubOptions { /** `bench` タグの防具立ての数。 */ entities: number; /** ホスト操作を記録する。計時では使わない。 */ log?: string[] }
+export interface StubOptions { /** `bench` タグの防具立ての数。 */ entities: number; /** ホスト操作を記録する。計時では使わない。 */ log?: string[]; /** コマンドブロックのチェーンから呼ばれたことにする。 */ chain?: boolean }
 
 const stable = (value: unknown): string => JSON.stringify(value, (_key, part: unknown) => part && typeof part === "object" && !Array.isArray(part) ? Object.fromEntries(Object.entries(part).sort(([a], [b]) => a < b ? -1 : 1)) : part);
 
@@ -23,12 +23,14 @@ export function initialize(state: RuntimeState): void {
 /** `few` は 3 体、`one` は 1 体。BE の計測でも同じ付け方をする。 */
 export const entityTags = (index: number): string[] => ["bench", "many", ...(index < 3 ? ["few"] : []), ...(index === 0 ? ["one"] : [])];
 
-export function stubState(datapacks: Datapacks, {entities: count, log}: StubOptions): RuntimeState {
+export function stubState(datapacks: Datapacks, {entities: count, log, chain}: StubOptions): RuntimeState {
   const entities: RuntimeEntity[] = Array.from({length: count}, (_, i) => ({
     id: `e${i}`, type: "minecraft:armor_stand", tags: entityTags(i), position: [i % 14 + .5, -59, Math.floor(i / 14) + .5], rotation: [0, 0], dimension: "minecraft:overworld", eyeHeight: 1.7,
   }));
   const byId = new Map(entities.map(entity => [entity.id, entity]));
   const listings = new Map<EntityHint | undefined, RuntimeEntity[]>();
+  /** チェーンが BE の条件を用意しているもの。もう一方の形は、ブロックを読む。 */
+  const delegated = (source: string) => /^execute (?:if|unless) block ~ ~-1 ~ minecraft:stone$/.test(source);
   const success = {success: true, result: 1} as const, visible = {value: nbt.byte(0)};
   const host: ExecutionHost = {
     entities(hint) {
@@ -42,7 +44,9 @@ export function stubState(datapacks: Datapacks, {entities: count, log}: StubOpti
     matchBlock: (_dimension, [, y]) => y < -59,
     readBlockCandidates: () => [],
     readEntityField: () => visible,
-    runNative: () => success,
+    // チェーンの条件は、X が偶数の位置だけ成り立つことにする。
+    runNative: (_command, context, source) => delegated(source) && Math.floor(context.position[0]) % 2 ? {success: false, error: "condition failed"} : success,
+    ...(chain && {hasNativeBlockCondition: delegated}),
     takeRewards: () => [],
   } as Partial<ExecutionHost> as ExecutionHost;
   if (log) {
@@ -54,6 +58,7 @@ export function stubState(datapacks: Datapacks, {entities: count, log}: StubOpti
     host.unsupportedLine = (...args) => { log.push(`unsupported ${JSON.stringify(args)}`); };
     host.functionStarted = id => { log.push(`start ${id}`); };
   }
+  if (chain) host.nativeBlockConditions = true;
   host.executionCharged = (instructions, branches) => { used.instructions += instructions; used.branches += branches; };
   const state = new RuntimeState(host);
   initialize(state);

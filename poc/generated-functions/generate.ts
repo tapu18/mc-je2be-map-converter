@@ -5,6 +5,7 @@ import { lecternPlacement } from "../../packages/core/src/features/lectern/place
 import { terminalRoute } from "../../packages/core/src/runtime/command.ts";
 import type { Datapacks } from "../../packages/core/src/runtime/datapacks.ts";
 import { dimensionId } from "../../packages/core/src/runtime/position.ts";
+import { nativeBlockConditionSource } from "../../packages/core/src/runtime/execute-steps.ts";
 import { staticExecuteRejection } from "../../packages/core/src/runtime/line-capability.ts";
 import { entityTarget } from "../../packages/core/src/runtime/entity-selection.ts";
 
@@ -254,9 +255,12 @@ class FunctionGenerator {
         const block = third?.value;
         if (block?.kind !== "block" || block.nbt) return no("if block with NBT");
         const matched = this.name("w"), at = `[${this.position(second, ir.source, context).map(value => `Math.floor(${value})`).join(",")}]`;
+        // チェーンから呼ばれたときは、チェーンが対応を持つ条件だけを BE の条件に渡す（execute-steps.ts の withNativeBlockCondition）。
+        const query = str(nativeBlockConditionSource(step, ir.source));
+        const native = `rt.chain&&rt.delegated(${query})?rt.nativeBlock(${query},${contextExpression(context)},${wanted},${this.li}):`;
         if (block.bedrockPredicate) {
-          this.emit(`const ${matched}=H.matchBlock(${context.m},${at},${this.packs.constant(block.bedrockPredicate)});if(${matched}===undefined)${abort(str("block position not loaded"))}`);
-        } else this.emit(`const ${matched}=rt.block(${context.m},${at},${this.packs.constant({id: block.id, tag: block.tag, states: block.states})});if(typeof ${matched}==="string")${abort(matched)}`);
+          this.emit(`const ${matched}=${native}H.matchBlock(${context.m},${at},${this.packs.constant(block.bedrockPredicate)});if(${matched}===undefined)${abort(str("block position not loaded"))}`);
+        } else this.emit(`const ${matched}=${native}rt.block(${context.m},${at},${this.packs.constant({id: block.id, tag: block.tag, states: block.states})});if(typeof ${matched}==="string")${abort(matched)}`);
         need(matched);
         return;
       }

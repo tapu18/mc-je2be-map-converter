@@ -34,6 +34,10 @@ describe("generated functions against the interpreter", () => {
     for (const name of Object.keys(functions).filter(name => !["forever", "branches"].includes(name) && !name.startsWith("fan"))) {
       const id = `bench:${name}`;
       expect(module.observe(datapacks, id, true), id).toEqual(module.observe(datapacks, id, false));
+      // コマンドブロックのチェーンから呼ばれたとき。
+      const chain = module.observe(datapacks, id, true, 2, true);
+      expect(chain, id).toEqual(module.observe(datapacks, id, false, 2, true));
+      if (name === "shape") expect(chain.changes.some(line => line.includes("execute if block ~ ~-1 ~ minecraft:stone"))).toBe(true);
     }
   });
 

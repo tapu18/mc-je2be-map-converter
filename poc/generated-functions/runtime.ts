@@ -46,6 +46,8 @@ export class GeneratedRuntime {
   private readonly terminals: (CommandIR | undefined)[] = [];
   writing: Writing = {timeExpired: () => false};
   nesting = 0;
+  /** コマンドブロックのチェーンから呼ばれた（`nativeBlockConditions`）。 */
+  chain = false;
   /** 入れ子の executeCommand が使った量。 */
   charged: [instructions: number, branches: number] = [0, 0];
 
@@ -128,6 +130,19 @@ export class GeneratedRuntime {
     return entities.sort((a, b) => sign * (this.distance(a, from) - this.distance(b, from))).slice(0, limit);
   }
 
+  /** チェーンが、このブロックの条件に BE の条件を用意しているか。 */
+  delegated(source: string): boolean { return this.state.host!.hasNativeBlockCondition?.(source) !== false; }
+  /** BE の条件としてのブロックの条件。`unless` も BE の文に入っているので、`wanted` で「一致したか」に戻す。 */
+  nativeBlock(source: string, context: ExecutionContext, wanted: boolean, li: number): boolean {
+    const command = {name: "gamerule", nodes: []}, origin = this.origin(li);
+    this.state.executing = origin;
+    const failure = this.writing.beforeNative?.({kind: "native", command, context, source});
+    if (failure) throw new Stop(failure);
+    const result = this.state.host!.runNative?.(command, context, source, origin) ?? {success: false as const, error: "unsupported command"};
+    if ("status" in result) throw new Stop(result);
+    this.next = this.n;
+    return result.success === wanted;
+  }
   /** BE の条件に直せないブロックの条件。execute-steps.ts の `block`（nbt なし）と同じ判定。 */
   block(dimension: string, at: Position, block: {id: string; tag: boolean; states: Record<string, string>}): boolean | string {
     const host = this.state.host!, ids = block.tag ? this.state.blockTags.get(block.id) : [block.id];
@@ -250,7 +265,7 @@ export function installGenerated(module: GeneratedModule): void {
   };
   generatedHook.session = (state, session) => { sessions.set(state, session as {writing?: Writing}); };
   generatedHook.run = (state, id, context, args, depth) => {
-    if (!generated.enabled || args || state.host?.nativeBlockConditions) return;
+    if (!generated.enabled || args) return;
     let entry = runtimes.get(state);
     if (!entry) runtimes.set(state, entry = prepare(state));
     const run = Object.hasOwn(entry.functions, id) ? entry.functions[id] : undefined;
@@ -265,6 +280,7 @@ export function installGenerated(module: GeneratedModule): void {
     rt.writing = session?.writing ?? {timeExpired: () => false};
     rt.n = rt.branches = rt.next = 0;
     rt.nesting = 1;
+    rt.chain = !!state.host?.nativeBlockConditions;
     if (!generated.entries++) generated.entered?.();
     try { return toOutcome(run(context, depth + 1)); }
     catch (error) {

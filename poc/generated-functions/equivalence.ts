@@ -5,10 +5,10 @@ import type { Datapacks } from "../../packages/core/src/runtime/datapacks.ts";
 import { generated, installGenerated, type GeneratedModule } from "./runtime.ts";
 import { call, stubState } from "./stub.ts";
 
-export function observe(datapacks: Datapacks, id: string, enabled: boolean, times = 2) {
+export function observe(datapacks: Datapacks, id: string, enabled: boolean, times = 2, chain = false) {
   const log: string[] = [];
   generated.enabled = enabled;
-  const state = stubState(datapacks, {entities: 6, log});
+  const state = stubState(datapacks, {entities: 6, log, chain});
   delete generated.stopped;
   const calls = Array.from({length: times}, () => call(state, id));
   return {
