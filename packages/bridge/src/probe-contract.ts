@@ -35,13 +35,58 @@ export interface SmokeConfig {
 }
 
 /** The measurements of `packages/runtime-host/src/probe/tick-profile.ts`. */
-export type ProfileMode = "plain" | "lines" | "calls" | "capacity";
+export type ProfileMode = "plain" | "lines" | "calls" | "capacity" | "unchanged";
 /** One kind of host operation, summed over the window. `repeated`: the same arguments earlier in the tick; `unchanged`: and no changing operation in between. */
 export interface HostCalls { ms: number; calls: number; repeated: number; repeatedMs: number; unchanged: number; unchangedMs: number; changing: boolean }
 /** One member of a Script API class. `repeated`: the same object and arguments earlier in the tick; `marker`: on a marker entity; `core`: outside every host operation, such as an entity's position. */
 export interface ApiCalls { ms: number; calls: number; repeated: number; repeatedMs: number; marker: number; markerMs: number; core: number; coreMs: number }
 /** The time between ticks, in ms, when a script callback is busy for `busy` ms in each. */
 export interface CapacityLevel { busy: number; mean: number; median: number; p95: number }
+/** Lines, and their own ms in interpretation, host reads and writes. */
+export type LineTotals = Record<string, [count: number, core: number, read: number, write: number]>;
+/** Function lines compared with the same line, caller's context and place in the order one tick before (#1518). Sums over `ticks`. */
+export interface UnchangedLines {
+  ticks: number;
+  lines: number;
+  /** Spent by the measurement itself, not in any other number. */
+  probeMs: number;
+  /** runTick outside every function line. */
+  outside: [core: number, read: number, write: number];
+  /**
+   * By class: "new" (not run in the previous tick), "changed" (read something else), "diverged" (read the same, but returned
+   * or wrote something else) and "same <effect>", where the effect is "none", "write", "once" (a sound, a new entity) or "random".
+   */
+  strict: LineTotals;
+  loose: LineTotals;
+  /** As `strict`, but a "same none" line that read something written since it last ran, even with the same value, is "touched". */
+  kept: LineTotals;
+  /** The "touched" lines by what was written. */
+  touchedBy: LineTotals;
+  /** ms of the "same none" lines whose called lines are all "same none" too. */
+  subtree: [strict: number, loose: number, kept: number];
+  /** "<level> <kind of the first different read>" */
+  changedBy: LineTotals;
+  /** "<level> <command>" */
+  diverged: LineTotals;
+  /** "<command> <class>", strict */
+  commands: LineTotals;
+  /** "<level> <function> <class>", without loose */
+  functions: LineTotals;
+  /** Distinct things read, by kind. */
+  reads: Record<string, number>;
+  /**
+   * The later ticks of the window, in which only the time of each line was taken: the ms of a line are shared among the
+   * classes that it had while it was recorded. "unrecorded" lines did not run then. Use these for shares of runTick.
+   */
+  timed: {
+    ticks: number; median: number; outside: number;
+    strict: Record<string, [count: number, ms: number]>; loose: Record<string, [count: number, ms: number]>; kept: Record<string, [count: number, ms: number]>;
+    /** As `subtree`. */
+    tree: [strict: number, loose: number, kept: number];
+  };
+  /** Mean µs of asking Bedrock whether something changed, after the window. */
+  checks?: Record<string, number>;
+}
 export interface TickProfile {
   /** "lines": exclusive ms and calls by "<function> <part>", summed over the window. */
   lines?: TickLines;
@@ -62,6 +107,8 @@ export interface TickProfile {
   entities?: Record<string, number>;
   /** getEntities calls of the window by dimension and query, with the ms of one before and after every marker is removed. */
   enumerations?: { kind: string; count: number; withMarkers: number; withoutMarkers: number }[];
+  /** "unchanged" */
+  unchanged?: UnchangedLines;
   /** "capacity" */
   capacity?: CapacityLevel[];
 }

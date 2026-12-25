@@ -3,12 +3,14 @@ import { system, world } from "@minecraft/server";
 import type { ApiCalls, CapacityLevel, HostCalls, ProfileMode, TickLines, TickProfile } from "../../../bridge/src/probe-contract.ts";
 import { session } from "../main.js";
 import { exclusiveTime } from "./exclusive-time.ts";
+import { lineTracer, type LineTracer } from "./unchanged-lines.ts";
 
 // What a tick of `smoke:corpus` spends its time on (#1443, tools/tick-profile.ts). Each mode runs in its own observation,
 // so the cost of one measurement is not in another:
 // - "plain": nothing but runTick itself
 // - "lines": exclusive time by function and part, which adds up to runTick
 // - "calls": Script API calls, repeated reads and the share of markers. Slow; read its counts, not its runTick
+// - "unchanged": lines that read the same as one tick before (#1518, unchanged-lines.ts)
 // - "capacity": the tick rate when a script callback takes a given time, with the runtime stopped
 
 export interface TickProfiler {
@@ -214,6 +216,42 @@ function calls(): TickProfiler {
   };
 }
 
+/** Mean µs of the comparisons that would tell what changed since the previous tick, over what is loaded. */
+function changeChecks(): Record<string, number> {
+  const all = ["overworld", "nether", "the_end"].flatMap(id => world.getDimension(id).getEntities()), result: Record<string, number> = {};
+  const overworld = world.getDimension("overworld"), at = all[0]?.location ?? world.getDefaultSpawnLocation();
+  const block = {x: Math.floor(at.x), y: Math.max(-60, Math.min(300, Math.floor(at.y))), z: Math.floor(at.z)};
+  const each = (name: string, items: number, rounds: number, run: () => void) => {
+    const start = Date.now();
+    for (let n = 0; n < rounds; n++) run();
+    if (items) result[name] = (Date.now() - start) * 1000 / (rounds * items);
+  };
+  result.entities = all.length;
+  each("getEntities() / entity", all.length, 100, () => { for (const id of ["overworld", "nether", "the_end"]) world.getDimension(id).getEntities(); });
+  let sum = 0;
+  each("location / entity", all.length, 100, () => { for (const entity of all) { const {x, y, z} = entity.location; sum += x + y + z; } });
+  each("getRotation / entity", all.length, 100, () => { for (const entity of all) sum += entity.getRotation().y; });
+  each("getTags / entity", all.length, 100, () => { for (const entity of all) sum += entity.getTags().length; });
+  each("getBlock + permutation / block", 1, 5000, () => { if (overworld.getBlock(block)?.permutation) sum++; });
+  // What deciding to leave a line out costs at least: compare the versions of four things with those the line saw.
+  const versions = Array.from({length: 2000}, () => ({now: 1})), kept = Array.from({length: 1000}, (_, i) => [0, 1, 2, 3].map(n => ({of: versions[(i * 7 + n) % 2000]!, seen: 1})));
+  each("version check of 4 reads / line", kept.length, 50, () => { for (const reads of kept) { let same = true; for (const {of, seen} of reads) if (of.now !== seen) same = false; if (same) sum++; } });
+  return result;
+}
+
+function unchanged(ticks: number): TickProfiler {
+  let tracer: LineTracer | undefined;
+  return {
+    start(now) { (tracer ??= lineTracer(session!, Math.floor(ticks / 2) - 1)).start(now); },
+    end() { tracer!.end(); },
+    async finish() {
+      session!.halt();
+      await system.waitTicks(5);
+      return {unchanged: {...tracer!.result(), checks: changeChecks()}};
+    },
+  };
+}
+
 const levels = [0, 10, 20, 30, 35, 40, 45, 50, 60, 0], levelTicks = 100;
 
 function capacity(): TickProfiler {
@@ -241,11 +279,12 @@ function capacity(): TickProfiler {
   };
 }
 
-export function tickProfiler(mode: ProfileMode): TickProfiler {
+export function tickProfiler(mode: ProfileMode, ticks: number): TickProfiler {
   switch (mode) {
     case "plain": return {start() {}, end() {}, finish: async () => ({})};
     case "lines": return lines();
     case "calls": return calls();
+    case "unchanged": return unchanged(ticks);
     case "capacity": return capacity();
   }
 }

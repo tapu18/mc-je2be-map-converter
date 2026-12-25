@@ -1,23 +1,24 @@
 // 変換したワールド 1 本の tick の内訳を測る（#1443、docs/smoke-corpus.md「tick の内訳」）。
 //
 //   npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity]
+//   npm run profile:tick -- --input <配布ZIP> --out … --modes unchanged   前の tick と同じ状態を読んだ行（#1518）
 //   npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out …
 //
-// 変換は 1 回だけ行い、計測の種類ごとに BDS を起動し直す。plain と lines はプレイヤーなし・ありを交互に --runs 回ずつ、
+// 変換は 1 回だけ行い、計測の種類ごとに BDS を起動し直す。plain・lines・unchanged はプレイヤーなし・ありを交互に --runs 回ずつ、
 // calls と capacity は 1 回ずつ。出力は作品の関数名を含むため、リポジトリに入れない。
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type { ProfileMode, TickLines, TickProfile } from "../packages/bridge/src/probe-contract.ts";
+import type { LineTotals, ProfileMode, TickLines, TickProfile, UnchangedLines } from "../packages/bridge/src/probe-contract.ts";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { DirLock } from "../packages/bridge/src/resources.ts";
 import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
 import { convert, observe, prepareBedrockDir, type Observation } from "./smoke-corpus.ts";
 
 export interface ProfileRun { mode: ProfileMode; player: boolean; round: number; load: string; observation: Observation & { profile?: TickProfile } }
-const modes: readonly ProfileMode[] = ["plain", "lines", "calls", "capacity"];
+const modes: readonly ProfileMode[] = ["plain", "lines", "calls", "capacity"], knownModes: readonly ProfileMode[] = [...modes, "unchanged"];
 
 /** Sums per tick by part, and by function: the parts of every function add up to runTick. */
 export function splitLines(lines: TickLines, ticks: number) {
@@ -38,6 +39,44 @@ const range = (values: number[], digits = 1) => {
 };
 const label = (player: boolean) => player ? "あり" : "なし";
 
+const timedMean = ({ timed }: UnchangedLines) => (timed.outside + Object.values(timed.strict).reduce((n, [, ms]) => n + ms, 0)) / timed.ticks;
+
+/** Lines that read the same state as one tick before (#1518). One column for each run. */
+export function unchangedMarkdown(name: string, runs: readonly UnchangedLines[]): string[] {
+  if (!runs.length) return [];
+  const own = ([, ...ms]: LineTotals[string]) => ms.reduce((n, one) => n + one, 0);
+  const total = (run: UnchangedLines) => (run.outside.reduce((n, one) => n + one, 0) + Object.values(run.strict).reduce((n, one) => n + own(one), 0)) / run.ticks;
+  const table = (title: string, pick: (run: UnchangedLines) => LineTotals, limit = Infinity) => {
+    const mean = (key: string) => runs.reduce((n, run) => n + own(pick(run)[key] ?? [0, 0, 0, 0]) / run.ticks, 0);
+    const keys = [...new Set(runs.flatMap(run => Object.keys(pick(run))))].sort((a, b) => mean(b) - mean(a)).slice(0, limit);
+    const cells = (key: string, value: (entry: LineTotals[string], run: UnchangedLines) => number, digits: number) => range(runs.map(run => value(pick(run)[key] ?? [0, 0, 0, 0], run)), digits);
+    return ["", `### ${title}`, "", "| 区分 | 行 | ms | runTick に占める % | 解釈 | 読み取り | 書き込み |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
+      ...keys.map(key => `| ${key} | ${cells(key, (e, run) => e[0] / run.ticks, 1)} | ${cells(key, (e, run) => own(e) / run.ticks, 2)} | ${cells(key, (e, run) => own(e) / run.ticks / total(run) * 100, 1)} | ${([1, 2, 3] as const).map(i => cells(key, (e, run) => e[i] / run.ticks, 2)).join(" | ")} |`)];
+  };
+  return ["", `## 前の tick と同じ状態を読んだ行（プレイヤー${name}、1 tick の平均、計測自身の時間を除く）`, "",
+    `- 計測自身を除いた runTick：${range(runs.map(total))} ms。計測自身：${range(runs.map(run => run.probeMs / run.ticks))} ms`,
+    `- 行：${range(runs.map(run => run.lines / run.ticks))}。行の外：${range(runs.map(run => run.outside.reduce((n, one) => n + one, 0) / run.ticks), 2)} ms`,
+    ...(["厳しい", "緩い", "書き込みなしの"] as const).map((level, i) => `- 呼び出した先まで全部「same none」の行：${level}数え方で ${range(runs.map(run => run.subtree[i]! / run.ticks), 2)} ms`),
+    "", "### 記録を止めた後の計時を、行ごとの区分で分けたもの（割合はこれを使う）", "",
+    `runTick の中央値 ${range(runs.map(run => run.timed.median))} ms、平均 ${range(runs.map(timedMean))} ms（各 ${range(runs.map(run => run.timed.ticks), 0)} tick）。`,
+    "", "| 数え方 | 区分 | 行 | ms | runTick に占める % |", "| --- | --- | ---: | ---: | ---: |",
+    ...([["厳しい", "strict"], ["緩い", "loose"], ["書き込みなし", "kept"]] as const).flatMap(([title, level], index) => [
+      ...[...new Set(runs.flatMap(run => Object.keys(run.timed[level])))].sort((a, b) => (runs[0]!.timed[level][b]?.[1] ?? 0) - (runs[0]!.timed[level][a]?.[1] ?? 0)).map(key => {
+        const entries = runs.map(run => (run.timed[level][key] ?? [0, 0]).map(n => n / run.timed.ticks) as [number, number]);
+        return `| ${title} | ${key} | ${range(entries.map(e => e[0]))} | ${range(entries.map(e => e[1]), 2)} | ${range(entries.map((e, i) => e[1] / timedMean(runs[i]!) * 100))} |`;
+      }),
+      `| ${title} | 呼び出した先まで全部 same none | | ${range(runs.map(run => run.timed.tree[index]! / run.timed.ticks), 2)} | ${range(runs.map(run => run.timed.tree[index]! / run.timed.ticks / timedMean(run) * 100))} |`,
+    ]),
+    ...table("厳しい数え方（読んだ値がすべて同じ）", run => run.strict), ...table("緩い数え方（セレクターは選んだ結果が同じ）", run => run.loose),
+    ...table("書き込みなしの数え方（読んだ物が、前回の実行から一度も書かれていない）", run => run.kept), ...table("値は戻ったが書き込まれていた物", run => run.touchedBy),
+    ...table("変わった読み取り（最初の違い）", run => run.changedBy), ...table("同じ状態を読んで結果が違った行", run => run.diverged),
+    ...table("コマンド別（厳しい数え方）", run => run.commands, 25), ...table("関数別", run => run.functions, 40),
+    "", "| 読んだ物の種類 | 1 tick に別々の物 |", "| --- | ---: |",
+    ...[...new Set(runs.flatMap(run => Object.keys(run.reads)))].sort().map(kind => `| ${kind} | ${range(runs.map(run => (run.reads[kind] ?? 0) / run.ticks))} |`),
+    "", "| 変化を調べる操作（計測窓の後） | µs |", "| --- | ---: |",
+    ...Object.keys(runs[0]!.checks ?? {}).map(key => `| ${key} | ${range(runs.map(run => run.checks?.[key] ?? 0), 2)} |`)];
+}
+
 export function markdown(runs: readonly ProfileRun[]): string {
   const out = ["# tick の内訳", "", "## 回ごとの時間", "", "| 種類 | プレイヤー | 回 | 開始時の負荷 | runTick 中央値 / 95% / 最大 | tick の間隔の平均 − 保存までの中央値（ms） | TPS | 開始した関数 |", "| --- | --- | ---: | --- | --- | ---: | ---: | --- |"];
   for (const { mode, player, round, load, observation: { stats, player: seen } } of runs) {
@@ -57,6 +96,7 @@ export function markdown(runs: readonly ProfileRun[]): string {
       .sort((a, b) => Math.max(...b.total) - Math.max(...a.total)).slice(0, 15);
     out.push("", "| 関数 | ms | うち core |", "| --- | ---: | ---: |", ...functions.map(({ name, total, core }) => `| ${name} | ${range(total, 2)} | ${range(core, 2)} |`));
   }
+  for (const player of [false, true]) out.push(...unchangedMarkdown(label(player), runs.flatMap(run => run.player === player && run.observation.profile?.unchanged || [])));
   for (const { mode, player, observation: { profile, stats } } of runs) {
     if (mode === "calls" && profile?.host && profile.api && stats) {
       const per = (n: number) => (n / stats.runTick.ticks).toFixed(2);
@@ -87,8 +127,8 @@ async function main() {
   const { values } = parseArgs({ options: { input: { type: "string" }, converted: { type: "string" }, out: { type: "string" },
     runs: { type: "string", default: "3" }, ticks: { type: "string", default: "100" }, modes: { type: "string", default: modes.join(",") } } });
   const rounds = Number(values.runs), ticks = Number(values.ticks), chosen = values.modes.split(",") as ProfileMode[];
-  if (!values.out || !values.input === !values.converted || !(rounds >= 1) || !(ticks >= 1) || chosen.some(mode => !modes.includes(mode))) {
-    throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity から選びます");
+  if (!values.out || !values.input === !values.converted || !(rounds >= 1) || !(ticks >= 1) || chosen.some(mode => !knownModes.includes(mode))) {
+    throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity,unchanged から選びます");
   }
   const out = resolve(values.out), temp = mkdtempSync(join(tmpdir(), "je2be-profile-"));
   let release: (() => void) | undefined, lock: DirLock | undefined;
@@ -111,7 +151,7 @@ async function main() {
     lock = servers;
     const bds = join(temp, "bds"), runs: ProfileRun[] = [];
     prepareBedrockDir(bds);
-    const plan = [...Array(rounds).keys()].flatMap(i => chosen.filter(mode => i === 0 || mode === "plain" || mode === "lines").map(mode => ({ mode, round: i + 1 })));
+    const plan = [...Array(rounds).keys()].flatMap(i => chosen.filter(mode => i === 0 || mode !== "calls" && mode !== "capacity").map(mode => ({ mode, round: i + 1 })));
     for (const { mode, round } of plan) for (const player of [false, true]) {
       const world = join(temp, "world");
       cpSync(converted, world, { recursive: true });

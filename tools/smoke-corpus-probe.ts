@@ -1,7 +1,9 @@
 import { randomUUID } from "node:crypto";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { child, readNbtSequence } from "@je2be/core";
 import type { ProfileMode } from "../packages/bridge/src/probe-contract.ts";
+import { addLineHooks } from "../packages/bridge/src/line-hooks.ts";
 import { installPackProbe } from "../packages/bridge/src/pack-probe.ts";
 import { savedWorldWrites } from "../packages/bridge/src/saved-structure.ts";
 
@@ -13,8 +15,12 @@ export const failureCodes = ["UNSUPPORTED", "NO_BE_COMMAND", "NATIVE_SYNTAX", "N
 
 /** Observe the runtime only in the temporary smoke world (packages/runtime-host/src/probe/smoke-corpus.ts). */
 export function installProbe(world: string, ticks: number, player?: {name: string; clicks: number}, profile?: ProfileMode): string {
-  const marker = `JE2BE_SMOKE_${randomUUID()} `;
-  installPackProbe(join(world, "behavior_packs", "je2be_init"), "smoke-corpus", {marker, ticks, ...(player && {player: player.name, clicks: player.clicks}), ...(profile && {profile})});
+  const marker = `JE2BE_SMOKE_${randomUUID()} `, pack = join(world, "behavior_packs", "je2be_init");
+  if (profile === "unchanged") {
+    const runtime = join(pack, "scripts", "main.js");
+    writeFileSync(runtime, addLineHooks(readFileSync(runtime, "utf8")));
+  }
+  installPackProbe(pack, "smoke-corpus", {marker, ticks, ...(player && {player: player.name, clicks: player.clicks}), ...(profile && {profile})});
   return marker;
 }
 
