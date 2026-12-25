@@ -52,7 +52,10 @@ function parse(parser: CommandParser, source: string): CommandIR {
 }
 
 function withoutSourcePositions(ir: CommandIR): unknown {
-  const nodes = (entries: ParsedNode[]) => entries.map(({ start: _start, end: _end, ...node }) => node);
+  // The mark of a path written with `Count` has its own test below.
+  const unmarked = (value: ParsedNode["value"]) => value?.kind !== "nbtPath" ? value
+    : { ...value, path: value.path.map(node => node.kind === "key" ? { kind: node.kind, key: node.key } : node) };
+  const nodes = (entries: ParsedNode[]) => entries.map(({ start: _start, end: _end, ...node }) => ({ ...node, value: unmarked(node.value) }));
   const command = ir.command;
   return {
     context: ir.context.map(step => ({ ...step, nodes: nodes(step.nodes) })),
@@ -69,6 +72,22 @@ it.each([
   ["clear @s stick{CustomModelData:37,foo:1b}", "clear @s stick[custom_model_data=37,custom_data~{foo:1b}]"],
   ["clear @s #minecraft:logs{foo:1b}", "clear @s #minecraft:logs[custom_data~{foo:1b}]"],
   ["data get entity @s Item.Count", "data get entity @s Item.count"],
+  // Counts of the stacks an entity holds (#1524).
+  ["data get entity @s SelectedItem.Count", "data get entity @s SelectedItem.count"],
+  ["data get entity @s Inventory[0].Count", "data get entity @s Inventory[0].count"],
+  ["data get entity @s Inventory[{Slot:0b,Count:3b}].Count", "data get entity @s Inventory[{Slot:0b,count:3}].count"],
+  ["data get entity @s EnderItems[-1].Count", "data get entity @s EnderItems[-1].count"],
+  ["execute if data entity @s HandItems[{id:\"minecraft:stone\",Count:3b}].Count run say a", "execute if data entity @s HandItems[{id:\"minecraft:stone\",count:3}].count run say a"],
+  ["data get entity @s ArmorItems[].Count", "data get entity @s ArmorItems[].count"],
+  ["data get entity @s Items[0].Count", "data get entity @s Items[0].count"],
+  ["data get entity @s SelectedItem{Count:3b}.Count", "data get entity @s SelectedItem{count:3}.count"],
+  ["data get entity @s {Item:{Count:3b}}.Item.Count", "data get entity @s {Item:{count:3}}.Item.count"],
+  ["data modify entity @s Item.Count set value 5b", "data modify entity @s Item.count set value 5b"],
+  ["data remove entity @s Item.Count", "data remove entity @s Item.count"],
+  ["execute store result entity @s Item.Count int 1 run say a", "execute store result entity @s Item.count int 1 run say a"],
+  // Keys of the author, not counts.
+  ["data get entity @s data.Count", "data get entity @s data.Count"],
+  ["data get storage a:b Inventory[0].Count", "data get storage a:b Inventory[0].Count"],
   ["data get entity @s SelectedItem.tag.foo", 'data get entity @s SelectedItem.components."minecraft:custom_data".foo'],
   ["data get block 0 0 0 Items[{Slot:0b}].tag.foo", 'data get block 0 0 0 Items[{Slot:0b}].components."minecraft:custom_data".foo'],
   ["execute if data entity @s HandItems[0].tag.foo run return run " + oldText,
@@ -100,6 +119,9 @@ it.each([
     'data modify entity @s Item set value {id:"minecraft:barrier",components:{"minecraft:custom_data":{entity:"item"}},count:1}'],
   ['data merge entity @s {Item:{id:"minecraft:barrier",Count:1b,tag:{foo:1b}}}',
     'data merge entity @s {Item:{id:"minecraft:barrier",components:{"minecraft:custom_data":{foo:1b}},count:1}}'],
+  // Whole stacks in the lists of an entity (#1524).
+  ['data modify entity @s HandItems[0] set value {id:"minecraft:stone",Count:2b}', 'data modify entity @s HandItems[0] set value {id:"minecraft:stone",count:2}'],
+  ['data modify entity @s Inventory set value [{id:"minecraft:stone",Count:2b}]', 'data modify entity @s Inventory set value [{id:"minecraft:stone",count:2}]'],
   // The patterns of a banner (#1468).
   ['data modify entity @s Item set value {id:"minecraft:white_banner",Count:1b,tag:{HideFlags:32,BlockEntityTag:{Patterns:[{Color:5,Pattern:"mr"}]}}}',
     'data modify entity @s Item set value {id:"minecraft:white_banner",count:1,components:{"minecraft:banner_patterns":[{color:"lime",pattern:"minecraft:rhombus"}],"minecraft:hide_additional_tooltip":{}}}'],
@@ -118,6 +140,17 @@ it.each([
   const current = normalizeCommandIR(expected, "1.20.5");
   expect(composed.ok && current.ok).toBe(true);
   if (composed.ok && current.ok) expect(withoutSourcePositions(composed.ir)).toEqual(withoutSourcePositions(current.ir));
+});
+
+it("marks the paths written with Count, which the runtime reads and writes as a byte (#1524)", () => {
+  const marked = (source: string) => {
+    const result = normalizeCommandIR(parse(old, source), "1.20.4");
+    if (!result.ok) throw new Error(result.reason);
+    const value = result.ir.command!.nodes.find(node => node.value?.kind === "nbtPath")!.value;
+    return value?.kind === "nbtPath" && value.path.some(node => node.kind === "key" && node.legacyCount);
+  };
+  for (const path of ["Item.Count", "SelectedItem.Count", "Inventory[0].Count", "HandItems[].Count"]) expect(marked(`data get entity @s ${path}`), path).toBe(true);
+  for (const path of ["Item.count", "Item.id", "Inventory[{Count:1b}].id"]) expect(marked(`data get entity @s ${path}`), path).toBe(false);
 });
 
 it.each([
