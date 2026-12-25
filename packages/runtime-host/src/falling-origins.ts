@@ -1,7 +1,7 @@
 import { containerLockKey, dimensionId, type FallingJavaBlock, type Position } from "@je2be/core/host";
 import { system, world, type Entity, type Vector3 } from "@minecraft/server";
 import { contains, writtenBounds, type Bounds } from "./block-writes.ts";
-import { blockBox } from "./fill-split.ts";
+import { blockBox, volume } from "./fill-split.ts";
 import { attempt } from "./host-result.ts";
 import { find } from "./remembered-blocks.ts";
 
@@ -63,16 +63,31 @@ export function followFallableWrite(dimension: string, origin: Position | undefi
 }
 
 function followBox(dimension: string, box: Bounds): void {
-  const scope = dimensionId(dimension) + " ";
-  for (const key of [...origins.keys()]) {
-    if (key.startsWith(scope) && contains(box, key.slice(scope.length).split(" ").map(Number))) origins.delete(key);
+  const {from: [x1, y1, z1], to: [x2, top, z2]} = box;
+  if (origins.size) forgetBox(dimensionId(dimension), box);
+  // The layer on top of the box has lost its support if the command removed it. One query reads both: each costs more
+  // than a small write itself (#1511).
+  const both = attempt(() => find(dimension, {from: [x1, y1, z1], to: [x2, top + 1, z2]}, fallableTypes));
+  // Bedrock refuses a query that leaves the world, as above its top layer.
+  const found = both.ok ? both : attempt(() => find(dimension, box, fallableTypes));
+  for (const at of found.ok ? found.value : []) {
+    const [x, y, z] = at;
+    if (y > top) followFallable(dimension, {x, y, z}); else remember(dimension, at, typeAt(dimension, {x, y, z}));
   }
-  const found = attempt(() => find(dimension, box, fallableTypes));
-  for (const at of found.ok ? found.value : []) remember(dimension, at, typeAt(dimension, {x: at[0], y: at[1], z: at[2]}));
-  const [x1, , z1] = box.from, [x2, top, z2] = box.to;
-  // The layer on top of the box, which has lost its support if the command removed it.
-  const above = attempt(() => find(dimension, {from: [x1, top + 1, z1], to: [x2, top + 1, z2]}, fallableTypes));
-  for (const [x, y, z] of above.ok ? above.value : []) followFallable(dimension, {x, y, z});
+}
+
+/** Forget the box by its positions or by the known ones, whichever are fewer. */
+function forgetBox(dimension: string, box: Bounds): void {
+  if (volume(box) > origins.size) {
+    const scope = dimension + " ";
+    for (const key of [...origins.keys()]) {
+      if (key.startsWith(scope) && contains(box, key.slice(scope.length).split(" ").map(Number))) origins.delete(key);
+    }
+    return;
+  }
+  for (let x = box.from[0]; x <= box.to[0]; x++) for (let y = box.from[1]; y <= box.to[1]; y++) for (let z = box.from[2]; z <= box.to[2]; z++) {
+    origins.delete(containerLockKey(dimension, [x, y, z]));
+  }
 }
 
 /** The entity appears a fraction of a block below the one that it was. */

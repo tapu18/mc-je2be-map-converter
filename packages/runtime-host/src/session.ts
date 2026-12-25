@@ -13,7 +13,7 @@ import { rememberedWrite } from "./remembered-blocks.ts";
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
-import { budgetFailure, throwOnBudget, tickDeadline } from "./tick-budget.ts";
+import { budgetFailure, throwOnBudget, launchDeadline } from "./tick-budget.ts";
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
 
@@ -143,7 +143,7 @@ function resolvedLocals(command: NonNullable<CommandIR["command"]>, native: stri
   return {written: native.replace(/\^\S* \^\S* \^\S*/g, () => positions[next++ % positions.length]!)};
 }
 
-/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`; without either, `tickDeadline` from the call. */
+/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`; without either, `launchDeadline` from the call. */
 export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
 
 const known = (result: CommandResult): ExecutionResult => "status" in result ? {success: false, error: "unknown native result"} : result;
@@ -270,7 +270,7 @@ export class RuntimeSession {
           }
           // From an event handler or interval of `Rewrite.start`: the budgets of a function launched directly (#1109, #1173).
           const ir = functionCall(id);
-          const run = this.execute(ir, context, undefined, {timeExpired: tickDeadline(Date.now())});
+          const run = this.execute(ir, context, undefined, {timeExpired: launchDeadline(Date.now())});
           if (run.status !== "executed") return {success: false, error: `runtime is ${run.status}`};
           const failure = budgetFailure(run.core);
           if (failure === undefined) return known(run.core);
@@ -500,7 +500,7 @@ export class RuntimeSession {
   }
 
   /** Evaluate during a custom command, leaving score projection for the next writable tick. */
-  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired: () => boolean = tickDeadline(Date.now())): CommandResult {
+  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired: () => boolean = launchDeadline(Date.now())): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
@@ -546,7 +546,7 @@ export class RuntimeSession {
       return projection;
     };
     const outer = this.writing;
-    const expired = this.timeExpired ?? limits?.timeExpired ?? tickDeadline(Date.now());
+    const expired = this.timeExpired ?? limits?.timeExpired ?? launchDeadline(Date.now());
     const writing: NonNullable<RuntimeSession["writing"]> = this.writing = {
       flush, timeExpired: () => writing.overrun !== undefined || expired(),
       beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command, request.context) || blockConditionSource(request.source)) || flush().ok ? undefined

@@ -252,7 +252,7 @@ npm run handoff:worlds -- \
 
 - 開始した関数：観測の終わりまでに 1 回でも実行を始めた関数（関数タグ・`function`・`schedule`・進捗の報酬・コマンドブロックから）の数を、同梱した関数の数と並べる。関数の中の行がすべて動いたことは意味しない
 - `runTick`：tick ごとにランタイムの `runTick` にかかった時間（`Date.now()`、1 ms 単位）。状態の保存（commit）は含まない。BDS 自身の tick の時間ではない。50 ms は BE の 1 tick の長さで、これを超えると体感で遅くなりうる
-- 時間予算の超過：1 tick が時間予算（1,000 ms）を超えても保存まで終えた回数（`[je2be] slow tick`）。超えて止まった場合は `tick_stopped`
+- 時間予算の超過：1 tick が時間予算（4,000 ms）を超えても保存まで終えた回数（`[je2be] slow tick`）。超えて止まった場合は `tick_stopped`
 - 分岐：1 回の実行が数えた分岐の最大。上限（10,000）を超えた行は失敗行の `BUDGET_EXCEEDED` に出る
 - 右クリック：観測の後に、ワールドの保存済みエンティティにある `interaction` を、右クリックの進捗（`player_interacted_with_entity`）の条件がそのタグを含むもの → 近い順に並べ、擬似プレイヤーをその位置へ移して 1 回ずつ右クリックする（最大 `--clicks`、既定 10）。報酬の関数が始まったら止める。まず GameTest の `interactWithEntity` を使い、進捗が変わらなければ、ランタイムの `playerInteractWithEntity` の処理（`dispatchEntityInteraction`）へ同じクリックを渡す。GameTest の右クリックはこのイベントを出さない（#490）ため、実クライアントのクリックがランタイムに届くこと自体はこの観測でわからない
 - 計測の仕組み（関数の開始・分岐・`runTick` の時間）は観測のパックが入れるフックで、変換して渡すパックではフックが空のまま（`packages/runtime-host/src/probe-hooks.ts`）

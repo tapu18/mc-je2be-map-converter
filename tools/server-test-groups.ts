@@ -45,6 +45,7 @@ export const MEASUREMENT_TESTS = [
   "poc/structure-block/java.servers.test.ts",
   "poc/summon-nbt/summon-nbt.servers.test.ts",
   "poc/tellraw-click/bedrock.servers.test.ts",
+  "poc/watchdog-hang/watchdog-hang.servers.test.ts",
 ];
 
 /** グループ名 → 対象のパス（先頭一致、上が優先）。ジョブへの割り当ては server-test-plan.ts が所要時間で決め、grammar だけ別のジョブに分ける */
