@@ -1,4 +1,5 @@
 import { copyNbt, dimensionId, type Block, type BlockNbtRead, type NbtCompound, type Position } from "@je2be/core/host";
+import { probeHooks } from "./probe-hooks.ts";
 
 // What a runtime tick has read from blocks, so that lines which test the same container do not read it from Bedrock
 // again (#1320). Between `begin` and `end` only the runtime changes blocks, and it says so here. Outside a tick (player
@@ -48,14 +49,19 @@ export class BlockReads {
       if (!found || "success" in found) return found;
       if (this.nbt.size < LIMIT) this.nbt.set(key, found);
       root = found;
-    }
+    } else probeHooks.reuse?.hit("block nbt", key, root, read);
     return shared ? root : copyNbt(root) as NbtCompound;
   }
 
   readStates<T>(dimension: string, position: Position, read: () => readonly Block[] | T): readonly Block[] | T {
     if (!this.ticking || this.changes) return read();
     const key = keyOf(dimension, position), known = this.states.get(key);
-    if (known) return known;
+    if (known) {
+      // The `nbt` of a candidate is read on demand and checked there.
+      const states = (blocks: ReturnType<typeof read>) => Array.isArray(blocks) ? (blocks as readonly Block[]).map(({id, states}) => ({id, states})) : blocks;
+      probeHooks.reuse?.hit("block states", key, states(known), () => states(read()));
+      return known;
+    }
     const found = read();
     if (Array.isArray(found) && this.states.size < LIMIT) this.states.set(key, found);
     return found;
