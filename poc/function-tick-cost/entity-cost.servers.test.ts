@@ -71,7 +71,7 @@ it("splits per-entity function tick costs in BDS", async () => {
         replace("export function executeCommand(", "function measured_executeCommand(");
         contents += wrapper(true, "executeCommand", "args[2] = {...defaultExecutionBudget, branches: 200000}; const start = Date.now(); try { return measured_executeCommand(...args); } finally { entityProfile.commandMs += Date.now() - start; }");
       } else if (args.path.endsWith("score-projection.ts")) {
-        replace("export const snapshot = (state: RuntimeState): Scores =>", "const measured_snapshot = (state: RuntimeState): Scores =>");
+        replace("export const snapshot = (", "const measured_snapshot = (");
         replace("export function project(", "function measured_project(");
         contents += wrapper(true, "snapshot", "const start = Date.now(); entityProfile.snapshotCalls++; try { return measured_snapshot(...args); } finally { entityProfile.snapshotMs += Date.now() - start; }");
         contents += wrapper(true, "project", "const start = Date.now(); entityProfile.projectCalls++; try { return measured_project(...args); } finally { entityProfile.projectMs += Date.now() - start; }");

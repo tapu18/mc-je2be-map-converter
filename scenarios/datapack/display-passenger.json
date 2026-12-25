@@ -1,0 +1,694 @@
+{
+  "description": "表示エンティティに乗せた mob 1 体を、保存済みの組と summon の Passengers の両方で作り、台の tp（同じ tick の乗客の位置を含む）、on passengers・on vehicle、Passengers の有無、乗客への効果、再起動、乗客の死亡・離脱、台の消去を Java と照合する（#1426）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "fill 0 -52 0 40 -52 20 stone",
+    "summon text_display 8.5 -50 8.5 {Tags:[\"saved_d\"],Passengers:[{id:\"minecraft:villager\",NoAI:1b,PersistenceRequired:1b,Tags:[\"saved_r\"]}]}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:clean": [
+        "execute as @e[type=text_display,tag=saved_d] unless data entity @s Passengers[0] run kill @s",
+        "execute as @e[type=item_display,tag=item_d] unless data entity @s Passengers[0] run kill @s"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "execute store success score #saved.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #saved.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #saved.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #saved.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #saved.on t 1"
+    },
+    {
+      "run": "scoreboard players set #saved.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #saved.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #saved.x t run data get entity @e[tag=saved_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #saved.y t run data get entity @e[tag=saved_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #saved.z t run data get entity @e[tag=saved_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "tp @e[tag=saved_d] 12.5 -48 9.5"
+    },
+    {
+      "run": "execute store success score #saved_tp.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #saved_tp.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #saved_tp.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #saved_tp.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #saved_tp.on t 1"
+    },
+    {
+      "run": "scoreboard players set #saved_tp.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #saved_tp.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #saved_tp.x t run data get entity @e[tag=saved_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #saved_tp.y t run data get entity @e[tag=saved_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #saved_tp.z t run data get entity @e[tag=saved_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store success score #near t positioned 12.5 -48 9.5 if entity @e[tag=saved_r,distance=..0.01]"
+    },
+    {
+      "run": "execute store success score #volume t if entity @e[tag=saved_r,x=12,y=-48,z=9,dx=0,dy=0,dz=0]"
+    },
+    {
+      "run": "execute store success score #left_behind t if entity @e[tag=saved_r,x=8,y=-50,z=8,dx=0,dy=0,dz=0]"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store success score #saved_tp5.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #saved_tp5.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #saved_tp5.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #saved_tp5.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #saved_tp5.on t 1"
+    },
+    {
+      "run": "scoreboard players set #saved_tp5.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #saved_tp5.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #saved_tp5.x t run data get entity @e[tag=saved_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #saved_tp5.y t run data get entity @e[tag=saved_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #saved_tp5.z t run data get entity @e[tag=saved_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "summon text_display 20.5 -50 8.5 {view_range:0.0f,Tags:[\"d\"],Passengers:[{id:\"minecraft:villager\",NoAI:1b,PersistenceRequired:1b,Tags:[\"r\"]}]}"
+    },
+    {
+      "run": "execute store success score #new.first t if data entity @e[tag=d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #new.none t unless data entity @e[tag=d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #new.second t if data entity @e[tag=d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #new.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=d] on passengers if entity @s[tag=r] run scoreboard players add #new.on t 1"
+    },
+    {
+      "run": "scoreboard players set #new.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=r] on vehicle if entity @s[tag=d] run scoreboard players add #new.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #new.x t run data get entity @e[tag=r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #new.y t run data get entity @e[tag=r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #new.z t run data get entity @e[tag=r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute as @e[tag=d] at @s run tp @s ~ ~-0.5 ~1"
+    },
+    {
+      "run": "execute store success score #new_tp.first t if data entity @e[tag=d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #new_tp.none t unless data entity @e[tag=d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #new_tp.second t if data entity @e[tag=d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #new_tp.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=d] on passengers if entity @s[tag=r] run scoreboard players add #new_tp.on t 1"
+    },
+    {
+      "run": "scoreboard players set #new_tp.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=r] on vehicle if entity @s[tag=d] run scoreboard players add #new_tp.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #new_tp.x t run data get entity @e[tag=r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #new_tp.y t run data get entity @e[tag=r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #new_tp.z t run data get entity @e[tag=r,limit=1] Pos[2] 100"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #new_tp3.first t if data entity @e[tag=d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #new_tp3.none t unless data entity @e[tag=d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #new_tp3.second t if data entity @e[tag=d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #new_tp3.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=d] on passengers if entity @s[tag=r] run scoreboard players add #new_tp3.on t 1"
+    },
+    {
+      "run": "scoreboard players set #new_tp3.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=r] on vehicle if entity @s[tag=d] run scoreboard players add #new_tp3.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #new_tp3.x t run data get entity @e[tag=r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #new_tp3.y t run data get entity @e[tag=r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #new_tp3.z t run data get entity @e[tag=r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute as @e[type=text_display,tag=d] on passengers run effect give @s minecraft:levitation 20 255 false"
+    },
+    {
+      "run": "execute store success score #levitation t if entity @e[tag=r,nbt={active_effects:[{id:\"minecraft:levitation\"}]}]"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "execute store success score #levitated.first t if data entity @e[tag=d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #levitated.none t unless data entity @e[tag=d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #levitated.second t if data entity @e[tag=d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #levitated.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=d] on passengers if entity @s[tag=r] run scoreboard players add #levitated.on t 1"
+    },
+    {
+      "run": "scoreboard players set #levitated.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=r] on vehicle if entity @s[tag=d] run scoreboard players add #levitated.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #levitated.x t run data get entity @e[tag=r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #levitated.y t run data get entity @e[tag=r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #levitated.z t run data get entity @e[tag=r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "summon item_display 28.5 -50 8.5 {Tags:[\"item_d\"],Passengers:[{id:\"minecraft:cat\",NoAI:1b,PersistenceRequired:1b,Tags:[\"item_r\"]}]}"
+    },
+    {
+      "run": "summon block_display 32.5 -50 8.5 {Tags:[\"block_d\"],Passengers:[{id:\"armor_stand\",Tags:[\"block_r\"]}]}"
+    },
+    {
+      "run": "summon text_display 36.5 -50 8.5 {Tags:[\"empty_d\"],Passengers:[]}"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #item.first t if data entity @e[tag=item_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #item.none t unless data entity @e[tag=item_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #item.second t if data entity @e[tag=item_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #item.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=item_d] on passengers if entity @s[tag=item_r] run scoreboard players add #item.on t 1"
+    },
+    {
+      "run": "scoreboard players set #item.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=item_r] on vehicle if entity @s[tag=item_d] run scoreboard players add #item.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #item.x t run data get entity @e[tag=item_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #item.y t run data get entity @e[tag=item_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #item.z t run data get entity @e[tag=item_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store success score #block.first t if data entity @e[tag=block_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #block.none t unless data entity @e[tag=block_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #block.second t if data entity @e[tag=block_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #block.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=block_d] on passengers if entity @s[tag=block_r] run scoreboard players add #block.on t 1"
+    },
+    {
+      "run": "scoreboard players set #block.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=block_r] on vehicle if entity @s[tag=block_d] run scoreboard players add #block.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #block.x t run data get entity @e[tag=block_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #block.y t run data get entity @e[tag=block_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #block.z t run data get entity @e[tag=block_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store success score #empty.first t if data entity @e[tag=empty_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #empty.none t unless data entity @e[tag=empty_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #empty.second t if data entity @e[tag=empty_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #empty.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=empty_d] on passengers if entity @s[tag=r] run scoreboard players add #empty.on t 1"
+    },
+    {
+      "run": "scoreboard players set #empty.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=r] on vehicle if entity @s[tag=empty_d] run scoreboard players add #empty.vehicle t 1"
+    },
+    {
+      "restart": true
+    },
+    {
+      "run": "execute store success score #again_saved.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #again_saved.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #again_saved.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #again_saved.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #again_saved.on t 1"
+    },
+    {
+      "run": "scoreboard players set #again_saved.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #again_saved.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #again_saved.x t run data get entity @e[tag=saved_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #again_saved.y t run data get entity @e[tag=saved_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #again_saved.z t run data get entity @e[tag=saved_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store success score #again_new.first t if data entity @e[tag=d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #again_new.none t unless data entity @e[tag=d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #again_new.second t if data entity @e[tag=d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #again_new.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=d] on passengers if entity @s[tag=r] run scoreboard players add #again_new.on t 1"
+    },
+    {
+      "run": "scoreboard players set #again_new.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=r] on vehicle if entity @s[tag=d] run scoreboard players add #again_new.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #again_new.x t run data get entity @e[tag=r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #again_new.y t run data get entity @e[tag=r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #again_new.z t run data get entity @e[tag=r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute store success score #again_item.first t if data entity @e[tag=item_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #again_item.none t unless data entity @e[tag=item_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #again_item.second t if data entity @e[tag=item_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #again_item.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=item_d] on passengers if entity @s[tag=item_r] run scoreboard players add #again_item.on t 1"
+    },
+    {
+      "run": "scoreboard players set #again_item.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=item_r] on vehicle if entity @s[tag=item_d] run scoreboard players add #again_item.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #again_item.x t run data get entity @e[tag=item_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #again_item.y t run data get entity @e[tag=item_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #again_item.z t run data get entity @e[tag=item_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "tp @e[tag=saved_d] 14.5 -50 9.5"
+    },
+    {
+      "run": "execute store success score #again_tp.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #again_tp.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #again_tp.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #again_tp.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #again_tp.on t 1"
+    },
+    {
+      "run": "scoreboard players set #again_tp.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #again_tp.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #again_tp.x t run data get entity @e[tag=saved_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #again_tp.y t run data get entity @e[tag=saved_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #again_tp.z t run data get entity @e[tag=saved_r,limit=1] Pos[2] 100"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "execute store success score #again_tp3.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #again_tp3.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #again_tp3.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #again_tp3.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #again_tp3.on t 1"
+    },
+    {
+      "run": "scoreboard players set #again_tp3.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #again_tp3.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #again_tp3.x t run data get entity @e[tag=saved_r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #again_tp3.y t run data get entity @e[tag=saved_r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #again_tp3.z t run data get entity @e[tag=saved_r,limit=1] Pos[2] 100"
+    },
+    {
+      "run": "execute as @e[tag=d] at @s run tp @s ~ ~2000 ~"
+    },
+    {
+      "run": "execute store success score #up.first t if data entity @e[tag=d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #up.none t unless data entity @e[tag=d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #up.second t if data entity @e[tag=d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #up.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=d] on passengers if entity @s[tag=r] run scoreboard players add #up.on t 1"
+    },
+    {
+      "run": "scoreboard players set #up.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=r] on vehicle if entity @s[tag=d] run scoreboard players add #up.vehicle t 1"
+    },
+    {
+      "run": "execute store result score #up.x t run data get entity @e[tag=r,limit=1] Pos[0] 100"
+    },
+    {
+      "run": "execute store result score #up.y t run data get entity @e[tag=r,limit=1] Pos[1] 100"
+    },
+    {
+      "run": "execute store result score #up.z t run data get entity @e[tag=r,limit=1] Pos[2] 100"
+    },
+    {
+      "ticks": 1
+    },
+    {
+      "run": "execute as @e[type=text_display,tag=d] on passengers run kill @s"
+    },
+    {
+      "run": "execute store result score #killed_rider t if entity @e[tag=r]"
+    },
+    {
+      "run": "kill @e[type=text_display,tag=d]"
+    },
+    {
+      "run": "execute store result score #killed_display t if entity @e[tag=d]"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "kill @e[tag=saved_r]"
+    },
+    {
+      "run": "execute store result score #dead_listed t if entity @e[tag=saved_r]"
+    },
+    {
+      "run": "execute store success score #dead.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #dead.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #dead.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #dead.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #dead.on t 1"
+    },
+    {
+      "run": "scoreboard players set #dead.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #dead.vehicle t 1"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "execute store success score #dead10.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #dead10.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #dead10.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #dead10.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #dead10.on t 1"
+    },
+    {
+      "run": "scoreboard players set #dead10.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #dead10.vehicle t 1"
+    },
+    {
+      "run": "function t:clean"
+    },
+    {
+      "run": "execute store result score #kept t if entity @e[tag=saved_d]"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "execute store success score #dead30.first t if data entity @e[tag=saved_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #dead30.none t unless data entity @e[tag=saved_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #dead30.second t if data entity @e[tag=saved_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #dead30.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_d] on passengers if entity @s[tag=saved_r] run scoreboard players add #dead30.on t 1"
+    },
+    {
+      "run": "scoreboard players set #dead30.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=saved_r] on vehicle if entity @s[tag=saved_d] run scoreboard players add #dead30.vehicle t 1"
+    },
+    {
+      "run": "function t:clean"
+    },
+    {
+      "run": "execute store result score #cleaned t if entity @e[tag=saved_d]"
+    },
+    {
+      "run": "execute store result score #others t if entity @e[tag=item_d]"
+    },
+    {
+      "run": "tp @e[tag=item_r] 30.5 -50 12.5"
+    },
+    {
+      "run": "execute store success score #off.first t if data entity @e[tag=item_d,limit=1] Passengers[0]"
+    },
+    {
+      "run": "execute store success score #off.none t unless data entity @e[tag=item_d,limit=1] Passengers"
+    },
+    {
+      "run": "execute store success score #off.second t if data entity @e[tag=item_d,limit=1] Passengers[1]"
+    },
+    {
+      "run": "scoreboard players set #off.on t 0"
+    },
+    {
+      "run": "execute as @e[tag=item_d] on passengers if entity @s[tag=item_r] run scoreboard players add #off.on t 1"
+    },
+    {
+      "run": "scoreboard players set #off.vehicle t 0"
+    },
+    {
+      "run": "execute as @e[tag=item_r] on vehicle if entity @s[tag=item_d] run scoreboard players add #off.vehicle t 1"
+    },
+    {
+      "run": "kill @e[tag=block_d]"
+    },
+    {
+      "run": "execute store result score #orphan t if entity @e[tag=block_r]"
+    },
+    {
+      "run": "execute store success score #orphan_vehicle t as @e[tag=block_r] on vehicle run scoreboard players add #n t 1"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

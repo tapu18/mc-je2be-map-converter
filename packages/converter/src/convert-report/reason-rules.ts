@@ -16,9 +16,9 @@ const SELECTOR_NAME_TARGET = /^name=: the runtime cannot read the Java name of /
 const SELECTOR_NAME_TARGET_MESSAGE = "セレクタの name= が、村人の職業・ボートの木材・落下中のブロック・落ちているポーションなど、データで変わる Java の名前と一致し得る。これらの名前は読めず、CustomName のないそのエンティティが候補にあると命令が失敗する";
 const SELECTOR_NAME_TARGET_REMEDY = "Java 側で name= の代わりに tag= で選ぶ。ほかの種類に付けた名前で選んでいる場合は type= を付ける";
 /** frameSelectorWarnings の文（#1222） */
-const FRAME_SELECTOR = /^type=item_frame: only frames that summon created /;
-const FRAME_SELECTOR_MESSAGE = "セレクタの type=item_frame・type=glow_item_frame は、コマンドで召喚した額縁だけを選ぶ。BE の額縁はブロックのため、ワールドに保存されていた額縁とプレイヤーが置いた額縁は選ばれない";
-const FRAME_SELECTOR_REMEDY = "対象がすべて summon で作った額縁なら不要。保存された額縁を選んでいる場合は、Java 側で同じ位置に summon で作り直す";
+const FRAME_SELECTOR = /^type=item_frame: frames that players place cannot /;
+const FRAME_SELECTOR_MESSAGE = "セレクタの type=item_frame・type=glow_item_frame は、ワールドに保存されていた額縁とコマンドで召喚した額縁を選ぶ。BE の額縁はブロックのため、プレイヤーが置いた額縁は選ばれない";
+const FRAME_SELECTOR_REMEDY = "対象が保存された額縁か summon で作った額縁なら不要。プレイヤーに額縁を置かせる仕掛けは、Java 側で summon で作った額縁を使うように直す";
 const CLICK_TARGET_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。モブが対象なら、攻撃対象を明示的に管理する";
 const CLICK_ATTACKER_REMEDY = "interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する";
 export const CUSTOM_DIMENSION_REMEDY = "Java 側で、カスタムディメンションの内容と処理をオーバーワールド・ネザー・エンドのいずれかに移す";
@@ -128,11 +128,11 @@ const mannequinRules: Rule[] = Object.entries(MANNEQUIN_RULES).map(([key, rule])
 const BLOCK_TAG = /^unsupported block tag: /, BLOCK_TAG_AMBIGUOUS = /^ambiguous block tag: /;
 /** lostStateWarnings の文（#1341） */
 const BLOCK_STATE = /^ambiguous block state: /;
-const BLOCK_STATE_MESSAGE = " execute if|unless block が、BE のブロックに残らない状態（チェストの type、頭の rotation、葉の distance など）を調べている。状態が違うブロックを見分けられず、その位置では if も unless も失敗する。ボタンとレバーの facing は対象外で、ランタイムが覚えて判定する";
+const BLOCK_STATE_MESSAGE = " execute if|unless block が、BE のブロックに残らない状態（チェストの type、頭の rotation、葉の distance など）を調べている。状態が違うブロックを見分けられず、その位置では if も unless も失敗する。ボタンとレバーの facing は対象外で、ランタイムが覚えて判定する。ピストンの頭は、いつも short=false とみなす";
 const BLOCK_STATE_REMEDY = "JSON レポートの error で該当するブロックと状態を確認し、Java 側で、その状態を条件から外すか、スコアやタグに記録して調べる";
 const BLOCK_TAG_REMEDY = "JSON レポートの error で該当するタグと理由を確認し、Java 側でタグを定義するか、個々のブロックを調べる条件に書き換える";
-const BLOCK_TAG_AMBIGUOUS_MESSAGE = " execute if|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない";
-const BLOCK_TAG_AMBIGUOUS_REMEDY = "JSON レポートの error で該当するブロックを確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身か使うブロックを変える";
+const BLOCK_TAG_AMBIGUOUS_MESSAGE = " execute if|unless block のブロックタグ（#…）に、BE では判定できない組み合わせがある。タグの中と外の Java ブロックが同じになる BE のブロックと、条件の状態の違いが残らない BE のブロックでは if も unless も失敗し、対応表にない Java のブロックには一致しない";
+const BLOCK_TAG_AMBIGUOUS_REMEDY = "JSON レポートの error で該当するブロックと状態を確認し、仕掛けがそのブロックを調べる場合は Java 側でタグの中身・条件の状態・使うブロックのどれかを変える";
 
 /** 分野ごとの規則。上から順に当てはめ、日本語の理由は分野の汎用コードで受ける。 */
 export const RULES: Record<WarningArea, Rule[]> = {
@@ -182,7 +182,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_BLOCK_STATE_LOST", pattern: BLOCK_STATE, message: `チェーンの${BLOCK_STATE_MESSAGE}`, remedy: BLOCK_STATE_REMEDY },
     { code: "CHAIN_BLOCK_TAG_AMBIGUOUS", pattern: BLOCK_TAG_AMBIGUOUS, message: `チェーンの${BLOCK_TAG_AMBIGUOUS_MESSAGE}`, remedy: BLOCK_TAG_AMBIGUOUS_REMEDY },
     { code: "CHAIN_ENTITY_NBT", pattern: /^unsupported entity NBT: /, message: "エンティティの NBT の読み書きのうち、ランタイムで未対応の形を使う" },
-    { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name だけ" },
+    { code: "CHAIN_BLOCK_NBT", pattern: /^unsupported block NBT: /, message: "ブロック NBT の読み書き・条件・格納（storage への from block を含む）のうち、ランタイムで未対応の形を使う。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、動いているピストンの値（条件だけ。blockState は種類だけ）、LOAD ストラクチャーブロックの name だけ" },
     ...runtimeCommandRules("CHAIN", "BE に任せるとランタイムの状態とずれるため任せない"),
     { code: "CHAIN_RUNTIME_COMMAND", pattern: /^unsupported runtime command: /, message: "ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形を使う。BE に任せるとランタイムの状態とずれるため任せない" },
     { code: "CHAIN_GRAMMAR_UNAVAILABLE", pattern: /^DataVersion .* の文法がない/, message: "ワールドの版のコマンド文法がなく、チェーンを振り分けていない", remedy: GRAMMAR_REMEDY },
@@ -241,7 +241,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_SELECTOR_NAME_TARGET", pattern: /^selector name unchecked$/, message: `関数の行の${SELECTOR_NAME_TARGET_MESSAGE}`, remedy: SELECTOR_NAME_TARGET_REMEDY },
     { code: "DP_FRAME_SELECTOR", pattern: /^selector frame unchecked$/, message: `関数の行の${FRAME_SELECTOR_MESSAGE}`, remedy: FRAME_SELECTOR_REMEDY },
     { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },
-    { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
+    { code: "DP_BLOCK_NBT", pattern: /^block NBT unsupported$/, message: "関数の行に、ランタイムが対応していないブロック NBT の読み書き・条件・格納がある。対応するのは容器の Items と lock、飾り壺の item（読むだけ）、動いているピストンの値（条件だけ。blockState は種類だけ）、LOAD ストラクチャーブロックの name、データパックのルートテーブルを LootTable に設定する行だけ。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パス・アイテム・コンポーネントを確認する" },
     // error の文に当てる。当たらなければ reason で次の汎用の規則に落とす（runtimeCommandRule）。
     ...runtimeCommandRules("DP", "関数は同梱したが、この行は実行時に失敗する"),
     { code: "DP_RUNTIME_COMMAND", pattern: /^runtime command unsupported$/, message: "関数の行に、ランタイムだけが扱うコマンド（スコア、storage、schedule、進捗、ディスプレイ）の未対応の形がある。BE に任せるとランタイムの状態とずれるため任せない。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で未対応の形を確認する" },
@@ -265,7 +265,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_UNSUPPORTED", pattern: JAPANESE, message: "関数の行を変換できず、この関数を同梱していない" },
   ],
   entity: [
-    { code: "ENTITY_PASSENGER", pattern: /^乗客の再配置は未対応$/, message: "乗り物に乗ったエンティティは再配置しない" },
+    { code: "ENTITY_PASSENGER", pattern: /^乗客の再配置は未対応/, message: "乗り物に乗ったエンティティは再配置しない（表示エンティティに乗った mob 1 体を除く）" },
     { code: "ENTITY_DIMENSION", pattern: /^カスタムディメンション/, message: "カスタムディメンションのエンティティは再配置しない" },
     { code: "ENTITY_DISPLAY_UNREADABLE", pattern: /^表示エンティティの NBT/, message: "表示エンティティの保存値を読み取れない、または大きすぎるため再配置しない" },
     { code: "ENTITY_DISPLAY_APPEARANCE", pattern: /^表示エンティティの見た目/, message: "表示エンティティは位置・タグ・NBT を保持し、対応する見た目を近似する" },
@@ -276,7 +276,9 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "ENTITY_NO_BEDROCK_TYPE", pattern: /^BE に対応する種類がない /, message: "BE に対応する種類がなく、再配置しない" },
     { code: "ENTITY_SPECIAL_TYPE", pattern: /^種類専用の再配置が必要$/, message: "この種類は専用の再配置が必要で、まだ再配置しない" },
     { code: "ENTITY_CHUNKER_FRAME_FIELD", pattern: /^Chunker の額縁変換では/, message: "Chunker は額縁を BE のブロックへ変換し、この保存値は引き継がない" },
-    { code: "ENTITY_CHUNKER_TAGS", pattern: /^Chunker に渡した額縁・絵画のタグ/, message: "保存された額縁のタグと、変換後の BE で同じ位置・向き・絵柄の絵画が見つからなかった絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない" },
+    { code: "ENTITY_CHUNKER_TAGS", pattern: /^Chunker に渡した絵画のタグ/, message: "変換後の BE で同じ位置・向き・絵柄の絵画が見つからなかった絵画のタグは BE に移らず、tag= で選ぶコマンドの対象にならない" },
+    { code: "ENTITY_FRAME_UNREADABLE", pattern: /^額縁の位置・向きを読み取れないか/, message: "保存された額縁の位置・向きを読み取れないか UUID が重複しているため、タグと名前が BE に移らず、コマンドで選べない", remedy: "Java 側で同じ位置に額縁を作り直す" },
+    { code: "ENTITY_FRAME_ITEM", pattern: /^額縁の中の /, message: "保存された額縁の中のアイテムに一意に対応する BE のアイテム ID がなく、コマンドの条件とデータの読み取りに使えない" },
     { code: "ENTITY_CHUNKER_PAINTING_NAME", pattern: /^Chunker に渡した絵画の名前/, message: "保存された絵画の名前（CustomName）は BE に移らない" },
     { code: "ENTITY_NO_POSITION", pattern: /^位置を読み取れない$/, message: "保存データから位置を読み取れない" },
     { code: "ENTITY_DUPLICATE_UUID", pattern: /^同じ UUID/, message: "同じ UUID のエンティティが複数保存されている", remedy: "Java 側で重複したエンティティを 1 体にする" },
@@ -301,7 +303,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
   ],
   score: [
     { code: "SCORE_DISPLAY", pattern: /表示名|表示スロット/, message: "保存されたスコア表示の一部を再現しない" },
-    { code: "SCORE_ENTITY_CHUNKER", pattern: /^Chunker に渡した額縁・絵画のスコア/, message: "保存された額縁・絵画が持つスコアは、地形変換器が変換した BE の額縁・絵画に結び付けられず、移さない" },
+    { code: "SCORE_ENTITY_CHUNKER", pattern: /^Chunker に渡した額縁・絵画のスコア/, message: "保存された絵画（と、位置・向きを読み取れない額縁）が持つスコアは、地形変換器が変換した BE の絵画・額縁に結び付けられず、移さない" },
     { code: "SCORE_ENTITY_MISSING", pattern: /^UUID に対応する再配置対象がない$/, message: "スコアを持つエンティティを再配置しないため、このスコアは移さない" },
   ],
   forceload: [

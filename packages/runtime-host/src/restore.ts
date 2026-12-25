@@ -1,13 +1,15 @@
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
+import { attachFrame } from "./frames.ts";
 import { placeDisplay, randomUuid } from "./display.ts";
 import { placeInteraction } from "./interaction.ts";
 import { placeMarker } from "./marker.ts";
-import { deserializeStorage, mannequinType, nbt, startsAsBaby } from "@je2be/core/host";
+import { deserializeStorage, isDisplayType, mannequinType, nbt, startsAsBaby } from "@je2be/core/host";
 import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension, type Entity } from "@minecraft/server";
 import type { PlacedEntity } from "@je2be/core/host";
 import { applyArmorStandInvisibility, applyTransform, holdStandPitch, javaUuidProperty, setEntityName } from "./entity-nbt.ts";
 import { removeRiders, spawnAged } from "./mob-age.ts";
 import { withoutLlamas } from "./trader-llamas.ts";
+import { mountDisplay } from "./passengers.ts";
 import { loadTickingArea } from "./ticking-area.ts";
 import { chunkCount, restoreBatch, restoreBatches } from "./restore-batches.ts";
 
@@ -171,6 +173,18 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
       });
       return;
     }
+    if (entry.savedFrame) {
+      const frame = attachFrame(dimension, entry.pos, entry.type, entry.savedFrame, attempt);
+      if (entry.uuid) attempt("UUID", () => frame.setDynamicProperty(javaUuidProperty, entry.uuid));
+      if (entry.initialState) applyEntityInitialState(frame, entry.initialState, attempt);
+      for (const tag of entry.tags) attempt("Tags", () => {
+        if (!frame.addTag(tag) && !frame.hasTag(tag)) throw Error("tag was rejected: " + tag);
+      });
+      for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
+        world.scoreboard.getObjective(objective)!.setScore(frame, score);
+      });
+      return;
+    }
     const state = entry.initialState ?? {persistent: entry.persistent};
     const entity = spawnAged(entry.type, spawnEvent => dimension.spawnEntity(entry.type, entry.pos, { initialRotation: entry.rot.y, ...initialSpawnOptions(state), ...(spawnEvent && {spawnEvent}) }), startsAsBaby(state));
     removeRiders(entity);
@@ -189,6 +203,11 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
       if (!entity.addTag(tag) && !entity.hasTag(tag)) throw Error("tag was rejected: " + tag);
     });
     applyEquipment(entity, entry.equipment, attempt);
+    if (entry.vehicle) attempt("Passengers", () => {
+      const vehicle = dimension.getEntities({location: entry.pos, maxDistance: 4}).find(other => isDisplayType(other.typeId) && other.getDynamicProperty(javaUuidProperty) === entry.vehicle);
+      if (!vehicle) throw Error("the display that carries the mob is missing");
+      mountDisplay(vehicle, entity);
+    });
     for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
       world.scoreboard.getObjective(objective)!.setScore(entity, score);
     });

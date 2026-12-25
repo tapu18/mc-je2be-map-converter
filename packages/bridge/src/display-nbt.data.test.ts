@@ -74,11 +74,18 @@ describe.skipIf(!existsSync(paths.commandsReport))("display NBT", () => {
       "data modify entity @s block_state set from storage a:b c",
       "data modify storage a:b c set from entity @s block_state",
       "execute if data entity @s {block_state:{Name:\"minecraft:stone\"}}",
+      "execute if data entity @s {block_state:{Properties:{axis:\"x\"}}}",
+      "execute if data entity @s {block_state:{Name:\"minecraft:oak_log\",id:\"minecraft:oak_log\"}}",
+      "execute if data entity @s {block_state:\"minecraft:stone\"}",
+      "execute if data entity @s {Tags:[\"a\"]}.block_state.Name",
+      "data get entity @s {block_state:{Name:\"minecraft:oak_log\",Properties:{axis:\"x\"}}}.view_range",
     ]) expect(normalize(line), line).toContain("block_state");
     for (const line of [
       "data modify entity @s block_state set from entity @p block_state",
       "data modify entity @s block_state.Properties.axis set value \"x\"",
       "execute if data entity @s block_state",
+      "execute if data entity @s {block_state:{Name:\"minecraft:oak_log\",Properties:{axis:\"x\"}}}",
+      "execute unless data entity @s {block_state:{Name:\"minecraft:oak_log\",Properties:{axis:\"x\"}}}.block_state.Properties.axis",
     ]) expect(normalize(line), line).toBe("ok");
   });
 });

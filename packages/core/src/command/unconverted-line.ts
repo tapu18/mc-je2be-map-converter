@@ -1,5 +1,6 @@
 import { normalizeCommandIR } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
+import type { BlockDefaults } from "../java/world.ts";
 
 const KIND = "unconverted";
 /** What a later step can see of a line's outcome besides the line's own effects: a score or NBT it stores, or that it ends its function. */
@@ -15,12 +16,12 @@ function* levels(ir: CommandIR): Generator<CommandIR> {
  * function stays and the runtime fails only this line, at a step it does not know. `return run` levels before the
  * rejected part stay as they are: they end the function in Java whatever their command does.
  */
-export function unconvertedLine(ir: CommandIR, sourceVersion: string, returned = false): CommandIR {
+export function unconvertedLine(ir: CommandIR, sourceVersion: string, blockDefaults?: BlockDefaults, returned = false): CommandIR {
   const { source, command } = ir;
   if (command?.run) {
     const { run, ...frame } = command;
-    const outer = normalizeCommandIR({ ...ir, command: frame }, sourceVersion);
-    if (outer.ok && outer.ir.command) return { ...outer.ir, command: { ...outer.ir.command, run: unconvertedLine(run, sourceVersion, true) } };
+    const outer = normalizeCommandIR({ ...ir, command: frame }, sourceVersion, blockDefaults);
+    if (outer.ok && outer.ir.command) return { ...outer.ir, command: { ...outer.ir.command, run: unconvertedLine(run, sourceVersion, blockDefaults, true) } };
   }
   const outcomes: LineOutcome[] = [];
   if ([...levels(ir)].some(level => level.context.some(step => step.kind === "store"))) outcomes.push("store");

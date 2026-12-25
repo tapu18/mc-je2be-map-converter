@@ -70,7 +70,11 @@ export type ChainAssessmentOptions = {
   omittedFunctions?: ReadonlySet<string> | undefined;
   /** A lone block has no rest of the chain to keep, so a line that cannot run rejects it instead of being skipped. */
   single: boolean;
+  /** Told each function line that stops the chain. The lines after it are then followed too, instead of ending the judgement (#1385). */
+  onStop?: ((stop: FunctionStop) => void) | undefined;
 };
+/** `line` is the 1-based line of the function file. */
+export type FunctionStop = { function: string; line: number; reason: string };
 
 /**
  * Follows the lines of one chain in execution order, through the functions they call, and collects what BE runs for it
@@ -225,7 +229,10 @@ export class ChainAssessment {
     return rejection?.error;
   }
 
-  /** Offer the line's block conditions to BE, which evaluates them in the writable phase. */
+  /**
+   * Offer the line's block conditions to BE, which evaluates them in the writable phase. The runtime checks one with a
+   * `bedrockPredicate` itself: `Block.matches` tests the same BE states for a fraction of a command's cost (#1411).
+   */
   private delegateBlockConditions(ir: CommandIR): string | undefined {
     const { ctx } = this.options;
     for (const step of ir.context.filter(readsBlockCondition)) {
@@ -233,7 +240,8 @@ export class ChainAssessment {
       if (predicate?.kind === "block" && !predicate.tag && !ctx.mappings?.blockProperties(predicate.id)) {
         return "ブロック条件に対応する Java ブロックが対応表にない";
       }
-      if (isBlockCondition(step) && (ir.command || ir.context.at(-1) !== step)) {
+      const matched = predicate?.kind === "block" && !predicate.nbt && predicate.bedrockPredicate;
+      if (!matched && isBlockCondition(step) && (ir.command || ir.context.at(-1) !== step)) {
         const source = nativeBlockConditionSource(step, ir.source);
         const translated = rewriteCommand(source, ctx);
         if (translated.status === "rewritten" || translated.status === "unchanged") {
@@ -309,7 +317,10 @@ export class ChainAssessment {
     if ("reason" in lectern) return this.skip(lectern.reason, frame);
     const version = frame.origin === "block" ? this.options.grammarVersion : irGrammarVersion(ir);
     if (version !== lecternJavaVersion) return this.skip("本入り書見台の変換は Java 26.3 のコマンドに対応", frame);
-    if (frame.origin === "block") lecterns.add(lectern.book);
+    if (frame.origin === "block") {
+      // Listing the stops of a rejected chain must not add structures to the pack.
+      if (!this.options.onStop) lecterns.add(lectern.book);
+    }
     else if (!lecterns.ids.has(JSON.stringify(lectern.book))) {
       return this.skip("本入り書見台の構造が対象の Java 文法から生成されていない", frame);
     }
@@ -411,9 +422,13 @@ export class ChainAssessment {
       const call = JSON.stringify([id, frame.consumes, frame.executor, this.rewardDepth > 0, entities, blocks]);
       if (this.followed.has(call)) return;
       this.followed.add(call);
-      for (const line of lines) {
+      for (const [index, line] of lines.entries()) {
         const reason = this.assess(line, frame);
-        if (reason) return reason;
+        if (!reason) continue;
+        const { onStop, functions } = this.options;
+        if (!onStop) return reason;
+        const read = functions.functions.read(id);
+        onStop({ function: id, line: (read?.ok ? read.numbers?.[index] : undefined) ?? index + 1, reason });
       }
       if (!this.recursive.has(id)) return;
     }
