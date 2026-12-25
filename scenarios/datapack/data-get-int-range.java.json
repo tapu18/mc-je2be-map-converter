@@ -1,0 +1,52 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#double_under_ok": 1,
+        "#scale_list": 2147483647,
+        "#floor_under_ok": 1,
+        "#int_min_ok": 1,
+        "#scale_over": 2147483647,
+        "#entity_long": 2147483647,
+        "#scale_under": -2147483648,
+        "#long_over_ok": 1,
+        "#scale_list_ok": 1,
+        "#double_under": -2147483648,
+        "#scale_back_ok": 1,
+        "#scale_back": 1500000000,
+        "#returned": -2147483648,
+        "#double_over": 2147483647,
+        "#entity_scale": -2147483648,
+        "#long_over": 2147483647,
+        "#scale_under_ok": 1,
+        "#long_max_ok": 1,
+        "#scale_over_ok": 1,
+        "#int_max": 2147483647,
+        "#block_scale": 2147483647,
+        "#block_under": -2147483648,
+        "#float_over": 2147483647,
+        "#floor_under": -2147483648,
+        "#long_under_ok": 1,
+        "#int_min": -2147483648,
+        "#long_under": -2147483648,
+        "#int_max_ok": 1,
+        "#block_scale_ok": 1,
+        "#entity_scale_ok": 1,
+        "#long_max": 2147483647,
+        "#float_over_ok": 1,
+        "#block_under_ok": 1,
+        "#double_over_ok": 1,
+        "#entity_long_ok": 1
+      }
+    },
+    "storage": {
+      "m2:out": {
+        "double": -2147483648,
+        "float": 1073741824,
+        "long": "4294967294",
+        "int": 2147483647
+      }
+    }
+  }
+}

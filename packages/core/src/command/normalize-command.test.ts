@@ -82,3 +82,42 @@ it("renames the chain block at the 1.21.9 boundary, in conditions and in nested 
   expect(ids(line, "1.21.9")).toEqual(Array(3).fill("minecraft:chain"));
   expect(ids("execute if block ~ ~ ~ #minecraft:chain", "1.20.4")).toEqual(["minecraft:chain"]);
 });
+
+it("renames the chain block in entity NBT at the 1.21.9 boundary (#1545)", () => {
+  const target = (children: Record<string, CommandTreeNode>) => literal({ entity: literal({ target: argument("minecraft:entity", children) }), storage: literal({ target: argument("minecraft:resource_location", children) }) });
+  const path = argument("minecraft:nbt_path");
+  const parser = new CommandParser({ type: "root", children: {
+    execute: literal({ if: literal({ data: target({ path: { ...path, redirect: ["execute"] } }), entity: literal({ entities: { ...argument("minecraft:entity"), redirect: ["execute"] } }) }), run: { type: "literal" } }),
+    summon: literal({ entity: argument("minecraft:resource", { pos: argument("minecraft:vec3", { nbt: argument("minecraft:nbt_compound_tag") }) }) }),
+    data: literal({ merge: target({ nbt: argument("minecraft:nbt_compound_tag") }), modify: target({ targetPath: argument("minecraft:nbt_path", { set: literal({ value: literal({ value: argument("minecraft:nbt_tag") }) }) }) }) }),
+    kill: literal({ targets: argument("minecraft:entity") }),
+  } }, { textFormat: "json" });
+  const names = (source: string, version = "1.20.4") => {
+    const parsed = parser.parse(source);
+    if (!parsed.ok) throw new Error(JSON.stringify(parsed.error));
+    const result = normalizeCommandIR(toCommandIR(source, parsed.nodes), version, id => id === "minecraft:iron_chain" ? { axis: "y" } : undefined);
+    if (!result.ok) throw new Error(result.reason);
+    const { source: _, ...ir } = result.ir;
+    return [...JSON.stringify(ir, (_key, value) => value instanceof Map ? Object.fromEntries(value) : value).matchAll(/"(?:minecraft:)?(?:iron_)?chain"/g)].map(([name]) => name.slice(1, -1));
+  };
+  const block = '{Name:"minecraft:chain"}', renamed = ["minecraft:iron_chain"];
+  for (const source of [
+    `summon falling_block ~ ~ ~ {BlockState:${block}}`,
+    'summon falling_block ~ ~ ~ {BlockState:{Name:"chain"}}',
+    `summon block_display ~ ~ ~ {block_state:${block}}`,
+    `data merge entity @s {block_state:${block}}`,
+    `data modify entity @s block_state set value ${block}`,
+    `execute if data entity @s {block_state:${block}} run kill @s`,
+    `kill @e[nbt={BlockState:${block}}]`,
+    `execute if entity @e[nbt={BlockState:${block}}] run kill @s`,
+  ]) {
+    expect(names(source), source).toEqual(renamed);
+    expect(names(source, "1.21.8"), source).toEqual(renamed);
+    expect(names(source, "1.21.9"), source).not.toContain("minecraft:iron_chain");
+  }
+  // Java saves the namespace, so this condition matches nothing. Storage and custom data keep what the map wrote.
+  expect(names('kill @e[nbt={BlockState:{Name:"chain"}}]')).toEqual(["chain"]);
+  expect(names(`data merge storage a:b {block_state:${block}}`)).toEqual(["minecraft:chain"]);
+  expect(names(`data modify storage a:b block_state set value ${block}`)).toEqual(["minecraft:chain"]);
+  expect(names(`summon marker ~ ~ ~ {data:{block_state:${block}}}`)).toEqual(["minecraft:chain"]);
+});

@@ -25,7 +25,7 @@ const air: Block = {kind: "block", id: "minecraft:air", tag: false, states: {}};
 
 const chunkKey = (dimension: string, x: number, z: number) => `${dimension}:${Math.floor(x / 16)},${Math.floor(z / 16)}`;
 
-type FakeEntity = RuntimeEntity & {motion?: Position; uuid?: [number, number, number, number]};
+type FakeEntity = RuntimeEntity & {motion?: Position; uuid?: [number, number, number, number]; data?: import("@je2be/core").NbtTag};
 
 class FakeHost implements ExecutionHost {
   readonly candidates: FakeEntity[];
@@ -60,7 +60,9 @@ class FakeHost implements ExecutionHost {
   entityUuid(id: string) { return this.candidates.find(entity => entity.id === id)?.uuid; }
 
   readEntityField(id: string, key: Parameters<NonNullable<ExecutionHost["readEntityField"]>>[1]) {
-    if (!this.candidates.some(entity => entity.id === id)) return;
+    const entity = this.candidates.find(entity => entity.id === id);
+    if (!entity) return;
+    if (key === "data" && entity.data) return {value: entity.data};
     if (key === "fall_distance") return {value: nbt.double(0)};
     if (key === "FallDistance") return {};
     if (key === "je2be:legacy_fall_distance") return {value: nbt.float(0)};
@@ -198,9 +200,11 @@ class FakeHost implements ExecutionHost {
     if (id !== "minecraft:marker" && id !== "minecraft:armor_stand") throw new Error(`Unsupported fixture entity ${id}`);
     const data = dataNode?.value?.kind === "nbt"
       ? nbtToPlain(dataNode.value.value) as {Tags?: string[]; Rotation?: Rotation; Motion?: Position; UUID?: [number, number, number, number]} : {};
+    const custom = dataNode?.value?.kind === "nbt" && dataNode.value.value.type === "compound" ? dataNode.value.value.value.get("data") : undefined;
     this.candidates.push({
       id: `entity-${this.nextEntityId++}`, type: id, tags: data.Tags ?? [], rotation: data.Rotation ?? [0, 0],
       ...(data.Motion && {motion: data.Motion}), ...(data.UUID && {uuid: data.UUID}),
+      ...(custom && {data: custom}),
       position: resolvePosition(position, source, context), dimension: context.dimension,
       eyeHeight: id === "minecraft:armor_stand" ? 1.7775 : 0,
     });
@@ -262,7 +266,7 @@ it("propagates an unknown native result through function and store without writi
   expect(host.state.scores.get("outcome", "t")).toBeUndefined();
 });
 
-const scenarioIds = ["bossbar", "score-multiple-sources", "score-zero-divisor", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "execute-conditions", "function-no-return"];
+const scenarioIds = ["bossbar", "score-multiple-sources", "score-zero-divisor", "execute-context", "execute-anchor", "execute-dimension", "calls", "execute-order", "execute-order-reload", "execute-extra", "score-selector-conditions", "entity-nbt-read", "data-get-int-range", "execute-conditions", "function-no-return"];
 const scenarios = loadScenarios();
 
 const knownDiffs = {

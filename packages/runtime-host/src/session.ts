@@ -9,6 +9,7 @@ import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
 import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeCommandResolver } from "./native.ts";
+import { probeHooks, type ReuseObserver } from "./probe-hooks.ts";
 import { rememberedWrite } from "./remembered-blocks.ts";
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
@@ -337,11 +338,13 @@ export class RuntimeSession {
   }
   /** Run a delegated command and forget the kept block reads and entity listings that it may change. */
   private runTracked(context: ExecutionContext, native: NativeCommand): CommandResult {
+    probeHooks.reuse?.ran(native.command);
     const run = () => this.roster.native(native.command, () => this.events.native(native.command, () => executeNative(context, native)));
     return blockBlindNative(native.command) ? run() : this.blockReads.changing(run);
   }
   /** Run an operation that may change which entities there are. A store it returns writes later. */
   private changingEntities(name: string, given: readonly unknown[], run: () => unknown): unknown {
+    probeHooks.reuse?.ran(name);
     const result = this.roster.operation(name, given, run);
     return typeof result === "function" ? (...args: unknown[]) => this.changingEntities(name, args, () => (result as (...args: unknown[]) => unknown)(...args)) : result;
   }
@@ -377,7 +380,10 @@ export class RuntimeSession {
         this.pendingScores.stop();
         this.pendingScores = undefined;
       }
-      if (writable && this.observed) return;
+      if (writable && this.observed) {
+        if (probeHooks.reuse) this.checkScores(probeHooks.reuse);
+        return;
+      }
       readDisplaySlots(this.state);
       const players = onlinePlayers();
       // A player who joined or left changes the holder's BE target: an offline player's own
@@ -411,6 +417,14 @@ export class RuntimeSession {
       }
       if (writable && this.ticking) this.observed = true;
     } catch (error) { this.consistent = false; throw error; }
+  }
+  /** Compare the scores that a sync does not read with BE's (#1517). */
+  private checkScores(reuse: ReuseObserver): void {
+    for (const [id, scores] of this.state.scores.objectives) reuse.hit("scores", id, scores, () => {
+      const again = new Map(scores);
+      readScores(world.scoreboard.getObjective(id)!, again, onlinePlayers(), this.deferred);
+      return again;
+    });
   }
   halt(): void { this.consistent = false; }
 

@@ -1,11 +1,12 @@
 import type { EntityHint, RuntimeEntity } from "@je2be/core/host";
-import { javaEntityType } from "@je2be/core/host";
+import { dimensionId, javaEntityType } from "@je2be/core/host";
 import { world, type Entity, type EntityQueryOptions } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
 import { dimensionOf } from "./dimension.ts";
 import { isDying } from "./entity-state.ts";
+import { probeHooks, type ReuseObserver } from "./probe-hooks.ts";
 import { orderId } from "./replaced-entities.ts";
-import { dimensions, runtimeEntity } from "./runtime-entity.ts";
+import { dimensions, keptAttributes, runtimeEntity } from "./runtime-entity.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
 
 // `@e` の列挙（#736、#1281）と `@s` などの ID での解決の、同じ tick の中での使い回し（#1321、#1507）、種類とタグの索引（#1505）。
@@ -56,6 +57,8 @@ class Listed {
     this.id = id;
     this.dimension = dimension;
   }
+  /** The tags that `tags` would answer without reading them. */
+  get keptTags(): string[] | undefined { return this.roster.version !== undefined && this.readAt === this.roster.version ? this.knownTags : undefined; }
   get type(): string { return this.knownType ??= javaEntityType(this.entity.typeId); }
   get tags(): string[] {
     const {version} = this.roster;
@@ -92,6 +95,8 @@ export class EntityRoster {
   private queries = 0;
   /** Entities at the last full enumeration. */
   private size = 0;
+  /** Full or filtered enumerations so far: a selection that made none came from what is kept. */
+  private enumerations = 0;
   /** Depth of running operations that can change entities. */
   private changes = 0;
   private tagVersion = 0;
@@ -178,6 +183,7 @@ export class EntityRoster {
 
   /** Run something that adds or removes one tag and changes nothing else. */
   retag(tag: string, run: () => void): void {
+    probeHooks.reuse?.ran(`tag ${tag}`);
     try { this.during(run); } finally { this.forgetTag(tag); }
   }
 
@@ -201,6 +207,7 @@ export class EntityRoster {
   // With a hint, the rest is left out before any is wrapped: BE's filter and the index keep entities with every tag, as the
   // selection does, and players are the only entities Java's type maps from BE's player (#1281).
   select(hint?: EntityHint): RuntimeEntity[] {
+    const {reuse} = probeHooks, chosen: Listed[] | undefined = reuse && [], before = this.enumerations;
     const entities = this.listing(hint?.tags ?? [], hint?.playersOnly ?? false), type = hint?.type, without = hint?.without;
     const out: RuntimeEntity[] = [];
     for (const listed of entities) {
@@ -210,15 +217,29 @@ export class EntityRoster {
         if (without.some(tag => tags.includes(tag))) continue;
       }
       out.push(runtimeEntity(listed.entity, listed.dimension, undefined, listed.id, listed));
+      chosen?.push(listed);
     }
+    if (reuse && this.enumerations === before) this.check(reuse, hint, chosen!);
     return out;
+  }
+
+  /** Compare a kept selection, its order and the tags already read with those of a roster that keeps nothing (#1517). */
+  private check(reuse: ReuseObserver, hint: EntityHint | undefined, chosen: readonly Listed[]): void {
+    const tags = chosen.map(listed => listed.keptTags);
+    reuse.hit("entities", JSON.stringify(hint ?? {}), chosen.map(({id, dimension, type}, i) => ({id, dimension: dimensionId(dimension), type, tags: tags[i]})),
+      () => new EntityRoster().select(hint).map((entity, i) => ({id: entity.id, dimension: entity.dimension, type: entity.type, tags: tags[i] && entity.tags})));
   }
 
   /** The entity with this ID, from `find` unless it is kept. An absent one is looked up again. */
   byId(id: string, find: () => RuntimeEntity | undefined): RuntimeEntity | undefined {
     if (!this.kept || this.changes) return find();
     let entity = this.found.get(id);
-    if (!entity && (entity = find())) this.found.set(id, entity);
+    if (entity) {
+      if (probeHooks.reuse) {
+        const {kept, of} = keptAttributes(entity);
+        probeHooks.reuse.hit("entity", id, kept, () => of(find()));
+      }
+    } else if ((entity = find())) this.found.set(id, entity);
     return entity;
   }
 
@@ -263,6 +284,7 @@ export class EntityRoster {
   }
 
   private enumerate(tags: readonly string[], playersOnly: boolean): Listed[] {
+    this.enumerations++;
     const query: EntityQueryOptions = {};
     if (tags.length) query.tags = [...tags];
     if (playersOnly) query.type = "minecraft:player";

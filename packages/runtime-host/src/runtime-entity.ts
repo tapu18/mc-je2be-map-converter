@@ -134,6 +134,17 @@ class LazyEntity implements RuntimeEntity {
     }
     return this.#player ?? undefined;
   }
+  /** What later uses of this object take without asking BE (#1517). Reads nothing that was not read before. */
+  kept(): Partial<RuntimeEntity> {
+    const at = this.#position ? undefined : this.#location && (riderLocation(this.#entity, this.id) ?? this.#location);
+    const position: Position | undefined = this.#position ?? (at && [at.x, at.y, at.z]);
+    return {
+      id: this.id, dimension: this.dimension,
+      ...(this.#type !== undefined && {type: this.#type}), ...(this.#tags && {tags: this.#tags}), ...(position && {position}),
+      ...(this.#rotation && {rotation: this.#rotation}), ...(this.#eyeHeight !== undefined && {eyeHeight: this.#eyeHeight}),
+      ...(this.#boundingBox && {boundingBox: this.#boundingBox}), ...(this.#player && {name: this.#player.name, gamemode: this.#player.gamemode}),
+    };
+  }
   /** Prototype getters are not own properties; serialize every attribute for diagnostics and comparisons. */
   toJSON() {
     const {id, type, tags, position, boundingBox, rotation, dimension, eyeHeight, name, gamemode} = this;
@@ -143,4 +154,10 @@ class LazyEntity implements RuntimeEntity {
 
 export function runtimeEntity(entity: Entity, dimension: string, location?: Vector3, id?: string, known?: KnownEntity): RuntimeEntity {
   return new LazyEntity(entity, dimension, location, id, known);
+}
+
+/** The attributes that `entity` keeps, and how to read the same ones from another object. */
+export function keptAttributes(entity: RuntimeEntity): {kept: Partial<RuntimeEntity>; of: (again: RuntimeEntity | undefined) => Partial<RuntimeEntity> | undefined} {
+  const kept = entity instanceof LazyEntity ? entity.kept() : {id: entity.id};
+  return {kept, of: again => again && Object.fromEntries(Object.keys(kept).map(key => [key, again[key as keyof RuntimeEntity]]))};
 }
