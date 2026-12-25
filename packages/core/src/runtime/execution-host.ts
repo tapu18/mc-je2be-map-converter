@@ -66,8 +66,8 @@ export type EntityRelation = typeof entityRelations[number];
 export type SummonResult = ExecutionResult & {entity?: string};
 export type BlockNbtRead = NbtCompound | Extract<ExecutionResult, {success: false}> | undefined;
 
-/** What a selection requires of every entity it can match: each of `tags`, being a player with `playersOnly`, and the Java `type`. */
-export interface EntityHint { tags: readonly string[]; playersOnly: boolean; type?: string }
+/** What a selection requires of every entity it can match: each of `tags`, none of `without`, being a player with `playersOnly`, and the Java `type`. */
+export interface EntityHint { tags: readonly string[]; playersOnly: boolean; type?: string; without?: readonly string[] }
 
 /** The reward function of an advancement that a command achieved, and what it runs as. */
 export type RewardCall = {id: string; context: ExecutionContext};

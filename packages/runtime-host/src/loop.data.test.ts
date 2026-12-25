@@ -336,7 +336,7 @@ it("stops load at its own deadline below the watchdog's hang threshold (#873)", 
 
 it("rewrites concrete native lines and diagnoses unsupported terminals without stopping the function", () => {
   const {warnings, tick, score} = start({"test:tick": [
-    "tag @e[tag=shape,limit=1] add marked",
+    "effect clear @e[tag=shape,limit=1]",
     "execute positioned 8 -60 8 run tp @e[tag=mover,limit=1] 14 -60 14",
     "team add unsupported_team",
     "particle minecraft:flame ~ ~ ~",
@@ -344,7 +344,7 @@ it("rewrites concrete native lines and diagnoses unsupported terminals without s
   ]}, {failUndelegated: true, rewriteNative: true});
   tick(2);
   expect(score("#after")).toBe(2);
-  expect(fake.commands.filter(command => command.endsWith("run tag @e[tag=shape,c=1] add marked"))).toHaveLength(2);
+  expect(fake.commands.filter(command => command.endsWith("run effect @e[tag=shape,c=1] clear"))).toHaveLength(2);
   expect(fake.commands.filter(command => command.endsWith("run tp @e[tag=mover,c=1] 14 -60 14"))).toHaveLength(2);
   expect(warnings).toHaveLength(2);
   expect(warnings[0]).toContain("function test:tick line 3");
@@ -457,7 +457,7 @@ it("still stops on a projection failure or an exceeded budget with continueOnUns
 });
 
 it.each(["restricted", "writable"] as const)("fails undelegated lines and delegates macro lines of functions a %s command-block chain calls (#747)", mode => {
-  const macro = compileMacroTemplate(parser, "$tag @e[tag=$(t),limit=1] add marked", "26.3");
+  const macro = compileMacroTemplate(parser, "$effect clear @e[tag=$(t),limit=1]", "26.3");
   if (!macro.ok) throw Error(macro.reason);
   const {runtime, warnings, score} = start({
     "test:fx": [undelegated, executeStep, "say delegated", "function test:macro {t:'shape'}", "scoreboard players set #after clock 1"],
@@ -476,7 +476,7 @@ it.each(["restricted", "writable"] as const)("fails undelegated lines and delega
     expect(runtime.execute(parse("function test:fx"), context, chain)).toMatchObject({status: "executed", projection: {ok: true}});
   }
   expect(runtime.isConsistent).toBe(true);
-  expect(fake.commands).toEqual([expect.stringMatching(/ run say chain$/), expect.stringMatching(/ run tag @e\[tag=shape,c=1\] add marked$/)]);
+  expect(fake.commands).toEqual([expect.stringMatching(/ run say chain$/), expect.stringMatching(/ run effect @e\[tag=shape,c=1\] clear$/)]);
   expect(score("#macro")).toBe(1);
   expect(score("#after")).toBe(1);
   expect(warnings).toEqual([
