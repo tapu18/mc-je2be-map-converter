@@ -1,0 +1,48 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "if": {
+        "anvil.self": 1,
+        "dirt.self": 1,
+        "cobblestone_wall.cobblestone_wall_up_true": 1,
+        "red_sandstone.self": 1,
+        "anvil.anvil_facing_north": 1,
+        "stone.self": 1,
+        "quartz_block.self": 1,
+        "mixed.conditional": 1,
+        "relative": 1,
+        "sand.self": 1,
+        "tnt.self": 1,
+        "called": 1,
+        "cobblestone_wall.self": 1,
+        "prismarine.self": 1,
+        "purpur_block.self": 1,
+        "sandstone.self": 1,
+        "quartz_pillar.quartz_pillar_axis_y": 1,
+        "sponge.self": 1,
+        "mixed.stone": 1
+      },
+      "unless": {
+        "granite_wall.cobblestone_wall_up_false": 1,
+        "stone.granite": 1,
+        "granite_wall.cobblestone_wall_up_true": 1,
+        "purpur_block.purpur_pillar": 1,
+        "prismarine.dark_prismarine": 1,
+        "dirt.coarse_dirt": 1,
+        "sandstone.chiseled_sandstone": 1,
+        "chipped_anvil.anvil_facing_north": 1,
+        "quartz_block.chiseled_quartz_block": 1,
+        "cobblestone_wall.andesite_wall": 1,
+        "chipped_anvil.anvil_facing_east": 1,
+        "anvil.anvil_facing_east": 1,
+        "sand.red_sand": 1,
+        "anvil.chipped_anvil": 1,
+        "cobblestone_wall.cobblestone_wall_up_false": 1,
+        "sponge.wet_sponge": 1,
+        "red_sandstone.chiseled_red_sandstone": 1,
+        "quartz_block.quartz_pillar_axis_y": 1
+      }
+    }
+  }
+}

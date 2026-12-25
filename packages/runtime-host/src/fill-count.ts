@@ -1,4 +1,4 @@
-import { nativeCommandLines } from "@je2be/core/host";
+import { nativeCommandLines, sharesId } from "@je2be/core/host";
 import { BlockPermutation, BlockTypes, BlockVolume, world, type BlockFilter } from "@minecraft/server";
 import type { Bounds } from "./block-writes.ts";
 import { volume } from "./fill-split.ts";
@@ -23,16 +23,14 @@ export function filledStates(command: string): Fill | undefined {
 }
 
 const AIR = "minecraft:air", WATER = "minecraft:water";
-/** The types that `poc/get-blocks-filter` found to have aliases. Asking about all 600 types of a broad tag takes seconds. */
-const aliased = new Set(["anvil", "cobblestone_wall", "dirt", "prismarine", "purpur_block", "quartz_block", "red_sandstone", "sand", "sandstone", "sponge", "stone", "tnt"].map(id => `minecraft:${id}`));
 let permutations: readonly BlockPermutation[] | undefined;
 const aliases = new Map<string, readonly string[]>();
 /**
  * The other types that Bedrock's queries take for this one: they shared its ID in old versions (`red_sand` for `sand`,
- * `granite` for `stone`). `fill … replace` tells them apart (#1477).
+ * `granite` for `stone`). `fill … replace` tells them apart (#1477). Asking about all 600 types of a broad tag takes seconds.
  */
 function aliasesOf(id: string): readonly string[] {
-  if (!aliased.has(id)) return [];
+  if (!sharesId(id)) return [];
   let found = aliases.get(id);
   if (!found) {
     permutations ??= BlockTypes.getAll().map(type => BlockPermutation.resolve(type.id));

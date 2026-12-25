@@ -10,7 +10,7 @@ import { setIrTextFormat } from "./ir-codec.ts";
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
 import { volumeIssue } from "../features/block/volume.ts";
-import { rewriteBlockState, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone, type BlockTagSource } from "../features/block/rewrite.ts";
+import { rewriteBlockState, rewriteBlockCondition, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone, type BlockTagSource } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { executeSummonWarnings } from "../features/entity/execute-summon.ts";
@@ -632,7 +632,13 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
     }
   }
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
-  for (const step of ir.context) for (const node of step.nodes) rewriteNode(node, ctx, ed);
+  for (const step of ir.context) {
+    const [what, position, block] = step.nodes;
+    if ((step.kind === "if" || step.kind === "unless") && what?.name === "block" && block?.value?.kind === "block") {
+      const text = rewriteBlockCondition(step.kind, ed.source.slice(position!.start, position!.end), block.value, ctx, ed);
+      if (text !== undefined) ed.replace(block.start, block.end, text);
+    } else for (const node of step.nodes) rewriteNode(node, ctx, ed);
+  }
   const filters = delegated && ir.command?.name === "fill" ? fillFilters(ir.command.nodes, ctx, ed) : undefined;
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
   // rewriteFill accepts nothing after the filter, so each command ends with its own.

@@ -1,0 +1,940 @@
+{
+  "description": "変換を通す：BE の execute if block が別の種類にも一致する 12 種類（#1477・#1500）の条件が、コマンドブロックでも書いた種類だけに一致する。if は BE のコマンドのまま、unless と関数を呼ぶチェーンはランタイムで動く",
+  "setup": [
+    "scoreboard objectives add if dummy",
+    "scoreboard objectives add unless dummy",
+    "setblock 22 -60 10 stone",
+    "setblock 24 -60 10 granite",
+    "setblock 26 -60 10 polished_granite",
+    "setblock 28 -60 10 diorite",
+    "setblock 30 -60 10 polished_diorite",
+    "setblock 32 -60 10 andesite",
+    "setblock 34 -60 10 polished_andesite",
+    "setblock 36 -60 10 sand",
+    "setblock 38 -60 10 red_sand",
+    "setblock 40 -60 10 dirt",
+    "setblock 42 -60 10 coarse_dirt",
+    "setblock 44 -60 10 sandstone",
+    "setblock 22 -60 12 chiseled_sandstone",
+    "setblock 24 -60 12 cut_sandstone",
+    "setblock 26 -60 12 smooth_sandstone",
+    "setblock 28 -60 12 red_sandstone",
+    "setblock 30 -60 12 chiseled_red_sandstone",
+    "setblock 32 -60 12 cut_red_sandstone",
+    "setblock 34 -60 12 smooth_red_sandstone",
+    "setblock 36 -60 12 quartz_block",
+    "setblock 38 -60 12 chiseled_quartz_block",
+    "setblock 40 -60 12 quartz_pillar",
+    "setblock 42 -60 12 smooth_quartz",
+    "setblock 44 -60 12 purpur_block",
+    "setblock 22 -60 14 purpur_pillar",
+    "setblock 24 -60 14 prismarine",
+    "setblock 26 -60 14 dark_prismarine",
+    "setblock 28 -60 14 prismarine_bricks",
+    "setblock 30 -60 14 cobblestone_wall",
+    "setblock 32 -60 14 andesite_wall",
+    "setblock 34 -60 14 brick_wall",
+    "setblock 36 -60 14 diorite_wall",
+    "setblock 38 -60 14 end_stone_brick_wall",
+    "setblock 40 -60 14 granite_wall",
+    "setblock 42 -60 14 mossy_cobblestone_wall",
+    "setblock 44 -60 14 mossy_stone_brick_wall",
+    "setblock 22 -60 16 nether_brick_wall",
+    "setblock 24 -60 16 prismarine_wall",
+    "setblock 26 -60 16 red_nether_brick_wall",
+    "setblock 28 -60 16 red_sandstone_wall",
+    "setblock 30 -60 16 sandstone_wall",
+    "setblock 32 -60 16 stone_brick_wall",
+    "setblock 34 -60 16 anvil[facing=north]",
+    "setblock 36 -60 16 chipped_anvil[facing=north]",
+    "setblock 38 -60 16 damaged_anvil[facing=north]",
+    "setblock 40 -60 16 sponge",
+    "setblock 42 -60 16 wet_sponge",
+    "setblock 44 -60 16 tnt"
+  ],
+  "datapack": {
+    "functions": {
+      "t:none": [
+        "scoreboard players set called if 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute if block 22 -60 10 stone run scoreboard players set stone.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 36 -60 10 sand run scoreboard players set sand.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 40 -60 10 dirt run scoreboard players set dirt.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 44 -60 10 sandstone run scoreboard players set sandstone.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 28 -60 12 red_sandstone run scoreboard players set red_sandstone.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 36 -60 12 quartz_block run scoreboard players set quartz_block.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 44 -60 12 purpur_block run scoreboard players set purpur_block.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 24 -60 14 prismarine run scoreboard players set prismarine.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 30 -60 14 cobblestone_wall run scoreboard players set cobblestone_wall.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 34 -60 16 anvil run scoreboard players set anvil.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 40 -60 16 sponge run scoreboard players set sponge.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 44 -60 16 tnt run scoreboard players set tnt.self if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 30 -60 14 cobblestone_wall[up=true] run scoreboard players set cobblestone_wall.cobblestone_wall_up_true if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 40 -60 14 cobblestone_wall[up=true] run scoreboard players set granite_wall.cobblestone_wall_up_true if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 30 -60 14 cobblestone_wall[up=false] run scoreboard players set cobblestone_wall.cobblestone_wall_up_false if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            17
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 40 -60 14 cobblestone_wall[up=false] run scoreboard players set granite_wall.cobblestone_wall_up_false if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            18
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 34 -60 16 anvil[facing=north] run scoreboard players set anvil.anvil_facing_north if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            19
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 36 -60 16 anvil[facing=north] run scoreboard players set chipped_anvil.anvil_facing_north if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            20
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 34 -60 16 anvil[facing=east] run scoreboard players set anvil.anvil_facing_east if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            21
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 36 -60 16 anvil[facing=east] run scoreboard players set chipped_anvil.anvil_facing_east if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            22
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 40 -60 12 quartz_pillar[axis=y] run scoreboard players set quartz_pillar.quartz_pillar_axis_y if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            23
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 36 -60 12 quartz_pillar[axis=y] run scoreboard players set quartz_block.quartz_pillar_axis_y if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            24
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 22 -60 10 if block ~ ~ ~ stone if block ~2 ~ ~ granite run scoreboard players set relative if 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            25
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute positioned 24 -60 10 if block ~ ~ ~ stone run scoreboard players set relative_wrong if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute if block 24 -60 10 stone run scoreboard players set stone.granite if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 26 -60 10 stone run scoreboard players set stone.polished_granite if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 38 -60 10 sand run scoreboard players set sand.red_sand if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 42 -60 10 dirt run scoreboard players set dirt.coarse_dirt if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 22 -60 12 sandstone run scoreboard players set sandstone.chiseled_sandstone if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 24 -60 12 sandstone run scoreboard players set sandstone.cut_sandstone if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 30 -60 12 red_sandstone run scoreboard players set red_sandstone.chiseled_red_sandstone if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 32 -60 12 red_sandstone run scoreboard players set red_sandstone.cut_red_sandstone if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 38 -60 12 quartz_block run scoreboard players set quartz_block.chiseled_quartz_block if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 40 -60 12 quartz_block run scoreboard players set quartz_block.quartz_pillar if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 22 -60 14 purpur_block run scoreboard players set purpur_block.purpur_pillar if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 26 -60 14 prismarine run scoreboard players set prismarine.dark_prismarine if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 28 -60 14 prismarine run scoreboard players set prismarine.prismarine_bricks if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 32 -60 14 cobblestone_wall run scoreboard players set cobblestone_wall.andesite_wall if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 40 -60 14 cobblestone_wall run scoreboard players set cobblestone_wall.granite_wall if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            17
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 24 -60 16 cobblestone_wall run scoreboard players set cobblestone_wall.prismarine_wall if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            18
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 32 -60 16 cobblestone_wall run scoreboard players set cobblestone_wall.stone_brick_wall if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            19
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 36 -60 16 anvil run scoreboard players set anvil.chipped_anvil if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            20
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 38 -60 16 anvil run scoreboard players set anvil.damaged_anvil if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            21
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 42 -60 16 sponge run scoreboard players set sponge.wet_sponge if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            22
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if blocks 22 -60 10 22 -60 10 24 -60 10 all run scoreboard players set blocks.stone_granite if 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            23
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if blocks 24 -60 10 24 -60 10 22 -60 10 all run scoreboard players set blocks.granite_stone if 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute unless block 22 -60 10 stone run scoreboard players set stone.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 24 -60 10 stone run scoreboard players set stone.granite unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 36 -60 10 sand run scoreboard players set sand.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 38 -60 10 sand run scoreboard players set sand.red_sand unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 40 -60 10 dirt run scoreboard players set dirt.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 42 -60 10 dirt run scoreboard players set dirt.coarse_dirt unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 44 -60 10 sandstone run scoreboard players set sandstone.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 22 -60 12 sandstone run scoreboard players set sandstone.chiseled_sandstone unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 28 -60 12 red_sandstone run scoreboard players set red_sandstone.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 30 -60 12 red_sandstone run scoreboard players set red_sandstone.chiseled_red_sandstone unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 36 -60 12 quartz_block run scoreboard players set quartz_block.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 38 -60 12 quartz_block run scoreboard players set quartz_block.chiseled_quartz_block unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 44 -60 12 purpur_block run scoreboard players set purpur_block.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 22 -60 14 purpur_block run scoreboard players set purpur_block.purpur_pillar unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 24 -60 14 prismarine run scoreboard players set prismarine.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            17
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 26 -60 14 prismarine run scoreboard players set prismarine.dark_prismarine unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            18
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 30 -60 14 cobblestone_wall run scoreboard players set cobblestone_wall.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            19
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 32 -60 14 cobblestone_wall run scoreboard players set cobblestone_wall.andesite_wall unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            20
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 34 -60 16 anvil run scoreboard players set anvil.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            21
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 36 -60 16 anvil run scoreboard players set anvil.chipped_anvil unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            22
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 40 -60 16 sponge run scoreboard players set sponge.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            23
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 42 -60 16 sponge run scoreboard players set sponge.wet_sponge unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            24
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 44 -60 16 tnt run scoreboard players set tnt.self unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            25
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 30 -60 14 cobblestone_wall[up=true] run scoreboard players set cobblestone_wall.cobblestone_wall_up_true unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            26
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 40 -60 14 cobblestone_wall[up=true] run scoreboard players set granite_wall.cobblestone_wall_up_true unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            27
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 30 -60 14 cobblestone_wall[up=false] run scoreboard players set cobblestone_wall.cobblestone_wall_up_false unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            28
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 40 -60 14 cobblestone_wall[up=false] run scoreboard players set granite_wall.cobblestone_wall_up_false unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            29
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 34 -60 16 anvil[facing=north] run scoreboard players set anvil.anvil_facing_north unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            30
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 36 -60 16 anvil[facing=north] run scoreboard players set chipped_anvil.anvil_facing_north unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            31
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 34 -60 16 anvil[facing=east] run scoreboard players set anvil.anvil_facing_east unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            32
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 36 -60 16 anvil[facing=east] run scoreboard players set chipped_anvil.anvil_facing_east unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            33
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 40 -60 12 quartz_pillar[axis=y] run scoreboard players set quartz_pillar.quartz_pillar_axis_y unless 1"
+        },
+        {
+          "pos": [
+            10,
+            -60,
+            34
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 36 -60 12 quartz_pillar[axis=y] run scoreboard players set quartz_block.quartz_pillar_axis_y unless 1"
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:none"
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 24 -60 10 stone run scoreboard players set mixed.granite if 1"
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 22 -60 10 stone run scoreboard players set mixed.stone if 1"
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 22 -60 10 stone"
+        },
+        {
+          "pos": [
+            14,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "conditional": true,
+          "command": "scoreboard players set mixed.conditional if 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 6 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 10 -60 1 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 14 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "if",
+      "unless"
+    ]
+  },
+  "requiredObservations": [
+    "scores.if",
+    "scores.unless"
+  ]
+}
