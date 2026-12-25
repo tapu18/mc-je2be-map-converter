@@ -47,6 +47,8 @@ const probe = system.runInterval(() => {
   }
   // schedule.tick advances only in the runtime's tick, so this is the gap after that tick in either callback order.
   const tick = session.state.schedule.tick;
+  let started = 0, ticking = false;
+  const timeExpired = () => Date.now() - started >= actionTimeBudgetMs;
   try {
     while (step < steps.length) {
       const current = steps[step]!;
@@ -66,8 +68,13 @@ const probe = system.runInterval(() => {
         return;
       } else {
         const warned = session.unsupportedLines.size;
-        const started = Date.now();
-        const result = session.execute(call(current.run), undefined, undefined, {timeExpired: () => Date.now() - started >= actionTimeBudgetMs});
+        started = Date.now();
+        // Nothing else runs between the actions of one gap, so they can share what a tick reuses (#1517).
+        if (config.inTick && !ticking) {
+          session.beginTick(timeExpired);
+          ticking = true;
+        }
+        const result = session.execute(call(current.run), undefined, undefined, {timeExpired});
         if (result.status !== "executed" || !result.projection.ok || "status" in result.core
           || (!result.core.success && result.core.error.endsWith("budget exceeded"))) {
           throw Error(current.run + ": " + JSON.stringify(result));
@@ -85,5 +92,7 @@ const probe = system.runInterval(() => {
   } catch (error) {
     system.clearRun(probe);
     console.warn(config.mark + JSON.stringify({error: String(error)}));
+  } finally {
+    if (ticking) session.endTick();
   }
 }, 1);

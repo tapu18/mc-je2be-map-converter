@@ -11,7 +11,8 @@ const configs: ProbeConfigs = {
   "smoke-corpus": { marker: "MARK ", ticks: 2 },
   "load-tick": { ...snapshot, ticks: 3 },
   "tick-end": { ...snapshot, ticks: 3 },
-  "runtime-actions": { ...snapshot, steps: [{ ticks: 1 }], restartMark: "RESTART ", stepProperty: "p", waitPlayers: false, waitFirstStart: true },
+  "runtime-actions": { ...snapshot, steps: [{ ticks: 1 }], restartMark: "RESTART ", stepProperty: "p", waitPlayers: false, waitFirstStart: true, inTick: false },
+  "reuse-check": { mismatch: "BAD ", counts: "COUNTS ", request: "a:b" },
 };
 
 it.each(Object.keys(configs) as (keyof ProbeConfigs)[])("%s shares the runtime of the pack and holds its config", (name) => {

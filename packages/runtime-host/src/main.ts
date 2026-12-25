@@ -111,6 +111,7 @@ world.afterEvents.worldLoad.subscribe(() => {
     }, ...(data.itemIds && {itemIds: data.itemIds}), ...(data.lecternIds && {lecternIds: data.lecternIds}),
     ...(data.blockStates && {blockStates: data.blockStates}), ...(data.macroBlocks && {macroBlocks: data.macroBlocks}), ...(data.recipes && {recipes: data.recipes})});
     setTemplateState(state);
+    probeHooks.reuse?.started(state);
     fillSavedLoot(state);
     if (smoke) {
       smoke.functions(state.functions.keys());
