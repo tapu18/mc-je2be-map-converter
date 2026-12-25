@@ -56,6 +56,8 @@ npm run profile:tick -- --converted <変換済みワールドのディレクト�
 | `capacity` | ランタイムを止め、コールバックが一定時間を使うときの tick の間隔 | 1 |
 | `unchanged` | 前の tick と同じ状態を読んだ行の数と時間（#1518）。`--modes` に書いたときだけ流す。前半の tick で行ごとに読んだ値・結果・書き込みを記録し、後半は行の時間だけを測って、前半の区分で分ける。区分の意味は [`poc/unchanged-lines`](../poc/unchanged-lines/README.md) | `--runs` |
 
+ロックで避けられるのは、ほかの実サーバーテストと計測だけ。`npm run check` とは重なることがあり、重なると中央値が 1〜2 割以上大きく出る（[実測](findings/08-性能/1553-check-overlap.md)）。計測中は自分の check を流さず、前後を交互に 3 巡以上測り、外れた回は測り直す。記録される「開始時の負荷」では重なりを見分けられない。
+
 結果の例は[許諾作品 1 本目の実測](findings/08-性能/1443-permitted-work-1-breakdown.md)。
 
 ## 失敗の理由の分類
