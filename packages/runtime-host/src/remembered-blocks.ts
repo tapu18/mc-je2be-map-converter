@@ -1,11 +1,11 @@
 import {
-  BEDROCK_BLOCK_LIMIT, containerLockKey, dimensionId, facings, loadedFacing, lostFacingFilter, rememberedFacing, resolvePosition,
+  alsoMatched, BEDROCK_BLOCK_LIMIT, containerLockKey, dimensionId, facings, loadedFacing, lostFacingFilter, rememberedFacing, resolvePosition,
   type Block as JavaBlock, type BlockValue, type CommandIR, type CommandResult, type ExecutionContext, type ExecutionHost, type HorizontalFacing, type Position, type RememberedBlocks,
 } from "@je2be/core/host";
 import { BlockVolume, world, type Block, type BlockPermutation, type Vector3 } from "@minecraft/server";
 import { position, type Bounds } from "./block-writes.ts";
 import { NATIVE_FAILED } from "./diagnostics.ts";
-import { filledStates } from "./fill-count.ts";
+import { clonedFilter, filledStates, type State } from "./fill-count.ts";
 import { blockBox, splitBox, volume, writable } from "./fill-split.ts";
 import { nativeCommand } from "./host-api.ts";
 import { attempt } from "./host-result.ts";
@@ -80,10 +80,12 @@ export interface RememberedWrite {
   filter?: BlockValue;
   /** The filter names a facing that only the pack knows, so the pack picks the blocks. */
   selects: boolean;
+  /** The Bedrock filter of a `clone` that also matches other types, such as granite for stone (#1547). */
+  shared?: State;
   read(at: Position): readonly JavaBlock[] | undefined;
 }
 
-export function rememberedWrite(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, host: ExecutionHost): {remembered?: RememberedWrite} {
+export function rememberedWrite(command: NonNullable<CommandIR["command"]>, native: string, context: ExecutionContext, source: string, host: ExecutionHost): {remembered?: RememberedWrite} {
   const {name, nodes} = command;
   if (name !== "setblock" && name !== "fill" && name !== "clone") return {};
   const selects = lostFacingFilter(command) !== undefined;
@@ -92,11 +94,13 @@ export function rememberedWrite(command: NonNullable<CommandIR["command"]>, cont
     return found?.kind === "block" ? found : undefined;
   };
   const placed = value("block"), filter = value("filter");
-  if (!selects && (!registry || name !== "clone" && !registry.types.has(placed?.id ?? ""))) return {};
+  const cloneFilter = name === "clone" ? clonedFilter(native) : undefined;
+  const shared = cloneFilter && alsoMatched(cloneFilter.id).length ? cloneFilter : undefined;
+  if (!selects && !shared && (!registry || name !== "clone" && !registry.types.has(placed?.id ?? ""))) return {};
   const positions = nodes.filter(node => node.value?.kind === "coordinates")
     .map(node => resolvePosition(node, source, context, host).map(Math.floor) as Position);
   return {remembered: {
-    name, positions, selects, ...(placed && {placed}), ...(filter && {filter}),
+    name, positions, selects, ...(placed && {placed}), ...(filter && {filter}), ...(shared && {shared}),
     modes: new Set(nodes.filter(node => node.kind === "literal").map(node => node.name)),
     read: at => {
       const candidates = host.readBlockCandidates?.(context.dimension, at);
@@ -119,7 +123,7 @@ const blockAt = (dimension: string, [x, y, z]: Position): Block | undefined => {
   return read.ok ? read.value : undefined;
 };
 const looksLike = (block: Block | undefined, permutation: BlockPermutation): boolean =>
-  !!block && block.matches(permutation.type.id, permutation.getAllStates());
+  !!block && block.typeId === permutation.type.id && block.matches(permutation.type.id, permutation.getAllStates());
 
 /** The positions in the box that hold one of the block types, which must not be air. Throws when a part is not loaded. */
 export function find(dimension: string, box: Bounds, includeTypes: string[]): Position[] {
@@ -128,7 +132,7 @@ export function find(dimension: string, box: Bounds, includeTypes: string[]): Po
     [...target.getBlocks(new BlockVolume({x, y, z}, {x: x2, y: y2, z: z2}), {includeTypes}).getBlockLocationIterator()].map(toPosition));
 }
 
-interface Source {at: Position; to: Position; permutation: BlockPermutation; facing: HorizontalFacing | undefined}
+interface Source {at: Position; to: Position; permutation: BlockPermutation; waterlogged: boolean; facing: HorizontalFacing | undefined}
 /** The source and destination of a `clone`, and the shift between them. */
 function cloned({positions: [a, b, destination]}: RememberedWrite): {box: Bounds; to: Bounds; shift: Position} {
   const box = blockBox([a!, b!]), shift = destination!.map((n, axis) => n - box.from[axis]!) as Position;
@@ -138,17 +142,26 @@ const overlaps = (a: Bounds, b: Bounds): boolean => a.from.every((n, axis) => n 
 const overlapError = {success: false, error: "the source and destination areas of the clone overlap"} as const;
 
 function cloneSource(dimension: string, at: Position, shift: Position): Source {
-  const permutation = blockAt(dimension, at)!.permutation;
-  return {at, to: at.map((n, axis) => n + shift[axis]!) as Position, permutation, facing: registry?.get(dimension, at)};
+  const {permutation, isWaterlogged: waterlogged} = blockAt(dimension, at)!;
+  return {at, to: at.map((n, axis) => n + shift[axis]!) as Position, permutation, waterlogged, facing: registry?.get(dimension, at)};
+}
+
+/** Whether the source of a `clone` has blocks that Bedrock would copy against the filter. If not, it can run the command as a whole. */
+export function mixesSharedIds(dimension: string, write: RememberedWrite): boolean {
+  if (!write.shared) return false;
+  const {box} = cloned(write), others = alsoMatched(write.shared.id);
+  if (volume(box) > BEDROCK_BLOCK_LIMIT) return false;
+  const found = attempt(() => find(dimension, box, [...others]).length > 0);
+  return found.ok && found.value;
 }
 
 /**
- * Run a `fill … replace` or `clone … filtered` whose filter tests a lost facing, block by block. Nothing is written when
- * the facing of one of the blocks is not known.
+ * Run a `fill … replace` or `clone … filtered` whose filter tests a lost facing, or a `clone … filtered` whose filter
+ * Bedrock also takes for other types, block by block. Nothing is written when the facing of one of the blocks is not known.
  */
 export function writeSelected(dimension: string, write: RememberedWrite, command: string, limit = BEDROCK_BLOCK_LIMIT): CommandResult {
-  const {filter, placed, positions, modes} = write, kept = registry, type = kept?.types.get(filter!.id);
-  if (!kept || !type) return {success: false, error: `ambiguous Java block state: the facing of ${filter!.id} is not remembered in this world`};
+  const {filter, placed, positions, modes, shared} = write, kept = registry, type = shared?.id ?? kept?.types.get(filter!.id);
+  if (!type || !kept && !shared) return {success: false, error: `ambiguous Java block state: the facing of ${filter!.id} is not remembered in this world`};
   const run = (line: string) => {
     const result = nativeCommand(dimension, line, "synchronous");
     return result.ok && result.value.status === "known" && result.value.successCount > 0;
@@ -160,7 +173,8 @@ export function writeSelected(dimension: string, write: RememberedWrite, command
     if (to && !modes.has("force") && !modes.has("move") && overlaps(box, to)) return overlapError;
     const selected: Position[] = [];
     for (const at of find(dimension, box, [type])) {
-      const match = matches(write, at);
+      const block = shared && blockAt(dimension, at);
+      const match = shared ? block?.typeId === shared.id && block.matches(shared.id, shared.states) : matches(write, at);
       if (match === undefined) return {success: false, error: `ambiguous Java block state: the facing of the block at ${at.join(" ")} is not known`};
       if (match) selected.push(at);
     }
@@ -169,24 +183,25 @@ export function writeSelected(dimension: string, write: RememberedWrite, command
       // Copy the far side first, so that no source is overwritten before it is read.
       const forward = (shift.find(n => n !== 0) ?? 0) > 0 ? -1 : 1;
       const order = (a: Position, b: Position) => forward * (a[0] - b[0] || a[1] - b[1] || a[2] - b[2]);
-      for (const {at, to, permutation, facing} of selected.sort(order).map(at => cloneSource(dimension, at, shift))) {
-        if (!looksLike(blockAt(dimension, to), permutation) && !run(`clone ${at.join(" ")} ${at.join(" ")} ${to.join(" ")} replace normal`)) continue;
+      for (const {at, to, permutation, waterlogged, facing} of selected.sort(order).map(at => cloneSource(dimension, at, shift))) {
+        const target = blockAt(dimension, to);
+        if (!(looksLike(target, permutation) && target!.isWaterlogged === waterlogged) && !run(`clone ${at.join(" ")} ${at.join(" ")} ${to.join(" ")} replace normal`)) continue;
         count++;
         if (modes.has("move") && shift.some(n => n !== 0)) {
           run(`fill ${at.join(" ")} ${at.join(" ")} air`);
-          kept.set(dimension, at, undefined);
+          kept?.set(dimension, at, undefined);
         }
-        kept.set(dimension, to, facing);
+        kept?.set(dimension, to, facing);
       }
     } else {
       const block = /^fill (?:\S+ ){6}(.+?) replace /.exec(command)?.[1], state = filledStates(command)?.placed;
       if (!block || !state) throw Error(`unsupported fill: ${command}`);
-      const facing = placed && kept.types.has(placed.id) ? rememberedFacing(placed.id, placed.states) : undefined;
+      const facing = placed && kept?.types.has(placed.id) ? rememberedFacing(placed.id, placed.states) : undefined;
       for (const at of selected) {
         const same = blockAt(dimension, at)?.matches(state.id, state.states) ?? false;
-        if (same ? kept.get(dimension, at) === facing : !run(`fill ${at.join(" ")} ${at.join(" ")} ${block}`)) continue;
+        if (same ? kept?.get(dimension, at) === facing : !run(`fill ${at.join(" ")} ${at.join(" ")} ${block}`)) continue;
         count++;
-        kept.set(dimension, at, facing);
+        kept?.set(dimension, at, facing);
       }
     }
     return count ? {success: true, result: count} : {success: false, error: NATIVE_FAILED};

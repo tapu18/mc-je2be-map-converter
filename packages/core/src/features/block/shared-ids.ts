@@ -1,7 +1,7 @@
-// Bedrock block types that once shared an ID with others (#1477, #1500). Measured by poc/get-blocks-filter.
+// Bedrock block types that once shared an ID with others (#1477, #1500, #1547). Measured by poc/get-blocks-filter.
 
 /**
- * `Block.matches`, `getBlocks` and the command `execute if block` take each of these types for the listed ones too. The
+ * `Block.matches`, `getBlocks` and the commands `execute if block` and `clone … filtered` take each of these types for the listed ones too. The
  * reverse does not hold. Bedrock-only types that no Java block becomes (`deprecated_anvil`, `underwater_tnt`) are left out.
  */
 const sharedIds: ReadonlyMap<string, readonly string[]> = new Map(Object.entries({

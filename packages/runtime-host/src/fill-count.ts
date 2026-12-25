@@ -6,12 +6,18 @@ import { attempt } from "./host-result.ts";
 
 // Java's result of `fill` (#1085, #1016). BDS reports successCount 1 however many blocks a fill changes.
 
-type State = {id: string; states: Record<string, string | number | boolean>};
+export type State = {id: string; states: Record<string, string | number | boolean>};
 type Fill = {placed: State; mode: "replace" | "keep" | "destroy"; filters?: State[]};
 const form = /^fill (?:\S+ ){6}(\S+)(?: \[(.*?)\])?(?: (replace|keep|destroy)(?: (\S+)(?: \[(.*)\])?)?)?$/;
 /** Placed `flowing_*` fluids read back with the still ID (#340). */
 const visible = (id: string) => (id.includes(":") ? id : `minecraft:${id}`).replace(/^minecraft:flowing_(water|lava)$/, "minecraft:$1");
 const readState = (id: string, states = ""): State => ({id: visible(id), states: JSON.parse(`{${states.replaceAll('"=', '":')}}`) as State["states"]});
+
+/** The filter of a BE `clone … filtered`. */
+export function clonedFilter(command: string): State | undefined {
+  const [, id, states] = /^clone (?:\S+ ){9}filtered \S+ (\S+)(?: \[(.*)\])?$/.exec(command) ?? [];
+  return id ? readState(id, states) : undefined;
+}
 
 /** The placed state, the mode and the filters of the BE commands that one Java `fill` became. */
 export function filledStates(command: string): Fill | undefined {
