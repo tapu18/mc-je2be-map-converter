@@ -1,0 +1,139 @@
+{
+  "java": "26.3",
+  "state": {
+    "storage": {
+      "m2:unsigned": {
+        "result": {
+          "hex_neg": 1,
+          "int_array": 1,
+          "ub_max": 1,
+          "hex_sb": 1,
+          "hex_ub": 1,
+          "sb": 1,
+          "us_half": 1,
+          "hex_int_small": 1,
+          "byte_array": 1,
+          "ui_max": 1,
+          "hex_int": 1,
+          "hex_long": 1,
+          "ub_small": 1,
+          "long_array": 1,
+          "hex_s": 1,
+          "us_max": 1,
+          "list": 1,
+          "ub_plus": 1,
+          "ui_half": 1,
+          "ul_half": 1,
+          "ul_max": 1,
+          "ub_half": 1,
+          "bin_b": 1,
+          "ub_upper": 1,
+          "bin_int": 1
+        },
+        "success": {
+          "hex_neg": 1,
+          "int_array": 1,
+          "ub_max": 1,
+          "hex_sb": 1,
+          "hex_ub": 1,
+          "sb": 1,
+          "us_half": 1,
+          "hex_int_small": 1,
+          "byte_array": 1,
+          "ui_max": 1,
+          "hex_int": 1,
+          "hex_long": 1,
+          "ub_small": 1,
+          "long_array": 1,
+          "hex_s": 1,
+          "us_max": 1,
+          "list": 1,
+          "ub_plus": 1,
+          "ui_half": 1,
+          "ul_half": 1,
+          "ul_max": 1,
+          "ub_half": 1,
+          "bin_b": 1,
+          "ub_upper": 1,
+          "bin_int": 1
+        },
+        "get": {
+          "hex_neg": -31,
+          "int_array": 3,
+          "ub_max": -1,
+          "hex_sb": 127,
+          "hex_ub": -1,
+          "sb": 127,
+          "us_half": -32768,
+          "hex_int_small": 255,
+          "byte_array": 2,
+          "ui_max": -1,
+          "hex_int": -1,
+          "hex_long": -1,
+          "ub_small": 127,
+          "long_array": 3,
+          "hex_s": -1,
+          "us_max": -1,
+          "list": 2,
+          "compound": -1,
+          "ub_plus": -1,
+          "ui_half": -2147483648,
+          "ul_half": -2147483648,
+          "ul_max": -1,
+          "ub_half": -128,
+          "bin_b": -1,
+          "ub_upper": -56,
+          "bin_int": 255
+        },
+        "match": {
+          "pattern": 1,
+          "compound": 1
+        },
+        "value": {
+          "hex_neg": -31,
+          "int_array": [
+            -1,
+            -1,
+            -1
+          ],
+          "ub_max": -1,
+          "hex_sb": 127,
+          "hex_ub": -1,
+          "sb": 127,
+          "us_half": -32768,
+          "hex_int_small": 255,
+          "byte_array": [
+            -1,
+            1
+          ],
+          "ui_max": -1,
+          "hex_int": -1,
+          "hex_long": "-1",
+          "ub_small": 127,
+          "long_array": [
+            "-1",
+            "-1",
+            "-1"
+          ],
+          "hex_s": -1,
+          "us_max": -1,
+          "list": [
+            -1,
+            1
+          ],
+          "ub_plus": -1,
+          "ui_half": -2147483648,
+          "ul_half": "-9223372036854775808",
+          "ul_max": "-1",
+          "ub_half": -128,
+          "bin_b": -1,
+          "ub_upper": -56,
+          "bin_int": 255
+        },
+        "probe": {
+          "v": -1
+        }
+      }
+    }
+  }
+}
