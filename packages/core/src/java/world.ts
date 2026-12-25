@@ -345,6 +345,12 @@ export function readCommandStorage(namespace: string, root: NbtCompound): Map<st
   return out;
 }
 
+/** Whether a saved or summoned entity has `OnGround` set. Java casts any number to a byte. */
+export function savedOnGround(entity: NbtCompound): boolean {
+  const value = child(entity, "OnGround")?.value;
+  return typeof value === "bigint" ? BigInt.asIntN(8, value) !== 0n : typeof value === "number" && Math.trunc(value) << 24 !== 0;
+}
+
 /** 保存済みのエンティティ UUID（1.16 以降の int[4] と旧版の long 2個） */
 export function entityUuid(entity: NbtCompound): string | undefined {
   const ints = child(entity, "UUID");

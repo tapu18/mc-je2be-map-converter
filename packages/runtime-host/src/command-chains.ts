@@ -1,7 +1,7 @@
 import { world } from "@minecraft/server";
 import { deserializeCommandIR, SKIPPED, type CommandIR, type ChainOrder, type RuntimeChain, type RuntimeChainBlock, type ExecutionContext, type Position, type Rotation, type CommandResult } from "@je2be/core/host";
 import { bedrockDimension, type RuntimeSession } from "./host.ts";
-import { throwOnBudget, tickDeadline } from "./tick-budget.ts";
+import { throwOnBudget, launchDeadline } from "./tick-budget.ts";
 
 type LoadedBlock = Omit<RuntimeChainBlock, "command"> & { ir?: CommandIR };
 type LoadedChain = { dimension: string; blocks: LoadedBlock[]; commands: ReadonlyMap<string, string>; deferred: boolean; order?: ChainOrder };
@@ -28,7 +28,7 @@ export function loadChains(data: Record<string, RuntimeChain> | undefined): Map<
  * Throws a `BudgetError` when a block exceeds a safety budget: the rest of the tick would commit a partial state (#873).
  */
 export function executeChain(session: RuntimeSession, chain: LoadedChain, launch: ExecutionContext, mode: "restricted" | "writable" = "restricted"): CommandResult {
-  const timeExpired = tickDeadline(Date.now());
+  const timeExpired = launchDeadline(Date.now());
   const run = (ir: CommandIR, native: string | undefined, context: ExecutionContext): CommandResult => {
     if (mode === "restricted") {
       if (native !== undefined) return session.deferChainCommand(ir.source, {command: native, completion: "synchronous"}, context);

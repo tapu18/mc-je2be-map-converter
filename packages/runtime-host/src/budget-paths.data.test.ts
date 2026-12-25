@@ -43,7 +43,7 @@ import { runChain, runFunction } from "./launcher.ts";
 import { startTicking, type Scheduler } from "./loop.ts";
 import { registerRewrite } from "./rewrites.ts";
 import { runSignClick } from "./sign-clicks.ts";
-import { tickTimeBudgetMs } from "./tick-budget.ts";
+import { launchTimeBudgetMs } from "./tick-budget.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -173,7 +173,7 @@ it("stops the runtime when a Bedrock implementation's event handler calls a func
     session.state.functions.set("test:slow", ["scoreboard players set #partial n 1", "scoreboard players set #slow n 1", "scoreboard players set #done n 1"].map(parse));
     // Each line takes the whole budget.
     const original = session.state.scores.set.bind(session.state.scores);
-    session.state.scores.set = (...args: Parameters<typeof original>) => { now += tickTimeBudgetMs; return original(...args); };
+    session.state.scores.set = (...args: Parameters<typeof original>) => { now += launchTimeBudgetMs; return original(...args); };
     expect(session.rewriteHost.runFunction("test:slow", launch)).toEqual({success: false, error: expect.stringMatching(/^time budget exceeded at test:slow line 2 /)});
   } finally { clock.mockRestore(); }
   expect(warnings()).toEqual([expect.stringContaining("[je2be] runtime stopped: Bedrock implementation: function test:slow: time budget exceeded")]);
@@ -251,7 +251,7 @@ it("commits a tick whose Bedrock implementation calls a function within the budg
 
 it("gives a command run without limits outside a tick a deadline of its own (#1364)", () => {
   let now = 0;
-  const clock = vi.spyOn(Date, "now").mockImplementation(() => now += tickTimeBudgetMs / 10);
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now += launchTimeBudgetMs / 10);
   try {
     const failure = {success: false, error: "time budget exceeded"};
     expect(setup("#test:many").session.execute(functionCall("test:over"), launch)).toMatchObject({status: "executed", core: failure});
@@ -297,9 +297,9 @@ it.each(overruns)("reports a click form choice that exceeds the %s budget", asyn
 });
 
 it("stops work outside a tick at its own deadline", () => {
-  // Each reading of the clock takes 100 ms, so a path without a deadline would complete.
+  // Each reading of the clock takes a tenth of the budget, so a path without a deadline would complete.
   let now = 0;
-  const clock = vi.spyOn(Date, "now").mockImplementation(() => now += tickTimeBudgetMs / 10);
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now += launchTimeBudgetMs / 10);
   try {
     const over = /time budget exceeded at test:(?:many|noop|over)/;
     const sign = setup("#test:many");
@@ -323,7 +323,7 @@ it("stops a click form choice at its own deadline", async () => {
   // Jump past the deadline once the choice has begun.
   const execute = session.execute.bind(session);
   const clock = vi.spyOn(Date, "now").mockImplementation(() => late);
-  session.execute = (...args) => { late = tickTimeBudgetMs; return execute(...args); };
+  session.execute = (...args) => { late = launchTimeBudgetMs; return execute(...args); };
   try { await choose(session); } finally { clock.mockRestore(); }
   expect(warnings()).toEqual([expect.stringMatching(/click form: function test:over: time budget exceeded/)]);
 });

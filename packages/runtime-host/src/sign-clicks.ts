@@ -3,7 +3,7 @@ import { bedrockSignFacing, deserializeCommandIR, dimensionId, signClickKey, sig
 import { followWrite } from "./block-writes.ts";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
-import { budgetFailure, tickDeadline } from "./tick-budget.ts";
+import { budgetFailure, launchDeadline } from "./tick-budget.ts";
 
 const prefix = "je2be:sign_click:";
 type Save = (key: string, value: string | undefined) => void;
@@ -68,7 +68,7 @@ export function runSignClick(session: RuntimeSession, player: Player, dimension:
     executor: player.id, position: [position[0] + 0.5, position[1] + 0.5, position[2] + 0.5], rotation: [0, 0],
     dimension, anchor: "feet",
   };
-  const timeExpired = tickDeadline(Date.now());
+  const timeExpired = launchDeadline(Date.now());
   let ran = 0;
   for (const line of lines) {
     const decoded = deserializeCommandIR(line.command);

@@ -8,8 +8,8 @@ declare const PROBE_CONFIG: ProbeConfigs["runtime-actions"];
 const config = PROBE_CONFIG;
 const {steps} = config;
 /**
- * An action compares results with Java, not speed. Several large fills in one action take over the 1,000 ms of a tick on
- * a CI runner (#1364). Half of BDS's 10,000 ms hang threshold, as for `#minecraft:load`.
+ * An action compares results with Java, not speed. Several large fills in one action can take longer on a CI
+ * runner than an action launched outside a tick may (#1364). Half of BDS's 10,000 ms hang threshold, as for `#minecraft:load`.
  */
 const actionTimeBudgetMs = 5000;
 

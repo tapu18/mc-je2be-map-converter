@@ -39,12 +39,12 @@ it("measures converted synthetic tick functions and verifies effects and persist
     "data modify storage bench:state value set value 1",
     "setblock 20 -59 0 minecraft:gold_block",
   ];
-  for (const lines of [50, 200, 800]) writeFileSync(join(folder, `data/bench/function/tick${lines}.mcfunction`), Array.from({length: lines}, (_, i) => i % 5 === 4 && Math.floor(i / 5) % 2 === 0 ? "setblock 20 -59 0 minecraft:iron_block" : mix[i % mix.length]).join("\n") + "\n");
+  for (const lines of [50, 200, 800, 1600]) writeFileSync(join(folder, `data/bench/function/tick${lines}.mcfunction`), Array.from({length: lines}, (_, i) => i % 5 === 4 && Math.floor(i / 5) % 2 === 0 ? "setblock 20 -59 0 minecraft:iron_block" : mix[i % mix.length]).join("\n") + "\n");
   writeFileSync(join(folder, "data/minecraft/tags/function/tick.json"), JSON.stringify({values: ["bench:tick50"]}));
   const mappings = new MappingLookup(JSON.parse(readFileSync(paths.mappings, "utf8")));
   const converted = collectDatapacks(java, {mappings, blocksJson: paths.blocksReport});
   expect(converted.report.diagnostics).toEqual([]);
-  expect(converted.report.functions).toBe(3);
+  expect(converted.report.functions).toBe(4);
   expect(converted.nativeCommands).toHaveLength(2);
   const fixture = `export const datapacks = ${JSON.stringify({schemaVersion: 1, packs: converted.packs})}; export const nativeCommands = ${JSON.stringify(converted.nativeCommands)}; export const blockStates = ${JSON.stringify(mappings.blockReadMappings())};`;
   const manifest = JSON.parse(readFileSync(new URL("../repeat-performance/pack/manifest.json", here), "utf8"));
@@ -94,9 +94,11 @@ it("measures converted synthetic tick functions and verifies effects and persist
     workload(50, 25, ["default"]),
     ...(recording
       ? [0, 50, 200].flatMap(entities => [50, 200, 800].map(lines => workload(lines, entities,
-        lines === 800 && entities === 200 ? ["default", "guarded", "extended"] : ["default", "extended"])))
-      // 32,001 branches: stopped by the branch limit or, on a slower machine, by the deadline. "guarded" lifts the branch limit, so only the deadline stops it.
-      : [workload(50, 0, ["default"]), workload(800, 200, ["default", "guarded"])]),
+        ["default", "extended"])))
+      // 32,001 branches: stopped by the branch limit or, on a slower machine, by the deadline.
+      : [workload(50, 0, ["default"]), workload(800, 200, ["default"])]),
+    // 64,001 branches. "guarded" lifts the branch limit, so only the deadline stops it: a complete run takes about 7,000 ms (#1511).
+    workload(1600, 200, ["guarded"]),
   ];
   try {
     bds = await BedrockServer.start({behaviorPacks: [pack]});
