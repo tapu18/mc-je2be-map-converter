@@ -1,0 +1,1494 @@
+{
+  "description": "変換を通す：コマンドブロックの clone … filtered が、BE の clone が別の種類にも一致させる 12 種類（#1477・#1547）でも、書いた種類だけを写す。normal・force・move と、水入りの塀を、ランタイムで動くチェーンで比べる",
+  "setup": [
+    "setblock 2 -60 2 stone",
+    "setblock 4 -60 2 granite",
+    "setblock 6 -60 2 polished_granite",
+    "setblock 8 -60 2 diorite",
+    "setblock 10 -60 2 polished_diorite",
+    "setblock 12 -60 2 andesite",
+    "setblock 14 -60 2 polished_andesite",
+    "setblock 16 -60 2 stone",
+    "setblock 2 -60 4 sand",
+    "setblock 4 -60 4 red_sand",
+    "setblock 6 -60 4 sand",
+    "setblock 2 -60 6 dirt",
+    "setblock 4 -60 6 coarse_dirt",
+    "setblock 6 -60 6 dirt",
+    "setblock 2 -60 8 sandstone",
+    "setblock 4 -60 8 chiseled_sandstone",
+    "setblock 6 -60 8 cut_sandstone",
+    "setblock 8 -60 8 smooth_sandstone",
+    "setblock 10 -60 8 sandstone",
+    "setblock 2 -60 10 red_sandstone",
+    "setblock 4 -60 10 chiseled_red_sandstone",
+    "setblock 6 -60 10 cut_red_sandstone",
+    "setblock 8 -60 10 smooth_red_sandstone",
+    "setblock 10 -60 10 red_sandstone",
+    "setblock 2 -60 12 quartz_block",
+    "setblock 4 -60 12 chiseled_quartz_block",
+    "setblock 6 -60 12 quartz_pillar",
+    "setblock 8 -60 12 smooth_quartz",
+    "setblock 10 -60 12 quartz_block",
+    "setblock 2 -60 14 purpur_block",
+    "setblock 4 -60 14 purpur_pillar",
+    "setblock 6 -60 14 purpur_block",
+    "setblock 2 -60 16 prismarine",
+    "setblock 4 -60 16 dark_prismarine",
+    "setblock 6 -60 16 prismarine_bricks",
+    "setblock 8 -60 16 prismarine",
+    "setblock 2 -60 18 cobblestone_wall",
+    "setblock 4 -60 18 andesite_wall",
+    "setblock 6 -60 18 brick_wall",
+    "setblock 8 -60 18 diorite_wall",
+    "setblock 10 -60 18 end_stone_brick_wall",
+    "setblock 12 -60 18 granite_wall",
+    "setblock 14 -60 18 mossy_cobblestone_wall",
+    "setblock 16 -60 18 mossy_stone_brick_wall",
+    "setblock 18 -60 18 nether_brick_wall",
+    "setblock 20 -60 18 prismarine_wall",
+    "setblock 22 -60 18 red_nether_brick_wall",
+    "setblock 24 -60 18 red_sandstone_wall",
+    "setblock 26 -60 18 sandstone_wall",
+    "setblock 28 -60 18 stone_brick_wall",
+    "setblock 2 -60 20 anvil[facing=north]",
+    "setblock 4 -60 20 chipped_anvil[facing=north]",
+    "setblock 6 -60 20 damaged_anvil[facing=north]",
+    "setblock 8 -60 20 anvil[facing=north]",
+    "setblock 2 -60 22 sponge",
+    "setblock 4 -60 22 wet_sponge",
+    "setblock 6 -60 22 sponge",
+    "setblock 2 -60 24 tnt",
+    "setblock 4 -60 24 tnt",
+    "setblock 33 -60 2 granite",
+    "setblock 33 -60 4 sand",
+    "fill 1 -51 1 62 -51 26 glass",
+    "setblock 2 -50 2 stone",
+    "setblock 4 -50 2 granite",
+    "setblock 6 -50 2 polished_granite",
+    "setblock 8 -50 2 diorite",
+    "setblock 10 -50 2 polished_diorite",
+    "setblock 12 -50 2 andesite",
+    "setblock 14 -50 2 polished_andesite",
+    "setblock 16 -50 2 stone",
+    "setblock 2 -50 4 sand",
+    "setblock 4 -50 4 red_sand",
+    "setblock 6 -50 4 sand",
+    "setblock 2 -50 6 dirt",
+    "setblock 4 -50 6 coarse_dirt",
+    "setblock 6 -50 6 dirt",
+    "setblock 2 -50 8 sandstone",
+    "setblock 4 -50 8 chiseled_sandstone",
+    "setblock 6 -50 8 cut_sandstone",
+    "setblock 8 -50 8 smooth_sandstone",
+    "setblock 10 -50 8 sandstone",
+    "setblock 2 -50 10 red_sandstone",
+    "setblock 4 -50 10 chiseled_red_sandstone",
+    "setblock 6 -50 10 cut_red_sandstone",
+    "setblock 8 -50 10 smooth_red_sandstone",
+    "setblock 10 -50 10 red_sandstone",
+    "setblock 2 -50 12 quartz_block",
+    "setblock 4 -50 12 chiseled_quartz_block",
+    "setblock 6 -50 12 quartz_pillar",
+    "setblock 8 -50 12 smooth_quartz",
+    "setblock 10 -50 12 quartz_block",
+    "setblock 2 -50 14 purpur_block",
+    "setblock 4 -50 14 purpur_pillar",
+    "setblock 6 -50 14 purpur_block",
+    "setblock 2 -50 16 prismarine",
+    "setblock 4 -50 16 dark_prismarine",
+    "setblock 6 -50 16 prismarine_bricks",
+    "setblock 8 -50 16 prismarine",
+    "setblock 2 -50 18 cobblestone_wall",
+    "setblock 4 -50 18 andesite_wall",
+    "setblock 6 -50 18 brick_wall",
+    "setblock 8 -50 18 diorite_wall",
+    "setblock 10 -50 18 end_stone_brick_wall",
+    "setblock 12 -50 18 granite_wall",
+    "setblock 14 -50 18 mossy_cobblestone_wall",
+    "setblock 16 -50 18 mossy_stone_brick_wall",
+    "setblock 18 -50 18 nether_brick_wall",
+    "setblock 20 -50 18 prismarine_wall",
+    "setblock 22 -50 18 red_nether_brick_wall",
+    "setblock 24 -50 18 red_sandstone_wall",
+    "setblock 26 -50 18 sandstone_wall",
+    "setblock 28 -50 18 stone_brick_wall",
+    "setblock 2 -50 20 anvil[facing=north]",
+    "setblock 4 -50 20 chipped_anvil[facing=north]",
+    "setblock 6 -50 20 damaged_anvil[facing=north]",
+    "setblock 8 -50 20 anvil[facing=north]",
+    "setblock 2 -50 22 sponge",
+    "setblock 4 -50 22 wet_sponge",
+    "setblock 6 -50 22 sponge",
+    "setblock 2 -50 24 tnt",
+    "setblock 4 -50 24 tnt",
+    "setblock 33 -50 2 granite",
+    "setblock 33 -50 4 sand",
+    "fill 1 -41 1 62 -41 26 glass",
+    "setblock 2 -40 2 stone",
+    "setblock 4 -40 2 granite",
+    "setblock 6 -40 2 polished_granite",
+    "setblock 8 -40 2 diorite",
+    "setblock 10 -40 2 polished_diorite",
+    "setblock 12 -40 2 andesite",
+    "setblock 14 -40 2 polished_andesite",
+    "setblock 16 -40 2 stone",
+    "setblock 2 -40 4 sand",
+    "setblock 4 -40 4 red_sand",
+    "setblock 6 -40 4 sand",
+    "setblock 2 -40 6 dirt",
+    "setblock 4 -40 6 coarse_dirt",
+    "setblock 6 -40 6 dirt",
+    "setblock 2 -40 8 sandstone",
+    "setblock 4 -40 8 chiseled_sandstone",
+    "setblock 6 -40 8 cut_sandstone",
+    "setblock 8 -40 8 smooth_sandstone",
+    "setblock 10 -40 8 sandstone",
+    "setblock 2 -40 10 red_sandstone",
+    "setblock 4 -40 10 chiseled_red_sandstone",
+    "setblock 6 -40 10 cut_red_sandstone",
+    "setblock 8 -40 10 smooth_red_sandstone",
+    "setblock 10 -40 10 red_sandstone",
+    "setblock 2 -40 12 quartz_block",
+    "setblock 4 -40 12 chiseled_quartz_block",
+    "setblock 6 -40 12 quartz_pillar",
+    "setblock 8 -40 12 smooth_quartz",
+    "setblock 10 -40 12 quartz_block",
+    "setblock 2 -40 14 purpur_block",
+    "setblock 4 -40 14 purpur_pillar",
+    "setblock 6 -40 14 purpur_block",
+    "setblock 2 -40 16 prismarine",
+    "setblock 4 -40 16 dark_prismarine",
+    "setblock 6 -40 16 prismarine_bricks",
+    "setblock 8 -40 16 prismarine",
+    "setblock 2 -40 18 cobblestone_wall",
+    "setblock 4 -40 18 andesite_wall",
+    "setblock 6 -40 18 brick_wall",
+    "setblock 8 -40 18 diorite_wall",
+    "setblock 10 -40 18 end_stone_brick_wall",
+    "setblock 12 -40 18 granite_wall",
+    "setblock 14 -40 18 mossy_cobblestone_wall",
+    "setblock 16 -40 18 mossy_stone_brick_wall",
+    "setblock 18 -40 18 nether_brick_wall",
+    "setblock 20 -40 18 prismarine_wall",
+    "setblock 22 -40 18 red_nether_brick_wall",
+    "setblock 24 -40 18 red_sandstone_wall",
+    "setblock 26 -40 18 sandstone_wall",
+    "setblock 28 -40 18 stone_brick_wall",
+    "setblock 2 -40 20 anvil[facing=north]",
+    "setblock 4 -40 20 chipped_anvil[facing=north]",
+    "setblock 6 -40 20 damaged_anvil[facing=north]",
+    "setblock 8 -40 20 anvil[facing=north]",
+    "setblock 2 -40 22 sponge",
+    "setblock 4 -40 22 wet_sponge",
+    "setblock 6 -40 22 sponge",
+    "setblock 2 -40 24 tnt",
+    "setblock 4 -40 24 tnt",
+    "setblock 33 -40 2 granite",
+    "setblock 33 -40 4 sand",
+    "fill 1 -60 41 7 -60 42 glass",
+    "fill 32 -60 41 38 -60 42 glass",
+    "setblock 2 -60 41 cobblestone_wall[waterlogged=true]",
+    "setblock 4 -60 41 granite_wall",
+    "setblock 6 -60 41 cobblestone_wall",
+    "setblock 33 -60 41 cobblestone_wall",
+    "setblock 37 -60 41 cobblestone_wall[waterlogged=true]"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            12,
+            -60,
+            40
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "clone ~-10 ~ ~-38 ~4 ~ ~-38 ~21 ~ ~-38 filtered stone"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            41
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 4 6 -60 4 33 -60 4 filtered sand"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            42
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 6 6 -60 6 33 -60 6 filtered dirt"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            43
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 8 10 -60 8 33 -60 8 filtered sandstone"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            44
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 10 10 -60 10 33 -60 10 filtered red_sandstone"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            45
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 12 10 -60 12 33 -60 12 filtered quartz_block"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            46
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 14 6 -60 14 33 -60 14 filtered purpur_block"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            47
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 16 8 -60 16 33 -60 16 filtered prismarine"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            48
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 18 28 -60 18 33 -60 18 filtered cobblestone_wall"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            49
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 20 8 -60 20 33 -60 20 filtered anvil"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            50
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 22 6 -60 22 33 -60 22 filtered sponge"
+        },
+        {
+          "pos": [
+            12,
+            -60,
+            51
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 24 4 -60 24 33 -60 24 filtered tnt"
+        }
+      ]
+    },
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            18,
+            -60,
+            40
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "clone 2 -50 2 16 -50 2 33 -50 2 filtered stone force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            41
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 4 6 -50 4 33 -50 4 filtered sand force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            42
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 6 6 -50 6 33 -50 6 filtered dirt force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            43
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 8 10 -50 8 33 -50 8 filtered sandstone force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            44
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 10 10 -50 10 33 -50 10 filtered red_sandstone force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            45
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 12 10 -50 12 33 -50 12 filtered quartz_block force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            46
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 14 6 -50 14 33 -50 14 filtered purpur_block force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            47
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 16 8 -50 16 33 -50 16 filtered prismarine force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            48
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 18 28 -50 18 33 -50 18 filtered cobblestone_wall force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            49
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 20 8 -50 20 33 -50 20 filtered anvil force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            50
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 22 6 -50 22 33 -50 22 filtered sponge force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            51
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -50 24 4 -50 24 33 -50 24 filtered tnt force"
+        },
+        {
+          "pos": [
+            18,
+            -60,
+            52
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -60 41 6 -60 41 33 -60 41 filtered cobblestone_wall force"
+        }
+      ]
+    },
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            24,
+            -60,
+            40
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "clone 2 -40 2 16 -40 2 33 -40 2 filtered stone move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            41
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 4 6 -40 4 33 -40 4 filtered sand move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            42
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 6 6 -40 6 33 -40 6 filtered dirt move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            43
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 8 10 -40 8 33 -40 8 filtered sandstone move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            44
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 10 10 -40 10 33 -40 10 filtered red_sandstone move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            45
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 12 10 -40 12 33 -40 12 filtered quartz_block move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            46
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 14 6 -40 14 33 -40 14 filtered purpur_block move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            47
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 16 8 -40 16 33 -40 16 filtered prismarine move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            48
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 18 28 -40 18 33 -40 18 filtered cobblestone_wall move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            49
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 20 8 -40 20 33 -40 20 filtered anvil move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            50
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 22 6 -40 22 33 -40 22 filtered sponge move"
+        },
+        {
+          "pos": [
+            24,
+            -60,
+            51
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "clone 2 -40 24 4 -40 24 33 -40 24 filtered tnt move"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 12 -60 39 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 18 -60 39 minecraft:redstone_block"
+    },
+    {
+      "run": "setblock 24 -60 39 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "blocks": [
+      {
+        "from": [
+          2,
+          -60,
+          2
+        ],
+        "to": [
+          16,
+          -60,
+          2
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          2
+        ],
+        "to": [
+          47,
+          -60,
+          2
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          4
+        ],
+        "to": [
+          6,
+          -60,
+          4
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          4
+        ],
+        "to": [
+          37,
+          -60,
+          4
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          6
+        ],
+        "to": [
+          6,
+          -60,
+          6
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          6
+        ],
+        "to": [
+          37,
+          -60,
+          6
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          8
+        ],
+        "to": [
+          10,
+          -60,
+          8
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          8
+        ],
+        "to": [
+          41,
+          -60,
+          8
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          10
+        ],
+        "to": [
+          10,
+          -60,
+          10
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          10
+        ],
+        "to": [
+          41,
+          -60,
+          10
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          12
+        ],
+        "to": [
+          10,
+          -60,
+          12
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          12
+        ],
+        "to": [
+          41,
+          -60,
+          12
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          14
+        ],
+        "to": [
+          6,
+          -60,
+          14
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          14
+        ],
+        "to": [
+          37,
+          -60,
+          14
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          16
+        ],
+        "to": [
+          8,
+          -60,
+          16
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          16
+        ],
+        "to": [
+          39,
+          -60,
+          16
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          18
+        ],
+        "to": [
+          28,
+          -60,
+          18
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          18
+        ],
+        "to": [
+          59,
+          -60,
+          18
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          20
+        ],
+        "to": [
+          8,
+          -60,
+          20
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          20
+        ],
+        "to": [
+          39,
+          -60,
+          20
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          22
+        ],
+        "to": [
+          6,
+          -60,
+          22
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          22
+        ],
+        "to": [
+          37,
+          -60,
+          22
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          24
+        ],
+        "to": [
+          4,
+          -60,
+          24
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          24
+        ],
+        "to": [
+          35,
+          -60,
+          24
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          2
+        ],
+        "to": [
+          16,
+          -50,
+          2
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          2
+        ],
+        "to": [
+          47,
+          -50,
+          2
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          4
+        ],
+        "to": [
+          6,
+          -50,
+          4
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          4
+        ],
+        "to": [
+          37,
+          -50,
+          4
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          6
+        ],
+        "to": [
+          6,
+          -50,
+          6
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          6
+        ],
+        "to": [
+          37,
+          -50,
+          6
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          8
+        ],
+        "to": [
+          10,
+          -50,
+          8
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          8
+        ],
+        "to": [
+          41,
+          -50,
+          8
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          10
+        ],
+        "to": [
+          10,
+          -50,
+          10
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          10
+        ],
+        "to": [
+          41,
+          -50,
+          10
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          12
+        ],
+        "to": [
+          10,
+          -50,
+          12
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          12
+        ],
+        "to": [
+          41,
+          -50,
+          12
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          14
+        ],
+        "to": [
+          6,
+          -50,
+          14
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          14
+        ],
+        "to": [
+          37,
+          -50,
+          14
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          16
+        ],
+        "to": [
+          8,
+          -50,
+          16
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          16
+        ],
+        "to": [
+          39,
+          -50,
+          16
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          18
+        ],
+        "to": [
+          28,
+          -50,
+          18
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          18
+        ],
+        "to": [
+          59,
+          -50,
+          18
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          20
+        ],
+        "to": [
+          8,
+          -50,
+          20
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          20
+        ],
+        "to": [
+          39,
+          -50,
+          20
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          22
+        ],
+        "to": [
+          6,
+          -50,
+          22
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          22
+        ],
+        "to": [
+          37,
+          -50,
+          22
+        ]
+      },
+      {
+        "from": [
+          2,
+          -50,
+          24
+        ],
+        "to": [
+          4,
+          -50,
+          24
+        ]
+      },
+      {
+        "from": [
+          33,
+          -50,
+          24
+        ],
+        "to": [
+          35,
+          -50,
+          24
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          2
+        ],
+        "to": [
+          16,
+          -40,
+          2
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          2
+        ],
+        "to": [
+          47,
+          -40,
+          2
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          4
+        ],
+        "to": [
+          6,
+          -40,
+          4
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          4
+        ],
+        "to": [
+          37,
+          -40,
+          4
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          6
+        ],
+        "to": [
+          6,
+          -40,
+          6
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          6
+        ],
+        "to": [
+          37,
+          -40,
+          6
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          8
+        ],
+        "to": [
+          10,
+          -40,
+          8
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          8
+        ],
+        "to": [
+          41,
+          -40,
+          8
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          10
+        ],
+        "to": [
+          10,
+          -40,
+          10
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          10
+        ],
+        "to": [
+          41,
+          -40,
+          10
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          12
+        ],
+        "to": [
+          10,
+          -40,
+          12
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          12
+        ],
+        "to": [
+          41,
+          -40,
+          12
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          14
+        ],
+        "to": [
+          6,
+          -40,
+          14
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          14
+        ],
+        "to": [
+          37,
+          -40,
+          14
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          16
+        ],
+        "to": [
+          8,
+          -40,
+          16
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          16
+        ],
+        "to": [
+          39,
+          -40,
+          16
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          18
+        ],
+        "to": [
+          28,
+          -40,
+          18
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          18
+        ],
+        "to": [
+          59,
+          -40,
+          18
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          20
+        ],
+        "to": [
+          8,
+          -40,
+          20
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          20
+        ],
+        "to": [
+          39,
+          -40,
+          20
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          22
+        ],
+        "to": [
+          6,
+          -40,
+          22
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          22
+        ],
+        "to": [
+          37,
+          -40,
+          22
+        ]
+      },
+      {
+        "from": [
+          2,
+          -40,
+          24
+        ],
+        "to": [
+          4,
+          -40,
+          24
+        ]
+      },
+      {
+        "from": [
+          33,
+          -40,
+          24
+        ],
+        "to": [
+          35,
+          -40,
+          24
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          41
+        ],
+        "to": [
+          6,
+          -60,
+          41
+        ]
+      },
+      {
+        "from": [
+          33,
+          -60,
+          41
+        ],
+        "to": [
+          37,
+          -60,
+          41
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "blocks"
+  ]
+}
