@@ -1,4 +1,4 @@
-import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, savedOnGround, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { editActors } from "./bedrock-db.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
@@ -184,6 +184,7 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
       const next: PlacedEntity = {
         type: placed.type, dimension, pos, rot: { x: pitch ?? 0, y: yaw ?? 0 },
         ...(uuid ? { uuid } : {}), tags: [], persistent: true, equipment: [], scores: [], displayNbt: display.encoded,
+        ...(savedOnGround(entity) && { onGround: true }),
       };
       for (const tag of list(child(entity, "Tags"))) {
         if (tag.type === "string" && tag.value.length > 0 && tag.value.length < 256) next.tags.push(tag.value);
@@ -212,6 +213,7 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
       }))));
       omit("response", "音・振りと実クライアントの右クリック通知は未検証。寸法は変換時の定数のみ投影。GameTest の右クリックはプレイヤー付き通知を返さない（#490）");
     }
+    if ((type === "minecraft:marker" || type === "minecraft:interaction") && savedOnGround(entity)) next.onGround = true;
     // 満タンの Health は Java が必ず保存する既定値で、BE の既定の体力に任せる（設定も近似の警告もしない）。
     const initial = hasDefaultHealth(type, entity) ? nbt.compound(new Map([...entity.value].filter(([key]) => key !== "Health"))) : entity;
     const prepared = prepareEntityInitialState(type, initial, textFormatFor(dataVersion));

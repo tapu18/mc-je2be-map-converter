@@ -7,4 +7,4 @@ export const interactionLimitations = "response の音・振りと実クライ�
 
 export const interactionNbtFields = ["width", "height", "response", "interaction", "attack", "data"] as const;
 /** `Pos` needs no warning: Java ignores it too (#1358). */
-export const interactionSummonFields: readonly string[] = ["Tags", "Rotation", "UUID", "Pos", ...interactionNbtFields];
+export const interactionSummonFields: readonly string[] = ["Tags", "Rotation", "UUID", "Pos", "OnGround", ...interactionNbtFields];
