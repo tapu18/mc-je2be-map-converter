@@ -1,6 +1,7 @@
 import type { CommandIR, ExecutionContext, ExecutionHost, RuntimeEntity, RuntimeState } from "@je2be/core/host";
 import type { UnchangedLines } from "../../../bridge/src/probe-contract.ts";
 import type { RuntimeSession } from "../main.js";
+import { namedTags, usesPosition } from "./line-source.ts";
 import { encodeNbt } from "./snapshot.ts";
 
 // How many function lines read the same state as in the previous tick (#1518). Nothing is skipped: every line runs, and
@@ -65,20 +66,6 @@ interface Past { strict: string[]; loose: string[]; outcome: string; at: number 
 const levels = ["strict", "loose", "kept"] as const;
 
 const text = (value: unknown): string => JSON.stringify(value, encodeNbt) ?? "undefined";
-const positionalWords = /[~^]|distance=|\bd?[xyz]=|sort=(?:nearest|furthest)|@[pn]\b|\bfacing\b|\bpredicate\b|predicate=/;
-
-/** Whether a line uses the position that its caller gives it. After `at @…` the position is an entity's, which is recorded. */
-export function usesPosition(source: string): boolean {
-  const at = /(?:^| )at @/.exec(source);
-  return positionalWords.test(at ? source.slice(0, at.index) : source);
-}
-
-/** The tags that the selectors of a line name; undefined when something else may look at every tag. */
-export function namedTags(source: string): ReadonlySet<string> | undefined {
-  if (/predicate|nbt=|Tags|tag=!?[,\]]/.test(source)) return undefined;
-  return new Set([...source.matchAll(/tag=\s*!?\s*"?([^,\]\s"]+)/g)].map(match => match[1]!));
-}
-
 type Node = {name?: string; value?: {kind: string; id?: string; path?: unknown}};
 /** The paths of each storage that a line names; an empty path list means all of it. */
 function storagePaths(ir: CommandIR): Map<string, unknown[]> {
