@@ -1,6 +1,7 @@
 import { world, type Entity } from "@minecraft/server";
 import { entityUuid, type NbtCompound } from "@je2be/core/host";
 import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
+import { probeHooks } from "./probe-hooks.ts";
 
 export const randomUuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
   const r = Math.floor(Math.random() * 16);
@@ -25,15 +26,23 @@ export function ensureJavaUuid(entity: Entity): [number, number, number, number]
 const isListed = (entity: Entity) => entity.dimension.getEntities({type: entity.typeId, location: entity.location, maxDistance: 1})
   .some(({id}) => id === entity.id);
 
+function searchUuid(uuid: string): Entity | undefined {
+  for (const candidates of [() => world.getAllPlayers(), ...["overworld", "nether", "the_end"].map(id => () => world.getDimension(id).getEntities())]) {
+    const found = candidates().find(entity => uuidString(entity) === uuid);
+    if (found) return found;
+  }
+}
+
 /** The loaded entity with this Java UUID. All entities are searched unless it is still where it was last found. */
 export function entityByUuid(uuid: string): Entity | undefined {
   const known = uuidEntities.get(uuid), cached = known === undefined ? undefined : world.getEntity(known);
-  if (cached?.isValid && uuidString(cached) === uuid && isListed(cached)) return cached;
-  uuidEntities.delete(uuid);
-  for (const candidates of [() => world.getAllPlayers(), ...["overworld", "nether", "the_end"].map(id => () => world.getDimension(id).getEntities())]) {
-    const found = candidates().find(entity => uuidString(entity) === uuid);
-    if (found) { uuidEntities.set(uuid, found.id); return found; }
+  if (cached?.isValid && uuidString(cached) === uuid && isListed(cached)) {
+    probeHooks.reuse?.hit("java uuid", uuid, cached.id, () => searchUuid(uuid)?.id);
+    return cached;
   }
+  const found = searchUuid(uuid);
+  if (found) uuidEntities.set(uuid, found.id); else uuidEntities.delete(uuid);
+  return found;
 }
 
 /**

@@ -256,6 +256,7 @@ Java の UUID の重なりは、召喚の NBT で `UUID` を指定したとき�
 | `entity` | ID での解決（`EntityRoster.byId`、#1507） | 有無と、そのオブジェクトがもう読んである属性 |
 | `block states`・`block nbt` | ブロックの状態と NBT（`BlockReads`、#1320） | 候補の ID と状態、NBT |
 | `decoded nbt` | marker・interaction・表示エンティティの復号した NBT（`DecodedNbt.read`、#1508） | 同じ文字列をもう一度復号した値 |
+| `java uuid` | Java の UUID から前に見つけたエンティティを引く手がかり（`entityByUuid`、#1509） | 全エンティティを走査して見つけた相手の ID |
 | `scores` | tick の中で BE のスコアを読み直さないこと（`syncScores`、#770） | BE から読んだスコア |
 
 - 比較は `packages/runtime-host/src/probe/reuse-check.ts`（比べ方は `reuse-compare.ts`）がパックの外から足す。`BedrockServer.start` の `verifyReuse: true` で入り、停止・再起動のときに比べた回数を `JE2BE_REUSE_COUNTS` の行に出す。不一致があれば停止が失敗し、種類・対象・関数と行・直前の書き込みの操作・最初に違った場所と両方の値を示す
@@ -268,8 +269,6 @@ Java の UUID の重なりは、召喚の NBT で `UUID` を指定したとき�
 2. 覚えた値を返す直前に `probeHooks.reuse?.hit(種類, 対象, 覚えた値, () => 取り直した値)` を呼ぶ。取り直しは覚えた値を一切使わず、世界も、覚えた値も変えない。遅延して読む属性は、もう読んであるものだけを渡す
 3. 覚えた値を捨てない書き込みの経路を足したら、その前に `probeHooks.reuse?.ran(操作)` を呼ぶ。`runTracked` と `changingEntities` を通る操作には要らない
 4. `reuse-check.test.ts` に、わざと古くした値で不一致が報告されるテストを足し、関係するシナリオを検証モードで流して、その種類の回数が 0 でなく、不一致が 0 件であることを確かめる
-
-#1509（Java の UUID から前に見つけたエンティティを引く手がかり）はまだ入っていない。入れるときに、手がかりが当たったときの答えを、全エンティティを走査した答えとこの手順で比べる。
 
 全件を流した結果と時間の増分は `docs/findings/08-性能/1517-reuse-check.md`。
 
