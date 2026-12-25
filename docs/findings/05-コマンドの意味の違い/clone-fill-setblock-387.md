@@ -23,6 +23,7 @@
 29ケースで Java の実行後の保存データから取り出したブロックIDと、BDS の実行後のブロックIDを比較した。検査範囲は `[0,-50,0]..[15,-46,4]` の400ブロック。
 
 - clone は、コピー元に stone・dirt・air、コピー先に glass を置いた。基本形と replace・masked・filtered、それぞれの省略・normal・force・move を比較した。フィルタ付きは BE の `filtered <mode> <block>` の順へ変換する。
+  - #1590 で、コピー元とフィルタの stone を gold_block に替えて測り直し、結果は同じだった。stone のフィルタは #1547 からランタイムで処理し、BDS の `clone` には変換しない（[実測](1547-clone-filter-shared-ids.md)）。
 - fill は dirt の3×3×3の中央だけを stone にし、glass を基本形・replace・destroy・keep・hollow・outline・replace stone で置いた。
 - setblock は既存の dirt に glass を基本形・replace・destroy・keep で置いた。
 - clone filtered と fill replace の状態フィルタには、隣り合う `oak_log[axis=x]` と `oak_log[axis=y]` を使った。前者だけを選ぶ出力で、移動元・移動先を含むブロックIDが一致した。
