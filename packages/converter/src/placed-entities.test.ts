@@ -46,6 +46,13 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
     ]);
   });
 
+  it("1.21.8 以前に保存されたブロック表示の chain を、今の名前にする (#1545)", () => {
+    const { entities } = collectPlacedEntities(world([
+      base("minecraft:block_display", { block_state: nbt.compound({ Name: nbt.string("minecraft:chain"), Properties: nbt.compound({ axis: nbt.string("x") }) }) }),
+    ]), false, 3700, []);
+    expect(deserializeStorage(entities[0]!.displayNbt!).value.get("block_state")).toEqual(nbt.compound({ id: nbt.string("minecraft:iron_chain"), properties: nbt.compound({ axis: nbt.string("x") }) }));
+  });
+
   it("1.21.5 より前の JSON テキストを読み、読めない表示は理由付きでスキップする", () => {
     const { entities, report } = collectPlacedEntities(world([
       base("minecraft:text_display", { text: nbt.string('{"text":"Old"}') }),

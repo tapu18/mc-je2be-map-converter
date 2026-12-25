@@ -32,6 +32,8 @@ export interface SmokeConfig {
   ticks: number;
   player?: string;
   clicks?: number;
+  /** After the window, the player does these in order until the runtime stops (#1520). */
+  actions?: PlayerAction[];
   /** Replaces the stage timing by one measurement of `tools/tick-profile.ts` (#1443). */
   profile?: ProfileMode;
 }
@@ -158,6 +160,36 @@ export interface SmokeClick {
   /** The player's inventory after the click. */
   inventory?: SmokeItem[];
   error?: string;
+}
+
+/**
+ * One step of a work's operations (`handoff:worlds --actions`, #1520). `ticks` is how long the runtime is watched after it.
+ * `press` right-clicks a button or a lever, `stand` stays on a pressure plate for `hold` ticks and steps off, and the
+ * clicks are on the interaction entity nearest to `at`.
+ */
+export type PlayerAction = { label?: string; ticks: number } & (
+  | { do: "move"; to: [x: number, y: number, z: number]; dimension?: "overworld" | "nether" | "the_end" }
+  | { do: "press"; at: [x: number, y: number, z: number] }
+  | { do: "stand"; at: [x: number, y: number, z: number]; hold: number }
+  | { do: "right_click" | "left_click"; at: [x: number, y: number, z: number] }
+  | { do: "wait" });
+
+/** What happened from the start of one action to the end of its `ticks`. */
+export interface ActionResult {
+  index: number;
+  /** The player could do it. `error` says why not. */
+  done: boolean;
+  error?: string;
+  /** The runtime stopped. No later action runs. */
+  stopped: boolean;
+  /** runTick of the ticks in between, in ms. */
+  runTick: { ticks: number; max: number | null; over50: number };
+  /** Functions that had not started before. */
+  started: number;
+  /** Function lines that had not failed before, by code and fixed reason (#1283). */
+  failedLines: Record<string, number>;
+  /** The player's position afterwards. */
+  position?: [x: number, y: number, z: number];
 }
 
 /** Each probe module and the constant `PROBE_CONFIG` it is built with. */

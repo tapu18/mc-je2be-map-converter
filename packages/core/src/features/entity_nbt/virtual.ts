@@ -4,6 +4,7 @@ import { dimensionId, type EntityTransform, type ExecutionHost, type Position, t
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { copyNbt, equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath, matchesNbt } from "../../runtime/nbt-path.ts";
+import { endsAtLegacyCount, readLegacyCount } from "../item/legacy-count.ts";
 import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
@@ -84,6 +85,12 @@ function equipmentReaders(path: readonly NbtPathNode[]): {field: string; player:
   return {field, player: false, probed: !byId || isProbedEquipmentPath([{kind: "key", key: "mainhand"}, selection, ...rest])};
 }
 
+/** `HandItems[0].count`: without an id, `hasitem` answers only that the slot is empty (#1524). */
+const readsUnnamedSlot = ([, selection, field]: readonly NbtPathNode[]): boolean => field !== undefined
+  && !(selection?.kind === "filter" && selection.filter.type === "compound" && selection.filter.value.has("id"));
+
+const unnamedSlot = "the runtime reads a field of a slot only through a filter with the item id; without one, the line fails when the slot holds an item";
+
 const probedTypeList = [...probedEquipmentTypes].map(type => type.replace("minecraft:", "")).join(", ");
 const probeShape = "a slot filter with a known id (and an int count) followed by id or count";
 
@@ -106,11 +113,12 @@ export function equipmentReadProblem(path: readonly NbtPathNode[] | undefined, t
   const {field, player, probed} = readers;
   if (type === "minecraft:player") return player ? undefined : {rejection: `${field} of a player cannot be read; Java players keep their items in Inventory`};
   if (type && probedEquipmentTypes.has(type)) {
+    if (probed && !player && readsUnnamedSlot(path)) return {warning: `${field}: ${unnamedSlot}`};
     return probed ? undefined : {rejection: `${field} of ${type} is read with hasitem, which needs ${probeShape}`};
   }
   if (type) return {rejection: `${field} of ${type} cannot be read: Bedrock gives it no equippable component, and slot probes are verified only on ${probedTypeList}`};
   const readable = [player && "a player", probed && `one of ${probedTypeList}`].filter(Boolean).join(" or ");
-  return {warning: `${field}: the runtime reads this path only when the target is ${readable}; the line fails for other entities`};
+  return {warning: `${field}: the runtime reads this path only when the target is ${readable}; the line fails for other entities${!player && readsUnnamedSlot(path) ? `, and ${unnamedSlot}` : ""}`};
 }
 
 /** The rejection of {@link equipmentReadProblem} for a read through a target. */
@@ -178,7 +186,11 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return itemDiagnostics.get(first.key);
   const item = itemPathKey(path);
   if (item === "Item") return itemWriteProblem(path!, remove, from);
-  if (item && legacyEquipmentSlots.has(item) && remove) return "removing a legacy equipment list or its elements is unsupported";
+  if (item && legacyEquipmentSlots.has(item)) {
+    if (remove) return "removing a legacy equipment list or its elements is unsupported";
+    // `replaceitem` writes whole slots.
+    if (second && (second.kind !== "index" || rest.length)) return "a legacy equipment list takes a whole stack at an index, or the whole list";
+  }
   if (item === "SelectedItem" || item === "EnderItems") return "Java player NBT cannot be modified";
   if (item) return itemComponentProblem(path!);
   if (first?.kind === "key") {
@@ -412,8 +424,10 @@ function wholeItem(host: ExecutionHost | undefined, entity: RuntimeEntity, textF
 /** Read the matches for a supported path, or the whole NBT for an empty one. Only ordinary absence produces an empty list. */
 export function matchVirtualEntityPath(host: ExecutionHost | undefined, entity: RuntimeEntity, path: readonly NbtPathNode[], textFormat?: TextFormat): VirtualMatches {
   if (!path.length) return entity.type === itemType ? wholeItem(host, entity, textFormat) : {ok: false, error: `unsupported entity NBT: ${unsupportedEntityPath(undefined)}`};
-  if (itemPathKey(path)) return host?.readEntityItemNbt?.(entity.id, path)
-    ?? {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
+  if (itemPathKey(path)) {
+    const read = host?.readEntityItemNbt?.(entity.id, path) ?? {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
+    return read.ok && endsAtLegacyCount(path) ? {ok: true, values: read.values.map(readLegacyCount)} : read;
+  }
   if (isPassengerPath(path)) return matchPassengers(host, entity, path);
   const [first, ...rest] = path;
   if (first?.kind === "filter" && first.filter.type === "compound") {
