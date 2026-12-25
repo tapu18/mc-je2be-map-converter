@@ -8,7 +8,7 @@ import { toRawText } from "../features/text/rawtext.ts";
 import { signFacing } from "../features/text/sign-click.ts";
 import { bedrockSignFacing, signSideFacing } from "../features/text/sign-click-table.ts";
 import { StringReader } from "./reader.ts";
-import { rewriteCommand, rewriteSelector, type RewriteContext } from "./rewrite.ts";
+import { rewriteCommand, rewriteNativeCommand, rewriteSelector, type RewriteContext } from "./rewrite.ts";
 import { rewriteRuntimeNative } from "./runtime-native.ts";
 import { readSnbtValue } from "./snbt.ts";
 
@@ -123,6 +123,9 @@ const tree: CommandTreeNode = {
         }),
       },
     }),
+    clone: lit({ children: { begin: arg("minecraft:block_pos", { children: { end: arg("minecraft:block_pos", { children: { destination: arg("minecraft:block_pos", { executable: true, children: {
+      filtered: lit({ children: { filter: arg("minecraft:block_predicate", { executable: true, children: { move: lit({ executable: true }) } }) } }),
+    } }) } }) } }) } }),
     setblock: lit({ children: { pos: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true, children: { strict: lit({ executable: true }) } }) } }) } }),
     give: lit({
       children: {
@@ -334,6 +337,14 @@ describe("command rewrite", () => {
     for (const kind of ["if", "unless"]) {
       expect(rw(`execute ${kind} block ~ ~ ~ minecraft:red_sand run kill @s`)).toMatchObject({ status: "unchanged" });
     }
+  });
+
+  it("leaves a filtered clone that Bedrock would apply to other blocks to the runtime (#1547)", () => {
+    const clone = "clone 0 0 0 1 0 0 5 0 0 filtered";
+    expect(rw(`${clone} sand`)).toMatchObject({ status: "unsupported", issues: [{ message: expect.stringContaining("red_sand") }] });
+    expect(rw(`${clone} red_sand move`)).toMatchObject({ status: "rewritten", command: "clone 0 0 0 1 0 0 5 0 0 filtered move minecraft:red_sand" });
+    // The runtime checks the source before it runs this one.
+    expect(rewriteNativeCommand(`${clone} sand`, ctx)).toMatchObject({ command: `${clone} normal minecraft:sand` });
   });
 
   it("maps summon types and rejects NBT and unmapped types", () => {
