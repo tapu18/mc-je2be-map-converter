@@ -13,7 +13,7 @@ export type FailedTest = { file: string; test: string; scenario?: string };
 export type FlakyRun = { id: number; url: string; createdAt: string; event: string; branch: string; attempt: number; conclusion: string };
 /** 1 回目の attempt で落ちたジョブ。tests が空なら、理由を note に書く */
 export type FailedJob = { run: FlakyRun; job: string; tests: FailedTest[]; note?: string };
-export type Quarantine = { files: Record<string, number>; scenarios: Record<string, number> };
+export type Quarantine = { files: Record<string, number>; scenarios: Record<string, number>; playtests?: Record<string, number> };
 export type OpenIssue = { number: number; title: string };
 
 /** --since の値（日数か日時）を日時にする */
@@ -69,7 +69,9 @@ export function mentions(title: string, { file, scenario }: FailedTest): boolean
 }
 
 function tracking(test: FailedTest, quarantine: Quarantine, issues: OpenIssue[]): string {
-  const isolated = (test.scenario ? quarantine.scenarios[test.scenario] : undefined) ?? quarantine.files[test.file];
+  const playtest = test.file.endsWith("/playtest.servers.test.ts") ? /^playtest maps > (\S+): /.exec(test.test)?.[1] : undefined;
+  const isolated = (test.scenario ? quarantine.scenarios[test.scenario] : undefined)
+    ?? (playtest ? quarantine.playtests?.[playtest] : undefined) ?? quarantine.files[test.file];
   const open = issues.filter(({ title }) => mentions(title, test)).map(({ number }) => `#${number}`);
   return [...(isolated ? [`隔離 #${isolated}`] : []), ...(open.length ? [`Issue ${open.join(" ")}`] : [])].join("、") || "**追跡なし**";
 }

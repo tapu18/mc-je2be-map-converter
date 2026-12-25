@@ -210,13 +210,13 @@ describe("CI wiring for a run without server tests (#1330)", () => {
   });
 });
 
-describe("push and scheduled CI are not cancelled while running (#1330, #1343)", () => {
+describe("CI on main is not cancelled while running (#1330, #1343, #1445)", () => {
   const workflow = readFileSync(join(repoRoot, ".github/workflows/ci.yml"), "utf8");
 
-  it("cancels in-progress runs for other events only", () => {
+  it("cancels in-progress runs on other branches only and queues manual full runs behind scheduled ones", () => {
     const concurrency = /^concurrency:\n((?:  .*\n)+)/m.exec(workflow)?.[1];
-    expect(concurrency).toContain("group: ci-${{ github.ref }}-${{ github.event_name }}");
-    expect(concurrency).toContain("cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'schedule' }}");
+    expect(concurrency).toContain("group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && 'schedule' || github.event_name }}");
+    expect(concurrency).toContain("cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}");
   });
 
   it("does not treat a pending push run replaced by a newer push as failed or verified", () => {
