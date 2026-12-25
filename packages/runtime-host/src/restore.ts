@@ -138,7 +138,7 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
       let entity = entry.uuid ? dimension.getEntities({type: entry.type, location: entry.pos, maxDistance: 1})
         .find(entity => entity.getDynamicProperty(javaUuidProperty) === entry.uuid) : undefined;
       if (entity && entity.getDynamicProperty(entry.type + "_ready") !== true) { entity.remove(); entity = undefined; }
-      entity ??= placeDisplay(entry.dimension, entry.pos, entry.type, entry.displayNbt, entry.uuid ?? randomUuid(), entry.tags, entry.rot);
+      entity ??= placeDisplay(entry.dimension, entry.pos, entry.type, entry.displayNbt, entry.uuid ?? randomUuid(), entry.tags, entry.rot, entry.onGround);
       placed?.(entity);
       for (const [objective, score] of entry.scores) attempt("score." + objective, () => {
         world.scoreboard.getObjective(objective)!.setScore(entity, score);
@@ -155,6 +155,7 @@ export function placeEntity(entry: PlacedEntity, dimension: Dimension, findResto
         const initial = encoded ? deserializeStorage(encoded) : nbt.compound({});
         initial.value.set("Tags", nbt.list("string", entry.tags.map(nbt.string)));
         initial.value.set("Rotation", nbt.list("float", [nbt.float(entry.rot.y), nbt.float(entry.rot.x)]));
+        if (entry.onGround) initial.value.set("OnGround", nbt.byte(1));
         entity = (entry.type === "je2be:interaction" ? placeInteraction : placeMarker)(entry.dimension, entry.pos, initial, entry.uuid ?? randomUuid());
       }
       if (entry.initialState) applyEntityInitialState(entity, entry.initialState, attempt);
