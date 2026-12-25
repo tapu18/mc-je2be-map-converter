@@ -79,7 +79,6 @@ function copied(shelf: Block, mask?: number) {
 
 async function run() {
   const dim = dimension();
-  dim.runCommand("fill 6 -60 6 16 -60 12 stone");
   dim.runCommand(`setblock ${target(origin)} ${shelfType} ["direction"=2]`);
   const shelf = dim.getBlock(origin)!;
   const inspect = () => ({

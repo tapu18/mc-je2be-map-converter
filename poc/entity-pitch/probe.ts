@@ -9,7 +9,6 @@ const snapshot = (entity: Entity) => ({pitch: entity.getRotation().x, yaw: entit
 
 async function probe() {
   const d = world.getDimension("overworld");
-  d.runCommand("fill 0 89 0 31 89 31 stone");
   const actors = kinds.map((kind, i) => {
     const e = d.spawnEntity(kind === "host_stand" ? "minecraft:armor_stand" : (kind.includes(":") ? kind : `minecraft:${kind}`) as VanillaEntityIdentifier, {x: 4 + i * 6, y: 90, z: 4});
     e.addTag(`pitch_${i}`);

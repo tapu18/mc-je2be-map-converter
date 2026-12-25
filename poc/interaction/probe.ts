@@ -149,7 +149,6 @@ const types = [custom, "minecraft:armor_stand"] as const;
 
 async function compare() {
   const overworld = dimension();
-  overworld.runCommand("fill 5 79 6 19 79 13 stone");
   const bot = spawnSimulatedPlayer({ ...target, z: target.z - 2, dimension: overworld }, "ClickProbe", GameMode.Survival);
   playerId = bot.id;
   const results = [];

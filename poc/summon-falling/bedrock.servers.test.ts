@@ -1,7 +1,7 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { BedrockServer, createDataPack, jsonLines } from "@je2be/bridge";
+import { BedrockServer, createDataPack, jsonLines, layFloorSource } from "@je2be/bridge";
 import { SCRIPT_API_VERSION } from "@je2be/converter";
 import { buildMcstructure, DEFAULT_BLOCK_VERSION, nbt, type NbtTag } from "@je2be/core";
 import { cases, place, ticks } from "./cases.ts";
@@ -25,6 +25,7 @@ const bedrockBlocks: Record<string, string> = { smooth_stone_slab: "smooth_stone
 
 const script = `
 import { system, world } from "@minecraft/server";
+${layFloorSource}
 const cases = ${JSON.stringify(cases.map((c, i) => ({ ...c, ...place(i), at: c.at && (bedrockBlocks[c.at] ?? c.at) })))};
 const out = (name, value) => console.warn("FALL_ROW " + JSON.stringify({name, value}));
 const round = n => Math.round(n * 1e3) / 1e3, dim = () => world.getDimension("overworld"), id = b => b.typeId.slice(10);
@@ -68,7 +69,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id: event}) => {
   if (event !== "probe:fall") return;
   (async () => {
     dim().runCommand("gamerule domobspawning false");
-    for (const x of [0, 32]) dim().runCommand("fill " + [x, -60, 0, x + 31, -60, 63].join(" ") + " stone");
+    for (const x of [0, 32]) await layFloor(dim(), "fill " + [x, -60, 0, x + 31, -60, 63].join(" ") + " stone");
     await system.waitTicks(2);
     await Promise.all([...cases.map(fall), fire("fire", 40.5), fire("fire_moving", 50.5, .1), frame()]);
     out("fire command", tried(() => dim().runCommand("summon fireball 20 -45 40").successCount));

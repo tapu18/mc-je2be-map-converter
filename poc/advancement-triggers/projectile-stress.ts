@@ -15,7 +15,6 @@ system.afterEvents.scriptEventReceive.subscribe(async ({ id, message }) => {
   if (id !== "probe:projectile-stress") return;
   const dim = world.getDimension("overworld");
   const origin = { x: 8.5, y: 80, z: 8.5 };
-  dim.runCommand("fill 5 79 5 16 79 16 stone");
   const bot = spawnSimulatedPlayer({ ...origin, dimension: dim }, "ProjectileStress", GameMode.Survival);
   await system.waitTicks(4);
   const counts: Record<string, Record<string, number>> = {};

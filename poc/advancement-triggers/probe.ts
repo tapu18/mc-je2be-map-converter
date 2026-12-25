@@ -59,7 +59,6 @@ system.runInterval(() => {
 
 async function probe() {
   const dim = dimension();
-  dim.runCommand("fill 5 79 5 16 79 16 stone");
   dim.runCommand("setblock 12 79 8 emerald_block");
   const bot = spawnSimulatedPlayer({ ...origin, dimension: dim }, "TriggerProbe", GameMode.Survival);
   const inventory = bot.getComponent("minecraft:inventory")!.container;

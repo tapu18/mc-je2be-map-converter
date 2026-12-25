@@ -16,6 +16,8 @@ it("samples native and host pitch and its local-coordinate consumers at exact sc
     await build({entryPoints: [join(here, "probe.ts")], outfile: join(pack, "scripts/main.js"), bundle: true, format: "esm", external: ["@minecraft/server"]});
     const bds = await BedrockServer.start({behaviorPacks: [pack], tickingArea: [0, 0, 31, 31]});
     try {
+      // `fill` places nothing until every chunk of its range is loaded (#1464).
+      await expect.poll(async () => (await bds.exec("fill 0 89 0 31 89 31 stone")).result?.successCount, {timeout: 20_000}).toBe(1);
       bds.console("scriptevent probe:pitch start");
       await bds.waitForLog(line => line.includes("PITCH_DONE") || line.includes("PITCH_ERROR"), 30_000, "pitch sampling");
       const rows = jsonLines<Row>(bds.log, "PITCH_ROW");

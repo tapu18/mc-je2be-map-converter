@@ -91,6 +91,8 @@ it("splits per-entity function tick costs in BDS", async () => {
   let bds: BedrockServer | undefined;
   try {
     bds = await BedrockServer.start({behaviorPacks: [pack]});
+    // `fill` places nothing until every chunk of its range is loaded (#1464). The probe lays the same floor again in every setup.
+    await expect.poll(async () => (await bds!.exec("fill 0 -60 0 31 -60 31 stone")).result?.successCount, {timeout: 20_000}).toBe(1);
     const send = async (event: string, config: Record<string, unknown>, label: string, timeout: number) => {
       const offset = bds!.log.length;
       bds!.console(`scriptevent ${event} ${JSON.stringify(config)}`);

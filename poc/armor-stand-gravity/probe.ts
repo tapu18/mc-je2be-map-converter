@@ -27,7 +27,6 @@ async function track(phase: string, names: string[]) {
 }
 
 async function before() {
-  d().runCommand("fill 0 89 0 31 89 31 stone");
   const spawn = (tag: string, x: number) => {
     const e = d().spawnEntity("minecraft:armor_stand" as VanillaEntityIdentifier, {x, y: 90, z: 4.5});
     e.addTag(tag);
