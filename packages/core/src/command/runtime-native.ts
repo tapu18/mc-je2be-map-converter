@@ -1,4 +1,5 @@
 // Rewrite already instantiated, normalized terminals without shipping Java grammar or the full mapping tables (#452).
+import { normalizeCommandIR } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
 import { MappingLookup, type BlockMapping, type MappingTables } from "../mappings/mappings.ts";
 import { profileText } from "../features/text/components.ts";
@@ -22,9 +23,13 @@ export interface RuntimeBlockTable {
   defaults: Record<string, Record<string, string>>;
 }
 
-/** Block IDs of the template's `block_state` arguments that no macro hole touches. */
+/**
+ * Block IDs of the template's `block_state` arguments that no macro hole touches, as the runtime looks them up:
+ * the template keeps the IDs of its own release, and each expanded line is normalized (#1499).
+ */
 export function macroStaticBlocks(ir: CommandIR): string[] {
-  const command = ir.command;
+  const normalized = ir.macro && normalizeCommandIR(ir, ir.macro.version);
+  const command = (normalized?.ok ? normalized.ir : ir).command;
   if (!command || !blockCommands.has(command.name)) return [];
   const holes = ir.macro?.arguments ?? [];
   return command.nodes.flatMap((node) => node.kind === "argument" && node.parser === "minecraft:block_state" && node.value?.kind === "block"
