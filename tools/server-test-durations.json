@@ -193,6 +193,9 @@
     "packages/bridge/src/representative-map/smoke.servers.test.ts": {
       "seconds": 32
     },
+    "packages/bridge/src/reuse-check.servers.test.ts": {
+      "seconds": 30
+    },
     "packages/bridge/src/rewrite.servers.test.ts": {
       "seconds": 53
     },
