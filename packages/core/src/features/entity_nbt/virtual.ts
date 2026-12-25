@@ -382,10 +382,10 @@ export function matchVirtualEntityPath(host: ExecutionHost | undefined, entity: 
       if (value.ok) root.value.set(key, value.value);
       else if (value.error !== "no elements match the path") return value;
     }
-    if (!matchesNbt(root, fields)) return {ok: true, values: []};
+    if (!matchesNbt(root, fields, first.looseLists)) return {ok: true, values: []};
     // The host compares each stack, as for `nbt=` selectors (#1424).
     for (const [key, tag] of items) {
-      const matched = matchesItemPattern(host, entity, key, tag);
+      const matched = matchesItemPattern(host, entity, key, tag, first.looseLists);
       if (typeof matched === "string") return {ok: false, error: matched};
       if (!matched) return {ok: true, values: []};
     }

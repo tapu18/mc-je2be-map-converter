@@ -36,14 +36,18 @@ export function unsupportedItemPattern(key: string, tag: NbtTag): string | undef
 }
 
 /** Whether one item field of the pattern matches. The host compares each stack, so one without a Java ID does not stop the others. */
-export function matchesItemPattern(host: ExecutionHost | undefined, entity: RuntimeEntity, key: string, pattern: NbtTag): boolean | string {
-  const stack = (path: readonly string[], filter: NbtTag, element = false): boolean | string => {
-    if (filter.type !== "compound") return false;
+export function matchesItemPattern(host: ExecutionHost | undefined, entity: RuntimeEntity, key: string, pattern: NbtTag, looseLists?: true): boolean | string {
+  const count = (path: readonly string[], filter: NbtTag, element = false): number | string => {
+    if (filter.type !== "compound") return 0;
     // A serialized stack always has a count.
     const read = host?.readEntityItemNbt?.(entity.id, [...path.map(key => ({kind: "key", key}) as const),
-      {kind: "filter", filter, ...(!element && {compound: true as const})}, {kind: "key", key: "count"}])
+      {kind: "filter", filter, ...(!element && {compound: true as const}), ...(looseLists && {looseLists})}, {kind: "key", key: "count"}])
       ?? {ok: false as const, error: "unsupported entity NBT: host cannot read item fields"};
-    return read.ok ? read.values.length > 0 : read.error;
+    return read.ok ? read.values.length : read.error;
+  };
+  const stack = (...test: Parameters<typeof count>): boolean | string => {
+    const found = count(...test);
+    return typeof found === "string" ? found : found > 0;
   };
   if (key === "Item" || key === "SelectedItem") {
     const holds = key === "Item" ? entity.type === "minecraft:item" || isFrameType(entity.type) : entity.type === "minecraft:player";
@@ -70,6 +74,11 @@ export function matchesItemPattern(host: ExecutionHost | undefined, entity: Runt
     return false;
   }
   if (pattern.type !== "list") return false;
+  if (pattern.value.length > 1 && !looseLists) {
+    const stacks = count([key], nbt.compound({}), true);
+    if (typeof stacks === "string") return stacks;
+    if (stacks < pattern.value.length) return false;
+  }
   if (pattern.value.length) return every(pattern.value, filter => stack([key], filter, true));
   const any = stack([key], nbt.compound({}), true);
   return typeof any === "string" ? any : !any;

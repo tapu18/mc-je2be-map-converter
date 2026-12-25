@@ -386,15 +386,15 @@ export class PredicateState {
       if (!found) return false;
     }
     if (props.nbt) {
-      const {tags, fields} = parsedNbt(props);
-      if (tags && !matchesNbt(nbt.compound({Tags: nbt.list("string", e.tags.map(nbt.string))}), nbt.compound({Tags: tags}))) return false;
+      const {tags, fields} = parsedNbt(props), looseLists = isEarlierJavaRelease(props.nbtVersion ?? "26.3", "1.20.5") || undefined;
+      if (tags && !matchesNbt(nbt.compound({Tags: nbt.list("string", e.tags.map(nbt.string))}), nbt.compound({Tags: tags}), looseLists)) return false;
       if (fields.value.size && onlyText(props, fields)) {
         const display = host?.readDisplayNbt?.(e.id);
         if (!display) return "unsupported entity NBT: text is unavailable from the host";
         const text = entityFieldValue("text", display.value.get("text"), isEarlierJavaRelease(props.nbtVersion ?? "26.3", "1.21.5") ? "json" : "snbt");
-        return !!text && matchesNbt(text, fields.value.get("text")!);
+        return !!text && matchesNbt(text, fields.value.get("text")!, looseLists);
       }
-      return matchesEntityNbt(host, e, fields);
+      return matchesEntityNbt(host, e, fields, looseLists);
     }
     return true;
   }

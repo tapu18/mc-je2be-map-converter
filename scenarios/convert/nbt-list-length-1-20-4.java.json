@@ -1,0 +1,42 @@
+{
+  "java": "1.20.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#int_array_shorter": 0,
+        "#same": 1,
+        "#shorter": 1,
+        "#made": 2,
+        "#empty_both": 1,
+        "#shorter_repeat": 1,
+        "#path_root": 2,
+        "#path": 2,
+        "#swapped": 1,
+        "#int_array": 0,
+        "#predicate": 2,
+        "#empty": 0,
+        "#block": 1,
+        "#missing": 0,
+        "#selector": 2,
+        "#nested_split": 1,
+        "#empty_value": 0,
+        "#not_selector": 0,
+        "#macro": 1,
+        "#longer_all": 1,
+        "#tags": 1,
+        "#block_path": 1,
+        "#written": 2,
+        "#repeat_same_length": 1,
+        "#longer_missing": 0,
+        "#int_array_same": 1,
+        "#repeat": 1,
+        "#nested_compound": 1,
+        "#left": 0,
+        "#nested": 1,
+        "#split": 1,
+        "#text": 1,
+        "#macro_filter": 1
+      }
+    }
+  }
+}

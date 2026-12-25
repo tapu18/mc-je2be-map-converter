@@ -87,7 +87,7 @@ function append(list: Extract<NbtTag, {type: "list"}>, value: NbtTag, mixed?: bo
 /** `create` returns what a missing key or an empty list receives. An unmatched `[{…}]` then appends its own pattern, as in Java. */
 function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag, mixed?: boolean): Slot[] {
   const parent = slot.get();
-  if (node.kind === "filter" && node.compound) return matchesNbt(parent, node.filter) ? [slot] : [];
+  if (node.kind === "filter" && node.compound) return matchesNbt(parent, node.filter, node.looseLists) ? [slot] : [];
   if (node.kind === "key" && parent.type === "compound") {
     const created = !parent.value.has(node.key);
     if (created) {
@@ -105,8 +105,8 @@ function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag, mixed?: boo
     if (create && !parent.value.length) append(parent, create());
     indices = parent.value.map((_, i) => i);
   } else if (node.kind === "filter") {
-    const { filter } = node;
-    const matches = () => parent.value.flatMap((value, i) => matchesNbt(value, filter) ? [i] : []);
+    const { filter, looseLists } = node;
+    const matches = () => parent.value.flatMap((value, i) => matchesNbt(value, filter, looseLists) ? [i] : []);
     indices = matches();
     if (create && !indices.length && append(parent, copyNbt(filter))) indices = [parent.value.length - 1];
   }

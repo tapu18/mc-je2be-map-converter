@@ -1,17 +1,22 @@
 import type { NbtPathNode } from "../command/arguments.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
 
-/** Java compound predicates match a subset recursively. */
-export function matchesNbt(value: NbtTag, pattern: NbtTag): boolean {
+/**
+ * Java compound predicates match a subset recursively. One element of the value may match several of the pattern, but a
+ * pattern list longer than the value does not match. `looseLists` drops that limit, for conditions of old versions (#1480).
+ */
+export function matchesNbt(value: NbtTag, pattern: NbtTag, looseLists = false): boolean {
   if (value.type !== pattern.type) return false;
   if (pattern.type === "compound" && value.type === "compound") {
     return [...pattern.value].every(([key, tag]) => {
       const child = value.value.get(key);
-      return child !== undefined && matchesNbt(child, tag);
+      return child !== undefined && matchesNbt(child, tag, looseLists);
     });
   }
   if (pattern.type === "list" && value.type === "list") {
-    return pattern.value.length === 0 ? value.value.length === 0 : pattern.value.every(p => value.value.some(v => matchesNbt(v, p)));
+    if (pattern.value.length === 0) return value.value.length === 0;
+    if (!looseLists && pattern.value.length > value.value.length) return false;
+    return pattern.value.every(p => value.value.some(v => matchesNbt(v, p, looseLists)));
   }
   if (pattern.type === "byteArray" || pattern.type === "intArray" || pattern.type === "longArray") {
     const a = value.value as Int8Array | Int32Array | BigInt64Array;
@@ -39,8 +44,8 @@ export function getNbtPath(root: NbtTag, path: readonly NbtPathNode[]): NbtTag[]
         else if (child !== undefined) next.push({type: tag.type === "byteArray" ? "byte" : "int", value: child});
       } else if (node.kind === "all" && tag.type === "list") next.push(...tag.value);
       else if (node.kind === "filter") {
-        if (node.compound) { if (matchesNbt(tag, node.filter)) next.push(tag); }
-        else if (tag.type === "list") next.push(...tag.value.filter(child => matchesNbt(child, node.filter)));
+        if (node.compound) { if (matchesNbt(tag, node.filter, node.looseLists)) next.push(tag); }
+        else if (tag.type === "list") next.push(...tag.value.filter(child => matchesNbt(child, node.filter, node.looseLists)));
       }
     }
     current = next;
