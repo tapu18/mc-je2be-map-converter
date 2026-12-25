@@ -201,6 +201,17 @@ const handlers: Record<string, Handler> = {
       return false;
     }
   },
+
+  /** area（x, z の最小・最大）にかかるチャンクのうち、読めていないものの角の [x, z]。1つでも残ると fill は何も置かない（#1336） */
+  unloadedChunks: (req) => {
+    const [x0, z0, x1, z1] = req.area as [number, number, number, number];
+    const d = dim(req);
+    const out: number[][] = [];
+    for (let x = x0 >> 4; x <= x1 >> 4; x++)
+      for (let z = z0 >> 4; z <= z1 >> 4; z++)
+        if (!d.isChunkLoaded({ x: x * 16, y: 0, z: z * 16 })) out.push([x * 16, z * 16]);
+    return out;
+  },
 };
 
 system.afterEvents.scriptEventReceive.subscribe((ev) => {

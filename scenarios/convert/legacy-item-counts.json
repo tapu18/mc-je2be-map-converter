@@ -1,0 +1,180 @@
+{
+  "description": "1.20.4 の旧形式の個数 Count を、落下アイテム・額縁・防具立て・村人の NBT のパスで読み書きする。型の違い、byte への切り詰め、個数がなくなる書き込みを含む（#1524）",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 10 -59 20 stone",
+    "summon armor_stand 20.5 -60 20.5 {Tags:[\"stand\"],HandItems:[{id:\"minecraft:feather\",Count:3b},{}],ArmorItems:[{},{},{},{id:\"minecraft:diamond_helmet\",Count:1b}]}",
+    "summon villager 26.5 -60 20.5 {Tags:[\"v\"],PersistenceRequired:1b,NoAI:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon item 4.5 -58 10.5 {Tags:[\"a\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b}}",
+        "execute store result score #read t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store result score #scaled t run data get entity @e[tag=a,limit=1] Item.Count 10",
+        "execute store success score #root t if data entity @e[tag=a,limit=1] {Item:{Count:5b}}.Item.Count",
+        "execute store success score #has t if data entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #filter t if data entity @e[tag=a,limit=1] Item{Count:5b}.Count",
+        "execute store success score #filter_other t if data entity @e[tag=a,limit=1] Item{Count:4b}.Count",
+        "data modify storage t:s n set from entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #byte t if data storage t:s {n:5b}",
+        "execute store success score #int t if data storage t:s {n:5}",
+        "execute store success score #set t run data modify entity @e[tag=a,limit=1] Item.Count set value 7b",
+        "execute store result score #set.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #set_same t run data modify entity @e[tag=a,limit=1] Item.Count set value 7b",
+        "execute store success score #set_int t run data modify entity @e[tag=a,limit=1] Item.Count set value 9",
+        "execute store result score #set_int.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #set_same_int t run data modify entity @e[tag=a,limit=1] Item.Count set value 9",
+        "execute store result score #set_same_int.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #set_float t run data modify entity @e[tag=a,limit=1] Item.Count set value 3.9f",
+        "execute store result score #set_float.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #set_wrapped t run data modify entity @e[tag=a,limit=1] Item.Count set value 260",
+        "execute store result score #set_wrapped.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #from_storage t run data modify entity @e[tag=a,limit=1] Item.Count set from storage t:s n",
+        "execute store result score #from_storage.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "summon item 8.5 -58 10.5 {Tags:[\"b\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:apple\",Count:12b}}",
+        "execute store success score #from_item t run data modify entity @e[tag=a,limit=1] Item.Count set from entity @e[tag=b,limit=1] Item.Count",
+        "execute store result score #from_item.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #from_item_same t run data modify entity @e[tag=a,limit=1] Item.Count set from entity @e[tag=b,limit=1] Item.Count",
+        "scoreboard players set #n t 21",
+        "execute store result entity @e[tag=a,limit=1] Item.Count byte 1 run scoreboard players get #n t",
+        "execute store result score #store.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store result entity @e[tag=a,limit=1] Item.Count int 2 run scoreboard players get #n t",
+        "execute store result score #store_int.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success entity @e[tag=a,limit=1] Item.Count byte 1 run scoreboard players get #n t",
+        "execute store result score #store_success.now t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #id t if data entity @e[tag=a,limit=1] Item{id:\"minecraft:stone\"}",
+        "summon item 12.5 -58 10.5 {Tags:[\"g_remove\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b}}",
+        "execute store success score #remove t run data remove entity @e[tag=g_remove,limit=1] Item.Count",
+        "execute store success score #remove.left t if entity @e[tag=g_remove]",
+        "summon item 16.5 -58 10.5 {Tags:[\"g_zero\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b}}",
+        "execute store success score #zero t run data modify entity @e[tag=g_zero,limit=1] Item.Count set value 0b",
+        "execute store success score #zero.left t if entity @e[tag=g_zero]",
+        "summon item 20.5 -58 10.5 {Tags:[\"g_negative\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b}}",
+        "execute store success score #negative t run data modify entity @e[tag=g_negative,limit=1] Item.Count set value -1b",
+        "execute store success score #negative.left t if entity @e[tag=g_negative]",
+        "summon item 24.5 -58 10.5 {Tags:[\"g_text\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b}}",
+        "execute store success score #text t run data modify entity @e[tag=g_text,limit=1] Item.Count set value \"x\"",
+        "execute store success score #text.left t if entity @e[tag=g_text]",
+        "summon item_frame 10.5 -57.5 20.5 {Tags:[\"f\"],Facing:1b,Item:{id:\"minecraft:apple\",Count:1b}}",
+        "execute store result score #frame.now t run data get entity @e[tag=f,limit=1] Item.Count",
+        "execute store success score #frame_same t run data modify entity @e[tag=f,limit=1] Item.Count set value 1b",
+        "execute store success score #frame_set t run data modify entity @e[tag=f,limit=1] Item.Count set value 5b",
+        "execute store result score #frame_set.now t run data get entity @e[tag=f,limit=1] Item.Count",
+        "execute store success score #frame_remove t run data remove entity @e[tag=f,limit=1] Item.Count",
+        "execute store success score #frame.item t if data entity @e[tag=f,limit=1] Item",
+        "execute store success score #frame.left t if entity @e[tag=f]",
+        "execute store result score #hand t run data get entity @e[type=armor_stand,tag=stand,limit=1] HandItems[{id:\"minecraft:feather\"}].Count",
+        "execute store result score #hand_count t run data get entity @e[type=armor_stand,tag=stand,limit=1] HandItems[{id:\"minecraft:feather\",Count:3b}].Count",
+        "execute store success score #hand_other t if data entity @e[type=armor_stand,tag=stand,limit=1] HandItems[{id:\"minecraft:feather\",Count:2b}].Count",
+        "execute store success score #hand_empty t if data entity @e[type=armor_stand,tag=stand,limit=1] HandItems[1].Count",
+        "execute store result score #armor t run data get entity @e[type=armor_stand,tag=stand,limit=1] ArmorItems[{id:\"minecraft:diamond_helmet\"}].Count",
+        "execute store success score #hand_write t run data modify entity @e[type=armor_stand,tag=stand,limit=1] HandItems[1] set value {id:\"minecraft:stick\",Count:4b}",
+        "execute store result score #hand_written t run data get entity @e[type=armor_stand,tag=stand,limit=1] HandItems[{id:\"minecraft:stick\"}].Count",
+        "execute store success score #v_fill t run data modify entity @e[type=villager,tag=v,limit=1] Inventory set value [{id:\"minecraft:bread\",Count:3b},{id:\"minecraft:apple\",Count:6b}]",
+        "execute store result score #v_index t run data get entity @e[type=villager,tag=v,limit=1] Inventory[0].Count",
+        "execute store result score #v_filter t run data get entity @e[type=villager,tag=v,limit=1] Inventory[{id:\"minecraft:apple\",Count:6b}].Count",
+        "execute store success score #v_all t if data entity @e[type=villager,tag=v,limit=1] Inventory[].Count",
+        "execute store success score #v_set t run data modify entity @e[type=villager,tag=v,limit=1] Inventory[{id:\"minecraft:apple\"}].Count set value 8b",
+        "execute store result score #v_set.now t run data get entity @e[type=villager,tag=v,limit=1] Inventory[{id:\"minecraft:apple\"}].Count",
+        "execute store success score #v_same t run data modify entity @e[type=villager,tag=v,limit=1] Inventory[{id:\"minecraft:apple\"}].Count set value 8b",
+        "execute store success score #v_remove t run data remove entity @e[type=villager,tag=v,limit=1] Inventory[0].Count",
+        "execute store result score #v_left t run data get entity @e[type=villager,tag=v,limit=1] Inventory"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:start"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#read",
+    "scores.t.#scaled",
+    "scores.t.#root",
+    "scores.t.#has",
+    "scores.t.#filter",
+    "scores.t.#filter_other",
+    "scores.t.#byte",
+    "scores.t.#int",
+    "scores.t.#set",
+    "scores.t.#set.now",
+    "scores.t.#set_same",
+    "scores.t.#set_int",
+    "scores.t.#set_int.now",
+    "scores.t.#set_same_int",
+    "scores.t.#set_same_int.now",
+    "scores.t.#set_float",
+    "scores.t.#set_float.now",
+    "scores.t.#set_wrapped",
+    "scores.t.#set_wrapped.now",
+    "scores.t.#from_storage",
+    "scores.t.#from_storage.now",
+    "scores.t.#from_item",
+    "scores.t.#from_item.now",
+    "scores.t.#from_item_same",
+    "scores.t.#store.now",
+    "scores.t.#store_int.now",
+    "scores.t.#store_success.now",
+    "scores.t.#id",
+    "scores.t.#remove",
+    "scores.t.#remove.left",
+    "scores.t.#zero",
+    "scores.t.#zero.left",
+    "scores.t.#negative",
+    "scores.t.#negative.left",
+    "scores.t.#text",
+    "scores.t.#text.left",
+    "scores.t.#frame.now",
+    "scores.t.#frame_same",
+    "scores.t.#frame_set",
+    "scores.t.#frame_set.now",
+    "scores.t.#frame_remove",
+    "scores.t.#frame.item",
+    "scores.t.#frame.left",
+    "scores.t.#hand",
+    "scores.t.#hand_count",
+    "scores.t.#hand_other",
+    "scores.t.#hand_empty",
+    "scores.t.#armor",
+    "scores.t.#hand_write",
+    "scores.t.#hand_written",
+    "scores.t.#v_fill",
+    "scores.t.#v_index",
+    "scores.t.#v_filter",
+    "scores.t.#v_all",
+    "scores.t.#v_set",
+    "scores.t.#v_set.now",
+    "scores.t.#v_same",
+    "scores.t.#v_remove",
+    "scores.t.#v_left"
+  ]
+}
