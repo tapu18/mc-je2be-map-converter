@@ -35,6 +35,8 @@ it("compares native and runtime marker candidates and reloads their typed data",
     });
     let bds = await BedrockServer.start({behaviorPacks: [pack], tickingArea: [0, 0, 31, 31]});
     try {
+      // `fill` places nothing until every chunk of its range is loaded (#1464).
+      await expect.poll(async () => (await bds.exec("fill 1 89 1 25 89 19 gold_block")).result?.successCount, {timeout: 20_000}).toBe(1);
       const setup = await call<SetupResult>(bds, "setup");
       bds = await bds.restart();
       const reload = await call<ReloadResult>(bds, "reload");

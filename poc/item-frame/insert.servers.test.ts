@@ -4,13 +4,14 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
-import { BedrockServer, createDataPack } from "@je2be/bridge";
+import { BedrockServer, createDataPack, layFloorSource } from "@je2be/bridge";
 import { SCRIPT_API_VERSION } from "@je2be/converter";
 
 const resultsFile = new URL("./results.insert.json", import.meta.url);
 const script = `
 import { BlockPermutation, Direction, GameMode, ItemStack, StructureSaveMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
+${layFloorSource}
 const wait = n => system.waitTicks(n);
 const attempt = f => { try { return f(); } catch (e) { return "error: " + String(e).split("\\n")[0]; } };
 const describe = stack => stack && {type: stack.typeId, name: stack.nameTag, lore: stack.getLore(), damage: stack.getComponent("minecraft:durability")?.damage,
@@ -28,7 +29,7 @@ async function probe() {
  world.afterEvents.playerBreakBlock.subscribe(e => events.push(["afterBreak", e.brokenBlockPermutation.type.id]));
  world.afterEvents.entityHitBlock.subscribe(e => events.push(["hit", e.hitBlock.typeId, read(e.hitBlock).stack?.type]));
  const take = () => events.splice(0);
- dim.runCommand("fill 0 -58 0 30 -58 20 stone");
+ await layFloor(dim, "fill 0 -58 0 30 -58 20 stone");
  const player = spawnSimulatedPlayer({dimension: dim, x: 4.5, y: -57, z: 6.5}, "Framer", GameMode.Survival);
  await wait(10);
  const inv = player.getComponent("minecraft:inventory").container;

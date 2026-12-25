@@ -128,8 +128,8 @@ describe("launcher poc", () => {
   });
 
   it("runs the experiments", async () => {
-    // 比較器が浮かないよう、行の下に石を敷く
-    await bds.exec(`fill ${ORIGIN[0]} ${ORIGIN[1] - 1} ${ORIGIN[2]} ${ORIGIN[0] + rows.length * 2} ${ORIGIN[1] - 1} ${ORIGIN[2] + 8} stone`);
+    // 比較器が浮かないよう、行の下に石を敷く。範囲の全チャンクが読めるまで、fill は何も置かない（#1464）
+    await expect.poll(async () => (await bds.exec(`fill ${ORIGIN[0]} ${ORIGIN[1] - 1} ${ORIGIN[2]} ${ORIGIN[0] + rows.length * 2} ${ORIGIN[1] - 1} ${ORIGIN[2] + 8} stone`)).result?.successCount, {timeout: 20_000}).toBe(1);
     expect((await bds.exec("scoreboard objectives add t dummy")).result?.successCount).toBe(1);
     // 実行者として使うエンティティ（向きを付けて置く）
     await bds.exec("summon armor_stand 30.5 -60 40.5 45 0");

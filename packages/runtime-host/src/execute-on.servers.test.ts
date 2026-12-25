@@ -187,8 +187,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       await bds.exec("tickingarea add 0 89 0 31 100 15 relation_probe");
       await bds.exec("difficulty normal");
       await bds.exec("gamerule doMobSpawning false");
-      await bds.exec("fill 0 89 0 30 89 15 stone");
-      await bds.exec("fill 14 90 0 14 94 15 stone");
+      // `fill` places nothing until every chunk of its range is loaded (#1464).
+      await expect.poll(async () => (await bds.exec("fill 0 89 0 30 89 15 stone")).result?.successCount, {timeout: 20_000}).toBe(1);
+      expect((await bds.exec("fill 14 90 0 14 94 15 stone")).result?.successCount).toBe(1);
       await bds.exec("gametest run je2be:relation_player");
       await waitForLog(bds.log, line => line.includes("RELATION_PLAYER_READY"));
       bds.console("scriptevent je2be:relation_probe");

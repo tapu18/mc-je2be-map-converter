@@ -20,6 +20,8 @@ it("spawns by script the types that summon rejects", async () => {
     for (const structure of structures) writeFileSync(join(pack, `structures/probe/${structure.name}.mcstructure`), entityStructure(structure));
     const bds = await BedrockServer.start({ behaviorPacks: [pack], betaApis: true, tickingArea: [0, 0, 63, 63] });
     try {
+      // `fill` places nothing until every chunk of its range is loaded (#1464).
+      await expect.poll(async () => (await bds.exec("fill 0 -60 0 60 -60 60 stone")).result?.successCount, {timeout: 20_000}).toBe(1);
       bds.console("scriptevent probe:summon");
       await bds.waitForLog(line => line.includes("SUMMON_DONE"), 90_000, "probe");
     } finally { await bds.stop(); }

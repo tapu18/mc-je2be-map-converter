@@ -31,7 +31,6 @@ system.afterEvents.scriptEventReceive.subscribe(({ id }) => {
   if (id !== "probe:summon") return;
   void (async () => {
     const dimension = world.getDimension("overworld");
-    dimension.runCommand("fill 0 -60 0 60 -60 60 stone");
     const types = `area_effect_cloud breeze_wind_charge_projectile dragon_fireball ender_pearl eye_of_ender_signal falling_block fireball fishing_hook item
       lingering_potion llama_spit ominous_item_spawner painting shulker_bullet small_fireball splash_potion thrown_trident wither_skull evocation_illager boat`.split(/\s+/);
     const jobs = types.map((type, i) => follow(type, () => dimension.spawnEntity(`minecraft:${type}` as never, { x: 4.5 + 8 * (i % 7), y: -50, z: 4.5 + 16 * Math.floor(i / 7) })));
