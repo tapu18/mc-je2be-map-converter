@@ -76,7 +76,7 @@ it("keeps a separate log for each failed start (#860)", async () => {
   } finally {
     for (const error of errors) rmSync(error.logFile, { force: true });
   }
-}, 30_000);
+});
 
 it("reports a missing java executable as a failed start", async () => {
   const dir = mkdtempSync(join(tmpdir(), "je2be-java-start-"));
@@ -84,4 +84,4 @@ it("reports a missing java executable as a failed start", async () => {
   rmSync(dir, { recursive: true, force: true });
   expect(error).toBeInstanceOf(JavaStartError);
   rmSync((error as JavaStartError).logFile, { force: true });
-}, 30_000);
+});
