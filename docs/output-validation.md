@@ -206,20 +206,23 @@ JE2BE_ACCEPTANCE_ARTIFACTS=/tmp/je2be-89-client \
 
 所有者の実クライアント確認（#421 代表マップ、#48 許諾作品、#1096 独自クラフト）に渡す `.mcworld` を、1 つのディレクトリにまとめて作る。
 作った後にすべて BDS で起動し、渡すファイルそのものでパックの初期化・`#minecraft:load`・600 tick が止まらないことを確かめる。
-観測はプレイヤーなしと、擬似プレイヤー 1 人を初期スポーンに入れた回の 2 回（#1300）。
+観測はプレイヤーなしと、擬似プレイヤー 1 人を初期スポーンに入れた回の 2 回（#1300）。操作の手順を渡したワールドは、もう 1 回起動して操作する（#1520、下の「操作の手順」）。
 
 準備済みの worktree（`npm run setup:servers`・`setup:mappings`・`setup:grammars`・`build:pack` 済み）で、main の定期の全件 CI に成功した最新のコミットを checkout して実行する（調べ方は [workflow.md](workflow.md#ci-の時間予算と実行範囲)、#1343）。
 
 ```sh
 npm run handoff:worlds -- \
   --map rewind-satellite=<worlds/ にある配布ZIP> \
-  --rewrites rewind-satellite=$HOME/.local/share/silkport/rewrites/rewind-satellite/rewrites
+  --rewrites rewind-satellite=$HOME/.local/share/silkport/rewrites/rewind-satellite/rewrites \
+  --actions rewind-satellite=$HOME/.local/share/silkport/actions/rewind-satellite.json
 ```
 
 - `--map` には[許諾台帳](world-permissions.md)に登録した作品を渡す。例の `rewind-satellite` は「巻き戻しサテライト」（作者 Sukyakura）に付けた仮名。書き直しがなければ `--rewrites` を省く。原本は読むだけで、変更しない
 - 調査用の配布マップ（`sample-map/`）は渡さない（#1309）。以前は `map-01`・`map-03` を渡していた
 - 出力先は既定で `~/.local/share/silkport/handoff/<日付>-<コミット>/`（リポジトリの外。`--out` で変えられる。既にあればエラー）。未コミットの変更があると末尾に `-dirty` が付く
 - 書き直し（Tier3）は、このホストの `~/.local/share/silkport/rewrites/<仮名>/rewrites` にある。作品の本文を含むため、リポジトリに入れない。作り方は [skill](../.claude/skills/tier3-rewrite/SKILL.md)
+- 操作の手順（`--actions <仮名>=<JSON>`）は、このホストの `~/.local/share/silkport/actions/<仮名>.json` に置く。作品の座標を含むため、リポジトリの中のファイルはエラーにする。代表マップの手順は自作なので `packages/bridge/src/representative-map/handoff-actions.json` にあり、何も渡さなくても使う
+- `--maps-only` を付けると、代表マップと独自クラフトを作らず `--map` の作品だけを確かめる。手順を書いて試すときに使う。所有者に渡す一式には付けない
 - 2026-12-23 の実行では約 8 分かかった。実サーバーのロック（`server-tests.lock`）を取るため、ほかの実サーバーテストとは同時に動かない
 
 順に次を行う。
@@ -227,18 +230,18 @@ npm run handoff:worlds -- \
 1. `poc/crafting-recipes/converted-world.servers.test.ts` を `JE2BE_ACCEPTANCE_ARTIFACTS=<出力先>` 付きで流す。Java で記録し BDS で照合したのと同じ Java ワールドを、CLI で `crafting-recipes.mcworld` にする（一覧での名前は `je2be crafting recipes`）
 2. 代表マップを `representative-map/main.ts --export` で `representative-map.mcworld` にする
 3. `--map` の各ワールドを `convert:world` と同じ CLI で `<仮名>.mcworld` にする。`--rewrites` を付けた仮名は書き直しを取り込む
-4. すべてのワールドを展開して、`smoke:corpus` と同じ観測（初期化パックに観測を足し、load 後 600 tick）で BDS を起動する。各ワールドを 2 回：プレイヤーなしと、プレイヤーあり（下の「2 つの回」）
+4. すべてのワールドを展開して、`smoke:corpus` と同じ観測（初期化パックに観測を足し、load 後 600 tick）で BDS を起動する。各ワールドを 2 回：プレイヤーなしと、プレイヤーあり（下の「2 つの回」）。手順があるワールドは、続けて操作の回
 
 出力先にできるもの：
 
 | ファイル | 内容 |
 | --- | --- |
 | `<名前>.mcworld`、`<名前>.mcworld.report.json`・`.report.md` | 渡すワールドと変換レポート。`representative-map.mcworld.java-world/` は変換前の Java ワールド |
-| `handoff.md` | ワールドごとの要対応・注意・分類できない警告（`UNCLASSIFIED`）の件数、書き直しの採否、判定（通過／要確認）。2 つの回それぞれの BDS の起動・初期化・load・tick 数、実行を始めた関数の数と割合、達成した進捗の数、`runTick` の所要時間（中央値・95%・最大）、50 ms を超えた tick の数、時間予算の超過、1 回の実行の分岐の最大と上限、失敗行、診断、コンテンツエラー。プレイヤーありの回の持ち物と右クリックの結果 |
-| `handoff.json` | 上の詳細（警告コード別の件数、関数ごとの失敗行、持ち物の一覧、右クリックの各回）。`bedrock` がプレイヤーなし、`bedrockPlayer` がプレイヤーあり |
+| `handoff.md` | ワールドごとの要対応・注意・分類できない警告（`UNCLASSIFIED`）の件数、書き直しの採否、判定（通過／要確認）。2 つの回それぞれの BDS の起動・初期化・load・tick 数、実行を始めた関数の数と割合、達成した進捗の数、`runTick` の所要時間（中央値・95%・最大）、50 ms を超えた tick の数、時間予算の超過、1 回の実行の分岐の最大と上限、失敗行、診断、コンテンツエラー。プレイヤーありの回の持ち物と右クリックの結果。操作ごとの結果 |
+| `handoff.json` | 上の詳細（警告コード別の件数、関数ごとの失敗行、持ち物の一覧、右クリックの各回）。`bedrock` がプレイヤーなし、`bedrockPlayer` がプレイヤーあり、`bedrockActions` が操作の回（操作ごとの結果は `player.actions`）。`actions` は渡した手順 |
 | `SHA256SUMS` | 各 `.mcworld` の SHA-256 |
 
-判定は、2 つの回とも BDS が起動し、パックが初期化され、load と 600 tick を完走し、`init_failed`・`tick_stopped` がなく、プレイヤーありの回で擬似プレイヤーが入り、書き直しがすべて `adopted` で、変換レポートに `UNCLASSIFIED` が 1 件もない（#1301）とき「通過」。1 つでも「要確認」なら終了コード 1。
+判定は、2 つの回とも BDS が起動し、パックが初期化され、load と 600 tick を完走し、`init_failed`・`tick_stopped` がなく、プレイヤーありの回で擬似プレイヤーが入り、書き直しがすべて `adopted` で、変換レポートに `UNCLASSIFIED` が 1 件もない（#1301）とき「通過」。手順があるワールドは、さらに操作の回も同じように load まで進み、すべての操作を行えて、どの操作の後にも `tick_stopped` がないこと（#1520）。手順がないワールドの判定は変わらず、「操作」の列に「操作は未確認」と書く。1 つでも「要確認」なら終了コード 1。
 失敗行・コンテンツエラーの件数は判定に使わない（配布マップには BE で動かない行が残るため）。`runTick` の時間、開始した関数の数、右クリックの結果も判定に使わない（実行ごとに揺れる、または配布マップの作りで決まるため）。読んで Issue を切る材料にする。
 
 #### 2 つの回（#1300）
@@ -256,6 +259,38 @@ npm run handoff:worlds -- \
 - 分岐：1 回の実行が数えた分岐の最大。上限（10,000）を超えた行は失敗行の `BUDGET_EXCEEDED` に出る
 - 右クリック：観測の後に、ワールドの保存済みエンティティにある `interaction` を、右クリックの進捗（`player_interacted_with_entity`）の条件がそのタグを含むもの → 近い順に並べ、擬似プレイヤーをその位置へ移して 1 回ずつ右クリックする（最大 `--clicks`、既定 10）。報酬の関数が始まったら止める。まず GameTest の `interactWithEntity` を使い、進捗が変わらなければ、ランタイムの `playerInteractWithEntity` の処理（`dispatchEntityInteraction`）へ同じクリックを渡す。GameTest の右クリックはこのイベントを出さない（#490）ため、実クライアントのクリックがランタイムに届くこと自体はこの観測でわからない
 - 計測の仕組み（関数の開始・分岐・`runTick` の時間）は観測のパックが入れるフックで、変換して渡すパックではフックが空のまま（`packages/runtime-host/src/probe-hooks.ts`）
+
+#### 操作の手順（#1520）
+
+「通過」は、手順がなければボタンを 1 つも押していない判定である。許諾作品の 2 回目の一式は「通過」だったが、物語の始まりのボタンでランタイムが止まった（[実測](findings/08-性能/1444-permitted-work-1-remeasure.md)）。所有者が最初の数分で行う操作を手順に書き、機械で繰り返す。
+
+```json
+{
+  "actions": [
+    { "do": "move", "to": [1.5, 64, 8.5], "label": "入口" },
+    { "do": "press", "at": [1, 64, 7], "ticks": 40, "label": "最初のボタン" },
+    { "do": "stand", "at": [7, 64, 8], "hold": 20 },
+    { "do": "right_click", "at": [24.5, 64, 16.5] },
+    { "do": "wait", "ticks": 100 }
+  ]
+}
+```
+
+| `do` | 項目 | すること |
+| --- | --- | --- |
+| `move` | `to`、`dimension`（`overworld`・`nether`・`the_end`。省くと今のまま） | テレポートで移り、行き先のチャンクが読み込まれるのを待つ（最大 200 tick） |
+| `press` | `at`（ブロックの座標） | ボタンかレバーを GameTest の `interactWithBlock` で右クリックする |
+| `stand` | `at`（ブロックの座標）、`hold`（tick） | 感圧板の上へ移って `hold` tick 乗り、元の位置へ戻る。感圧板の処理で別の場所へ移されたときは戻らない |
+| `right_click`・`left_click` | `at` | `at` から 1 ブロック以内のいちばん近い `interaction` をクリックする。右クリックは下の「2 つの回」と同じ 2 段階、左クリックは GameTest の `attackEntity` |
+| `wait` | `ticks` | 待つ |
+
+- どの操作にも `label`（結果に出す 1 行の説明）と `ticks`（操作の後に見る tick。省くと 20）を書ける。`schedule` で後から動く処理は、`ticks` を延ばすか `wait` を足さないと次の操作の行に入る
+- 操作の回は、プレイヤーありの回とは別に、新しい写しで起動する。右クリックの観測で変わったワールドから始めないため。load 後 100 tick（`--ticks` のほうが短ければその tick）待ってから始める
+- `handoff.md` の「操作」に、操作ごとに、行えたか、ランタイムが止まったか、`runTick` の最大、時間予算の超過、新しく始まった関数の数、新しい失敗行を出す。止まったら、その先の操作は「未実行」
+- `runTick` の最大は、コマンドブロックやクリックから tick の外で直接始まった関数の時間を含まない。それが上限を超えて止まると、最大は小さいまま「止まった」になる。止まった理由（関数名と行を含む）は `handoff.json` の `stopReason` にある
+- 行えなかった操作（ボタンがない、7 ブロックより遠い、感圧板が沈まないなど）があれば「要確認」にする。その先を確かめたことにならないため。手順か変換のどちらが悪いかは、`handoff.json` の `position`（操作の後のプレイヤーの位置）などから調べる
+- 確かめないこと：操作の結果が Java と同じか、歩いて行けるか、フォームへの応答（擬似プレイヤーは答えられない）
+- ボタン操作の検証（`packages/bridge/src/playtest.ts`）の操作は、押された状態のボタンを `setblock` で置く形で、プレイヤーも感圧板もクリックも表せないため、使い回していない
 
 所有者は Windows のエクスプローラーで `\\wsl$\<ディストリビューション名>\home\<ユーザー>\.local\share\silkport\handoff\<日付>-<コミット>\` を開き、`.mcworld` をダブルクリックして取り込む（上の「確認用ファイルの作り方」と同じ経路）。
 エージェントは Windows 側（ダウンロードフォルダなど）へコピーしない。場所・コミット・`handoff.md` の結果を、代表マップは #421、許諾作品は #48、独自クラフトは #1096 にコメントする。
