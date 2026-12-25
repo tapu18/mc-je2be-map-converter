@@ -45,7 +45,7 @@ export function compileClickCommand(source: string, ctx: RewriteContext, depth: 
   const version = ctx.sourceVersion ?? ctx.parser.options.version!;
   const command = source.replace(/^\//, "");
   const parsed = ctx.parser.parse(command);
-  const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(command, parsed.nodes), version) : undefined;
+  const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(command, parsed.nodes), version, ctx.blockDefaults) : undefined;
   const name = command.split(/\s/)[0]!;
   if (!normalized?.ok || !allowed(name)) return {issues: [`クリック命令の構文・権限を再現できない: ${source}`]};
   const problem = contextProblem(normalized.ir, ctx);

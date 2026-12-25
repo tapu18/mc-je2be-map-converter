@@ -2,6 +2,7 @@ import { system, world, type Dimension, type Entity } from "@minecraft/server";
 import { nbt, paintingBlock, paintingCenter, paintingSize, paintingStructureId, type NbtTag, type PaintingFacing, type Position, type RuntimeState } from "@je2be/core/host";
 import { boardScores, moveScores, type BoardScore } from "./move-scores.ts";
 import { attempt } from "./host-result.ts";
+import { markReplaced } from "./replaced-entities.ts";
 
 // Paintings that the runtime placed (#1181). Bedrock keeps a painting's motif and wall in data that scripts cannot read, and
 // has no way to place a painting of a given motif but a structure. Java's base block, facing and variant stay in a property.
@@ -48,18 +49,6 @@ function copied(entity: Entity, state: PaintingState): Copied {
     properties: entity.getDynamicPropertyIds().flatMap(id => id === property ? [] : [[id, entity.getDynamicProperty(id)]]),
   };
 }
-/**
- * The painting that took the place of the one with an ID. Contexts keep the ID of their executor, so `@s` in the lines after
- * a write of `variant` still names the old painting (#1350). Commands end in the tick that started them.
- */
-const replacements = new Map<string, {id: string; tick: number}>();
-export function currentId(id: string): string {
-  for (let next = replacements.get(id); next; next = replacements.get(id)) id = next.id;
-  return id;
-}
-/** `world.getEntity` for an ID that a running command may have kept from before a painting was replaced. */
-export const currentEntity = (id: string): Entity | undefined => world.getEntity(currentId(id));
-
 /** Place a painting that takes everything from the one with the ID `old`. */
 function placeCopy(dimension: Dimension, old: string, {state, tags, name, properties, board}: Copied, scores: RuntimeState["scores"]): Entity {
   const placed = placePainting(dimension, state, tags);
@@ -69,7 +58,7 @@ function placeCopy(dimension: Dimension, old: string, {state, tags, name, proper
     if (name) placed.nameTag = name;
     moveScores(old, board, placed, scores);
   } catch (error) { placed.remove(); throw error; }
-  replacements.set(old, {id: placed.id, tick: system.currentTick});
+  markReplaced(old, placed);
   return placed;
 }
 
@@ -134,7 +123,6 @@ export function trackPaintings(): void {
  * commands of a tick, so that they never miss a painting; the event after a removal comes too late for that.
  */
 export function restorePaintings(): void {
-  for (const [id, {tick}] of replacements) if (system.currentTick - tick > checkTicks) replacements.delete(id);
   for (const [id, entry] of rewritten) {
     const result = attempt(() => {
       if (world.getEntity(id)?.isValid) {

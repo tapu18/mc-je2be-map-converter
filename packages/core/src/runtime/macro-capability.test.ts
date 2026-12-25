@@ -54,7 +54,7 @@ describe("macroLineRejection (#808)", () => {
     ["$execute in demo:room run say $(x)", "dimension", "unsupported dimension: demo:room"],
     ["$execute on target run say $(x)", "executeTarget", "unsupported execute on target"],
     ["$execute as @e[tag=$(t),nbt={Inventory:[]}] run say a", "selectorNbt", "nbt= cannot read Inventory"],
-    ["$execute as @e[nbt={data:{id:$(id)}}] run say a", "selectorNbt", "nbt= cannot read data"],
+    ["$execute as @e[nbt={Brain:{id:$(id)}}] run say a", "selectorNbt", "nbt= cannot read Brain"],
     ["$execute as @e[tag=$(t),predicate=#demo:p] run say a", "selectorArgument", "predicate=#demo:p"],
     ["$execute if data entity $(who) Brain run say a", "entityCondition", "Brain"],
     ["$data merge entity @s {Glowing:$(v)}", "entityNbt", "Glowing"],

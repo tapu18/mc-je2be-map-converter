@@ -3,8 +3,8 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  blockItemValueRejection, blockItemWarnings, CommandParser, compileMacroTemplate, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, macroLineWarnings, MappingLookup, nbt,
-  normalizeCommandIR, prepareBlockPlacement, prepareItemBlocks, RuntimeState, runtimeLineRejection, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, blockNbtNeedsWritablePhase, CommandParser, compileMacroTemplate, evaluatesInRuntime, executeCommand, functionHostProfile, itemCommandWarnings, lootCommandRejection, lootCommandTable, macroLineWarnings, MappingLookup, nbt,
+  movingBlockKey, movingBlockStates, normalizeCommandIR, prepareBlockPlacement, prepareItemBlocks, prepareMovingBlocks, RuntimeState, runtimeLineRejection, toCommandIR,
   type CommandTreeNode, type ExecutionHost, type RewriteContext,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -127,6 +127,48 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
       for (const line of [condition, condition.replace("if", "unless")]) expect(run(`execute ${line}`, unread), line).toMatchObject({success: false, error: "unread pot"});
     }
     expect(run("data modify storage a:b c set from block 0 0 0 item", () => ({success: false, error: "unread pot"}))).toMatchObject({success: false, error: "unread pot"});
+  });
+
+  it("compares what a moving piston carries by the block's name (#1420)", () => {
+    const prepared = (line: string, version = "26.3") => {
+      const ir = parse(line);
+      prepareMovingBlocks(ir, mappings, version);
+      return {ir, error: runtimeLineRejection(ir, functionHostProfile, {mappings})?.error ?? blockItemValueRejection(ir, mappings)};
+    };
+    const at = (nbt: string) => `execute if block 0 0 0 moving_piston{${nbt}} run say x`, data = (nbt: string) => `execute unless data block 0 0 0 {${nbt}} run say x`;
+    for (const form of [at, data]) {
+      const accepted: [string, string][] = [
+        ['blockState:{Name:"minecraft:iron_block"},progress:0.0f,extending:1b,facing:4', "1.20.4"], ['blockState:{Name:"oak_log"}', "26.2"],
+        ['blockState:"minecraft:iron_block",progress:0.0f', "26.3"], ['blockState:{id:"minecraft:oak_log"}', "26.3"],
+        ['extending:1b,progress:0.0f,facing:4,source:0b', "1.20.4"], ['block_state:{Name:"minecraft:red_carpet"}', "1.20.4"],
+      ];
+      for (const [pattern, version] of accepted) expect(prepared(form(pattern), version).error, pattern).toBeUndefined();
+      const rejected: [string, string][] = [
+        // States are not compared, and 26.3 writes only blocks with properties as a compound.
+        ['blockState:{Name:"minecraft:oak_log",Properties:{axis:"x"}}', "1.20.4"], ['blockState:{id:"minecraft:iron_block"}', "26.3"],
+        ['blockState:"minecraft:oak_log"', "26.3"], ['blockState:{Name:"minecraft:iron_block"}', "26.3"], ['blockState:{Name:"other:block"}', "1.20.4"],
+      ];
+      for (const [pattern, version] of rejected) expect(prepared(form(pattern), version).error, pattern).toContain("blockState is compared only by the name");
+    }
+    for (const line of ["data modify block 0 0 0 progress set value 1f", "execute store result block 0 0 0 facing int 1 run say x"]) expect(rejection(line), line).toContain("cannot be written");
+    expect(movingBlockStates("minecraft:oak_log", mappings)).toHaveLength(3);
+    // The host places blocks to compare them, which a command block's callback cannot.
+    expect([at('blockState:"minecraft:iron_block"'), at("extending:1b")].map(line => blockNbtNeedsWritablePhase(prepared(line).ir))).toEqual([true, false]);
+
+    let id = "minecraft:iron_block";
+    const run = (line: string, version: string) => executeCommand(new RuntimeState({
+      entities: () => [], readBlock: () => ({kind: "block", id: "minecraft:moving_piston", states: {}, tag: false}),
+      readBlockNbt: () => nbt.compound({[movingBlockKey]: nbt.string(id), progress: nbt.float(0), extending: nbt.byte(1), facing: nbt.byte(4), source: nbt.byte(0)}),
+    }), prepared(line, version).ir).success;
+    const iron = 'execute if block 0 0 0 moving_piston{blockState:{Name:"minecraft:iron_block"},progress:0.0f,extending:1b,facing:4}';
+    expect(run(iron, "1.20.4")).toBe(true);
+    expect(run(iron.replace("facing:4", "facing:5"), "1.20.4")).toBe(false);
+    expect(run('execute unless data block 0 0 0 {block_state:{Name:"minecraft:iron_block"}} if data block 0 0 0 {extending:1b,progress:0.0f}', "1.20.4")).toBe(true);
+    // `facing` became a byte in 1.21.5, and a pattern matches only its own type.
+    const facing = (type: string) => `execute if block 0 0 0 moving_piston{facing:4${type}}`;
+    expect(["1.21.4", "1.21.5", "26.3"].map(version => [run(facing(""), version), run(facing("b"), version)])).toEqual([[true, false], [false, true], [false, true]]);
+    id = "minecraft:gold_block";
+    expect(run(iron, "1.20.4")).toBe(false);
   });
 
   it("names the path, item or component it cannot hold", () => {

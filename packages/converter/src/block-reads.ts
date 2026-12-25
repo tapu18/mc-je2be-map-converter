@@ -1,4 +1,4 @@
-import { bedrockIdsReading, compactBlockReads, deserializeCommandIR, lostFacingFilter, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
+import { bedrockIdsReading, eventCriterion, compactBlockReads, comparedMovingBlock, deserializeCommandIR, lostFacingFilter, movingBlockKey, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
 
 type Macro = CommandIR["macro"];
 type LocationTest = {blocks?: unknown; bedrock?: unknown};
@@ -62,6 +62,38 @@ export function lostFacingBlocks(values: readonly unknown[]): Set<string> {
     },
   });
   return ids;
+}
+
+/** The blocks that conditions compare with what a piston moves (#1420). */
+export function comparedMovingBlocks(values: readonly unknown[]): string[] {
+  const ids = new Set<string>();
+  visitRuntimeData(values, {
+    mayMatch: serialized => serialized.includes(movingBlockKey),
+    step(step) { const id = comparedMovingBlock(step); if (id) ids.add(id); },
+  });
+  return [...ids].sort();
+}
+
+/** The Java blocks whose mining the saved objectives or a command's new objective count (#1425), or `"all"` when a macro names the criterion. */
+export function minedBlockNeeds(criteria: Iterable<string | undefined>, values: readonly unknown[]): Set<string> | "all" {
+  const ids = new Set<string>();
+  let all = false;
+  const add = (criterion: string | undefined) => {
+    const event = eventCriterion(criterion);
+    if (event?.startsWith("minecraft.mined:")) ids.add(event.slice("minecraft.mined:".length).replace(".", ":"));
+  };
+  for (const criterion of criteria) add(criterion);
+  visitRuntimeData(values, {
+    mayMatch: serialized => !all && serialized.includes("objectives"),
+    step() {},
+    command({name, nodes}, macro) {
+      if (name !== "scoreboard" || nodes[0]?.name !== "objectives" || nodes[1]?.name !== "add") return;
+      const node = nodes.find(({name}) => name === "criteria");
+      if (node && macro?.arguments.some(hole => hole.start < node.end && hole.end > node.start)) all = true;
+      else if (node?.value?.kind === "word") add(node.value.value);
+    },
+  });
+  return all ? "all" : ids;
 }
 
 /**

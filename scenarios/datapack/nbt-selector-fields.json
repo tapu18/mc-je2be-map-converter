@@ -1,0 +1,233 @@
+{
+  "description": "nbt= セレクタの marker の data、落下ブロックの BlockState（召喚した個体と、setblock・fill・clone・支えの撤去で自然に落ちた砂）、active_effects の id を、否定を含めて Java と照合する（#1423）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "gamerule spawn_mobs false",
+    "fill 0 -61 0 63 -61 40 stone",
+    "setblock 20 -59 10 sand",
+    "setblock 24 -40 10 stone",
+    "setblock 24 -39 10 sand",
+    "setblock 24 -38 10 red_sand",
+    "setblock 24 -37 10 sand",
+    "fill 28 -40 10 29 -40 10 stone",
+    "fill 28 -39 10 29 -39 10 gravel",
+    "setblock 34 -40 10 stone",
+    "summon pig 50.5 -60 4.5 {Tags:[\"e\",\"pig\"]}",
+    "summon pig 50.5 -60 8.5 {Tags:[\"e\",\"pig\",\"lev\"]}",
+    "summon pig 50.5 -60 12.5 {Tags:[\"e\",\"pig\",\"speed\"]}",
+    "summon pig 50.5 -60 16.5 {Tags:[\"e\",\"pig\",\"lev\",\"speed\"]}",
+    "summon marker 54.5 -60 20.5 {Tags:[\"e\",\"point\"]}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:fall/summon": [
+        "summon falling_block 4.5 -20 4.5 {Tags:[\"s\"],BlockState:\"minecraft:gold_block\"}",
+        "summon falling_block 6.5 -20 4.5 {Tags:[\"s\"]}",
+        "summon falling_block 8.5 -20 4.5 {Tags:[\"s\"],BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}",
+        "summon falling_block 10.5 -20 4.5 {Tags:[\"s\"],BlockState:\"minecraft:oak_log\"}",
+        "summon falling_block 12.5 -20 4.5 {Tags:[\"s\"],BlockState:\"minecraft:red_sand\"}",
+        "execute store result score #summoned.sand t if entity @e[type=falling_block,tag=s,nbt={BlockState:\"minecraft:sand\"}]",
+        "execute store result score #summoned.not_sand t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:\"minecraft:sand\"}]",
+        "execute store result score #summoned.red t if entity @e[type=falling_block,tag=s,nbt={BlockState:\"minecraft:red_sand\"}]",
+        "execute store result score #summoned.not_red t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:\"minecraft:red_sand\"}]",
+        "execute store result score #summoned.powder t if entity @e[type=falling_block,tag=s,nbt={BlockState:\"minecraft:gray_concrete_powder\"}]",
+        "execute store result score #summoned.not_powder t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:\"minecraft:gray_concrete_powder\"}]",
+        "execute store result score #summoned.gravel t if entity @e[type=falling_block,tag=s,nbt={BlockState:\"minecraft:gravel\"}]",
+        "execute store result score #summoned.not_gravel t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:\"minecraft:gravel\"}]",
+        "execute store result score #summoned.gold t if entity @e[type=falling_block,tag=s,nbt={BlockState:\"minecraft:gold_block\"}]",
+        "execute store result score #summoned.not_gold t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:\"minecraft:gold_block\"}]",
+        "execute store result score #summoned.sand_id t if entity @e[type=falling_block,tag=s,nbt={BlockState:{id:\"minecraft:sand\"}}]",
+        "execute store result score #summoned.not_sand_id t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{id:\"minecraft:sand\"}}]",
+        "execute store result score #summoned.no_namespace t if entity @e[type=falling_block,tag=s,nbt={BlockState:\"sand\"}]",
+        "execute store result score #summoned.not_no_namespace t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:\"sand\"}]",
+        "execute store result score #summoned.log t if entity @e[type=falling_block,tag=s,nbt={BlockState:{id:\"minecraft:oak_log\"}}]",
+        "execute store result score #summoned.not_log t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{id:\"minecraft:oak_log\"}}]",
+        "execute store result score #summoned.log_string t if entity @e[type=falling_block,tag=s,nbt={BlockState:\"minecraft:oak_log\"}]",
+        "execute store result score #summoned.not_log_string t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:\"minecraft:oak_log\"}]",
+        "execute store result score #summoned.log_x t if entity @e[type=falling_block,tag=s,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}]",
+        "execute store result score #summoned.not_log_x t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}]",
+        "execute store result score #summoned.log_y t if entity @e[type=falling_block,tag=s,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"y\"}}}]",
+        "execute store result score #summoned.not_log_y t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"y\"}}}]",
+        "execute store result score #summoned.log_none t if entity @e[type=falling_block,tag=s,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{}}}]",
+        "execute store result score #summoned.not_log_none t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{}}}]",
+        "execute store result score #summoned.axis t if entity @e[type=falling_block,tag=s,nbt={BlockState:{properties:{axis:\"x\"}}}]",
+        "execute store result score #summoned.not_axis t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{properties:{axis:\"x\"}}}]",
+        "execute store result score #summoned.wrong_state t if entity @e[type=falling_block,tag=s,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{facing:\"x\"}}}]",
+        "execute store result score #summoned.not_wrong_state t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{facing:\"x\"}}}]",
+        "execute store result score #summoned.wrong_type t if entity @e[type=falling_block,tag=s,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{axis:1b}}}]",
+        "execute store result score #summoned.not_wrong_type t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{axis:1b}}}]",
+        "execute store result score #summoned.any t if entity @e[type=falling_block,tag=s,nbt={BlockState:{}}]",
+        "execute store result score #summoned.not_any t if entity @e[type=falling_block,tag=s,nbt=!{BlockState:{}}]",
+        "kill @e[type=falling_block,nbt={BlockState:\"minecraft:gold_block\"}]",
+        "execute store result score #summoned.left t if entity @e[type=falling_block]",
+        "kill @e[type=falling_block]"
+      ],
+      "t:fall/place": [
+        "setblock 4 -20 10 sand",
+        "setblock 6 -20 10 red_sand",
+        "setblock 8 -20 10 gray_concrete_powder",
+        "fill 10 -20 10 12 -20 10 gravel",
+        "clone 20 -59 10 20 -59 10 14 -20 10",
+        "setblock 24 -40 10 air",
+        "fill 28 -40 10 29 -40 10 air"
+      ],
+      "t:fall/natural": [
+        "execute store result score #natural.sand t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:sand\"}]",
+        "execute store result score #natural.not_sand t if entity @e[type=falling_block,nbt=!{BlockState:\"minecraft:sand\"}]",
+        "execute store result score #natural.red t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:red_sand\"}]",
+        "execute store result score #natural.not_red t if entity @e[type=falling_block,nbt=!{BlockState:\"minecraft:red_sand\"}]",
+        "execute store result score #natural.powder t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:gray_concrete_powder\"}]",
+        "execute store result score #natural.not_powder t if entity @e[type=falling_block,nbt=!{BlockState:\"minecraft:gray_concrete_powder\"}]",
+        "execute store result score #natural.gravel t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:gravel\"}]",
+        "execute store result score #natural.not_gravel t if entity @e[type=falling_block,nbt=!{BlockState:\"minecraft:gravel\"}]",
+        "execute store result score #natural.gold t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:gold_block\"}]",
+        "execute store result score #natural.not_gold t if entity @e[type=falling_block,nbt=!{BlockState:\"minecraft:gold_block\"}]",
+        "execute store result score #natural.sand_id t if entity @e[type=falling_block,nbt={BlockState:{id:\"minecraft:sand\"}}]",
+        "execute store result score #natural.not_sand_id t if entity @e[type=falling_block,nbt=!{BlockState:{id:\"minecraft:sand\"}}]",
+        "execute store result score #natural.no_namespace t if entity @e[type=falling_block,nbt={BlockState:\"sand\"}]",
+        "execute store result score #natural.not_no_namespace t if entity @e[type=falling_block,nbt=!{BlockState:\"sand\"}]",
+        "execute store result score #natural.log t if entity @e[type=falling_block,nbt={BlockState:{id:\"minecraft:oak_log\"}}]",
+        "execute store result score #natural.not_log t if entity @e[type=falling_block,nbt=!{BlockState:{id:\"minecraft:oak_log\"}}]",
+        "execute store result score #natural.log_string t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:oak_log\"}]",
+        "execute store result score #natural.not_log_string t if entity @e[type=falling_block,nbt=!{BlockState:\"minecraft:oak_log\"}]",
+        "execute store result score #natural.log_x t if entity @e[type=falling_block,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}]",
+        "execute store result score #natural.not_log_x t if entity @e[type=falling_block,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}]",
+        "execute store result score #natural.log_y t if entity @e[type=falling_block,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"y\"}}}]",
+        "execute store result score #natural.not_log_y t if entity @e[type=falling_block,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"y\"}}}]",
+        "execute store result score #natural.log_none t if entity @e[type=falling_block,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{}}}]",
+        "execute store result score #natural.not_log_none t if entity @e[type=falling_block,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{}}}]",
+        "execute store result score #natural.axis t if entity @e[type=falling_block,nbt={BlockState:{properties:{axis:\"x\"}}}]",
+        "execute store result score #natural.not_axis t if entity @e[type=falling_block,nbt=!{BlockState:{properties:{axis:\"x\"}}}]",
+        "execute store result score #natural.wrong_state t if entity @e[type=falling_block,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{facing:\"x\"}}}]",
+        "execute store result score #natural.not_wrong_state t if entity @e[type=falling_block,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{facing:\"x\"}}}]",
+        "execute store result score #natural.wrong_type t if entity @e[type=falling_block,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{axis:1b}}}]",
+        "execute store result score #natural.not_wrong_type t if entity @e[type=falling_block,nbt=!{BlockState:{id:\"minecraft:oak_log\",properties:{axis:1b}}}]",
+        "execute store result score #natural.any t if entity @e[type=falling_block,nbt={BlockState:{}}]",
+        "execute store result score #natural.not_any t if entity @e[type=falling_block,nbt=!{BlockState:{}}]",
+        "kill @e[type=minecraft:falling_block,nbt={BlockState:\"minecraft:sand\"}]",
+        "kill @e[type=minecraft:falling_block,nbt={BlockState:\"minecraft:red_sand\"}]",
+        "execute store result score #natural.left t if entity @e[type=falling_block]"
+      ],
+      "t:fall/landed": [
+        "execute store success score #landed.powder t if block 8 -60 10 gray_concrete_powder",
+        "execute store success score #landed.sand t if block 4 -60 10 sand",
+        "setblock 34 -30 10 sand"
+      ],
+      "t:fall/on_shelf": [
+        "execute store success score #shelf t if block 34 -39 10 sand",
+        "setblock 34 -40 10 air"
+      ],
+      "t:fall/again": [
+        "execute store result score #again.sand t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:sand\"}]",
+        "execute store result score #again.red t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:red_sand\"}]"
+      ],
+      "t:data": [
+        "summon marker 40 -58 4 {Tags:[\"m\",\"full\"],data:{count:0b,name:\"core\",deep:{a:1,b:2},list:[1,2,3]}}",
+        "summon marker 40 -58 6 {Tags:[\"m\",\"one\"],data:{count:1b}}",
+        "summon marker 40 -58 8 {Tags:[\"m\",\"none\"]}",
+        "summon marker 40 -58 10 {Tags:[\"m\",\"hollow\"],data:{}}",
+        "execute store result score #data.byte t if entity @e[type=marker,tag=m,nbt={data:{count:0b}}]",
+        "execute store result score #data.not_byte t if entity @e[type=marker,tag=m,nbt=!{data:{count:0b}}]",
+        "execute store result score #data.int t if entity @e[type=marker,tag=m,nbt={data:{count:0}}]",
+        "execute store result score #data.not_int t if entity @e[type=marker,tag=m,nbt=!{data:{count:0}}]",
+        "execute store result score #data.nested t if entity @e[type=marker,tag=m,nbt={data:{deep:{a:1}}}]",
+        "execute store result score #data.not_nested t if entity @e[type=marker,tag=m,nbt=!{data:{deep:{a:1}}}]",
+        "execute store result score #data.nested_wrong t if entity @e[type=marker,tag=m,nbt={data:{deep:{a:2}}}]",
+        "execute store result score #data.not_nested_wrong t if entity @e[type=marker,tag=m,nbt=!{data:{deep:{a:2}}}]",
+        "execute store result score #data.list t if entity @e[type=marker,tag=m,nbt={data:{list:[2]}}]",
+        "execute store result score #data.not_list t if entity @e[type=marker,tag=m,nbt=!{data:{list:[2]}}]",
+        "execute store result score #data.list_all t if entity @e[type=marker,tag=m,nbt={data:{list:[1,2,3]}}]",
+        "execute store result score #data.not_list_all t if entity @e[type=marker,tag=m,nbt=!{data:{list:[1,2,3]}}]",
+        "execute store result score #data.list_wrong t if entity @e[type=marker,tag=m,nbt={data:{list:[4]}}]",
+        "execute store result score #data.not_list_wrong t if entity @e[type=marker,tag=m,nbt=!{data:{list:[4]}}]",
+        "execute store result score #data.list_empty t if entity @e[type=marker,tag=m,nbt={data:{list:[]}}]",
+        "execute store result score #data.not_list_empty t if entity @e[type=marker,tag=m,nbt=!{data:{list:[]}}]",
+        "execute store result score #data.text t if entity @e[type=marker,tag=m,nbt={data:{name:\"core\"}}]",
+        "execute store result score #data.not_text t if entity @e[type=marker,tag=m,nbt=!{data:{name:\"core\"}}]",
+        "execute store result score #data.empty t if entity @e[type=marker,tag=m,nbt={data:{}}]",
+        "execute store result score #data.not_empty t if entity @e[type=marker,tag=m,nbt=!{data:{}}]",
+        "execute store result score #data.missing t if entity @e[type=marker,tag=m,nbt={data:{gone:1b}}]",
+        "execute store result score #data.not_missing t if entity @e[type=marker,tag=m,nbt=!{data:{gone:1b}}]",
+        "execute store result score #data.both t if entity @e[type=marker,tag=m,nbt={data:{count:0b,name:\"core\"}}]",
+        "execute store result score #data.not_both t if entity @e[type=marker,tag=m,nbt=!{data:{count:0b,name:\"core\"}}]",
+        "execute store result score #data.not_compound t if entity @e[type=marker,tag=m,nbt={data:1b}]",
+        "execute store result score #data.not_not_compound t if entity @e[type=marker,tag=m,nbt=!{data:1b}]",
+        "data modify entity @e[tag=one,limit=1] data.count set value 0b",
+        "execute store result score #data.changed t if entity @e[type=marker,tag=m,nbt={data:{count:0b}}]",
+        "execute as @e[tag=full] store success score #data.self t if entity @s[nbt=!{data:{count:0b}}]",
+        "kill @e[type=marker,tag=m,nbt={data:{name:\"core\"}}]",
+        "execute store result score #data.left t if entity @e[type=marker,tag=m]"
+      ],
+      "t:effects": [
+        "effect give @e[tag=lev] levitation 20 0 false",
+        "effect give @e[tag=speed] speed infinite 3 true",
+        "execute store result score #effect.lev t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #effect.not_lev t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #effect.speed t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:speed\"}]}]",
+        "execute store result score #effect.not_speed t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:speed\"}]}]",
+        "execute store result score #effect.two t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:levitation\"},{id:\"minecraft:speed\"}]}]",
+        "execute store result score #effect.not_two t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:levitation\"},{id:\"minecraft:speed\"}]}]",
+        "execute store result score #effect.swapped t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:speed\"},{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #effect.not_swapped t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:speed\"},{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #effect.no_namespace t if entity @e[tag=e,nbt={active_effects:[{id:\"levitation\"}]}]",
+        "execute store result score #effect.not_no_namespace t if entity @e[tag=e,nbt=!{active_effects:[{id:\"levitation\"}]}]",
+        "effect clear @e[tag=lev] levitation",
+        "execute store result score #cleared.lev t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #cleared.not_lev t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #cleared.speed t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:speed\"}]}]",
+        "execute store result score #cleared.not_speed t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:speed\"}]}]",
+        "execute store result score #cleared.two t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:levitation\"},{id:\"minecraft:speed\"}]}]",
+        "execute store result score #cleared.not_two t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:levitation\"},{id:\"minecraft:speed\"}]}]",
+        "execute store result score #cleared.swapped t if entity @e[tag=e,nbt={active_effects:[{id:\"minecraft:speed\"},{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #cleared.not_swapped t if entity @e[tag=e,nbt=!{active_effects:[{id:\"minecraft:speed\"},{id:\"minecraft:levitation\"}]}]",
+        "execute store result score #cleared.no_namespace t if entity @e[tag=e,nbt={active_effects:[{id:\"levitation\"}]}]",
+        "execute store result score #cleared.not_no_namespace t if entity @e[tag=e,nbt=!{active_effects:[{id:\"levitation\"}]}]",
+        "effect clear @e[tag=speed]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:data"
+    },
+    {
+      "run": "function t:effects"
+    },
+    {
+      "run": "function t:fall/summon"
+    },
+    {
+      "run": "function t:fall/place"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "function t:fall/natural"
+    },
+    {
+      "ticks": 60
+    },
+    {
+      "run": "function t:fall/landed"
+    },
+    {
+      "ticks": 45
+    },
+    {
+      "run": "function t:fall/on_shelf"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "function t:fall/again"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

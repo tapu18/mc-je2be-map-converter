@@ -1,5 +1,6 @@
 import { tickAttributes, trackAttributes } from "./attributes.ts";
 import { tickStopped, trackStopped } from "./no-ai.ts";
+import { trackPassengers } from "./passengers.ts";
 import { trackDisplays } from "./display.ts";
 import { registerInteractions } from "./interaction.ts";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -23,9 +24,11 @@ import { runLoad, startTicking } from "./loop.ts";
 import { trackEntityMotionNbt } from "./entity-motion-nbt.ts";
 import { dimensions } from "./runtime-entity.ts";
 import { forgetRemovedFalls, trackFalls } from "./falling-blocks.ts";
+import { followFallingBlocks } from "./falling-origins.ts";
 import { trackFrames } from "./frames.ts";
 import { trackLift } from "./lift.ts";
 import { restorePaintings, trackPaintings } from "./paintings.ts";
+import { forgetReplaced, trackReplaced } from "./replaced-entities.ts";
 import { trackEntityNbt } from "./entity-nbt.ts";
 import { trackDamage } from "./damage.ts";
 import { tickEntityAges, trackEntityState } from "./entity-state.ts";
@@ -39,6 +42,7 @@ import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTempla
 import { BossbarDisplay } from "./bossbars.ts";
 import { tickSpectators } from "./spectators.ts";
 import { restoreBookshelves, trackBookshelves } from "./bookshelf.ts";
+import { setMovingBlocks, trackPistons } from "./moving-pistons.ts";
 import { trackBlockEvents } from "./written-blocks.ts";
 
 export const DATAPACKS_LOG_MARK = "[je2be] datapacks loaded:";
@@ -50,15 +54,17 @@ registerLauncher(() => session, () => chains, startup, diagnostics);
 trackEntityNbt();
 trackLift();
 trackPaintings();
+trackReplaced();
 trackFalls();
 trackFrames();
 trackEntityMotionNbt(dimensions);
 trackEntityState();
 trackAttributes();
 trackStopped();
+trackPassengers();
 trackDamage();
 trackDisplays(data.displayModels);
-registerScoreCriteria(() => session, startup);
+registerScoreCriteria(() => session, startup, data.minedBlocks);
 registerInteractions();
 trackBookshelves();
 registerAdvancementTriggers(() => session, startup);
@@ -66,6 +72,7 @@ registerSignClicks(() => session, startup);
 registerContainerLocks(new Map(data.itemIds));
 registerSavedLoot();
 trackBlockEvents();
+trackPistons();
 world.afterEvents.worldLoad.subscribe(() => {
   // Ordinary converted packs have no observer.
   const {smoke} = probeHooks;
@@ -78,6 +85,8 @@ world.afterEvents.worldLoad.subscribe(() => {
   restoreBlockLimit(properties, data.maxBlockModifications);
   setContainerLockRegistry(new ContainerLockRegistry(data.containerLocks ?? [], storedContainerLocks(), properties.set));
   setRememberedBlocks(data.rememberedBlocks && new RememberedBlockRegistry(data.rememberedBlocks, storedFacings(), properties.set));
+  setMovingBlocks(data.movingBlocks ?? []);
+  followFallingBlocks(data.fallingBlocks === true);
   setSavedLoot(data.savedLoot ?? [], storedSavedLoot(), properties.set);
   setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
   setTemplateContents(data.templateContents ?? [], storedTemplateLoads(), properties.set);
@@ -137,6 +146,7 @@ world.afterEvents.worldLoad.subscribe(() => {
       tickStopped();
     }, () => {
       fillSavedLoot(state);
+      forgetReplaced();
       restorePaintings();
     });
     smoke?.phase("tick");

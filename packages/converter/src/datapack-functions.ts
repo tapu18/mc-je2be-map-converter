@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, entityItemValueRejection, equipmentReadWarnings, itemWriteReplaces, itemWriteWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type ArgumentValue, type CommandIR,
 } from "@je2be/core";
 import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
@@ -132,6 +132,12 @@ function judgeMacroLine(reader: PackReader, ir: CommandIR, blocks: ReturnType<ty
   else if (!rejection) for (const error of macroLineWarnings(ir)) {
     diagnostics.push({...site, reason: approximationReason(terminal, error), error});
   }
+  if (!rejection) diagnoseItemWrites(ir, site, diagnostics);
+}
+
+/** What a write into the stack of a dropped item does not keep (#1353). */
+function diagnoseItemWrites(ir: CommandIR, site: LineSite, diagnostics: PackReader["collection"]["diagnostics"]): void {
+  for (const error of itemWriteWarnings(ir)) diagnostics.push({...site, reason: error === itemWriteReplaces ? "dropped item replaced" : "dropped item target unchecked", error});
 }
 
 function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLine, site: LineSite): boolean {
@@ -151,6 +157,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
     checkBlockConditions(reader, ir, site);
     diagnoseSummons(reader, ir, site);
     for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
+    diagnoseItemWrites(ir, site, diagnostics);
     for (const error of selectorNameWarnings(ir)) diagnostics.push({...site, reason: "selector name unchecked", error});
     for (const error of frameSelectorWarnings(ir)) diagnostics.push({...site, reason: "selector frame unchecked", error});
     if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
@@ -158,7 +165,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   return true;
 }
 
-function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader, { text, indent }: FunctionLine, site: LineSite): CommandIR | undefined {
+function parseLine({ parser, grammar, nativeContext, collection: { diagnostics } }: PackReader, { text, indent }: FunctionLine, site: LineSite): CommandIR | undefined {
   const parsed = parser.parse(text);
   if (!parsed.ok) {
     diagnostics.push({...site, reason: "command parse failed", error: `${parsed.error.message}（${parsed.error.position + 1}文字目）`});
@@ -170,20 +177,21 @@ function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader,
     diagnostics.push({...site, reason: "command parse failed", error: `行末の空白はコマンドとして読めない（${(parsed.nodes.at(-1)?.end ?? 0) + 1}文字目）`});
     return;
   }
-  const normalized = normalizeCommandIR(toCommandIR(text, parsed.nodes), grammar.version);
+  const normalized = normalizeCommandIR(toCommandIR(text, parsed.nodes), grammar.version, nativeContext?.blockDefaults);
   if (normalized.ok) return normalized.ir;
   const { reason, start, end } = normalized;
   diagnostics.push({...site, reason, start: indent + start, end: indent + end});
 }
 
 /** Resolve what the runtime needs from the mappings. Returns the sign or container the line places, if any. */
-function prepareLine({ rewrite, nativeContext, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
+function prepareLine({ grammar, rewrite, nativeContext, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
   if (nativeContext) for (const error of prepareClickText(ir, nativeContext)) diagnostics.push({...site, reason: "click event unsupported", error});
   const placement = nativeContext && prepareBlockPlacement(ir, nativeContext);
   if (rewrite) {
     prepareBlockPredicates(ir, rewrite.mappings);
     prepareItemBlocks(ir, rewrite.mappings);
-    if (nativeContext) prepareFallingBlocks(ir, nativeContext);
+    prepareMovingBlocks(ir, rewrite.mappings, grammar.version);
+    if (nativeContext) prepareFallingBlocks(ir, nativeContext, grammar.version);
   }
   if (placement && "placement" in placement) for (const error of placement.warnings) {
     diagnostics.push({...site, reason: placement.kind === "sign" ? "sign text approximated" : isItemLoss(error) ? approximationReason("item", error) : "container NBT approximated", error});
@@ -199,6 +207,8 @@ function lineRejection({ rewrite, grammar }: PackReader, ir: CommandIR, placed: 
   if (rejection) return {reason: lineRejectionReasons[rejection.kind], error: rejection.error};
   const blockItems = rewrite && blockItemValueRejection(ir, rewrite.mappings);
   if (blockItems) return {reason: lineRejectionReasons.blockNbt, error: blockItems};
+  const entityItems = rewrite && entityItemValueRejection(ir, rewrite.mappings);
+  if (entityItems) return {reason: lineRejectionReasons.entityNbt, error: entityItems};
   if (placed) return;
   const terminal = terminalOf(ir);
   const item = itemCommandRejection(terminal, rewrite?.mappings);

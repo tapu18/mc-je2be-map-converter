@@ -1,3 +1,5 @@
+import { countedWhenMined } from "./mined-blocks.ts";
+
 export const eventCriteria = {
   "deathCount": "deathCount",
   "custom:deaths": "minecraft.custom:minecraft.deaths",
@@ -8,19 +10,19 @@ export const eventCriteria = {
   "used:warped_fungus_on_a_stick": "minecraft.used:minecraft.warped_fungus_on_a_stick",
   "used:iron_pickaxe": "minecraft.used:minecraft.iron_pickaxe",
   "used:stone_pickaxe": "minecraft.used:minecraft.stone_pickaxe",
-  "mined:oak_log": "minecraft.mined:minecraft.oak_log",
-  "mined:iron_ore": "minecraft.mined:minecraft.iron_ore",
-  "mined:wheat": "minecraft.mined:minecraft.wheat",
-  "mined:red_mushroom": "minecraft.mined:minecraft.red_mushroom",
-  "mined:brown_mushroom": "minecraft.mined:minecraft.brown_mushroom",
 } as const;
 
-export type EventCriterion = typeof eventCriteria[keyof typeof eventCriteria];
+export type MinedCriterion = `minecraft.mined:minecraft.${string}`;
+export type EventCriterion = typeof eventCriteria[keyof typeof eventCriteria] | MinedCriterion;
 
 export function eventCriterion(criterion: string | undefined): EventCriterion | undefined {
   if (criterion === "deathCount") return criterion;
   if (!criterion?.includes(":")) return undefined;
   const key = criterion.replace(/^minecraft\./, "").replace(":minecraft.", ":");
+  if (key.startsWith("mined:")) {
+    const block = key.slice("mined:".length);
+    return countedWhenMined(block) ? `minecraft.mined:minecraft.${block}` : undefined;
+  }
   return Object.hasOwn(eventCriteria, key) ? eventCriteria[key as keyof typeof eventCriteria] : undefined;
 }
 

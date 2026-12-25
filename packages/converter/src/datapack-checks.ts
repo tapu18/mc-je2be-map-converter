@@ -15,10 +15,11 @@ export type NativeDelegation = {
 };
 
 /** Resolve native delegates after reading all packs, including references to a higher-priority pack. */
-export function resolveNativeDelegation({ pendingNative }: DatapackCollection, recipes: ConvertedRecipes["known"] | undefined): NativeDelegation {
+export function resolveNativeDelegation({ pendingNative }: DatapackCollection, blockTags: BlockTags, recipes: ConvertedRecipes["known"] | undefined): NativeDelegation {
   const commands: NativeDelegation["commands"] = new Map(), sites: NativeSite[] = [], candidates: NativeDelegation["candidates"] = new Map();
   for (const pending of pendingNative) {
     const { context } = pending;
+    context.blockTags = blockTags;
     if (recipes) context.recipes = recipes;
     const rewritten = new Map<string, ReturnType<typeof rewriteNativeCommand>>();
     for (const site of pending.sites) {
