@@ -5,6 +5,7 @@ import { legacyItemTag, nameTagComponent } from "../features/entity_nbt/source-s
 import { bedrockItemName } from "../features/item/name.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
 import { equalNbt } from "./nbt-mutation.ts";
+import { hasLongList } from "../command/normalize-loose-lists.ts";
 import { matchesNbt } from "./nbt-path.ts";
 import { bounds, inBounds, keys, object, resourceIds, type Bounds } from "./predicate-json.ts";
 
@@ -42,6 +43,8 @@ export interface ItemTest {
   hasModel?: boolean;
   /** Partial custom_data match: SNBT, or a JSON object without numbers. */
   dataSubset?: unknown;
+  /** Lists of `dataSubset` may be longer than the lists they match, as up to Java 1.20.4 (#1480). */
+  looseLists?: true;
   damage?: Bounds;
 }
 
@@ -103,12 +106,12 @@ function matchesName(tag: NbtTag | undefined, name: string): boolean {
  * Item `nbt` up to Java 1.20.4: the runtime stores such stacks as converted components, so a subset of the old tag is a
  * custom_data subset, and CustomModelData is the only float of custom_model_data (the same split as normalize-1-20-5.ts).
  */
-function legacyItemNbt(v: unknown): Pick<ItemTest, "model" | "nameTag" | "dataSubset"> {
+function legacyItemNbt(v: unknown): Pick<ItemTest, "model" | "nameTag" | "dataSubset" | "looseLists"> {
   if (typeof v !== "string") throw Error("expected item SNBT");
   const tag = dataNbt(v), {model, name, data} = legacyItemTag(tag);
   // The subset is saved as written, so it cannot leave out the other keys.
   if (data && data.value.size !== tag.value.size) throw Error("unsupported legacy item NBT that mixes custom and vanilla keys");
-  return {...(model !== undefined && {model: {floats: [model]}}), ...(name !== undefined && {nameTag: name}), ...(data && {dataSubset: v})};
+  return {...(model !== undefined && {model: {floats: [model]}}), ...(name !== undefined && {nameTag: name}), ...(data && {dataSubset: v, ...(hasLongList(data) && {looseLists: true as const})})};
 }
 
 /** The Bedrock name of a `custom_name`: JSON in a string before Java 1.21.5, the text itself since. */
@@ -226,7 +229,7 @@ export function matchesItem(test: ItemTest, item: EquippedItem | undefined): boo
   if (test.model && !matchesModel(components.value.get(customModelData), test.model)) return false;
   const data = components.value.get(customData);
   if (test.data !== undefined && !(data && equalNbt(data, dataNbt(test.data)))) return false;
-  if (test.dataSubset !== undefined && !(data && matchesNbt(data, dataNbt(test.dataSubset)))) return false;
+  if (test.dataSubset !== undefined && !(data && matchesNbt(data, dataNbt(test.dataSubset), test.looseLists))) return false;
   if (test.damage !== undefined) {
     const value = components.value.get(damage);
     if (value?.type !== "int" || !inBounds(value.value, test.damage)) return false;
