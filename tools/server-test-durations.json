@@ -355,6 +355,9 @@
     "packages/runtime-host/src/macro-native.servers.test.ts": {
       "seconds": 17
     },
+    "packages/runtime-host/src/java-uuid.servers.test.ts": {
+      "seconds": 5
+    },
     "packages/runtime-host/src/marker.servers.test.ts": {
       "seconds": 18
     },
