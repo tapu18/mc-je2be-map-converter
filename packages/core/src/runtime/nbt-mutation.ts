@@ -71,6 +71,9 @@ function fitElement(list: Extract<NbtTag, {type: "list"}>, value: NbtTag, mixed 
 
 type Slot = { get(): NbtTag; set(value: NbtTag): void; remove(): void; created?: boolean };
 
+/** `{…}` after a key or at the start of a path, unlike the element filter `[{…}]`. */
+const isCompoundFilter = (node: NbtPathNode): boolean => node.kind === "filter" && node.compound === true;
+
 /** What Java puts at a missing key or in an empty list for the next path node to continue from. */
 function container(next: NbtPathNode | undefined, last: NbtTag): NbtTag {
   if (!next) return copyNbt(last);
@@ -133,16 +136,21 @@ export function ensureNbtPath(root: NbtTag, path: readonly NbtPathNode[], last: 
 export function setNbtPath(root: NbtTag, path: readonly NbtPathNode[], value: NbtTag, {mixed}: ListOptions = {}): number {
   if (!path.length) return 0;
   let parents = [rootSlot(root)];
-  for (let i = 0; i < path.length - 1; i++) parents = parents.flatMap(slot => slots(slot, path[i]!, () => container(path[i + 1], value)));
   const last = path[path.length - 1]!;
+  for (let i = 0; i < path.length - 1; i++) {
+    // `key{…}` is one node in Java: as the final one it only replaces an existing match, so its key is not created.
+    const create = i === path.length - 2 && isCompoundFilter(last) ? undefined : () => container(path[i + 1], value);
+    parents = parents.flatMap(slot => slots(slot, path[i]!, create));
+  }
   let count = 0;
   for (const parent of parents) {
     const list = parent.get();
-    if (last.kind === "all" && list.type === "list" && !list.value.length) {
+    // Both `[]` and `[{…}]` add the value to an empty list.
+    if ((last.kind === "all" || (last.kind === "filter" && !last.compound)) && list.type === "list" && !list.value.length) {
       if (append(list, copyNbt(value), mixed)) count++;
       continue;
     }
-    // An unmatched `[{…}]` as the final node assigns nothing.
+    // In a list with elements, an unmatched `[{…}]` as the final node assigns nothing.
     for (const target of slots(parent, last, last.kind === "key" ? () => copyNbt(value) : undefined, mixed)) {
       const before = target.get();
       if (target.created) count++;
@@ -157,7 +165,8 @@ export function setNbtPath(root: NbtTag, path: readonly NbtPathNode[], value: Nb
 
 /** Delete matches from right to left so list indices remain valid. */
 export function removeNbtPath(root: NbtTag, path: readonly NbtPathNode[]): number {
-  if (!path.length) return 0;
+  // A lone `{…}` selects the root, which cannot be removed.
+  if (!path.length || (path.length === 1 && isCompoundFilter(path[0]!))) return 0;
   let parents = [rootSlot(root)];
   for (const node of path.slice(0, -1)) parents = parents.flatMap(slot => slots(slot, node));
   const targets = parents.flatMap(slot => slots(slot, path[path.length - 1]!));
