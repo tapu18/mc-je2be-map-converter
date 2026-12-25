@@ -143,6 +143,7 @@ const tree: CommandTreeNode = {
         as: lit({ children: { targets: arg("minecraft:entity", { properties: entities, ...tail }) } }),
         in: lit({ children: { dimension: arg("minecraft:dimension", tail) } }),
         if: lit({ children: { block: lit({ children: { pos: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_predicate", { executable: true, ...tail }) } }) } }) } }),
+        unless: lit({ children: { block: lit({ children: { pos: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_predicate", { executable: true, ...tail }) } }) } }) } }),
         store: lit({ children: { result: lit({ children: { score: lit({ children: { targets: arg("minecraft:score_holder", { children: { objective: arg("minecraft:objective", tail) } }) } }) } }) } }),
         run: lit(),
       },
@@ -156,6 +157,7 @@ const tables: MappingTables = {
   source: { repository: "test", revision: "test", javaVersion: "test", bedrockVersion: "test", sha256: {} },
   blocks: [
     { java: { id: "minecraft:stone", states: {} }, bedrock: { id: "minecraft:stone", states: {} } },
+    ...["sand", "red_sand", "coarse_dirt", "dirt"].map((name) => ({ java: { id: `minecraft:${name}`, states: {} }, bedrock: { id: `minecraft:${name}`, states: {} } })),
     { java: { id: "minecraft:oak_sign", states: { rotation: "4" } },
       bedrock: { id: "minecraft:standing_sign", states: { ground_sign_direction: 4 } } },
     ...["east", "west"].flatMap((facing, d) =>
@@ -321,6 +323,17 @@ describe("command rewrite", () => {
     expect(rw("give @a stone 2")).toMatchObject({ status: "unchanged", command: "give @a stone 2" });
     expect(rw("scoreboard objectives add t dummy {\"text\":\"Time\"}")).toMatchObject({ command: 'scoreboard objectives add t dummy "Time"' });
     expect(rw('scoreboard objectives add t dummy {"text":"Time","color":"red"}')).toMatchObject({ command: "scoreboard objectives add t dummy", issues: [{ severity: "warning" }] });
+  });
+
+  it("keeps a Bedrock block condition from matching blocks that once shared the ID (#1500)", () => {
+    expect(rw("execute if block ~ ~-1 ~ sand run kill @s")).toMatchObject({ status: "rewritten",
+      command: "execute if block ~ ~-1 ~ minecraft:sand unless block ~ ~-1 ~ minecraft:red_sand run kill @s" });
+    expect(rw("execute if block 1 2 3 dirt")).toMatchObject({ command: "execute if block 1 2 3 minecraft:dirt unless block 1 2 3 minecraft:coarse_dirt" });
+    expect(rw("execute unless block ~ ~-1 ~ sand run kill @s")).toMatchObject({ status: "unsupported", issues: [{ message: expect.stringContaining("red_sand") }] });
+    // Only the type that kept the old ID matches others.
+    for (const kind of ["if", "unless"]) {
+      expect(rw(`execute ${kind} block ~ ~ ~ minecraft:red_sand run kill @s`)).toMatchObject({ status: "unchanged" });
+    }
   });
 
   it("maps summon types and rejects NBT and unmapped types", () => {

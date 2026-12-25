@@ -32,7 +32,7 @@
 - `fill … replace <左の種類>` は右の種類を置き換えない
 - `{includeTypes: [左], excludeTypes: [右]}` は左だけを返す
 
-全種類の `BlockPermutation.resolve(id)` に `matches` を使えば、ワールドに置かずに同じ組が得られる。ただし 1 種類について全種類に問い合わせるので、600 種類分では 3.6 秒かかった（1 回、ほかのテストと並行）。ランタイムは上の 12 種類だけ問い合わせる。BDS を上げたら PoC を流し直し、表と `fill-count.ts` の一覧を比べる。
+全種類の `BlockPermutation.resolve(id)` に `matches` を使えば、ワールドに置かずに同じ組が得られる。ただし 1 種類について全種類に問い合わせるので、600 種類分では 3.6 秒かかった（1 回、ほかのテストと並行）。ランタイムは上の 12 種類だけ問い合わせる。BDS を上げたら PoC を流し直し、表と `shared-ids.ts` の一覧を比べる（`shared-ids.data.test.ts`）。
 
 `bubble_column`、`fire`、`soul_fire`、`flowing_water`、`flowing_lava` は、置いた形が残らず調べられなかった。
 
@@ -69,4 +69,4 @@ BE のブロックは 2 層あり、水入りブロックの水は 2 層目に�
 
 何もない区画の `fill` は、このシナリオでは直す前も一致した。区画が空のままかどうかを、シナリオでは確かめていない。
 
-`execute if block` の同じずれは #1500 で扱う。
+`execute if block` の同じずれは [#1500](../35-execute-if-unless-の条件-377/09-旧-ID-を引き継ぐ種類の条件-1500.md) で直した。

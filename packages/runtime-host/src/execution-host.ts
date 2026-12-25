@@ -1,4 +1,4 @@
-import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, pistonCandidates, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState, type SummonInitial } from "@je2be/core/host";
+import { BLOCK_LIMIT_RULE, bedrockEffect, blockReadLookup, OTHER_JAVA_BLOCK, javaEntityType, mannequinPoseProperty, mannequinType, naturalBabyState, pistonCandidates, sharesId, startsAsBaby, type Block, type ExecutionHost, type NbtCompound, type Position, type RuntimeState, type SummonInitial } from "@je2be/core/host";
 import { blockLimit, changeBlockLimit } from "./block-limit.ts";
 import { world, type Entity, type Player } from "@minecraft/server";
 import { ownBoost, readAttributes, writeAttribute } from "./attributes.ts";
@@ -248,6 +248,8 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     matchBlock: (dimension, [x, y, z], predicate) => {
       const result = attempt(() => {
         const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+        // Bedrock takes granite for stone (#1500).
+        if (block && sharesId(predicate.id) && block.typeId !== predicate.id) return false;
         return block && block.matches(predicate.id, predicate.states) && !(predicate.except && block.matches(predicate.id, predicate.except));
       });
       return result.ok ? result.value : undefined;

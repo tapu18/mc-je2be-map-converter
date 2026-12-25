@@ -19,6 +19,7 @@ export { pistonCandidates, type PistonState } from "./features/block/piston.ts";
 export { facings, loadedFacing, losesFacing, lostFacingFilter, rememberedFacing, testsLostFacing, type BlockValue, type HorizontalFacing, type FacingList, type RememberedBlocks } from "./features/block/remembered.ts";
 export { comparedMovingBlock, movingBlockStates, movingBlockStructures, prepareMovingBlocks } from "./features/block_nbt/moving-piston.ts";
 export { movingBlockKey, type MovingBlockTable } from "./features/block_nbt/moving-piston-keys.ts";
+export { alsoMatched, sharesId } from "./features/block/shared-ids.ts";
 export { lostStateWarnings, prepareBlockPredicates } from "./features/block/predicate.ts";
 export { compileSignClicks, signFacing, signOpFeaturesDataVersion } from "./features/text/sign-click.ts";
 export { containerLockKey, lockFamily, lockRejection, lockTest, normalizeLock, type ContainerLock, type ContainerLockTable } from "./features/block_nbt/lock.ts";
