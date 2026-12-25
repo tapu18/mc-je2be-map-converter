@@ -131,12 +131,27 @@ function normalizeRootFilter(path: NbtPathNode[]): NbtPathNode[] {
     ? [{ ...root, filter: normalizeSelectorStacks(root.filter) }, ...rest] : path;
 }
 
+/**
+ * `Count` and the filters of the stacks an entity holds, after an optional root filter: `Item.Count`, `SelectedItem.Count`,
+ * `Inventory[…].Count` (#1468, #1524). A filter with `tag` is left to the checks of the path.
+ */
+function normalizeStackPath(path: NbtPathNode[]): NbtPathNode[] {
+  const at = path[0]?.kind === "filter" ? 1 : 0, root = keyOf(path[at]) ?? "", list = ENTITY_ITEM_LISTS.has(root);
+  if (!list && root !== "Item" && root !== "SelectedItem") return path;
+  const stack = at + (list ? 2 : 1);
+  if (list && (path[stack - 1] === undefined || path[stack - 1]!.kind === "key")) return path;
+  // `SelectedItem{…}.Count` tests the stack before it reads the count.
+  const field = path[stack]?.kind === "filter" ? stack + 1 : stack;
+  return path.map((node, index) => {
+    if (node.kind === "filter" && index >= at && index < field && !containsTagKey(node.filter)) return { ...node, filter: normalizeBlockStacks(node.filter) };
+    return index === field && index === path.length - 1 && keyOf(node) === "Count" ? { kind: "key", key: "count", legacyCount: true } : node;
+  });
+}
+
 function normalizePath(path: NbtPathNode[], source: string | undefined, write: PathWrite | undefined): NbtPathNode[] | string {
-  if (source === "entity") path = normalizeRootFilter(path);
+  if (source === "entity") path = normalizeStackPath(normalizeRootFilter(path));
   const display = source === "entity" ? normalizeDisplayItemPath(path) : undefined;
   if (display) return display;
-  // `Item.Count` of a dropped item or an item frame (#1468).
-  if (source === "entity" && !write && path.length === 2 && keyOf(path[0]) === "Item" && keyOf(path[1]) === "Count") return [path[0]!, keyNode("count")];
   if (source === "storage" || !hasTagPath(path)) return path;
   const root = keyOf(path[0]);
   let tagIndex: number | undefined;
@@ -324,8 +339,9 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
   if (value?.kind === "nbt" && (owner === "summon" || owner === "data" && nodes[1]?.name === "entity")) {
     const path = owner === "data" && nodes[0]?.name === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
     const root = path.length === 1 ? keyOf(path[0]) : undefined;
-    // `item` of an item display, `Item` of a dropped item or an item frame (#1417).
-    const stack = root === "item" || root === "Item" ? normalizeBlockStacks(value.value, true)
+    // `item` of an item display, `Item` of a dropped item or an item frame (#1417), and whole lists of stacks or one of their stacks (#1524).
+    const listed = ENTITY_ITEM_LISTS.has(keyOf(path[0]) ?? "") && (path.length === 1 || path.length === 2 && path[1]!.kind !== "key");
+    const stack = root === "item" || root === "Item" || listed ? normalizeBlockStacks(value.value, true)
       : owner === "data" && !path.length ? legacyEntityItem(legacyDisplayItem(value.value), "Item", true) : legacyDisplayItem(value.value);
     return stack === value.value ? undefined : { ...value, value: stack };
   }
