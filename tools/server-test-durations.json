@@ -149,31 +149,31 @@
       "seconds": 32
     },
     "packages/bridge/src/representative-map/advancements.servers.test.ts": {
-      "seconds": 56
+      "seconds": 62
     },
     "packages/bridge/src/representative-map/block-states.servers.test.ts": {
       "seconds": 3
     },
     "packages/bridge/src/representative-map/blocks.servers.test.ts": {
-      "seconds": 75
+      "seconds": 76
     },
     "packages/bridge/src/representative-map/circuits.servers.test.ts": {
-      "seconds": 95
+      "seconds": 97
     },
     "packages/bridge/src/representative-map/click-ui.servers.test.ts": {
       "seconds": 30
     },
     "packages/bridge/src/representative-map/data-room.servers.test.ts": {
-      "seconds": 22
+      "seconds": 24
     },
     "packages/bridge/src/representative-map/entities.servers.test.ts": {
       "seconds": 54
     },
     "packages/bridge/src/representative-map/export.servers.test.ts": {
-      "seconds": 24
+      "seconds": 28
     },
     "packages/bridge/src/representative-map/full.servers.test.ts": {
-      "seconds": 443
+      "seconds": 494
     },
     "packages/bridge/src/representative-map/lecterns.servers.test.ts": {
       "seconds": 19
@@ -185,16 +185,16 @@
       "seconds": 114
     },
     "packages/bridge/src/representative-map/reward-room.servers.test.ts": {
-      "seconds": 34
+      "seconds": 37
     },
     "packages/bridge/src/representative-map/signs.servers.test.ts": {
-      "seconds": 17
+      "seconds": 20
     },
     "packages/bridge/src/representative-map/smoke.servers.test.ts": {
       "seconds": 32
     },
     "packages/bridge/src/reuse-check.servers.test.ts": {
-      "seconds": 30
+      "seconds": 20
     },
     "packages/bridge/src/rewrite.servers.test.ts": {
       "seconds": 53
