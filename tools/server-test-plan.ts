@@ -118,10 +118,12 @@ const measurementBasis = (path: string) => !path.endsWith(".test.ts") && (path =
 export const JAVA_SCENARIO_SOURCES = [
   "packages/converter/src/block-defaults.ts",
   "packages/converter/src/item-restore.ts",
+  "packages/converter/src/java-grammars.ts",
   "packages/converter/src/java-runtime.ts",
   "packages/converter/src/java-world.ts",
   "packages/core/src/command/arguments.ts",
   "packages/core/src/command/bedrock-command-ids.ts",
+  "packages/core/src/command/command-tree.ts",
   "packages/core/src/command/ir-codec.ts",
   "packages/core/src/command/item-predicate-macro.ts",
   "packages/core/src/command/java-release.ts",
@@ -172,7 +174,9 @@ export const JAVA_SCENARIO_SOURCES = [
 
 /** Java の照合を動かす設定（依存の版、テストの実行設定）。import をたどっても見つからないもの */
 const javaScenarioConfig = [...GROUPS.scenarios!, "package.json", "package-lock.json", "packages/core/package.json", "packages/converter/package.json",
-  "vitest.servers.config.ts", "tools/run-server-test-job.ts"];
+  "vitest.servers.config.ts", "tools/run-server-test-job.ts",
+  // 作品の版のシナリオ（java）が使うサーバーの配布元（#1448）
+  "tools/java-grammars.json"];
 
 /** Java の照合の結果を変え得る変更か（#1331） */
 export const javaScenarioBasis = (path: string) => measurementBasis(path) || javaScenarioConfig.includes(path) || JAVA_SCENARIO_SOURCES.includes(path);

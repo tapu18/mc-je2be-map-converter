@@ -1,4 +1,4 @@
-import { javaEntityType } from "@je2be/core";
+import { javaEntityType, renamed1_21_9Chain } from "@je2be/core";
 // 両エディションの観測結果を、比較できる同じ形（NormalizedState）にそろえる。サーバーに依存しない純粋な関数。
 import type { EntityPose, NormalizedState, Observe } from "./types.ts";
 
@@ -72,6 +72,19 @@ export function parseJavaBlock(block: string): { id: string; states: Record<stri
     return [kv.slice(0, i), kv.slice(i + 1)];
   }));
   return { id: m[1]!, states };
+}
+
+/**
+ * 旧版の Java の記録のブロックを、BE から戻した名前（固定版の Java）と比べられるように今の名前にする（#1448）。
+ * 1.20.4 から 26.3 までに消えた名前は、1.21.9 で改名された chain だけ（両版の blocks.json を比べた）。記録したファイルは元の名前のまま残す
+ */
+export function currentJavaBlocks(state: NormalizedState): NormalizedState {
+  if (!state.blocks) return state;
+  const rename = (block: string): string => {
+    const { id, states } = parseJavaBlock(block);
+    return javaBlockString(renamed1_21_9Chain(id), states);
+  };
+  return { ...state, blocks: Object.fromEntries(Object.entries(state.blocks).map(([pos, block]) => [pos, typeof block === "string" ? rename(block) : block])) };
 }
 
 const posKey = (p: number[]): string => p.slice(0, 3).join(",");

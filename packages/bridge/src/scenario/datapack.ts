@@ -9,8 +9,9 @@ import type { ScenarioDatapack } from "./types.ts";
 const PACK = "je2be-scenario";
 const READY = "je2be_scenario:reload_ready";
 
-/** The scenario's function file in a saved world of the fixed Java version. */
-export const scenarioFunctionPath = (world: string, id: string): string => resourcePath(join(world, "datapacks", PACK), id, "function", ".mcfunction");
+/** The scenario's function file in a saved world. The directory name depends on the Java version. */
+export const scenarioFunctionPath = (world: string, id: string, functionDirectory: ScenarioJavaVersion["functionDirectory"] = "function"): string =>
+  resourcePath(join(world, "datapacks", PACK), id, functionDirectory, ".mcfunction");
 
 function resourcePath(root: string, id: string, directory: string, extension: string): string {
   const [, namespace, path] = /^([a-z0-9_.-]+):([a-z0-9_./-]+)$/.exec(id) ?? [];
@@ -25,10 +26,14 @@ function write(path: string, body: string | Uint8Array): void {
   writeFileSync(path, body);
 }
 
-export interface ScenarioJavaVersion { runtime: NonNullable<JavaStartOptions["runtime"]>; packFormat: number; packMinor: number; functionDirectory: "function" | "functions" }
+export interface ScenarioJavaVersion { runtime: NonNullable<JavaStartOptions["runtime"]>; packFormat: number; packMinor: number; functionDirectory: "function" | "functions";
+  /** vanilla のほかに有効にする組み込みのパック */
+  enabledPacks?: string[];
+}
 
 export async function startScenarioJava(datapack?: ScenarioDatapack, version?: ScenarioJavaVersion, start = JavaServer.start): Promise<JavaServer> {
-  const options: JavaStartOptions = { enableCommandBlock: true, ...(version ? { runtime: version.runtime } : {}) };
+  const builtin = ["vanilla", ...(version?.enabledPacks ?? [])];
+  const options: JavaStartOptions = { enableCommandBlock: true, ...(version ? { runtime: version.runtime } : {}), ...(builtin.length > 1 ? { initialEnabledPacks: builtin } : {}) };
   if (!datapack) return start(options);
   // 有効な空パックを置いて起動する。関数とタグは setup 後に追加する。
   const work = mkdtempSync(join(tmpdir(), "je2be-scenario-"));
@@ -37,7 +42,7 @@ export async function startScenarioJava(datapack?: ScenarioDatapack, version?: S
     write(join(pack, "pack.mcmeta"), JSON.stringify({
       pack: version && version.packFormat <= 81 ? { description: "je2be scenario", pack_format: version.packFormat } : version ? { description: "je2be scenario", min_format: [version.packFormat, version.packMinor], max_format: [version.packFormat, version.packMinor] } : { description: "je2be scenario", min_format: 121, max_format: 121 },
     }));
-    return await start({ ...options, datapacks: [pack], initialEnabledPacks: ["vanilla", `file/${PACK}`] });
+    return await start({ ...options, datapacks: [pack], initialEnabledPacks: [...builtin, `file/${PACK}`] });
   } finally {
     rmSync(work, { recursive: true, force: true });
   }

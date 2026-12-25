@@ -15,8 +15,8 @@ if (config.java.version !== config.carpet.minecraftVersion) {
   throw new Error(`Java ${config.java.version} and Carpet's Java ${config.carpet.minecraftVersion} must be the same version`);
 }
 
-// プレイヤー付きシナリオは Vanilla で実行できないため、同値性の根拠に含めない。
-const scenarios = loadScenarios().filter(s => !s.players?.length);
+// プレイヤー付きシナリオは Vanilla で実行できないため、同値性の根拠に含めない。作品の版（java）のシナリオは固定版で動かない。
+const scenarios = loadScenarios().filter(s => !s.players?.length && !s.java);
 const ids = new Set(process.argv.slice(2));
 const selected = ids.size ? scenarios.filter(({ id }) => ids.has(id)) : scenarios;
 if (!selected.length || (ids.size && selected.length !== ids.size)) {

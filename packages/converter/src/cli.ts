@@ -3,9 +3,11 @@
 // --blocks を省くと、ワールドの版の blocks.json（npm run setup:converter -- <版> で作る）を servers/ から探し、なければ固定版で代用する
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { child } from "@je2be/core";
 import { loadBlockDefaults } from "./block-defaults.ts";
 import { extractWorld } from "./extract.ts";
-import { JavaWorld } from "./java-world.ts";
+import { javaGrammarSources } from "./java-grammars.ts";
+import { JavaWorld, readGzipNbt } from "./java-world.ts";
 import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { installedBlocksJson } from "./world-grammar.ts";
 import { convertOutput } from "./convert-output.ts";
@@ -41,6 +43,15 @@ function findBlocksJson(world: string): string | undefined {
   if (found && !found.exact) console.error(`warning: DataVersion ${dataVersion ?? "不明"} の blocks.json がないため、固定版の既定状態で代用する。${missingGrammarGuidance({ dataVersion })}`);
   return found?.path;
 }
+/** 作品の版と、有効な組み込みのパック。検証シナリオの `java` にそのまま写せる（#1448）。固定した版にないワールドの version は null */
+function sourceJava(world: string): { version: string | null; enabledPacks: string[] } {
+  const data = child(readGzipNbt(join(world, "level.dat")), "Data");
+  const version = child(data, "DataVersion"), enabled = child(child(data, "DataPacks"), "Enabled");
+  return {
+    version: javaGrammarSources().find(({ dataVersion }) => version?.type === "int" && dataVersion === version.value)?.version ?? null,
+    enabledPacks: (enabled?.type === "list" ? enabled.value : []).flatMap((id) => id.type === "string" && id.value !== "vanilla" && !id.value.startsWith("file/") ? [id.value] : []),
+  };
+}
 const blocks = findBlocksJson(dir);
 if (!blocks) console.error("warning: blocks.json がない。既定値の状態が省かれたブロックの向きが取れない（npm run setup:converter -- --accept-mojang-eula で作る。Minecraft EULA への同意が必要）");
 const x = extractWorld(dir, { entities: !flags.includes("--no-entities"), ...(blocks ? { blockDefaults: loadBlockDefaults(blocks) } : {}) });
@@ -54,6 +65,7 @@ if (flags.includes("--summary")) {
   }
   console.log(JSON.stringify({
     dataVersion: x.dataVersion,
+    java: sourceJava(dir),
     dimensions: x.dimensions,
     commandBlocks: x.commandBlocks.length,
     kinds,
