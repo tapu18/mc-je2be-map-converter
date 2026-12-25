@@ -1,3 +1,4 @@
+import { globSync } from "node:fs";
 import { expect, it } from "vitest";
 import { localScopeWarning } from "./local-server-scope.ts";
 import { GROUPS } from "./server-test-groups.ts";
@@ -16,6 +17,6 @@ it("points every scenario, every button test and a whole package to ci:full", ()
   // Skipping the Java side shortens the estimate but does not make the whole set local.
   expect(localScopeWarning(scenarioSuite, { JE2BE_SCENARIO_SKIP_JAVA: JSON.stringify(loadScenarios().map(({ id }) => id)) })).toContain("ci:full");
   expect(localScopeWarning(GROUPS.playtest!, {})).toContain("ci:full");
-  const runtimeHost = Object.values(GROUPS).flat().filter(path => path.startsWith("packages/runtime-host/src/"));
+  const runtimeHost = globSync("packages/runtime-host/src/**/*.servers.test.ts");
   expect(localScopeWarning(runtimeHost, {})).toContain(`${runtimeHost.length} ファイル`);
 });
