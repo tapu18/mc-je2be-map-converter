@@ -54,9 +54,9 @@ const javaEyeHeights: Readonly<Record<string, number>> = {"minecraft:armor_stand
 
 /**
  * Each attribute is read from BE when a selector or modifier first uses it, then kept for the object (#675). Reading every
- * attribute up front cost about 13 µs per enumerated candidate and 20 µs per @s lookup (#663). The core uses an object only
- * within the selection or modifier that produced it, before any command can change the entity, so a first-use read sees
- * the same state as a read at selection. Getters live on the prototype: an object literal with a closure per attribute
+ * attribute up front cost about 13 µs per enumerated candidate and 20 µs per @s lookup (#663). A listed object is
+ * used only within the selection or modifier that produced it, and one looked up by ID is kept only until something may
+ * change an entity (`EntityRoster`), so a first-use read sees the same state as a read at selection. Getters live on the prototype: an object literal with a closure per attribute
  * cost about 7 µs per candidate to build and made the next runCommand slower (#675).
  */
 class LazyEntity implements RuntimeEntity {

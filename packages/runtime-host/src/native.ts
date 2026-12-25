@@ -1,6 +1,6 @@
 import { dimensionId, hasBedrockDimension, type CommandIR, nativeCommandLines, type CommandResult, type ExecutionContext, type Position } from "@je2be/core/host";
-import { world } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
+import { dimensionOf } from "./dimension.ts";
 import { countHeld, heldTotal } from "./clear-count.ts";
 import { countFill } from "./fill-count.ts";
 import { blockBox, fillBox, splitBox, volume, writable } from "./fill-split.ts";
@@ -76,10 +76,10 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
   if (remembered?.selects) return writeSelected(dimension, remembered, native.command, native.fill?.limit);
   const contextFree = lines.every(contextFreeCommand);
   const source = () => {
-    if (context.executor === undefined) return world.getDimension(dimension);
+    if (context.executor === undefined) return dimensionOf(dimension);
     const executor = currentEntity(context.executor);
     if (!executor?.isValid) throw Error(`executor ${context.executor} is unavailable`);
-    return contextFree ? world.getDimension(dimension) : executor;
+    return contextFree ? dimensionOf(dimension) : executor;
   };
   const prefix = `execute in ${dimension} positioned ${context.position.map(nativeNumber).join(" ")} rotated ${context.rotation.map(nativeNumber).join(" ")} anchored ${context.anchor}`;
   const killTarget = droplessKillTarget(native.command, hasFrames());

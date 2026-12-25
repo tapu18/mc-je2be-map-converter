@@ -7,6 +7,7 @@ import type { BlockReads } from "./block-reads.ts";
 import { javaBiomeId } from "./biome.ts";
 import { damageEntity } from "./damage.ts";
 import { readExperience, writeExperience } from "./experience.ts";
+import { dimensionOf } from "./dimension.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
 import { readFallingBlock } from "./falling-blocks.ts";
 import { withRememberedFacing } from "./remembered-blocks.ts";
@@ -47,7 +48,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   const itemIds = new Map(options.itemIds ?? []);
   const items = entityItems(itemIds, scores);
   const containers = blockNbt(itemIds);
-  const executeItem = itemCommands(itemIds, id => world.getDimension(bedrockDimension(id)), scores);
+  const executeItem = itemCommands(itemIds, id => dimensionOf(bedrockDimension(id)), scores);
   const placeLectern = lecternPlacer(new Map(options.lecternIds));
   // Rows per Bedrock ID with their states as arrays. BDS runs scripts in an interpreter, where
   // destructuring and Object.entries on every row cost about as much as the block read itself (#676).
@@ -74,7 +75,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
   const readCandidates = (dimension: string, position: Position) => reads.readStates(dimension, position, () => candidatesAt(dimension, position));
   const candidatesAt = (dimension: string, position: Position): readonly Block[] | {success: false; error: string} => {
     try {
-      const block = world.getDimension(bedrockDimension(dimension)).getBlock({x: position[0], y: position[1], z: position[2]});
+      const block = dimensionOf(bedrockDimension(dimension)).getBlock({x: position[0], y: position[1], z: position[2]});
       if (!block) return {success: false, error: "block position not loaded"};
       const id = block.typeId;
       const observed = block.permutation.getAllStates();
@@ -123,7 +124,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       if (!type) console.warn("[je2be] summon equipment." + item.slot + ": no unambiguous Bedrock item mapping for " + item.type);
       return type ? [{...item, type}] : [];
     });
-    const target = world.getDimension(bedrockDimension(dimension));
+    const target = dimensionOf(bedrockDimension(dimension));
     const [yaw, pitch] = initial.rotation;
     // A converted Java-only type such as `je2be:mannequin` already carries its namespace.
     const spawnType = initial.type.includes(":") ? initial.type : `minecraft:${initial.type}`;
@@ -236,7 +237,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     readFluid: (dimension, [x, y, z]) => {
       const result = attempt(() => {
-        const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+        const block = dimensionOf(bedrockDimension(dimension)).getBlock({x, y, z});
         if (!block) return undefined;
         const kind = /^minecraft:(?:flowing_)?(water|lava)$/.exec(block.typeId)?.[1];
         // Bedrock's flowing_water is a block that is still spreading; the depth tells a source.
@@ -247,7 +248,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     matchBlock: (dimension, [x, y, z], predicate) => {
       const result = attempt(() => {
-        const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+        const block = dimensionOf(bedrockDimension(dimension)).getBlock({x, y, z});
         // Bedrock takes granite for stone (#1500).
         if (block && sharesId(predicate.id) && block.typeId !== predicate.id) return false;
         return block && block.matches(predicate.id, predicate.states) && !(predicate.except && block.matches(predicate.id, predicate.except));
@@ -304,7 +305,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     keepGameRule: (id, value) => { if (id === BLOCK_LIMIT_RULE) changeBlockLimit(value); },
     entities: hint => roster.select(hint),
-    entityById: requested => {
+    entityById: requested => roster.byId(requested, () => {
       const id = currentId(requested);
       if (isDying(id)) return undefined;
       const result = attempt(() => {
@@ -321,7 +322,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         return runtimeEntity(entity, dimension.id, location, id);
       });
       return result.ok ? result.value : undefined;
-    },
+    }),
     relatedEntities: (id, relation) => {
       const result = attempt(() => {
         const entity = currentEntity(id);
@@ -453,19 +454,19 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       };
     },
     isBlockLoaded: (dimension, [x, y, z]) => {
-      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z}));
+      const result = attempt(() => dimensionOf(bedrockDimension(dimension)).getBlock({x, y, z}));
       return result.ok && result.value !== undefined;
     },
     isLoaded: (dimension, [x, , z]) => {
       const result = attempt(() => {
-        const target = world.getDimension(bedrockDimension(dimension));
+        const target = dimensionOf(bedrockDimension(dimension));
         // Java checks the chunk column even when the condition's Y is outside the build range.
         return target.isChunkLoaded({x, y: target.heightRange.min, z});
       });
       return result.ok && result.value;
     },
     readBiome: (dimension, [x, y, z]) => {
-      const result = attempt(() => javaBiomeId(world.getDimension(bedrockDimension(dimension)).getBiome({x, y, z}).id));
+      const result = attempt(() => javaBiomeId(dimensionOf(bedrockDimension(dimension)).getBiome({x, y, z}).id));
       return result.ok ? result.value : undefined;
     },
     get nativeBlockConditions() { return chainCommands() !== undefined; },
