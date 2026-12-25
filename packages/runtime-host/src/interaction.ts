@@ -1,6 +1,7 @@
 import { world, type Entity, type Player } from "@minecraft/server";
-import { deserializeStorage, serializeStorage, entityUuid, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
+import { deserializeStorage, serializeStorage, entityUuid, savedOnGround, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
 import { javaUuid, javaUuidProperty, writeCustomData } from "./entity-nbt.ts";
+import { holdOnGround } from "./on-ground.ts";
 
 const property = "je2be:interaction_nbt";
 const fields = ["width", "height", "response", "interaction", "attack"];
@@ -64,6 +65,7 @@ export function placeInteraction(dimension: string, position: {x: number; y: num
       else if ((key === "interaction" || key === "attack") && tag.type === "compound") update[key] = tag;
     }
     writeInteractionFields(entity, update);
+    holdOnGround(entity, savedOnGround(initial));
     const data = initial.value.get("data");
     if (data?.type === "compound" && data.value.size) writeCustomData(entity, data);
     const tags = initial.value.get("Tags");

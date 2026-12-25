@@ -57,6 +57,14 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
   });
 });
 
+it("物理のない種類だけ、保存された OnGround を渡す (#1481)", () => {
+  const { entities } = collectPlacedEntities(world([
+    ...["marker", "interaction", "text_display", "armor_stand"].map((type) => base(`minecraft:${type}`, {})),
+    ...["marker", "interaction", "text_display"].map((type) => base(`minecraft:${type}`, { OnGround: nbt.byte(0) })),
+  ]), false, 4903, []);
+  expect(entities.map((e) => e.onGround)).toEqual([true, true, true, undefined, undefined, undefined, undefined]);
+});
+
 describe("collectPlacedEntities: 表示エンティティの乗客 (#1426)", () => {
   const uuid = (n: number) => ({ type: "intArray", value: Int32Array.from([0, 0, 0, n]) }) as NbtTag;
   const riders = (...passengers: NbtCompound[]) => ({ Passengers: nbt.list("compound", passengers) });

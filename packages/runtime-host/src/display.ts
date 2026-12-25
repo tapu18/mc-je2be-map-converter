@@ -1,6 +1,7 @@
 import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
-import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, entityUuid, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, entityUuid, savedOnGround, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
 import { displayPitchProperty, entityRotation, javaUuidProperty } from "./entity-nbt.ts";
+import { holdOnGround } from "./on-ground.ts";
 
 let modelIds = new Map<string, number>();
 const property = "je2be:display_nbt";
@@ -99,18 +100,19 @@ export function spawnDisplay(dimension: string, position: {x:number; y:number; z
   const rotation = initial.value.get("Rotation");
   return placeDisplay(dimension, position, type.replace("minecraft:","je2be:"), encoded, uuid,
     tags?.type === "list" ? tags.value.map(tag => tag.type === "string" ? tag.value : "") : [],
-    rotation?.type === "list" && rotation.value.length === 2 ? {x:Number(rotation.value[1]!.value),y:Number(rotation.value[0]!.value)} : undefined);
+    rotation?.type === "list" && rotation.value.length === 2 ? {x:Number(rotation.value[1]!.value),y:Number(rotation.value[0]!.value)} : undefined, savedOnGround(initial));
 }
 
 /**
  * Spawn an already normalized display. Shared by summon and the restore of saved displays (#640), which
  * checks Java UUID uniqueness itself: the converter rejects duplicates, so it scans no other entities.
  */
-export function placeDisplay(dimension: string, position: {x:number; y:number; z:number}, typeId: string, encoded: string, uuid: string, tags: readonly string[], rotation?: {x:number; y:number}): Entity {
+export function placeDisplay(dimension: string, position: {x:number; y:number; z:number}, typeId: string, encoded: string, uuid: string, tags: readonly string[], rotation?: {x:number; y:number}, onGround = false): Entity {
   const entity = world.getDimension(dimension).spawnEntity(typeId, position);
   try {
     entity.setDynamicProperty(javaUuidProperty, uuid);
     entity.setDynamicProperty(property, encoded);
+    holdOnGround(entity, onGround);
     for (const tag of tags) {
       if (!tag.length || tag.length >= 256 || (!entity.addTag(tag) && !entity.hasTag(tag))) throw Error("display tag was rejected");
     }

@@ -27,6 +27,8 @@ export interface PlacedEntity {
   displayNbt?: string;
   /** The Java UUID of the display this mob rides (#1426). It comes right before the mob. */
   vehicle?: string;
+  /** `OnGround:1b` of a marker, an interaction or a display (#1481). Other entities take it from Bedrock. */
+  onGround?: true;
   /** The frame whose block Chunker placed (#1416). */
   savedFrame?: SavedFrame;
   initialState?: EntityInitialState;
