@@ -1,6 +1,8 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
-import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState } from "@je2be/core/host";
+import { writeItemStack } from "./dropped-item.ts";
 import { emptyFrame, frameItem, isFrame } from "./frames.ts";
+import { stackEditor } from "./stack-edit.ts";
 
 /** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
 export function storedItemComponents(stack: ItemStack): NbtCompound {
@@ -145,7 +147,8 @@ export function stackCodec(toBedrock: ReadonlyMap<string, string>) {
   return {toJava, bedrockId, javaId, stackNbt};
 }
 
-export function entityItems(toBedrock: ReadonlyMap<string, string>) {
+export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: RuntimeState["scores"]) {
+  const {editItem} = stackEditor(toBedrock, "entity");
   const {toJava, bedrockId, javaId, stackNbt} = stackCodec(toBedrock);
 
   /**
@@ -409,7 +412,19 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
     return success(1);
   }
 
-  function write(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean) {
+  /** Java keeps the entity and changes its stack. Bedrock needs a new entity (dropped-item.ts, #1353). */
+  function writeDropped(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, {textFormat, blocks, edit}: ItemNbtWrite) {
+    const stack = entity.getComponent("minecraft:item")?.itemStack ?? unsupported("the dropped item has no stack");
+    const fresh = !edit && !merge && value !== undefined && path.length === 2 && key(path[1]) === "components";
+    const result = editItem(stack, root => edit ? edit(root) : update(root, path, value, merge), {json: textFormat === "json", blocks, fresh});
+    if ("error" in result) return fail(result.error);
+    if (!result.changed) return fail("nothing changed");
+    writeItemStack(entity, result.stack, scores);
+    return success(merge ? 1 : result.changed);
+  }
+
+  function write(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, options: ItemNbtWrite = {}) {
+    if (key(path[0]) === "Item" && entity.typeId === "minecraft:item") return writeDropped(entity, path, value, merge, options);
     checkComponentPath(path);
     const source = key(path[0]);
     const field = source === legacyInventory ? "Inventory" : source;
@@ -419,11 +434,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>) {
         if (path.length !== 1 || value !== undefined) return unsupported("Bedrock cannot put an item into a frame");
         return emptyFrame(entity) ? success(1) : fail("nothing changed");
       }
-      if (entity.typeId !== "minecraft:item" || path.length !== 1 || value !== undefined) {
-        return unsupported("only whole Item removal on a dropped item preserves Java's removal effect");
-      }
-      entity.remove();
-      return success(1);
+      return unsupported("Item is writable on dropped items only");
     }
     if (field === "equipment") return writeEquipment(entity, path, value, merge);
     const legacySlots = legacyEquipmentSlots.get(field ?? "");
