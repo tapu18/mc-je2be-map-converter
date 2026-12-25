@@ -228,7 +228,7 @@ BDS のホストは、tick の中では列挙したエンティティの並び�
 - marker・interaction・乗客のない表示エンティティの召喚：その 1 体を足す。走査順（次元ごとに作られた順）の最後に来ないときは捨てる
 - 委譲した `tag`・`kill`・`effect`・`tp` で、BE の成功数が 0：何も変わっていない
 
-`tag … add|remove` は、セレクタをランタイムが評価できれば BE に委譲しない（#1506、`packages/runtime-host/src/selected-targets.ts`）。この索引から対象を選び、タグが変わるエンティティだけに `addTag`・`removeTag` を呼び、変わった数を結果にする。`kill` は対象が 0 体のときだけ BE を呼ばずに失敗を返し、1 体以上なら今までどおり委譲する。名前の指定、`tag … list`、評価できないセレクタ、カスタムコマンドの中で保留する命令、Tier3 の実装が `runCommand` で呼ぶ命令も委譲のまま。行の静的な分類（`evaluatesInRuntime`、チェーンの振り分け）は変えていない。
+`tag … add|remove` は、セレクタをランタイムが評価できれば BE に委譲しない（#1506、`packages/runtime-host/src/selected-targets.ts`）。この索引から対象を選び、タグが変わるエンティティだけに `addTag`・`removeTag` を呼び、変わった数を結果にする。`limit` がなければ、`add T` は T を持たないもの、`remove T` は T を持つものだけに選択を絞る（[実測](findings/08-性能/1506-runtime-tag-kill.md)）。セレクタの `tag=!…` は `EntityHint.without` としてホストに渡し、組み立てる前に落とす。`kill` は対象が 0 体のときだけ BE を呼ばずに失敗を返し、1 体以上なら今までどおり委譲する。名前の指定、`tag … list`、評価できないセレクタ、カスタムコマンドの中で保留する命令、Tier3 の実装が `runCommand` で呼ぶ命令も委譲のまま。行の静的な分類（`evaluatesInRuntime`、チェーンの振り分け）は変えていない。
 
 索引を作る費用はエンティティの数に比例する。そのため変更の後は、BE への問い合わせが索引を作る費用と同じくらいになるまで、今までどおりタグで絞って BE に問い合わせる。エンティティのタグを変えるコードを足すときは、tick の中では必ず `EntityRoster` を通す。
 
