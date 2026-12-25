@@ -16,7 +16,10 @@ it("counts failures by private path alias, phase and code until the requested ti
     const marker = installProbe(work, 2);
     expect(readFileSync(join(scripts, "main.js"), "utf8")).toBe("// runtime");
     expect(JSON.parse(readFileSync(manifest, "utf8")).modules[0].entry).toBe("scripts/probe/smoke-corpus.entry.js");
-    const source = readFileSync(join(scripts, "probe", "smoke-corpus.js"), "utf8").replace(/^import .*;$/gm, "");
+    const source = readFileSync(join(scripts, "probe", "smoke-corpus.js"), "utf8")
+      // The bundle can rename an import that several modules share.
+      .replace(/^import \* as (\w+) from .*;$/gm, "const $1 = globalThis;")
+      .replace(/^import (\{.*\}) from .*;$/gm, (_, names: string) => `const ${names.replaceAll(" as ", ": ")} = globalThis;`);
     const logs: string[] = [];
     let interval: (() => void) | undefined;
     const probeHooks: {smoke?: {

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { join } from "node:path";
 import { child, readNbtSequence } from "@je2be/core";
+import type { ProfileMode } from "../packages/bridge/src/probe-contract.ts";
 import { installPackProbe } from "../packages/bridge/src/pack-probe.ts";
 import { savedWorldWrites } from "../packages/bridge/src/saved-structure.ts";
 
@@ -11,9 +12,9 @@ export type Counts = Record<string, number>;
 export const failureCodes = ["UNSUPPORTED", "NO_BE_COMMAND", "NATIVE_SYNTAX", "NATIVE_FAILED", "UNKNOWN_FUNCTION", "FUNCTION_PREPARATION", "BUDGET_EXCEEDED", "COMMAND_FAILED", "BEDROCK_FAILED"] as const;
 
 /** Observe the runtime only in the temporary smoke world (packages/runtime-host/src/probe/smoke-corpus.ts). */
-export function installProbe(world: string, ticks: number, player?: {name: string; clicks: number}): string {
+export function installProbe(world: string, ticks: number, player?: {name: string; clicks: number}, profile?: ProfileMode): string {
   const marker = `JE2BE_SMOKE_${randomUUID()} `;
-  installPackProbe(join(world, "behavior_packs", "je2be_init"), "smoke-corpus", {marker, ticks, ...(player && {player: player.name, clicks: player.clicks})});
+  installPackProbe(join(world, "behavior_packs", "je2be_init"), "smoke-corpus", {marker, ticks, ...(player && {player: player.name, clicks: player.clicks}), ...(profile && {profile})});
   return marker;
 }
 
