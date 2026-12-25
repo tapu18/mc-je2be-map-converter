@@ -24,7 +24,7 @@
 ```sh
 npx tsc -p poc/generated-functions                          # 型検査（npm run check には入っていない）
 npx vitest run --config vitest.servers.config.ts poc/generated-functions
-node poc/generated-functions/record.ts 3                    # BDS を 3 回起動して測り、results.json に書く
+node poc/generated-functions/record.ts 3                    # BDS を 3 回起動して測り、results.json に書く。ほかの作業の負荷が低いときに流す
 JE2BE_GENERATED_LOAD_OUTPUT=$PWD/poc/generated-functions/load-results.json \
   npx vitest run --config vitest.servers.config.ts poc/generated-functions/load.servers.test.ts
 JE2BE_GENERATED_SCENARIOS=all npx vitest run --config vitest.servers.config.ts poc/generated-functions/scenarios.servers.test.ts
