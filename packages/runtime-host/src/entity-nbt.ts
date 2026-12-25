@@ -7,6 +7,7 @@ import { canStop, isStopped, readNoAi, writeNoAi } from "./no-ai.ts";
 import { readInteraction, writeInteractionFields } from "./interaction.ts";
 import { canFloat, floats, liftedImpulse, setFloating, verticalMotion } from "./lift.ts";
 import { frameRotation, settleFrame } from "./frames.ts";
+import { forgetOnGround, keepOnGround, onGround } from "./on-ground.ts";
 import { readPaintingField, settlePainting, writePaintingVariant } from "./paintings.ts";
 import { system, world, type Entity } from "@minecraft/server";
 
@@ -40,6 +41,7 @@ export function trackEntityNbt() {
     trackedStands.delete(removedEntityId);
     pendingMotion.delete(removedEntityId);
     fireAdjustments.delete(removedEntityId);
+    forgetOnGround(removedEntityId);
   });
   system.runInterval(() => {
     for (const [id, {tick}] of pendingMotion) if (tick !== system.currentTick) pendingMotion.delete(id);
@@ -89,9 +91,9 @@ export function entityMotion(entity: Entity): Position {
 export function applyTransform(entity: Entity, transform: EntityTransform): void {
   const {position, rotation, motion} = transform;
   const angles = rotation && {x: rotation[1], y: rotation[0]};
-  if (position && !entity.tryTeleport(vector(position), {keepVelocity: true, ...(angles && {rotation: angles})})) {
-    throw Error("entity teleport failed");
-  }
+  if (position) keepOnGround(entity, () => {
+    if (!entity.tryTeleport(vector(position), {keepVelocity: true, ...(angles && {rotation: angles})})) throw Error("entity teleport failed");
+  });
   if (angles) {
     // Turn a player as `tp` does. BDS rejects keepVelocity for players (#948).
     if (!position && entity.typeId === "minecraft:player") {
@@ -210,7 +212,7 @@ export function readEntityField(entity: Entity, key: EntityField): FieldRead {
     case "NoAI": return canStop(entity) ? readNoAi(entity) : {error: `unsupported entity NBT: ${noAiRejection}`};
     case "weather_state": return isCopperGolem(entity) ? {value: nbt.string(golemWeather(entity))} : {};
     case "Fire": return {value: nbt.short(remainingFire(entity))};
-    case "OnGround": return {value: nbt.byte(entity.isOnGround ? 1 : 0)};
+    case "OnGround": return {value: nbt.byte(onGround(entity) ? 1 : 0)};
     case "fall_distance": return {value: nbt.double(fallDistance(entity))};
     // Java 1.21.5 and later have no FallDistance; sources through 1.21.4 read the float through the legacy field (#1084).
     case "FallDistance": return {};
