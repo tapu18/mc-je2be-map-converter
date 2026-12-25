@@ -17,15 +17,19 @@ const button = "minecraft:stone_button", blocks = fake.blocks as Map<string, Sta
 const air: State = {id: "minecraft:air", states: {}}, floor: State = {id: button, states: {facing_direction: 1}};
 const get = (at: string) => blocks.get(at) ?? air;
 const text = ({x, y, z}: Vector3) => `${x} ${y} ${z}`;
+/** `never`: no block was ever placed in the section. `wet`: it has held a waterlogged block. As BDS answers (#1477). */
+let section: "never" | "wet" | undefined;
 const blockAt = (at: Vector3) => ({
+  typeId: get(text(at)).id,
   matches: (id: string, states: Record<string, unknown> = {}) => get(text(at)).id === id && Object.entries(states).every(([key, value]) => get(text(at)).states[key] === value),
   permutation: {type: {id: get(text(at)).id}, getAllStates: () => get(text(at)).states},
 });
 const dimension = {
   id: "minecraft:overworld", heightRange: {min: 0, max: 16}, isChunkLoaded: () => true, getBlock: blockAt,
   getBlocks: ({from, to}: {from: Vector3; to: Vector3}, {includeTypes}: {includeTypes?: string[]}) => ({*getBlockLocationIterator() {
+    if (section === "never") return;
     for (let x = from.x; x <= to.x; x++) for (let y = from.y; y <= to.y; y++) for (let z = from.z; z <= to.z; z++) {
-      if (!includeTypes || includeTypes.includes(get(`${x} ${y} ${z}`).id)) yield {x, y, z};
+      if (!includeTypes || includeTypes.includes(get(`${x} ${y} ${z}`).id) || section === "wet" && includeTypes.includes(air.id)) yield {x, y, z};
     }
   }}),
 };
@@ -52,6 +56,7 @@ const key = (x: number) => containerLockKey("minecraft:overworld", [x, 0, 0]);
 
 beforeEach(() => {
   blocks.clear();
+  section = undefined;
   saved.clear();
   fake.commands.length = 0;
   for (const x of [0, 1, 2]) blocks.set(`${x} 0 0`, floor);
@@ -100,6 +105,32 @@ it("follows writes that Bedrock runs as a whole", () => {
   for (const x of [5, 6]) blocks.set(`${x} 0 0`, floor);
   clone(true);
   expect([5, 6].map(facingAt)).toEqual(["west", "east"]);
+});
+
+it("remembers buttons placed in a section that never held a block (#1501)", () => {
+  const forms: [RememberedWrite["name"], string, string[]][] = [["setblock", "setblock 8 0 0", []], ["fill", "fill 8 0 0 8 0 0", []], ["fill", "fill 8 0 0 8 0 0", ["keep"]], ["fill", "fill 8 0 0 8 0 0", ["replace", "air"]]];
+  for (const [name, command, mode] of forms) {
+    start();
+    blocks.clear();
+    section = "never";
+    const positions: Position[] = name === "setblock" ? [[8, 0, 0]] : [[8, 0, 0], [8, 0, 0]];
+    const settle = watchRemembered("overworld", write(name, positions, {placed: value("west"), modes: new Set(mode.slice(0, 1))}), [command, button, '["facing_direction"=1]', ...mode].join(" "))!;
+    blocks.set("8 0 0", floor);
+    expect(settle(true)).toBe(0);
+    expect(facingAt(8), `${command} ${mode.join(" ")}`).toBe("west");
+  }
+});
+
+it("leaves the buttons that a fill of air passes over, next to a waterlogged block (#1501)", () => {
+  section = "wet";
+  for (const mode of [["keep"], ["replace", "air"]]) {
+    start();
+    blocks.set("3 0 0", air);
+    const settle = watchRemembered("overworld", write("fill", [[0, 0, 0], [3, 0, 0]], {placed: value("north"), modes: new Set(mode.slice(0, 1))}), `fill 0 0 0 3 0 0 ${button} ["facing_direction"=1] ${mode.join(" ")}`)!;
+    blocks.set("3 0 0", floor);
+    expect(settle(true)).toBe(0);
+    expect([0, 1, 3].map(facingAt), mode.join(" ")).toEqual(["south", "east", "north"]);
+  }
 });
 
 it("takes the facings of a structure, turned with it", () => {
