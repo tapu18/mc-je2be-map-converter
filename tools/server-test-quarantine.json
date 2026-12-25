@@ -1,5 +1,7 @@
 {
-  "files": {},
+  "files": {
+    "poc/pressure-plate/pressure-plate.servers.test.ts": 1530
+  },
   "scenarios": {},
   "playtests": {}
 }
