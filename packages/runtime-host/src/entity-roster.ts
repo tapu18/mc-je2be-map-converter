@@ -70,9 +70,9 @@ class Listed {
 type Index = {readonly all: Listed[]; tags?: Map<string, Listed[]> | undefined; readonly changed: Set<string>};
 
 /**
- * Asking BE for the entities with some tags costs about as much as reading this many entities for the index (#1505).
- * Between changes, the roster asks BE until that has cost as much as the index would. So a tick that changes entities
- * after every few selections never pays more than about twice the cheaper way.
+ * One tag query to BE is taken to cost as much as reading this many entities for the index: an estimate, not tuned (#1505).
+ * After a change, the roster asks BE until that has cost as much as the index would, so that a tick which changes entities
+ * after every few selections does not build an index each time.
  */
 const QUERY_COST = 60;
 
