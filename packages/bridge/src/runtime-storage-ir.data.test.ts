@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { CommandParser, executeCommand, nbtToPlain, RuntimeState, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { paths } from "./paths.ts";
 
-it.each(["storage-forms", "storage-arrays", "storage-filter-paths"])("executes %s and matches Java's values, command results and success flags", name => {
+it.each(["storage-forms", "storage-arrays", "storage-filter-paths", "snbt-unsigned"])("executes %s and matches Java's values, command results and success flags", name => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
   const scenario = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.json`, import.meta.url), "utf8"));
   const expected = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.java.json`, import.meta.url), "utf8"));
@@ -19,6 +19,22 @@ it.each(["storage-forms", "storage-arrays", "storage-filter-paths"])("executes %
   for (const [objective, scores] of Object.entries((expected.state.scores ?? {}) as Record<string, Record<string, number>>)) {
     expect(Object.fromEntries(Object.keys(scores).map(holder => [holder, state.scores.get(holder, objective)])), objective).toEqual(scores);
   }
+});
+
+// The other targets keep what they had when one in the middle fails the command (#1536).
+it("stops data modify at the first target that does not fit, as Java recorded in storage-stop-midway", () => {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
+  const scenario = JSON.parse(readFileSync(new URL("../../../scenarios/datapack/storage-stop-midway.json", import.meta.url), "utf8"));
+  const expected = JSON.parse(readFileSync(new URL("../../../scenarios/datapack/storage-stop-midway.java.json", import.meta.url), "utf8"));
+  const state = new RuntimeState();
+  for (const line of [...scenario.setup, ...scenario.datapack.functions["t:probe"]] as string[]) {
+    const parsed = parser.parse(line);
+    if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
+    executeCommand(state, toCommandIR(line, parsed.nodes));
+  }
+  expect(nbtToPlain(state.storage.get("t:c"))).toEqual(expected.state.storage["t:c"]);
+  const scores = Object.fromEntries(Object.keys(expected.state.scores.t).map(holder => [holder, state.scores.get(holder, "t")]));
+  expect(scores).toEqual(expected.state.scores.t);
 });
 
 it("executes storage-paths actions through CommandIR and matches Java's recorded state", () => {

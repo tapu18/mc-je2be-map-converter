@@ -64,14 +64,29 @@ async function probe() {
     const at = plates.map((_, i) => cell(i, 7 + n));
     at.forEach((p, i) => place(p, plates[i]!, value));
     await system.waitTicks(2);
-    const wire = at.map(p => signal({...p, z: p.z + 1}));
     const now = at.map(signal);
-    await system.waitTicks(60);
+    // The wire takes 2 or 3 ticks to turn on (`wireDelay`), so it is read well after that (#1530).
+    await system.waitTicks(8);
+    const wire = at.map(p => signal({...p, z: p.z + 1}));
+    await system.waitTicks(52);
     const later = at.map(signal);
     const stepped = await pressed(at, () => at.flatMap(enter.armor_stand!));
     plates.forEach((id, i) => { placed[`${short(id)} ${value}`] = {now: now[i], wire: wire[i], later: later[i], stepped: stepped.on[i], after: stepped.after[i]}; });
   }));
-  console.log("PLATE_RESULT " + JSON.stringify({entered, placed}));
+  // Ticks from placing a pressed plate until the wire beside it turns on, for plates placed one tick apart.
+  const wireDelay = await Promise.all([0, 1].map(async phase => {
+    await system.waitTicks(1 + phase);
+    const at = cell(phase * 2, 10);
+    place(at, "minecraft:stone_pressure_plate", 15);
+    for (let t = 1; t <= 20; t++) {
+      await system.waitTicks(1);
+      if (signal({...at, z: at.z + 1})) return t;
+    }
+    return -1;
+  }));
+  // Which of the two is slower depends on the tick that the probe happens to start on.
+  wireDelay.sort((a, b) => a - b);
+  console.log("PLATE_RESULT " + JSON.stringify({entered, placed, wireDelay}));
 
   const valid = new Map(BlockStates.getAll().map(state => [state.id, state.validValues]));
   let part: Record<string, unknown> = {}, count = 0;

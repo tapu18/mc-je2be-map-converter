@@ -1,0 +1,78 @@
+{
+  "description": "#1538: SNBT の符号なしの整数（255ub など）と、符号の接尾辞のない16進・2進の整数を、同じビット列の符号ありの値として読む",
+  "setup": [],
+  "datapack": {
+    "functions": {
+      "m2:snbt/unsigned": [
+        "data modify storage m2:unsigned probe set value {v:255ub}",
+        "execute store result storage m2:unsigned get.compound int 1 run data get storage m2:unsigned probe.v",
+        "execute store success storage m2:unsigned match.compound int 1 if data storage m2:unsigned {probe:{v:-1b}}",
+        "execute store result storage m2:unsigned result.ub_max int 1 store success storage m2:unsigned success.ub_max int 1 run data modify storage m2:unsigned value.ub_max set value 255ub",
+        "execute store result storage m2:unsigned get.ub_max int 1 run data get storage m2:unsigned value.ub_max",
+        "execute store result storage m2:unsigned result.ub_half int 1 store success storage m2:unsigned success.ub_half int 1 run data modify storage m2:unsigned value.ub_half set value 128ub",
+        "execute store result storage m2:unsigned get.ub_half int 1 run data get storage m2:unsigned value.ub_half",
+        "execute store result storage m2:unsigned result.ub_small int 1 store success storage m2:unsigned success.ub_small int 1 run data modify storage m2:unsigned value.ub_small set value 127ub",
+        "execute store result storage m2:unsigned get.ub_small int 1 run data get storage m2:unsigned value.ub_small",
+        "execute store result storage m2:unsigned result.ub_upper int 1 store success storage m2:unsigned success.ub_upper int 1 run data modify storage m2:unsigned value.ub_upper set value 200UB",
+        "execute store result storage m2:unsigned get.ub_upper int 1 run data get storage m2:unsigned value.ub_upper",
+        "execute store result storage m2:unsigned result.ub_plus int 1 store success storage m2:unsigned success.ub_plus int 1 run data modify storage m2:unsigned value.ub_plus set value +255ub",
+        "execute store result storage m2:unsigned get.ub_plus int 1 run data get storage m2:unsigned value.ub_plus",
+        "execute store result storage m2:unsigned result.us_max int 1 store success storage m2:unsigned success.us_max int 1 run data modify storage m2:unsigned value.us_max set value 65535us",
+        "execute store result storage m2:unsigned get.us_max int 1 run data get storage m2:unsigned value.us_max",
+        "execute store result storage m2:unsigned result.us_half int 1 store success storage m2:unsigned success.us_half int 1 run data modify storage m2:unsigned value.us_half set value 32768us",
+        "execute store result storage m2:unsigned get.us_half int 1 run data get storage m2:unsigned value.us_half",
+        "execute store result storage m2:unsigned result.ui_max int 1 store success storage m2:unsigned success.ui_max int 1 run data modify storage m2:unsigned value.ui_max set value 4294967295ui",
+        "execute store result storage m2:unsigned get.ui_max int 1 run data get storage m2:unsigned value.ui_max",
+        "execute store result storage m2:unsigned result.ui_half int 1 store success storage m2:unsigned success.ui_half int 1 run data modify storage m2:unsigned value.ui_half set value 2147483648ui",
+        "execute store result storage m2:unsigned get.ui_half int 1 run data get storage m2:unsigned value.ui_half",
+        "execute store result storage m2:unsigned result.ul_max int 1 store success storage m2:unsigned success.ul_max int 1 run data modify storage m2:unsigned value.ul_max set value 18446744073709551615ul",
+        "execute store result storage m2:unsigned get.ul_max int 1 run data get storage m2:unsigned value.ul_max",
+        "execute store result storage m2:unsigned result.ul_half int 1 store success storage m2:unsigned success.ul_half int 1 run data modify storage m2:unsigned value.ul_half set value 9223372036854775808ul",
+        "execute store result storage m2:unsigned get.ul_half int 1 run data get storage m2:unsigned value.ul_half",
+        "execute store result storage m2:unsigned result.sb int 1 store success storage m2:unsigned success.sb int 1 run data modify storage m2:unsigned value.sb set value 127sb",
+        "execute store result storage m2:unsigned get.sb int 1 run data get storage m2:unsigned value.sb",
+        "execute store result storage m2:unsigned result.hex_ub int 1 store success storage m2:unsigned success.hex_ub int 1 run data modify storage m2:unsigned value.hex_ub set value 0xFFub",
+        "execute store result storage m2:unsigned get.hex_ub int 1 run data get storage m2:unsigned value.hex_ub",
+        "execute store result storage m2:unsigned result.hex_s int 1 store success storage m2:unsigned success.hex_s int 1 run data modify storage m2:unsigned value.hex_s set value 0xFFFFs",
+        "execute store result storage m2:unsigned get.hex_s int 1 run data get storage m2:unsigned value.hex_s",
+        "execute store result storage m2:unsigned result.hex_int int 1 store success storage m2:unsigned success.hex_int int 1 run data modify storage m2:unsigned value.hex_int set value 0xFFFFFFFF",
+        "execute store result storage m2:unsigned get.hex_int int 1 run data get storage m2:unsigned value.hex_int",
+        "execute store result storage m2:unsigned result.hex_int_small int 1 store success storage m2:unsigned success.hex_int_small int 1 run data modify storage m2:unsigned value.hex_int_small set value 0xFF",
+        "execute store result storage m2:unsigned get.hex_int_small int 1 run data get storage m2:unsigned value.hex_int_small",
+        "execute store result storage m2:unsigned result.hex_long int 1 store success storage m2:unsigned success.hex_long int 1 run data modify storage m2:unsigned value.hex_long set value 0xFFFFFFFFFFFFFFFFL",
+        "execute store result storage m2:unsigned get.hex_long int 1 run data get storage m2:unsigned value.hex_long",
+        "execute store result storage m2:unsigned result.hex_sb int 1 store success storage m2:unsigned success.hex_sb int 1 run data modify storage m2:unsigned value.hex_sb set value 0x7Fsb",
+        "execute store result storage m2:unsigned get.hex_sb int 1 run data get storage m2:unsigned value.hex_sb",
+        "execute store result storage m2:unsigned result.hex_neg int 1 store success storage m2:unsigned success.hex_neg int 1 run data modify storage m2:unsigned value.hex_neg set value -0x1Fsi",
+        "execute store result storage m2:unsigned get.hex_neg int 1 run data get storage m2:unsigned value.hex_neg",
+        "execute store result storage m2:unsigned result.bin_b int 1 store success storage m2:unsigned success.bin_b int 1 run data modify storage m2:unsigned value.bin_b set value 0b11111111b",
+        "execute store result storage m2:unsigned get.bin_b int 1 run data get storage m2:unsigned value.bin_b",
+        "execute store result storage m2:unsigned result.bin_int int 1 store success storage m2:unsigned success.bin_int int 1 run data modify storage m2:unsigned value.bin_int set value 0b11111111",
+        "execute store result storage m2:unsigned get.bin_int int 1 run data get storage m2:unsigned value.bin_int",
+        "execute store result storage m2:unsigned result.byte_array int 1 store success storage m2:unsigned success.byte_array int 1 run data modify storage m2:unsigned value.byte_array set value [B;255ub,1b]",
+        "execute store result storage m2:unsigned get.byte_array int 1 run data get storage m2:unsigned value.byte_array",
+        "execute store result storage m2:unsigned result.int_array int 1 store success storage m2:unsigned success.int_array int 1 run data modify storage m2:unsigned value.int_array set value [I;4294967295ui,255ub,0xFFFFFFFF]",
+        "execute store result storage m2:unsigned get.int_array int 1 run data get storage m2:unsigned value.int_array",
+        "execute store result storage m2:unsigned result.long_array int 1 store success storage m2:unsigned success.long_array int 1 run data modify storage m2:unsigned value.long_array set value [L;18446744073709551615ul,4294967295ui,255ub]",
+        "execute store result storage m2:unsigned get.long_array int 1 run data get storage m2:unsigned value.long_array",
+        "execute store result storage m2:unsigned result.list int 1 store success storage m2:unsigned success.list int 1 run data modify storage m2:unsigned value.list set value [255ub,1b]",
+        "execute store result storage m2:unsigned get.list int 1 run data get storage m2:unsigned value.list",
+        "execute store success storage m2:unsigned match.pattern int 1 if data storage m2:unsigned value{ub_max:255ub,us_max:-1s}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:snbt/unsigned"
+    }
+  ],
+  "observe": {
+    "storage": [
+      "m2:unsigned"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "storage.m2:unsigned"
+  ]
+}
