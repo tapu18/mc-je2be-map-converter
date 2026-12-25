@@ -30,6 +30,8 @@ it("observes Bedrock bookshelf interactions and identity of signed books", async
     await build({entryPoints: [join(here, "probe.ts")], outfile: join(pack, "scripts/main.js"), bundle: true, format: "esm", external: ["@minecraft/*"]});
     const bds = await BedrockServer.start({behaviorPacks: [pack], tickingArea: [0, 0, 31, 31]});
     try {
+      // `fill` places nothing until every chunk of its range is loaded (#1464).
+      await expect.poll(async () => (await bds.exec("fill 6 -60 6 16 -60 12 stone")).result?.successCount, {timeout: 20_000}).toBe(1);
       bds.console("scriptevent probe:bookshelf run");
       await bds.waitForLog(line => line.includes("BOOKSHELF_DONE"), 45_000, "bookshelf probe");
       const errors = jsonLines(bds.log, "BOOKSHELF_ERROR");

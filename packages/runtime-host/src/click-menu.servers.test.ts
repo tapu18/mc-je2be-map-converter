@@ -4,6 +4,7 @@ import { expect, it } from "vitest";
 import { BedrockServer, paths, rewriteResources } from "@je2be/bridge";
 import { writeInitPack, loadRewriteContext, setupJavaGrammar, javaGrammarSources, fixedJavaVersion } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
 import { withBot } from "../../../poc/tellraw-click/java-client.ts";
 import { clickBot as bot, longMenuValues, menuDatapack, menuRows, receivedCommands } from "../../bridge/src/scenario/runtime-host/click.ts";
@@ -58,12 +59,13 @@ import { ActionFormData } from "@minecraft/server-ui";
 import { RuntimeSession, RuntimeState, deserializeCommandIR } from "./main.js";
 import { datapacks } from "./datapacks.js";
 import { nativeCommands } from "./data.js";
+${layFloorSource}
 let started = false;
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
  if (id !== "probe:menu" || started) return; started = true;
  try {
   const dim = world.getDimension("overworld");
-  dim.runCommand("fill 5 79 5 18 79 12 stone");
+  await layFloor(dim, "fill 5 79 5 18 79 12 stone");
   const p = spawnSimulatedPlayer({dimension: dim, x:8.5,y:80,z:8.5}, "${bot}", GameMode.Survival);
   p.addTag("click_recipient");
   const state = new RuntimeState(), native = new Map(nativeCommands);

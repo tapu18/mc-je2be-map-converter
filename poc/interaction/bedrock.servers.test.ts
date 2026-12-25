@@ -65,6 +65,8 @@ it("compares aimed GameTest actions and restores the custom interaction after a 
     let bds = await BedrockServer.start({ behaviorPacks: [dir] });
     try {
       const expected = JSON.parse(readFileSync(new URL("./results.json", import.meta.url), "utf8"));
+      // `fill` places nothing until every chunk of its range is loaded (#1464).
+      await expect.poll(async () => (await bds.exec("fill 5 79 6 19 79 13 stone")).result?.successCount, {timeout: 20_000}).toBe(1);
       const compare = await call(bds, "compare");
       bds = await bds.restart();
       const reload = await call(bds, "snapshot");

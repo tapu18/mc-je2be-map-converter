@@ -73,7 +73,8 @@ describe("coordinates (bedrock)", () => {
 
   it("records entity positions", async () => {
     // 落下しても x・z は変わらないが、念のため床を敷く
-    await bds.exec(`fill 0 ${Y - 1} 0 63 ${Y - 1} 40 stone`);
+    // 範囲の全チャンクが読めるまで、fill は何も置かない（#1464）
+    await expect.poll(async () => (await bds.exec(`fill 0 ${Y - 1} 0 63 ${Y - 1} 40 stone`)).result?.successCount, {timeout: 20_000}).toBe(1);
     for (const c of cases) {
       const res = await bds.exec(c.command("armor_stand"));
       expect(res.result?.successCount, c.name).toBe(1);

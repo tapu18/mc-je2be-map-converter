@@ -22,6 +22,8 @@ it("switches gravity of an existing armor stand through an overridden definition
         bds.console(`scriptevent probe:gravity ${phase}`);
         await bds.waitForLog(line => line.includes(`GRAVITY_DONE {"phase":"${phase}"}`) || line.includes("GRAVITY_ERROR"), 60_000, `gravity ${phase}`);
       };
+      // `fill` places nothing until every chunk of its range is loaded (#1464).
+      await expect.poll(async () => (await bds.exec("fill 0 89 0 31 89 31 stone")).result?.successCount, {timeout: 20_000}).toBe(1);
       await run("before");
       const log = [...bds.log];
       bds = await bds.restart();

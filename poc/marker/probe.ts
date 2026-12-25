@@ -260,7 +260,6 @@ async function measure(kind: Candidate) {
 async function setup() {
   const dim = dimension();
   dim.runCommand("gamerule doMobSpawning false");
-  dim.runCommand("fill 1 89 1 25 89 19 gold_block");
   const baselineTickP95Ms = await tickSamples(() => {});
   const result = [];
   for (const kind of kinds) result.push(await measure(kind));
