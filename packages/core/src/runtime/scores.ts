@@ -216,13 +216,19 @@ export class Scoreboard {
     return value;
   }
 
-  /** Java treats an unset source as 0 and creates it (datapack/score-selector-holders). */
+  /**
+   * Java treats an unset source as 0 and creates it (datapack/score-selector-holders).
+   * Division by zero fails, but still creates an unset target as 0 (datapack/score-zero-divisor).
+   */
   operation(target: string, objective: string, op: ScoreOperation, source: string, sourceObjective: string): number | undefined {
     if (!this.#objectives.has(objective) || !this.#objectives.has(sourceObjective)) return undefined;
     const rhs = this.get(source, sourceObjective) ?? 0;
     this.set(source, sourceObjective, rhs);
     const lhs = this.get(target, objective) ?? 0;
-    if ((op === '/=' || op === '%=') && rhs === 0) return undefined;
+    if ((op === '/=' || op === '%=') && rhs === 0) {
+      this.set(target, objective, lhs);
+      return undefined;
+    }
     let result: number;
     switch (op) {
       case '=': result = rhs; break;
