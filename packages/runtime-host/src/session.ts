@@ -193,7 +193,11 @@ export class RuntimeSession {
   readonly unsupportedLines = new Set<string>();
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
-    this.events = new CommandEvents(state);
+    this.events = new CommandEvents(state, (holder, criteria) => {
+      // Inside a command the execution's own watch projects the change.
+      if (this.writing) this.changeEventScores(holder, criteria);
+      else this.recordScoreEvent(holder, criteria);
+    });
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
       const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...clearedItems(terminal, context, source, state), ...resolvedLocals(terminal, native.command, context, source, state.host), ...rememberedWrite(terminal, context, source, state.host!)});
@@ -239,8 +243,8 @@ export class RuntimeSession {
     }
     const {itemCommand, damageEntity, killEntity} = state.host;
     if (itemCommand) state.host.itemCommand = operation => this.events.items(operation, () => itemCommand(operation));
-    if (damageEntity) state.host.damageEntity = (id, damage) => this.events.damage(() => damageEntity(id, damage));
-    if (killEntity) state.host.killEntity = id => this.events.kills(() => killEntity(id));
+    if (damageEntity) state.host.damageEntity = (id, damage) => this.events.damage(id, () => damageEntity(id, damage));
+    if (killEntity) state.host.killEntity = id => this.events.kills(() => [world.getEntity(id)], () => killEntity(id));
     state.host.takeRewards = () => this.events.take();
     this.rewriteHost = {
       state,
@@ -463,17 +467,19 @@ export class RuntimeSession {
 
   /** Apply a game event through the same deferred projection used by restricted commands. */
   recordScoreEvent(holder: string, criteria: readonly EventCriterion[]): void {
-    if (!this.consistent) return;
+    if (this.consistent) this.changeEventScores(holder, criteria, () => { this.beginRestricted(); });
+  }
+  private changeEventScores(holder: string, criteria: readonly EventCriterion[], before?: () => void): void {
     for (const [objective, criterion] of this.state.scores.eventCriteria) {
       if (!criteria.includes(criterion)) continue;
-      this.beginRestricted();
+      before?.();
       this.state.scores.change(holder, objective, 1);
     }
   }
 
   /**
    * Keep an event that Bedrock reports before the tick's command blocks but Java counts after them: the next tick tag is
-   * the first to see it (#1425).
+   * the first to see it (#1425, #1485).
    */
   queueScoreEvent(holder: string, criteria: readonly EventCriterion[]): void { this.queuedScoreEvents.push([holder, criteria]); }
 

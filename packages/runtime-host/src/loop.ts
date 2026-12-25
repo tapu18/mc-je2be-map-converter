@@ -39,7 +39,7 @@ export function runLoad(runtime: RuntimeSession, start: number, now: () => numbe
   runFunctionTag(runtime, "minecraft:load", {timeExpired: loadDeadline(start, now)});
 }
 
-/** Run one game tick of the runtime: pending scores, queued chains, mined blocks, tick tag, then schedule. */
+/** Run one game tick of the runtime: pending scores, queued chains, score events, tick tag, then schedule. */
 export function runTick(runtime: RuntimeSession, timeExpired?: () => boolean, tickTag?: () => void): void {
   // Project pending launcher scores, then run chains moved after this tick's command blocks
   // (#93 decision 2), before the tick tag and schedule.
