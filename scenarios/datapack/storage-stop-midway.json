@@ -1,0 +1,63 @@
+{
+  "description": "append・prepend・insert・merge の対象が複数あり、途中に型の違うものや番号が届かないリストがあるとき、どこまで書いて止まるかを照合する（#1536）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "data merge storage t:s {v:[7,8],c:[{x:1},{y:2}]}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:probe": [
+        "data modify storage t:c append_mid set value [{a:[1]},{a:1},{a:[1]}]",
+        "execute store result score #append_mid t store success score #append_mid_ok t run data modify storage t:c append_mid[].a append value 5",
+        "data modify storage t:c prepend_mid set value [{a:[1]},{a:1},{a:[1]}]",
+        "execute store result score #prepend_mid t store success score #prepend_mid_ok t run data modify storage t:c prepend_mid[].a prepend value 5",
+        "data modify storage t:c insert_mid set value [{a:[1]},{a:1},{a:[1]}]",
+        "execute store result score #insert_mid t store success score #insert_mid_ok t run data modify storage t:c insert_mid[].a insert 1 value 5",
+        "data modify storage t:c merge_mid set value [{a:{}},{a:1},{a:{}}]",
+        "execute store result score #merge_mid t store success score #merge_mid_ok t run data modify storage t:c merge_mid[].a merge value {x:1}",
+        "data modify storage t:c append_created set value [{a:1},{}]",
+        "execute store result score #append_created t store success score #append_created_ok t run data modify storage t:c append_created[].a append value 5",
+        "data modify storage t:c merge_created set value [{a:1},{}]",
+        "execute store result score #merge_created t store success score #merge_created_ok t run data modify storage t:c merge_created[].a merge value {x:1}",
+        "data modify storage t:c append_last set value [{a:[1]},{a:[1]},{a:1}]",
+        "execute store result score #append_last t store success score #append_last_ok t run data modify storage t:c append_last[].a append value 5",
+        "data modify storage t:c append_fit set value [{a:[1]},{},{a:[1]}]",
+        "execute store result score #append_fit t store success score #append_fit_ok t run data modify storage t:c append_fit[].a append value 5",
+        "data modify storage t:c append_compound set value [{a:[1]},{a:{}},{a:[1]}]",
+        "execute store result score #append_compound t store success score #append_compound_ok t run data modify storage t:c append_compound[].a append value 5",
+        "data modify storage t:c append_text set value [{a:[1]},{a:\"s\"},{a:[1]}]",
+        "execute store result score #append_text t store success score #append_text_ok t run data modify storage t:c append_text[].a append value 5",
+        "data modify storage t:c merge_list set value [{a:{}},{a:[]},{a:{}}]",
+        "execute store result score #merge_list t store success score #merge_list_ok t run data modify storage t:c merge_list[].a merge value {x:1}",
+        "data modify storage t:c merge_same set value [{a:{x:1}},{a:1},{a:{}}]",
+        "execute store result score #merge_same t store success score #merge_same_ok t run data modify storage t:c merge_same[].a merge value {x:1}",
+        "data modify storage t:c append_many set value [{a:[1]},{a:1},{a:[1]}]",
+        "execute store result score #append_many t store success score #append_many_ok t run data modify storage t:c append_many[].a append from storage t:s v[]",
+        "data modify storage t:c merge_many set value [{a:{}},{a:1},{a:{}}]",
+        "execute store result score #merge_many t store success score #merge_many_ok t run data modify storage t:c merge_many[].a merge from storage t:s c[]",
+        "data modify storage t:c insert_short set value [{a:[1,2]},{a:[1]},{a:[1,2]}]",
+        "execute store result score #insert_short t store success score #insert_short_ok t run data modify storage t:c insert_short[].a insert 2 value 5",
+        "data modify storage t:c insert_negative set value [{a:[1,2]},{a:[]},{a:[1,2]}]",
+        "execute store result score #insert_negative t store success score #insert_negative_ok t run data modify storage t:c insert_negative[].a insert -3 value 5",
+        "data modify storage t:c insert_first_short set value [{a:[1]},{a:[1,2]}]",
+        "execute store result score #insert_first_short t store success score #insert_first_short_ok t run data modify storage t:c insert_first_short[].a insert 2 value 5",
+        "data modify storage t:c single set value [{a:1}]",
+        "execute store result score #single t store success score #single_ok t run data modify storage t:c single[0].a append value 5"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:probe"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:c"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

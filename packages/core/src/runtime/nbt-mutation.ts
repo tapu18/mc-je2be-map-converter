@@ -237,13 +237,16 @@ export function removeNbtPath(root: NbtTag, path: readonly NbtPathNode[]): numbe
   return targets.length;
 }
 
-/** Insert copied values into each existing list or numeric array selected by a path. */
+/**
+ * Insert copied values into each existing list or numeric array selected by a path. As in Java, a target that is neither
+ * or that the index does not reach fails the whole command (0), keeping what earlier targets received (#1536).
+ */
 export function insertNbtPath(root: NbtTag, path: readonly NbtPathNode[], index: number, values: readonly NbtTag[], {mixed}: ListOptions = {}): number {
   let count = 0;
   for (const target of getNbtPath(root, path)) {
-    if (target.type !== "list" && !isNbtArray(target)) continue;
+    if (target.type !== "list" && !isNbtArray(target)) return 0;
     let position = index < 0 ? target.value.length + index + 1 : index;
-    if (position < 0 || position > target.value.length) continue;
+    if (position < 0 || position > target.value.length) return 0;
     let changed = false;
     for (const value of values) {
       if (target.type !== "list") {
