@@ -1,5 +1,5 @@
 import * as server from "@minecraft/server";
-import { system, world, type Entity } from "@minecraft/server";
+import { system, world } from "@minecraft/server";
 import type { ApiCalls, CapacityLevel, HostCalls, ProfileMode, TickLines, TickProfile } from "../../../bridge/src/probe-contract.ts";
 import { session } from "../main.js";
 import { exclusiveTime } from "./exclusive-time.ts";
@@ -42,7 +42,13 @@ function lines(): TickProfiler {
   };
 }
 
-type Query = {tags?: string[]; type?: string};
+/** The delegated command and what it selects: "tag @s", "kill @e[]". */
+function commandForm(source: string): string {
+  const run = source.slice(source.includes(" run ") ? source.lastIndexOf(" run ") + 5 : 0);
+  const [, name = "?", target = ""] = /^(\S+)(?: (@\w\[?))?/.exec(run) ?? [];
+  return `${name} ${target.replace("[", "[]")}`.trim();
+}
+
 const enumerations = 20;
 
 function calls(): TickProfiler {
@@ -51,12 +57,12 @@ function calls(): TickProfiler {
   const fixed: string[] = [];
   let inTick = false, inHost = false, inApi = false, watched = false;
 
-  const getter = (name: string) => Object.getOwnPropertyDescriptor(server.Entity.prototype, name)!.get as (this: Entity) => string;
-  const idOf = getter("id"), typeOf = getter("typeId");
+  const forms: Record<string, [ms: number, calls: number]> = {};
 
+  /** Runs with inApi set, so what it reads is not counted. */
   function identity(self: unknown): {key?: string; marker: boolean} {
     try {
-      if (self instanceof server.Entity) return {key: idOf.call(self), marker: typeOf.call(self) === "je2be:marker"};
+      if (self instanceof server.Entity) return {key: self.id, marker: self.typeId === "je2be:marker"};
       if (self instanceof server.Dimension) return {key: self.id, marker: false};
       if (self instanceof server.Block) return {key: `${self.dimension.id} ${self.x} ${self.y} ${self.z}`, marker: false};
       if (self instanceof server.ScoreboardObjective) return {key: self.id, marker: false};
@@ -64,30 +70,37 @@ function calls(): TickProfiler {
     } catch { /* an invalid object */ }
     return {marker: false};
   }
+  /** Arguments as text; an entity by its ID. Undefined when they cannot be compared. */
+  function argumentKey(args: unknown[]): string | undefined {
+    try { return JSON.stringify(args.map(arg => arg instanceof server.Entity || arg instanceof server.ScoreboardIdentity ? String(arg.id) : arg)); }
+    catch { return undefined; }
+  }
   function watchApi(name: string, original: (...args: unknown[]) => unknown) {
     return function (this: unknown, ...args: unknown[]): unknown {
       if (!inTick || inApi) return original.apply(this, args);
       inApi = true;
-      const {key: target, marker} = identity(this);
-      let repeated = false;
-      if (target !== undefined) {
-        const key = `${name} ${target} ${JSON.stringify(args.map(arg => arg instanceof server.Entity ? idOf.call(arg) : arg))}`;
-        repeated = apiInThisTick.has(key);
-        apiInThisTick.add(key);
-      }
-      if (name === "Dimension.getEntities") {
-        const key = `${target} ${JSON.stringify(args[0] ?? {})}`;
-        queries[key] = (queries[key] ?? 0) + 1;
-      }
-      const start = Date.now();
-      try { return original.apply(this, args); }
-      finally {
-        const ms = Date.now() - start, entry = api[name] ??= {ms: 0, calls: 0, repeated: 0, repeatedMs: 0, marker: 0, markerMs: 0};
-        entry.ms += ms; entry.calls++;
-        if (repeated) { entry.repeated++; entry.repeatedMs += ms; }
-        if (marker) { entry.marker++; entry.markerMs += ms; }
-        inApi = false;
-      }
+      try {
+        const {key: target, marker} = identity(this), given = argumentKey(args);
+        let repeated = false;
+        if (target !== undefined && given !== undefined) {
+          const key = `${name} ${target} ${given}`;
+          repeated = apiInThisTick.has(key);
+          apiInThisTick.add(key);
+        }
+        if (name === "Dimension.getEntities") {
+          const key = `${target} ${JSON.stringify(args[0] ?? {})}`;
+          queries[key] = (queries[key] ?? 0) + 1;
+        }
+        const start = Date.now();
+        try { return original.apply(this, args); }
+        finally {
+          const ms = Date.now() - start, entry = api[name] ??= {ms: 0, calls: 0, repeated: 0, repeatedMs: 0, marker: 0, markerMs: 0, core: 0, coreMs: 0};
+          entry.ms += ms; entry.calls++;
+          if (repeated) { entry.repeated++; entry.repeatedMs += ms; }
+          if (marker) { entry.marker++; entry.markerMs += ms; }
+          if (!inHost) { entry.core++; entry.coreMs += ms; }
+        }
+      } finally { inApi = false; }
     };
   }
   function watch(): void {
@@ -121,6 +134,7 @@ function calls(): TickProfiler {
         finally {
           const ms = Date.now() - start, entry = host[label] ??= {ms: 0, calls: 0, repeated: 0, repeatedMs: 0, unchanged: 0, unchangedMs: 0, changing};
           entry.ms += ms; entry.calls++;
+          if (native) { const form = forms[commandForm(String(args[2]))] ??= [0, 0]; form[0] += ms; form[1]++; }
           if (repeated) { entry.repeated++; entry.repeatedMs += ms; }
           if (changing) sinceChange.clear();
           else {
@@ -140,13 +154,12 @@ function calls(): TickProfiler {
     }
     return counts;
   }
-  /** Mean ms of one uncached enumeration of all dimensions, for every query of the window. */
-  function enumerate(kinds: readonly Query[]): number[] {
-    const select = session!.state.host!.entities as (hint?: object) => unknown[];
-    const sums = kinds.map(() => 0);
-    for (let round = 0; round < 3; round++) for (const [i, {tags = [], type}] of kinds.entries()) {
-      const start = Date.now();
-      for (let n = 0; n < enumerations; n++) select({tags, playersOnly: type === "minecraft:player"});
+  /** Mean ms of asking each query of the window again and reading the IDs, as the roster does. */
+  function enumerate(asked: readonly {dimension: string; query: server.EntityQueryOptions}[]): number[] {
+    const sums = asked.map(() => 0);
+    for (let round = 0; round < 3; round++) for (const [i, {dimension, query}] of asked.entries()) {
+      const source = world.getDimension(dimension), start = Date.now();
+      for (let n = 0; n < enumerations; n++) for (const entity of source.getEntities(query)) void entity.id;
       sums[i]! += Date.now() - start;
     }
     return sums.map(sum => sum / (3 * enumerations));
@@ -159,17 +172,17 @@ function calls(): TickProfiler {
       session!.halt();
       await system.waitTicks(5);
       const entities = entityCounts();
-      // The roster asks every dimension with the same query, so the overworld's queries count the enumerations.
-      const asked = Object.entries(queries).filter(([key]) => key.startsWith("minecraft:overworld "))
-        .map(([key, count]) => ({query: JSON.parse(key.slice(key.indexOf(" ") + 1)) as Query, count}));
-      const kinds = asked.map(({query}) => query);
-      const withMarkers = enumerate(kinds);
+      const asked = Object.entries(queries).map(([key, count]) => {
+        const at = key.indexOf(" ");
+        return {dimension: key.slice(0, at), query: JSON.parse(key.slice(at + 1)) as server.EntityQueryOptions, count};
+      });
+      const withMarkers = enumerate(asked);
       await system.waitTicks(5);
       for (const id of ["overworld", "nether", "the_end"]) for (const marker of world.getDimension(id).getEntities({type: "je2be:marker"})) marker.remove();
       await system.waitTicks(5);
-      const withoutMarkers = enumerate(kinds);
-      return {host, api, fixed, entities, enumerations: asked.map(({query, count}, i) => ({
-        kind: query.type ? "players" : query.tags ? "tags" : "all", count, withMarkers: withMarkers[i]!, withoutMarkers: withoutMarkers[i]!,
+      const withoutMarkers = enumerate(asked);
+      return {host, forms, api, fixed, entities, enumerations: asked.map(({query, count}, i) => ({
+        kind: query.type === "minecraft:player" ? "players" : query.type ? "type" : query.tags ? "tags" : "all", count, withMarkers: withMarkers[i]!, withoutMarkers: withoutMarkers[i]!,
       }))};
     },
   };

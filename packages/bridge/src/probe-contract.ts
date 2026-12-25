@@ -38,8 +38,8 @@ export interface SmokeConfig {
 export type ProfileMode = "plain" | "lines" | "calls" | "capacity";
 /** One kind of host operation, summed over the window. `repeated`: the same arguments earlier in the tick; `unchanged`: and no changing operation in between. */
 export interface HostCalls { ms: number; calls: number; repeated: number; repeatedMs: number; unchanged: number; unchangedMs: number; changing: boolean }
-/** One member of a Script API class. `repeated`: the same object and arguments earlier in the tick; `marker`: on a marker entity. */
-export interface ApiCalls { ms: number; calls: number; repeated: number; repeatedMs: number; marker: number; markerMs: number }
+/** One member of a Script API class. `repeated`: the same object and arguments earlier in the tick; `marker`: on a marker entity; `core`: outside every host operation, such as an entity's position. */
+export interface ApiCalls { ms: number; calls: number; repeated: number; repeatedMs: number; marker: number; markerMs: number; core: number; coreMs: number }
 /** The time between ticks, in ms, when a script callback is busy for `busy` ms in each. */
 export interface CapacityLevel { busy: number; mean: number; median: number; p95: number }
 export interface TickProfile {
@@ -47,12 +47,14 @@ export interface TickProfile {
   lines?: TickLines;
   /** "calls" */
   host?: Record<string, HostCalls>;
+  /** Delegated commands by name and target selector. */
+  forms?: TickLines;
   api?: Record<string, ApiCalls>;
   /** Script API members that could not be watched. */
   fixed?: string[];
   /** Entities by type after the window. */
   entities?: Record<string, number>;
-  /** Uncached enumerations of the window by query, with the ms of one before and after every marker is removed. */
+  /** getEntities calls of the window by dimension and query, with the ms of one before and after every marker is removed. */
   enumerations?: { kind: string; count: number; withMarkers: number; withoutMarkers: number }[];
   /** "capacity" */
   capacity?: CapacityLevel[];

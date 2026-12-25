@@ -62,12 +62,13 @@ export function markdown(runs: readonly ProfileRun[]): string {
       const per = (n: number) => (n / stats.runTick.ticks).toFixed(2);
       out.push("", `## 呼び出しの回数（プレイヤー${label(player)}、1 tick の平均）`, "", "| ホスト操作 | 回 | ms | 同じ tick で繰り返し | ms | うち間に変更なし | ms |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
         ...Object.entries(profile.host).sort(([, a], [, b]) => b.ms - a.ms).map(([name, h]) => `| ${name}${h.changing ? "（変更）" : ""} | ${per(h.calls)} | ${per(h.ms)} | ${per(h.repeated)} | ${per(h.repeatedMs)} | ${per(h.unchanged)} | ${per(h.unchangedMs)} |`),
-        "", "| Script API | 回 | ms | 繰り返し | ms | marker | ms |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
-        ...Object.entries(profile.api).sort(([, a], [, b]) => b.ms - a.ms).filter(([, a]) => a.calls >= stats.runTick.ticks / 10).map(([name, a]) => `| ${name} | ${per(a.calls)} | ${per(a.ms)} | ${per(a.repeated)} | ${per(a.repeatedMs)} | ${per(a.marker)} | ${per(a.markerMs)} |`),
+        "", "| 委譲したコマンド | 回 | ms |", "| --- | ---: | ---: |", ...Object.entries(profile.forms ?? {}).sort(([, a], [, b]) => b[0] - a[0]).map(([name, [ms, count]]) => `| ${name} | ${per(count)} | ${per(ms)} |`),
+        "", "| Script API | 回 | ms | 繰り返し | ms | marker | ms | ホスト操作の外 | ms |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
+        ...Object.entries(profile.api).sort(([, a], [, b]) => b.ms - a.ms).filter(([, a]) => a.calls >= stats.runTick.ticks / 10).map(([name, a]) => `| ${name} | ${per(a.calls)} | ${per(a.ms)} | ${per(a.repeated)} | ${per(a.repeatedMs)} | ${per(a.marker)} | ${per(a.markerMs)} | ${per(a.core)} | ${per(a.coreMs)} |`),
         "", `計時できなかった API：${profile.fixed?.length ? profile.fixed.join("、") : "なし"}`,
         "", "| エンティティ | 数 |", "| --- | ---: |", ...Object.entries(profile.entities ?? {}).sort(([, a], [, b]) => b - a).map(([name, count]) => `| ${name} | ${count} |`),
         "", "| 列挙の形 | 種類 | 回 / tick | ms / tick（marker あり） | ms / tick（marker なし） |", "| --- | ---: | ---: | ---: | ---: |");
-      for (const kind of ["all", "tags", "players"]) {
+      for (const kind of ["all", "tags", "type", "players"]) {
         const list = profile.enumerations?.filter(one => one.kind === kind) ?? [];
         const total = (cost: (one: typeof list[number]) => number) => per(list.reduce((n, one) => n + one.count * cost(one), 0));
         out.push(`| ${kind} | ${list.length} | ${total(() => 1)} | ${total(one => one.withMarkers)} | ${total(one => one.withoutMarkers)} |`);
@@ -86,20 +87,25 @@ async function main() {
   if (!values.out || !values.input === !values.converted || !(rounds >= 1) || !(ticks >= 1) || chosen.some(mode => !modes.includes(mode))) {
     throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity から選びます");
   }
-  const out = resolve(values.out), release = await acquireServerTestLock(), lock = new DirLock(paths.bedrockServer);
-  lock.acquire();
-  const temp = mkdtempSync(join(tmpdir(), "je2be-profile-"));
+  const out = resolve(values.out), temp = mkdtempSync(join(tmpdir(), "je2be-profile-"));
+  let release: (() => void) | undefined, lock: DirLock | undefined;
   try {
     mkdirSync(out, { mode: 0o700 });
     let converted = values.converted && resolve(values.converted);
+    // Before the lock, which other worktrees wait for.
     if (!converted) {
       const sources = join(temp, "sources");
       mkdirSync(sources);
       execFileSync("python3", ["-I", join(repoRoot, "scripts/extract_smoke_worlds.py"), resolve(values.input!), sources], { stdio: "ignore", timeout: 180_000 });
       if (readdirSync(sources).length !== 1) throw new Error("ワールドが 1 つだけの ZIP を指定してください");
       converted = join(out, "world");
-      if (convert(join(sources, readdirSync(sources)[0]!), converted).conversion !== "ok") throw new Error("変換に失敗しました");
+      const { conversion } = convert(join(sources, readdirSync(sources)[0]!), converted);
+      if (conversion !== "ok") throw new Error(`変換に失敗しました：${conversion}${conversion === "missing_grammar" ? "（npm run setup:grammars で導入する）" : ""}`);
     }
+    release = await acquireServerTestLock();
+    const servers = new DirLock(paths.bedrockServer);
+    servers.acquire();
+    lock = servers;
     const bds = join(temp, "bds"), runs: ProfileRun[] = [];
     prepareBedrockDir(bds);
     const plan = [...Array(rounds).keys()].flatMap(i => chosen.filter(mode => i === 0 || mode === "plain" || mode === "lines").map(mode => ({ mode, round: i + 1 })));
@@ -115,8 +121,8 @@ async function main() {
     }
   } finally {
     rmSync(temp, { recursive: true, force: true });
-    lock.release();
-    release();
+    lock?.release();
+    release?.();
   }
 }
 

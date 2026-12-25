@@ -19,14 +19,14 @@ it("reports the range of the rounds, repeated reads, markers and the tick rate",
   const text = markdown([
     run("lines", 1, { lines: { "a:b core": [100, 0] } }), run("lines", 2, { lines: { "a:b core": [120, 0] } }),
     run("calls", 1, { host: { matchBlock: { ms: 10, calls: 100, repeated: 40, repeatedMs: 4, unchanged: 20, unchangedMs: 2, changing: false } },
-      api: { "Entity.location": { ms: 20, calls: 50, repeated: 10, repeatedMs: 4, marker: 30, markerMs: 12 } }, entities: { "je2be:marker": 7 },
+      api: { "Entity.location": { ms: 20, calls: 50, repeated: 10, repeatedMs: 4, marker: 30, markerMs: 12, core: 5, coreMs: 1 } }, entities: { "je2be:marker": 7 },
       enumerations: [{ kind: "tags", count: 20, withMarkers: 2, withoutMarkers: 1 }] }),
     run("capacity", 1, { capacity: [{ busy: 60, mean: 80, median: 79, p95: 90 }] }),
   ]);
   expect(text).toContain("| lines | なし | 1 | 0.1 | 60 / 70 / 80 | 4.0 | 15.4 | 2 / 3 |");
   expect(text).toContain("| core | 10.00〜12.00 | 0.0 |");
   expect(text).toContain("| matchBlock | 10.00 | 1.00 | 4.00 | 0.40 | 2.00 | 0.20 |");
-  expect(text).toContain("| Entity.location | 5.00 | 2.00 | 1.00 | 0.40 | 3.00 | 1.20 |");
+  expect(text).toContain("| Entity.location | 5.00 | 2.00 | 1.00 | 0.40 | 3.00 | 1.20 | 0.50 | 0.10 |");
   expect(text).toContain("| tags | 1 | 2.00 | 4.00 | 2.00 |");
   expect(text).toContain("| 60 | 80.0 | 79 | 90 | 12.5 |");
 });
