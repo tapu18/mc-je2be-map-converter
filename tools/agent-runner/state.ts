@@ -42,6 +42,8 @@ export interface State {
   baseRecovery?: Record<number, { rerunRequested?: true; issue?: number }>;
   /** Red full runs (#1343): the rerun request, then the recovery issues that name their failures. */
   fullRecovery?: Record<number, { rerunRequested?: true; rerunAt?: number; issues?: number[] }>;
+  /** Closed recovery issues already announced to the open issues about the same tests (#1493). */
+  fullClosed?: number[];
   /** When this runner last requested a full run because cron was late (#1445). */
   fullStart?: { at: number };
   /**
