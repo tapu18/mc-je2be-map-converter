@@ -3,10 +3,10 @@ import { expect, it } from "vitest";
 import { CommandParser, executeCommand, nbtToPlain, RuntimeState, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { paths } from "./paths.ts";
 
-it("executes storage-forms and matches Java's values, command results and success flags", () => {
+it.each(["storage-forms", "storage-arrays"])("executes %s and matches Java's values, command results and success flags", name => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
-  const scenario = JSON.parse(readFileSync(new URL("../../../scenarios/datapack/storage-forms.json", import.meta.url), "utf8"));
-  const expected = JSON.parse(readFileSync(new URL("../../../scenarios/datapack/storage-forms.java.json", import.meta.url), "utf8"));
+  const scenario = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.json`, import.meta.url), "utf8"));
+  const expected = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.java.json`, import.meta.url), "utf8"));
   const state = new RuntimeState();
   const parse = (line: string) => {
     const parsed = parser.parse(line);
@@ -16,6 +16,9 @@ it("executes storage-forms and matches Java's values, command results and succes
   for (const [id, lines] of Object.entries(scenario.datapack.functions) as [string, string[]][]) state.functions.set(id, lines.map(parse));
   for (const line of [...scenario.setup, ...scenario.actions.map((a: {run: string}) => a.run)]) executeCommand(state, parse(line));
   for (const id of scenario.observe.storage) expect(nbtToPlain(state.storage.get(id)), id).toEqual(expected.state.storage[id]);
+  for (const [objective, scores] of Object.entries((expected.state.scores ?? {}) as Record<string, Record<string, number>>)) {
+    expect(Object.fromEntries(Object.keys(scores).map(holder => [holder, state.scores.get(holder, objective)])), objective).toEqual(scores);
+  }
 });
 
 // The other targets keep what they had when one in the middle fails the command (#1536).

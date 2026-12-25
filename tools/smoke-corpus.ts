@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { GRAMMAR_NOT_INSTALLED, uninstalledGrammarWarning, VERSION_OUT_OF_RANGE } from "@je2be/converter";
 import { nbt, readBedrockLevelDat, writeBedrockLevelDat } from "@je2be/core";
 import { defaultExecutionBudget } from "@je2be/core/host";
-import type { SmokeClick, SmokeItem, SmokeStats, ProfileMode, TickProfile } from "../packages/bridge/src/probe-contract.ts";
+import type { ActionResult, PlayerAction, SmokeClick, SmokeItem, SmokeStats, ProfileMode, TickProfile } from "../packages/bridge/src/probe-contract.ts";
 import { createSpawnedPlayerPack } from "../packages/bridge/src/simulated-player.ts";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { ServerProcess } from "../packages/bridge/src/process.ts";
@@ -54,6 +54,10 @@ export interface PlayerObservation {
   namedCandidates?: number;
   clicks: SmokeClick[];
   clicksCompleted: boolean;
+  /** The operations of the run with `actions`, up to the one that stopped the runtime (#1520). */
+  actions?: (ActionResult & {slowTicks: number; stopReason?: string})[];
+  /** The probe reached the end of the operations. False when BDS died on the way. */
+  actionsCompleted?: boolean;
   error?: string;
 }
 interface Work { map: number; archive: "ok" | "no_world" | "failed"; worlds: WorldResult[] }
@@ -123,11 +127,11 @@ function addSpawnedPlayer(world: string, dat: ReturnType<typeof readBedrockLevel
 /**
  * Starts BDS on a converted world and watches the init pack, `#minecraft:load` and `ticks` ticks. Moves the world into bdsDir and deletes it.
  * With `player`, a simulated player joins at the world spawn; after the window the probe reports its inventory and
- * right-clicks up to `player.clicks` interactions (#1300).
+ * right-clicks up to `player.clicks` interactions (#1300), then does `player.actions` in order (#1520). Pass only one of the two.
  * `profile` takes one measurement of tools/tick-profile.ts instead of the stage timing (#1443).
  */
-export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number}, profile?: ProfileMode): Promise<Observation & {profile?: TickProfile}> {
-  const marker = installProbe(world, ticks, player && {name: simulatedPlayerName, clicks: player.clicks}, profile);
+export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number; actions?: PlayerAction[]}, profile?: ProfileMode): Promise<Observation & {profile?: TickProfile}> {
+  const marker = installProbe(world, ticks, player && {name: simulatedPlayerName, ...player}, profile);
   const dat = readBedrockLevelDat(readFileSync(join(world, "level.dat")));
   const allowCheats = dat.root.tag.value.get("cheatsEnabled")?.value === 1;
   if (player) addSpawnedPlayer(world, dat);
@@ -152,11 +156,11 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
   const result: Observation & {profile?: TickProfile} = {
     loaded: false, packStarted: false, loadCompleted: false, observationCompleted: false, ticks: null, contentErrors: 0,
     errors: byPhase(() => ({})), failedLines: byPhase(() => ({})), failureReasons: byPhase(() => ({})), tickTag: null, repeatObserved: null, stats: null, slowTicks: 0,
-    ...(player && {player: {spawned: false, inventory: null, candidates: null, clicks: [], clicksCompleted: false}}),
+    ...(player && {player: {spawned: false, inventory: null, candidates: null, clicks: [], clicksCompleted: false, ...(player.actions && {actions: [], actionsCompleted: false})}}),
   };
   const seen = result.player;
   let phase: Phase = "startup";
-  let end: number | undefined, profiled = "";
+  let end: number | undefined, profiled = "", slowSince = 0, stopReason: string | undefined;
   const proc = new ServerProcess("./bedrock_server", [], {cwd: bdsDir, env: {LD_LIBRARY_PATH: "."}, keepLine: line => line.includes(marker) && !line.includes(marker + "line ") && !line.includes(marker + "reason ")});
   proc.onLine(line => {
     // The profile follows the window.
@@ -170,11 +174,19 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
       if (event === "click") seen.clicks.push(JSON.parse(json) as SmokeClick);
       if (event === "click_error") seen.error = json;
       if (event === "click_done") seen.clicksCompleted = true;
+      // A slow tick warns before the probe reports the action it belongs to.
+      if (event === "action") { seen.actions?.push({...JSON.parse(json) as ActionResult, slowTicks: slowSince, ...(stopReason && {stopReason})}); slowSince = 0; }
+      if (event === "action_error") seen.error = json;
+      if (event === "action_done") seen.actionsCompleted = true;
       if (event === "inventory") seen.inventory = JSON.parse(json) as PlayerObservation["inventory"];
     }
     if (seen && line.includes("JE2BE_SIMULATED_PLAYER_READY")) seen.spawned = true;
     if (seen && line.includes("JE2BE_SIMULATED_PLAYER_FAILED")) seen.error ??= "simulated player failed to spawn";
-    if (end !== undefined) return;
+    if (end !== undefined) {
+      if (line.includes("[je2be] slow tick:")) slowSince++;
+      stopReason ??= /\[je2be\] ((?:runtime|tick|advancement event) stopped: .*)/.exec(line)?.[1];
+      return;
+    }
     if (line.includes("[je2be] slow tick:")) result.slowTicks!++;
     if (/\]\s+Server started[.!]?\s*$/.test(line)) result.loaded = true;
     if (/^\[[^\]]+ ERROR\]\s+\[[^\]]+\]/.test(line) || /^\[[^\]]+\]\s*\[error\]/i.test(line)) result.contentErrors++;
@@ -207,6 +219,11 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
     // Each click waits at most about 110 ticks.
     if (started && end !== undefined && player?.clicks && seen?.inventory) {
       await proc.waitFor(line => line.includes(marker + "click_done"), 30_000 + player.clicks * 10_000, "smoke clicks").catch(() => {});
+    }
+    if (started && end !== undefined && player?.actions?.length) {
+      // A tick can take half a second, and an action waits up to 200 ticks for chunks besides its own ticks.
+      const ticks = player.actions.reduce((sum, action) => sum + action.ticks + (action.do === "stand" ? action.hold : 0) + 200, 0);
+      await proc.waitFor(line => line.includes(marker + "action_done"), 60_000 + ticks * 500, "player actions").catch(() => {});
     }
     if (profile && end !== undefined) {
       await proc.waitFor(line => line.includes(marker + "profile_done"), 180_000, "tick profile").then(() => { result.profile = JSON.parse(profiled) as TickProfile; }, () => {});
