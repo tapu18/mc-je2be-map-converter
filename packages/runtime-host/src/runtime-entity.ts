@@ -52,6 +52,9 @@ export function relatedEntities(entity: Entity, relation: EntityRelation): reado
 /** Java's eye height where Bedrock's head location differs: 1.679 for an armor stand (#948). Other types: #801. */
 const javaEyeHeights: Readonly<Record<string, number>> = {"minecraft:armor_stand": 1.7775};
 
+/** What the roster has read of an entity and keeps current (#1505). */
+export interface KnownEntity { readonly type: string; readonly tags: string[] }
+
 /**
  * Each attribute is read from BE when a selector or modifier first uses it, then kept for the object (#675). Reading every
  * attribute up front cost about 13 µs per enumerated candidate and 20 µs per @s lookup (#663). The core uses an object only
@@ -62,6 +65,7 @@ const javaEyeHeights: Readonly<Record<string, number>> = {"minecraft:armor_stand
 class LazyEntity implements RuntimeEntity {
   readonly dimension: string;
   #entity: Entity;
+  #known: KnownEntity | undefined;
   #location: Vector3 | undefined;
   #id: string | undefined;
   #typeId: string | undefined;
@@ -73,16 +77,17 @@ class LazyEntity implements RuntimeEntity {
   #boundingBox: {min: Position; max: Position} | undefined;
   #player: {name: string; gamemode: RuntimeEntity["gamemode"]} | null | undefined;
 
-  constructor(entity: Entity, dimension: string, location?: Vector3, id?: string) {
+  constructor(entity: Entity, dimension: string, location?: Vector3, id?: string, known?: KnownEntity) {
     this.#entity = entity;
+    this.#known = known;
     this.dimension = dimensionId(dimension);
     this.#location = location;
     this.#id = id;
   }
 
   get id() { return this.#id ??= this.#entity.id; }
-  get type() { return this.#type ??= javaEntityType(this.#typeId ??= this.#entity.typeId); }
-  get tags() { return this.#tags ??= this.#entity.getTags(); }
+  get type() { return this.#type ??= this.#known?.type ?? javaEntityType(this.#typeId ??= this.#entity.typeId); }
+  get tags() { return this.#tags ??= this.#known?.tags ?? this.#entity.getTags(); }
   get position(): Position {
     if (!this.#position) {
       const {x, y, z} = riderLocation(this.#entity, this.id) ?? this.#location ?? this.#entity.location;
@@ -136,6 +141,6 @@ class LazyEntity implements RuntimeEntity {
   }
 }
 
-export function runtimeEntity(entity: Entity, dimension: string, location?: Vector3, id?: string): RuntimeEntity {
-  return new LazyEntity(entity, dimension, location, id);
+export function runtimeEntity(entity: Entity, dimension: string, location?: Vector3, id?: string, known?: KnownEntity): RuntimeEntity {
+  return new LazyEntity(entity, dimension, location, id, known);
 }

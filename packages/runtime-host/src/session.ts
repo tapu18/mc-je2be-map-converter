@@ -171,7 +171,7 @@ export class RuntimeSession {
    * then only projections of runtime changes and score-blind operations have touched BE. A writable sync skips the read.
    */
   private observed = false;
-  /** The entities listed since the last operation that may have changed them, inside a tick (#1321). */
+  /** The entities and tags read since the last operation that may have changed them, inside a tick (#1321, #1505). */
   private readonly roster = new EntityRoster();
   /** Player names online at the last writable sync; undefined before the first one. */
   private online: Set<string> | undefined;
@@ -239,7 +239,7 @@ export class RuntimeSession {
     }
     for (const [name, operation] of Object.entries(host)) {
       if (typeof operation !== "function" || name === "runNative" || rosterBlindHost.has(name)) continue;
-      host[name] = (...args: unknown[]) => this.changingEntities(() => (operation as (...args: unknown[]) => unknown).apply(host, args));
+      host[name] = (...args: unknown[]) => this.changingEntities(name, args, () => (operation as (...args: unknown[]) => unknown).apply(host, args));
     }
     const {itemCommand, damageEntity, killEntity} = state.host;
     if (itemCommand) state.host.itemCommand = operation => this.events.items(operation, () => itemCommand(operation));
@@ -340,9 +340,9 @@ export class RuntimeSession {
     return blockBlindNative(native.command) ? run() : this.blockReads.changing(run);
   }
   /** Run an operation that may change which entities there are. A store it returns writes later. */
-  private changingEntities(run: () => unknown): unknown {
-    const result = this.roster.changing(run);
-    return typeof result === "function" ? (...args: unknown[]) => this.changingEntities(() => (result as (...args: unknown[]) => unknown)(...args)) : result;
+  private changingEntities(name: string, given: readonly unknown[], run: () => unknown): unknown {
+    const result = this.roster.operation(name, given, run);
+    return typeof result === "function" ? (...args: unknown[]) => this.changingEntities(name, args, () => (result as (...args: unknown[]) => unknown)(...args)) : result;
   }
   /** The rewards of a command that ran outside the executor, which runs those of its own commands. */
   private runRewards(): void {
