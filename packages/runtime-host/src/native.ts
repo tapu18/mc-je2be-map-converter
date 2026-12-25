@@ -10,7 +10,7 @@ import { mayHaveWritten, runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
 import { currentEntity } from "./replaced-entities.ts";
-import { watchRemembered, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
+import { mixesSharedIds, watchRemembered, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
 import { watchSpectators } from "./spectators.ts";
 import { trackBlockWrite } from "./written-blocks.ts";
 
@@ -27,7 +27,7 @@ export type NativeCommand = {
   clear?: "removed" | {players: readonly string[]};
   /** A block write with `^` coordinates: the same command with the resolved ones, to know what it writes. */
   written?: string;
-  /** A write that places, moves or selects blocks whose facing the pack remembers (#1341). */
+  /** A write that places, moves or selects blocks whose facing the pack remembers (#1341), or a `clone` with an inexact filter (#1547). */
   remembered?: RememberedWrite;
 };
 
@@ -73,7 +73,7 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
     }
   }
   const {remembered} = native;
-  if (remembered?.selects) return writeSelected(dimension, remembered, native.command, native.fill?.limit);
+  if (remembered && (remembered.selects || mixesSharedIds(dimension, remembered))) return writeSelected(dimension, remembered, native.command, native.fill?.limit);
   const contextFree = lines.every(contextFreeCommand);
   const source = () => {
     if (context.executor === undefined) return dimensionOf(dimension);
