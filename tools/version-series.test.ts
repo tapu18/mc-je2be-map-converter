@@ -95,7 +95,7 @@ describe("Bedrock version pins (#844)", () => {
     ["the bridge pack min_engine_version", { bridgePackMinEngineVersion: [1, 20, 0] }, [/^min_engine_version in packages\/bridge-pack.* is 1\.20\.0/]],
     ["the Chunker format", { converter: { ...converter, chunkerFormat: "BEDROCK_R20_0" } }, [/^DEFAULT_CHUNKER_FORMAT is BEDROCK_R20_0/, /^measured\.format .*Re-measure/]],
     ["the BDS feature release", { servers: { ...servers, bedrock: { version: "1.99.0.1" } } }, [/^MIN_ENGINE_VERSION .* is 1\.99\.0$/, /^min_engine_version in .* is 1\.99\.0$/]],
-    ["the formats supported by Chunker", { servers: { ...servers, chunker: { ...servers.chunker, latestBedrockFormat: "BEDROCK_R26_70" } } }, [/^DEFAULT_CHUNKER_FORMAT .* is BEDROCK_R26_70$/]],
+    ["the formats supported by Chunker", { servers: { ...servers, chunker: { ...servers.chunker, latestBedrockFormat: "BEDROCK_R26_60" } } }, [/^DEFAULT_CHUNKER_FORMAT .* is BEDROCK_R26_60$/]],
     ["the Chunker jar", { servers: { ...servers, chunker: { ...servers.chunker, sha256: "other" } } }, [/^measured\.chunkerSha256 .*Re-measure/]],
     ["the Geyser revision", { geyser: { ...GEYSER_SOURCE, revision: "other" } }, [/^measured\.geyserRevision .*Re-measure/]],
     ["the Geyser block table", { geyser: { ...GEYSER_SOURCE, sha256: { ...GEYSER_SOURCE.sha256, "blocks.nbt": "other" } } }, [/^measured\.geyserBlocksSha256 .*Re-measure/]],

@@ -11,9 +11,9 @@ it("keeps the Geyser state when the terrain conversion does not match the audit"
   const otherJar = fileURLToPath(new URL("../package.json", import.meta.url));
 
   for (const mappings of [
-    terrainCommandMappings(tables, otherJar, "BEDROCK_R26_60"),
+    terrainCommandMappings(tables, otherJar, "BEDROCK_R26_70"),
     terrainCommandMappings(tables, "", "BEDROCK_R26_50"),
-    terrainCommandMappings({ ...tables, source: { ...tables.source, revision: "other" } }, "", "BEDROCK_R26_60"),
+    terrainCommandMappings({ ...tables, source: { ...tables.source, revision: "other" } }, "", "BEDROCK_R26_70"),
   ]) {
     expect(mappings.block(java.id, java.states)).toMatchObject({ status: "mapped", target: bedrock });
   }

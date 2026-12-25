@@ -4,11 +4,11 @@ import { join } from "node:path";
 import { blockStateKey, MappingLookup, type BlockMapping, type MappingTables } from "@je2be/core";
 import overrides from "./chunker-block-overrides.json" with { type: "json" };
 
-// #111 の実測を #323 で検証し、#850 で Geyser の表を上げて再計測した組み合わせ。版を上げるときは再計測する。
+// #111 の実測を #323 で検証し、#850 で Geyser の表を、#1393 で Chunker を上げて再計測した組み合わせ。版を上げるときは再計測する。
 // 一致しない入力では対応表の上書きを使わない。固定版とのずれは tools/version-series.test.ts が検査する（#844）。
 export const measured = {
-  format: "BEDROCK_R26_60",
-  chunkerSha256: "63148e587f5ee5a2ca7ebae1079b235c82ae4d1eff8f7a8a8a3398332513dda6",
+  format: "BEDROCK_R26_70",
+  chunkerSha256: "298d90e76042787fca2ff67aafe56fbfedac70a9bc1d2b5ba6381c6127feb0cc",
   geyserRevision: "03224e6f18805cfccff3bea37770320cb62193d2",
   geyserBlocksSha256: "a62af58974b4058f405fc42d5dbdd1645e60408cf52dd7a7cef508bb05d3250e",
   javaBlocksSha256: "7a0de8aaf7b04d00c40b8ffdc4cfe75184cff2e821d336a020573201867105a4",

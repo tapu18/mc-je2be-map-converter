@@ -42,9 +42,9 @@ THE SOFTWARE.
 
 ## Chunker
 
-The converter runs [Chunker](https://github.com/HiveGamesOSS/Chunker) 1.21.0 by Hive Games as a separate
+The converter runs [Chunker](https://github.com/HiveGamesOSS/Chunker) 1.22.1 by Hive Games as a separate
 program for terrain conversion. `npm run setup:servers` and `npm run setup:converter` download the CLI jar from the
-[official release](https://github.com/HiveGamesOSS/Chunker/releases/tag/1.21.0); the jar is not included in this
+[official release](https://github.com/HiveGamesOSS/Chunker/releases/tag/1.22.1); the jar is not included in this
 repository or in converted worlds. The jar also contains third-party libraries, which are not listed here.
 
 `packages/converter/src/chunker-block-overrides.json` is included in this repository. It records Java-to-Bedrock
@@ -52,7 +52,7 @@ block-state pairs measured from the output of that Chunker version (#111, #323).
 correct the GeyserMC block mappings, so they can also appear in generated packs.
 
 License: MIT. Copyright (c) 2024 Hive Games. The [license text](#mit-license-text) is below.
-Source: [LICENSE](https://github.com/HiveGamesOSS/Chunker/blob/1.21.0/LICENSE).
+Source: [LICENSE](https://github.com/HiveGamesOSS/Chunker/blob/1.22.1/LICENSE).
 
 As with the GeyserMC mappings, this license does not relicense Minecraft, its data, or other material owned by
 Mojang or Microsoft.
