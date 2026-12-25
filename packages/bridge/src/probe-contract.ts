@@ -19,6 +19,8 @@ export interface ActionsConfig extends SnapshotConfig {
   waitPlayers: boolean;
   /** Wait for the observed area on the first start too, not only after a restart. */
   waitFirstStart: boolean;
+  /** Run the actions as a tick does, so that what a tick reuses is reused between them too (#1517). Otherwise each action reads everything again. */
+  inTick: boolean;
 }
 
 /**
@@ -35,6 +37,9 @@ export interface SmokeConfig {
   /** Replaces the stage timing by one measurement of `tools/tick-profile.ts` (#1443). */
   profile?: ProfileMode;
 }
+
+/** Comparison of what the runtime reuses with what it reads again (#1517): the starts of its console lines, and the script event that asks for the counts. */
+export interface ReuseConfig { mismatch: string; counts: string; request: string }
 
 /** The measurements of `packages/runtime-host/src/probe/tick-profile.ts`. */
 export type ProfileMode = "plain" | "lines" | "calls" | "capacity" | "unchanged";
@@ -195,6 +200,7 @@ export interface ProbeConfigs {
   "load-tick": SnapshotConfig & { ticks: number };
   "tick-end": SnapshotConfig & { ticks: number };
   "runtime-actions": ActionsConfig;
+  "reuse-check": ReuseConfig;
 }
 
 /** Requests of `runtime-probe`, sent as the message of `scriptevent je2be:probe`. */
