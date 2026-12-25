@@ -1,5 +1,5 @@
 {
-  "description": "改名されたブロック（#1448）: 1.20.4 の chain は 1.21.9 で iron_chain になった。保存されたブロックと、関数とコマンドブロックが置くブロックを比べる",
+  "description": "改名されたブロック（#1448）: 1.20.4 の chain は 1.21.9 で iron_chain になった。保存されたブロックと、関数とコマンドブロックが状態を省いて置くブロックを比べる（#1499）",
   "java": {
     "version": "1.20.4"
   },
@@ -11,8 +11,17 @@
   "datapack": {
     "functions": {
       "t3:place": [
-        "setblock 14 -58 10 minecraft:chain[axis=z,waterlogged=false]",
-        "execute if block 10 -58 10 minecraft:chain[axis=x] run scoreboard players set #found t 1"
+        "setblock 14 -58 10 minecraft:chain[axis=z]",
+        "execute if block 10 -58 10 minecraft:chain[axis=x] run scoreboard players set #found t 1",
+        "execute if block 12 -58 10 minecraft:chain run scoreboard players set #any t 1",
+        "fill 18 -58 10 19 -58 10 minecraft:chain",
+        "fill 10 -58 14 11 -58 14 minecraft:chain[axis=x] replace minecraft:air",
+        "clone 10 -58 10 12 -58 10 20 -58 14 filtered minecraft:chain",
+        "function t3:macro {x:14}"
+      ],
+      "t3:macro": [
+        "$setblock $(x) -58 14 minecraft:chain[axis=z]",
+        "$execute if block $(x) -58 14 minecraft:chain[axis=z] run scoreboard players set #macro t 1"
       ]
     }
   },
@@ -39,7 +48,18 @@
           "kind": "impulse",
           "facing": "south",
           "alwaysActive": false,
-          "command": "setblock 16 -58 10 minecraft:chain[axis=x,waterlogged=false]"
+          "command": "setblock 16 -58 10 minecraft:chain[axis=x]"
+        },
+        {
+          "pos": [
+            14,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "fill 16 -58 14 17 -58 14 minecraft:chain"
         }
       ]
     }
@@ -53,6 +73,12 @@
     },
     {
       "run": "setblock 10 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 14 -58 1 minecraft:redstone_block"
     },
     {
       "ticks": 10
@@ -90,11 +116,68 @@
           -58,
           10
         ]
+      },
+      {
+        "from": [
+          18,
+          -58,
+          10
+        ],
+        "to": [
+          19,
+          -58,
+          10
+        ]
+      },
+      {
+        "from": [
+          10,
+          -58,
+          14
+        ],
+        "to": [
+          11,
+          -58,
+          14
+        ]
+      },
+      {
+        "from": [
+          14,
+          -58,
+          14
+        ]
+      },
+      {
+        "from": [
+          16,
+          -58,
+          14
+        ],
+        "to": [
+          17,
+          -58,
+          14
+        ]
+      },
+      {
+        "from": [
+          20,
+          -58,
+          14
+        ],
+        "to": [
+          22,
+          -58,
+          14
+        ]
       }
     ]
   },
   "requiredObservations": [
     "scores.t.#found",
+    "scores.t.#any",
+    "scores.t.#macro",
     "blocks"
   ]
 }
