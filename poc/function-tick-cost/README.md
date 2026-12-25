@@ -6,7 +6,7 @@
 node tools/agent-runner/prepare.ts
 # 9条件 × 既定上限の1tick試行と全行実行 × 独立したBDSプロセス3回。results-<ラベル>.json に保存する
 node poc/function-tick-cost/record.ts 682-after 3
-# CIと同じ意味的な検証（50行・0体、#1364 より前の分岐上限 250 の前後、上限で止まる 800行・200体と、分岐の上限を外して時間の上限だけで止める `guarded`。既存の結果ファイルを変更しない）
+# CIと同じ意味的な検証（50行・0体、#1364 より前の分岐上限 250 の前後、上限で止まる 800行・200体と、分岐の上限を外して時間の上限だけで止める 1,600行・200体の `guarded`。既存の結果ファイルを変更しない）
 npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cost.servers.test.ts
 ```
 
@@ -16,7 +16,7 @@ npx vitest run --config vitest.servers.config.ts poc/function-tick-cost/tick-cos
 - objectiveは1つ、fake holderは3つ、エンティティごとのscore、storageはint 1値、schedule時計は通常どおり毎tick進む。storageの代入値は同じだがscoreとscheduleは変わる。確定処理の版は記録ごとのコミットを参照する。#401の大きな保存状態の再現ではない。
 - まず製品の既定予算で各条件を1tick試す。停止した場合は `defaultBudget.verified.completed: false` とエラー、停止までの時間・呼出し数を保存する。次に全行の費用を測る `extended` では、PoCの計測ラッパー内だけ分岐上限を200000にし、経過時間のガードを外す（命令100000・深さ128は既定のまま）。
 - 全行実行の小負荷（0体）は10tickウォームアップ＋60tick。50体は1＋3tick、200体はウォームアップなしの1tick。重い条件で長時間の採取を避けるため。各条件を別プロセス3回で測る。重い条件のp95は事実上最大値であり、安定状態の分位や長期の揺れを示さない。条件順は固定（0→50→200体、50→200→800行）。
-- #682 の変更後は BDS の watchdog 設定を保ったまま計測する。50行・24体と25体（分岐 241・251。#1364 より前の上限 250 の前後で、今はどちらも完走する）を追加し、停止時は直前の成功 tick の確定値が残ることも確かめる。記録モードでは800行・200体で分岐上限だけを広げる `guarded` も測る。旧記録の `method.hangThresholdMs` が300000の場合は、取得時に hang 閾値を一時変更している。実測値と再現コミットは [#682 の記録](../../docs/findings/08-性能/682-tick-budget.md)を参照。
+- #682 の変更後は BDS の watchdog 設定を保ったまま計測する。50行・24体と25体（分岐 241・251。#1364 より前の上限 250 の前後で、今はどちらも完走する）を追加し、停止時は直前の成功 tick の確定値が残ることも確かめる。分岐上限だけを広げる `guarded` も測る（tick の上限を 4,000 ms にした #1511 から 1,600行・200体。以前の記録は800行・200体）。旧記録の `method.hangThresholdMs` が300000の場合は、取得時に hang 閾値を一時変更している。実測値と再現コミットは [#682 の記録](../../docs/findings/08-性能/682-tick-budget.md)を参照。
 - PoCのesbuildプラグインだけで計時を挿入し、境界が見つからなくなれば失敗する。`selectEntities` 全体（ホストの列挙、BE APIでの属性読み出し、絞り込みを含む）、`runCommand` 呼出し、中核 `executeCommand` 全体、その `beforeNative` 射影コールバック、#648で追加した `prepareExecute`（拒否判定とexecute modifierのコンパイル。キャッシュ後は参照を含む）・`terminalRoute`（終端の振り分け）・ホストの `executeNative`（`runCommand` を含むnative命令の組み立て全体）を `Date.now()` で測る。解像度1ms、ラッパー・計時の費用とGC・OSの揺れを含む。負の残差、呼出し回数の不一致、tick番号の飛びは失敗する。
 - `coreMs = commandMs - selectorMs - nativeMs - beforeNativeMs`。これは解釈・条件評価・ブロック読み・nativeの前処理などの残差。`prepareMs`・`routeMs` と、`executeNativeMs - nativeMs`（native命令の組み立て）はこの残差の内数。`hostMs` はtick全体から中核と確定を引き、beforeNativeを戻したもの（同期、スナップショット、スコア射影、schedule・advancement処理）。`totalMs = selectorMs + nativeMs + coreMs + hostMs + commitMs`。各部の分位値は加算できない。
 - 1tick1回実行。初期化、変換、初回確定、結果のログ出力、復元確認は計時外。直前のコールバックからの実時間 `intervalMs` も保存するが、最初のsampleには初期化やwarmupからの遷移が入る。Script以外のBDS全体のtick費用やディスク同期、クライアントの費用は測らない。

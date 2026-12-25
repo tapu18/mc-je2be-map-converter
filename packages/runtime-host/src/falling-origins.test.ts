@@ -2,7 +2,7 @@ import { beforeEach, expect, it, vi } from "vitest";
 
 type At = {x: number; y: number; z: number};
 const {fake, event} = vi.hoisted(() => {
-  const fake = {blocks: new Map<string, string>(), handlers: {} as Record<string, (event: never) => void>, run: [] as (() => void)[]};
+  const fake = {ceiling: 320, blocks: new Map<string, string>(), handlers: {} as Record<string, (event: never) => void>, run: [] as (() => void)[]};
   return {fake, event: (name: string) => ({subscribe: (handler: (event: never) => void) => { fake.handlers[name] = handler; }})};
 });
 vi.mock("@minecraft/server", () => ({
@@ -15,10 +15,13 @@ vi.mock("@minecraft/server", () => ({
     afterEvents: {entitySpawn: event("spawn"), entityLoad: event("load")}, beforeEvents: {entityRemove: event("remove")},
   },
 }));
-vi.mock("./remembered-blocks.ts", () => ({find: (_: string, {from, to}: {from: number[]; to: number[]}, types: string[]) => [...fake.blocks].flatMap(([key, type]) => {
+vi.mock("./remembered-blocks.ts", () => ({find: (_: string, {from, to}: {from: number[]; to: number[]}, types: string[]) => {
+  if (to[1]! >= fake.ceiling) throw Error("outside the world");
+  return [...fake.blocks].flatMap(([key, type]) => {
   const at = key.split(" ").map(Number);
   return types.includes(type) && at.every((n, axis) => n >= from[axis]! && n <= to[axis]!) ? [at] : [];
-})}));
+  });
+}}));
 import type { Entity } from "@minecraft/server";
 import { followFallable, followFallableWrite, followFallingBlocks, readNaturalFall, trackNaturalFalls } from "./falling-origins.ts";
 
@@ -59,6 +62,19 @@ it("forgets a block that something else replaced", () => {
   fake.blocks.delete("2 5 1");
   write("fill 1 5 1 2 5 1 air");
   expect([read(falling(1, 5, 1)), read(falling(2, 5, 1))]).toEqual([undefined, undefined]);
+});
+it("follows a write in the top layer of the world, which has nothing above to ask for", () => {
+  fake.blocks.set("1 319 1", "minecraft:sand");
+  write("fill 1 319 1 2 319 1 sand");
+  expect(read(falling(1, 319, 1))).toBe("minecraft:sand");
+});
+it("forgets only the written box, however many blocks it knows", () => {
+  fake.blocks.set("9 5 9", "minecraft:sand").set("1 5 1", "minecraft:gravel");
+  write("setblock 9 5 9 sand");
+  write("setblock 1 5 1 gravel");
+  fake.blocks.delete("1 5 1");
+  write("fill 0 4 0 3 6 3 air");
+  expect([read(falling(1, 5, 1)), read(falling(9, 5, 9))]).toEqual([undefined, "minecraft:sand"]);
 });
 it("follows a block that landed, and keeps the block of a falling one through a restart", () => {
   const entity = falling(1, 5, 1, "minecraft:sand");

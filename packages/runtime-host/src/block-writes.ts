@@ -58,9 +58,16 @@ export const breaksBlocks = (command: string): boolean => /^(?:setblock|fill) /.
 /** Whether the command places a structure template, whose blocks bring their own block entities. */
 export const placesTemplate = (command: string): boolean => /(?:^| run )structure load /.test(command);
 
+/** The last command with absolute coordinates only. Everything that follows a write asks for the same one (#1511). */
+let last: {command: string; bounds: Bounds[] | undefined} | undefined;
+
 /** The boxes a block write covers, or undefined when the extent is unknown. */
 export function writtenBounds(origin: Position | undefined, command: string): Bounds[] | undefined {
-  try { return affected(origin, command); } catch { /* An unavailable structure asset leaves the extent unknown. */ }
+  if (last?.command === command) return last.bounds;
+  let bounds: Bounds[] | undefined;
+  try { bounds = affected(origin, command); } catch { /* An unavailable structure asset leaves the extent unknown. */ }
+  if (/^(?:setblock|fill|clone) [^~^]*$/.test(command)) last = {command, bounds};
+  return bounds;
 }
 
 export const contains = ({from, to}: Bounds, at: readonly number[]): boolean =>
