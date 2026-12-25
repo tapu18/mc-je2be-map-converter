@@ -1,14 +1,17 @@
 // 初期化パックの scripts/data.js の形（#634）。converter が書き、runtime-host が読む。
 // 両方がこの型を参照し、片方だけの変更を型検査で検出する。
 import type { RecipeTable } from "../features/recipe/rewrite.ts";
+import type { SavedFrame } from "../features/entity/frame.ts";
 import type { EntityInitialState } from "../features/entity/initial-state.ts";
 import type { RuntimeBlockTable } from "../command/runtime-native.ts";
 import type { ContainerLockTable } from "../features/block_nbt/lock.ts";
 import type { LoadBlockTable } from "../features/block_nbt/load-block.ts";
 import type { RememberedBlocks } from "../features/block/remembered.ts";
+import type { MovingBlockTable } from "../features/block_nbt/moving-piston-keys.ts";
 import type { TemplateContents } from "../features/block_nbt/template-contents.ts";
 import type { SignClickTable } from "../features/text/sign-click-table.ts";
 import type { BlockReadTable } from "../mappings/block-reads.ts";
+import type { MinedBlockTable } from "./mined-blocks.ts";
 import type { RuntimeChain } from "./command-chain.ts";
 
 /** BE の初回読み込み時に再配置する Java のエンティティ */
@@ -22,6 +25,10 @@ export interface PlacedEntity {
   interactionNbt?: string;
   /** 表示エンティティの仮想 NBT（`prepareDisplay` で正規化し `serializeStorage` した値） */
   displayNbt?: string;
+  /** The Java UUID of the display this mob rides (#1426). It comes right before the mob. */
+  vehicle?: string;
+  /** The frame whose block Chunker placed (#1416). */
+  savedFrame?: SavedFrame;
   initialState?: EntityInitialState;
   name?: string;
   nameNbt?: string;
@@ -104,6 +111,12 @@ export interface InitPackData {
   macroBlocks?: RuntimeBlockTable;
   /** Facings of buttons and levers that Bedrock loses, when conditions of this world test them (#1341). */
   rememberedBlocks?: RememberedBlocks;
+  /** Blocks that conditions compare with what a piston moves (#1420). */
+  movingBlocks?: MovingBlockTable;
+  /** The blocks that the `minecraft.mined` criteria of this world count (#1425). */
+  minedBlocks?: MinedBlockTable;
+  /** Whether conditions of this world compare the block of falling blocks, which the pack then follows (#1423). */
+  fallingBlocks?: true;
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
   recipes?: RecipeTable;
   savedForceload?: SavedForceloadArea[];
@@ -113,7 +126,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "movingBlocks", "fallingBlocks", "minedBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

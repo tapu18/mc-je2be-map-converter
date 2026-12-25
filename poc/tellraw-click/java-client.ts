@@ -36,6 +36,12 @@ function utf8(value: string): Buffer {
   return Buffer.concat([varInt(bytes.length), bytes]);
 }
 
+function blockPosition([x, y, z]: readonly [number, number, number]): Buffer {
+  const block = Buffer.alloc(8);
+  block.writeBigInt64BE(BigInt.asIntN(64, (BigInt.asIntN(26, BigInt(x)) & 0x3ffffffn) << 38n | (BigInt.asIntN(26, BigInt(z)) & 0x3ffffffn) << 12n | (BigInt(y) & 0xfffn)));
+  return block;
+}
+
 export class ClickClient {
   private readonly socket: Socket;
   private readonly ids: PacketIds;
@@ -97,11 +103,15 @@ export class ClickClient {
   /** Right-click a block with the main hand. Cursor is relative to the block origin. */
   useItemOn(pos: readonly [number, number, number], face: number, cursor: readonly [number, number, number] = [0.5, 0.5, 0.5]) {
     if (this.error) throw this.error;
-    const block = Buffer.alloc(8);
-    block.writeBigInt64BE(BigInt.asIntN(64, (BigInt.asIntN(26, BigInt(pos[0])) & 0x3ffffffn) << 38n | (BigInt.asIntN(26, BigInt(pos[2])) & 0x3ffffffn) << 12n | (BigInt(pos[1]) & 0xfffn)));
     const floats = Buffer.alloc(12);
     cursor.forEach((v, i) => floats.writeFloatBE(v, i * 4));
-    this.send("use_item_on", varInt(0), block, varInt(face), floats, Buffer.from([0, 0]), varInt(++this.sequence));
+    this.send("use_item_on", varInt(0), blockPosition(pos), varInt(face), floats, Buffer.from([0, 0]), varInt(++this.sequence));
+  }
+
+  /** Start digging a block from its top. The server breaks it at once when one tick is enough. */
+  startDigging(pos: readonly [number, number, number]) {
+    if (this.error) throw this.error;
+    this.send("player_action", varInt(0), blockPosition(pos), Buffer.from([1]), varInt(++this.sequence));
   }
 
   private sequence = 0;

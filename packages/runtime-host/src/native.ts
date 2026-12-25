@@ -9,7 +9,7 @@ import { attempt } from "./host-result.ts";
 import { mayHaveWritten, runNative } from "./host-api.ts";
 import { droplessKillTarget, killTargets } from "./kill.ts";
 import { yieldActionBar } from "./bossbars.ts";
-import { currentEntity } from "./paintings.ts";
+import { currentEntity } from "./replaced-entities.ts";
 import { watchRemembered, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
 import { watchSpectators } from "./spectators.ts";
 import { trackBlockWrite } from "./written-blocks.ts";

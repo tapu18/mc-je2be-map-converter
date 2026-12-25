@@ -71,7 +71,7 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
  * entity summoned or killed, an item command, a native delegate…) makes the next writable sync read BE again (#770).
  */
 const scoreBlindHost: ReadonlySet<string> = new Set([
-  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "readFallingBlock", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
   "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "keepGameRule", "shuffle", "diagnostic", "unsupportedLine", "spectate", "readEntityAttributes", "writeEntityAttribute", "readExperience", "writeExperience",
 ]);
@@ -154,6 +154,7 @@ const REWRITE_DEPTH = 16;
 export class RuntimeSession {
   readonly state: RuntimeState;
   private readonly blockReads = new BlockReads();
+  private readonly queuedScoreEvents: [holder: string, criteria: readonly EventCriterion[]][] = [];
   private consistent = true;
   private unknownNative = false;
   private restricted = false;
@@ -459,6 +460,19 @@ export class RuntimeSession {
       this.beginRestricted();
       this.state.scores.change(holder, objective, 1);
     }
+  }
+
+  /**
+   * Keep an event that Bedrock reports before the tick's command blocks but Java counts after them: the next tick tag is
+   * the first to see it (#1425).
+   */
+  queueScoreEvent(holder: string, criteria: readonly EventCriterion[]): void { this.queuedScoreEvents.push([holder, criteria]); }
+
+  /** Apply the queued events. Call after the chains of the tick's command blocks and before the tick tag. */
+  recordQueuedScoreEvents(): void {
+    if (!this.queuedScoreEvents.length) return;
+    for (const [holder, criteria] of this.queuedScoreEvents.splice(0)) this.recordScoreEvent(holder, criteria);
+    this.syncScores();
   }
 
   /** Count one tick of play and sneaking while the player is present. */

@@ -28,7 +28,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; fullRuns?: (WorkflowRun & { createdAt: string })[]; /** Converter OS runs on main, and the jobs of a run from the Actions API. */ converterRuns?: WorkflowRun[]; converterJobs?: Record<string, object[]>; jobLogs?: Record<string, string>; baseJobs?: Record<string, { name: string; conclusion: string | null; databaseId?: number; url?: string }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }>; /** Commits on the base missing from the PR head. */ behindBy?: number; /** `gh pr reopen` fails this many times. */ reopenFails?: number } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** Unfinished or finished workflow_dispatch runs on the PR branch, from any workflow. */ manualRuns?: WorkflowRun[]; /** The worker leaves its PR as a draft and starts a manual run without pushing. */ workerDispatches?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; fullRuns?: (WorkflowRun & { createdAt: string })[]; /** Converter OS runs on main, and the jobs of a run from the Actions API. */ converterRuns?: WorkflowRun[]; converterJobs?: Record<string, object[]>; jobLogs?: Record<string, string>; baseJobs?: Record<string, { name: string; conclusion: string | null; databaseId?: number; url?: string }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }>; /** Commits on the base missing from the PR head. */ behindBy?: number; /** `gh pr reopen` fails this many times. */ reopenFails?: number } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -79,6 +79,7 @@ if (tool === 'git') {
 } else if (tool === 'gh') {
   if (args[0] === 'repo') out({nameWithOwner: 'owner/repo'});
   else if (args[0] === 'run' && args[1] === 'list' && value('--workflow') === 'converter-os.yml') out(d.converterRuns ?? []);
+  else if (args[0] === 'run' && args[1] === 'list' && value('--event') === 'workflow_dispatch') out(d.manualRuns ?? []);
   else if (args[0] === 'run' && args[1] === 'list') out(value('--event') === 'schedule' ? (d.fullRuns ?? []) : value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'run' && args[1] === 'view') out({ jobs: (d.baseJobs ?? {})[args[2]] ?? [] });
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
@@ -180,6 +181,7 @@ if (tool === 'git') {
     const branch = d.branches?.[number] ?? d.branch;
     if (d.pushHead) d.remoteHead = d.pushHead;
     if (d.workerRerunsCi) d.runs = [{headSha:'abc',event:'pull_request',status:'queued',conclusion:null}];
+    if (d.workerDispatches) d.manualRuns = [{headSha:'abc',event:'workflow_dispatch',status:'queued',conclusion:null}];
     if (d.workerLog) { for (const line of d.workerLog) out(line); save(d); process.exit(1); }
     if (tool === 'agy') {
       out({event:'init', init:{model:'gemini-4-carbon-low'}});
@@ -1722,3 +1724,58 @@ it('does not use up maxAttempts with launches that exit while CI runs (#1345)', 
   await f.run();
   expect((await f.state()).tasks[0]).toMatchObject({ phase: 'blocked', attempts: 2 });
 }, 30_000);
+
+const manualRun = (status: string, conclusion: string | null = null, headSha = 'abc') => ({ headSha, event: 'workflow_dispatch', status, conclusion });
+
+/** #7 has an open draft PR #9 whose pull_request CI finished. Its worker ran once. */
+async function finishedDraftFixture() {
+  const f = await fixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', maxAttempts: 3 }));
+  await f.run();
+  await f.run();
+  await f.update(d => {
+    d.prs[0]!.isDraft = true;
+    d.prs[0]!.statusCheckRollup = [{ name: 'check', status: 'COMPLETED', conclusion: 'SUCCESS' }];
+    d.runs = prRun('completed', 'success');
+  });
+  return f;
+}
+
+it.each(['success', 'failure'])('launches the worker of a draft PR only after a manual run on its head ends in %s (#1394)', async conclusion => {
+  const f = await finishedDraftFixture();
+  for (const status of ['queued', 'in_progress']) {
+    await f.update(d => { d.manualRuns = [manualRun('completed', 'success'), manualRun(status)]; });
+    expect((await f.run()).stdout).toContain('draft の手動実行（workflow_dispatch）待ち');
+  }
+  expect((await f.load()).workerPrompts).toHaveLength(1);
+  expect((await f.state()).tasks[0]).toMatchObject({ totalAttempts: 1 });
+  await f.update(d => { d.manualRuns = [manualRun('completed', conclusion)]; });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+});
+
+it('does not hold a draft PR for a manual run on another head (#1394)', async () => {
+  const f = await finishedDraftFixture();
+  await f.update(d => { d.manualRuns = [manualRun('in_progress', null, 'old')]; });
+  await f.run();
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+});
+
+it('merges a ready PR while a manual run on its head is unfinished (#1394)', async () => {
+  const f = await finishedDraftFixture();
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', autoMerge: true }));
+  await f.update(d => { d.prs[0]!.isDraft = false; d.manualRuns = [manualRun('in_progress')]; });
+  await f.run();
+  const data = await f.load();
+  expect(data.prs[0]!.state).toBe('MERGED');
+  expect(data.workerPrompts).toHaveLength(1);
+});
+
+it('does not use up maxAttempts with a launch that exits while its manual run is unfinished (#1394)', async () => {
+  const f = await finishedDraftFixture();
+  await f.update(d => { d.workerFails = true; d.workerDispatches = true; }); // workerFails keeps the PR a draft.
+  await f.run();
+  expect((await f.state()).tasks[0]).toMatchObject({ attempts: 1, totalAttempts: 2 });
+  await f.run(); // The manual run is queued: no launch.
+  expect((await f.load()).workerPrompts).toHaveLength(2);
+});

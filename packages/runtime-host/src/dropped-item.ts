@@ -1,9 +1,11 @@
-import { EntityInitializationCause, system, world, type Entity } from "@minecraft/server";
-import { nbt } from "@je2be/core/host";
+import { EntityInitializationCause, system, world, type Entity, type ItemStack } from "@minecraft/server";
+import { nbt, type RuntimeState } from "@je2be/core/host";
 import { ageClock } from "./age-clock.ts";
 import { boardScores, moveScores } from "./move-scores.ts";
 import { copyLift } from "./lift.ts";
+import { copyFire } from "./entity-nbt.ts";
 import { attempt } from "./host-result.ts";
+import { markReplaced } from "./replaced-entities.ts";
 import { savedProperty, saveLeaving } from "./leaving.ts";
 import type { FieldRead } from "./entity-state.ts";
 import type { RuntimeSession } from "./session.ts";
@@ -98,9 +100,8 @@ export function writeItemAge(entity: Entity, value: number): void {
   save(entity, life);
 }
 
-/** Replace an item by an equal one whose Bedrock clock starts again. Only the entity ID changes. */
-function respawn(item: Entity, life: Life, session: RuntimeSession): void {
-  const stack = item.getComponent("minecraft:item")!.itemStack;
+/** Replace an item by one with this stack whose Bedrock clock starts again. Everything but the entity ID stays. */
+function respawn(item: Entity, life: Life, stack: ItemStack, scores: RuntimeState["scores"]): void {
   const copy = item.dimension.spawnItem(stack, item.location);
   try {
     copy.clearVelocity();
@@ -112,7 +113,8 @@ function respawn(item: Entity, life: Life, session: RuntimeSession): void {
     copyLift(item, copy);
     const delay = pickupDelay(item);
     if (delay !== undefined) setPickupDelay(copy, delay);
-    moveScores(item.id, boardScores(item), copy, session.state.scores);
+    moveScores(item.id, boardScores(item), copy, scores);
+    copyFire(item, copy);
     const next: Life = {...life, born: system.currentTick};
     lives.set(copy.id, next);
     save(copy, next);
@@ -123,7 +125,19 @@ function respawn(item: Entity, life: Life, session: RuntimeSession): void {
   }
   lives.delete(item.id);
   pickupDelays.delete(item.id);
+  markReplaced(item.id, copy);
   item.remove();
+}
+
+/**
+ * Write the stack of a dropped item (#1353). Bedrock cannot change it in place, so an equal entity with the new stack takes over.
+ * Java removes an item without a stack.
+ */
+export function writeItemStack(item: Entity, stack: ItemStack | undefined, scores: RuntimeState["scores"]): void {
+  if (!stack) { item.remove(); return; }
+  const life = lifeOf(item);
+  // Bedrock's clock starts again, so the runtime must end the item at Java's age.
+  respawn(item, life.zero === undefined ? life : {...life, written: true}, stack, scores);
 }
 
 /** Runs after `ageClock` advanced at the end of a runtime tick. An item survives the tick that wrote its age, as in Java. */
@@ -137,7 +151,7 @@ export function tickItems(session: RuntimeSession): void {
       const item = world.getEntity(id);
       if (!item?.isValid) return;
       if (ends) item.remove();
-      else if (renew) respawn(item, life, session);
+      else if (renew) respawn(item, life, item.getComponent("minecraft:item")!.itemStack, session.state.scores);
       else save(item, life);
     });
     // The next tick tries again: nothing here may stop the runtime.

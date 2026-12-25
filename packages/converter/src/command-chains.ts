@@ -2,7 +2,7 @@ import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { ChainAssessment, unsupportedChainStep, type ChainDeferral, type Consumer } from "./chain-assessment.ts";
 import {
-  commandBlockBehind, commandBlockLinks, normalizeCommandIR, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, rewriteCommand, serializeCommandIR, setIrTextFormat, toCommandIR,
+  commandBlockBehind, commandBlockLinks, normalizeCommandIR, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, rewriteCommand, serializeCommandIR, setIrTextFormat, toCommandIR,
   type CommandBlockInfo, type CommandIR, type RewriteContext, type RuntimeChain, type RuntimeState, type TextFormat,
 } from "@je2be/core";
 
@@ -129,7 +129,7 @@ function prepareLine(source: string, ctx: RewriteContext, grammarVersion: string
   // Java fails only this block and runs the rest of the chain (scenario convert/chain-skipped-blocks). A step
   // without a command fails the same way, so a following conditional block can consume it (#760).
   if (!parsed.ok) return { reason: `Java コマンドを解析できない: ${parsed.error.message}`, skippable: true };
-  const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion);
+  const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), grammarVersion, ctx.blockDefaults);
   if (!normalized.ok) return { reason: normalized.reason, skippable: false };
   const { ir } = normalized;
   setIrTextFormat(ir, textFormat);
@@ -137,7 +137,8 @@ function prepareLine(source: string, ctx: RewriteContext, grammarVersion: string
   const sign = prepareBlockPlacement(ir, ctx);
   prepareBlockPredicates(ir, ctx.mappings);
   prepareItemBlocks(ir, ctx.mappings);
-  prepareFallingBlocks(ir, ctx);
+  prepareMovingBlocks(ir, ctx.mappings, grammarVersion);
+  prepareFallingBlocks(ir, ctx, grammarVersion);
   // Without the placement the runtime would delegate a plain sign, so the step carries no command and fails (#760).
   return sign && "reason" in sign ? { reason: sign.reason, skippable: !consumes } : { ir };
 }

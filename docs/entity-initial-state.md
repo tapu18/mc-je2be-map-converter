@@ -4,7 +4,7 @@
 `packages/core/src/features/entity/initial-state.ts` の対応表・準備関数を使い、
 `packages/runtime-host/src/entity-initial-state.ts` の生成オプション・適用関数を使う。
 既存個体への `data` は #381 の経路で、初期化専用の対応がそのまま書き込み対応になるわけではない。
-Tags・Rotation は #459、Java 専用種類・Passengers は対象外。
+Tags・Rotation は #459、Java 専用種類は対象外。Passengers は表示エンティティに乗せた mob 1 体だけを扱い（#1426）、乗客の NBT にもこの表を使う。ほかは #668。
 
 | キー（頻度上位10） | 判定 | 反映方法・理由と制約 |
 | --- | --- | --- |

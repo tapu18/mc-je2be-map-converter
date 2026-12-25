@@ -29,7 +29,7 @@ function check(label: string, java: NormalizedState, bedrock: NormalizedState, r
   const result = assessComparison(java, bedrock, required, known);
   const unexpected = unexpectedDiffs(result, known);
   console.log(`${label}: ${JSON.stringify({ required: result.required, incomparable: result.incomparable.length, completeMatch: result.completeMatch })}`);
-  expect(result.passed, `${label}: 必須観測の不足・比較不能・差分\n${JSON.stringify(result.checks)}`).toBe(true);
+  expect(result.passed, `${label}: 必須観測の不足・比較不能・差分\n${JSON.stringify(result.checks)}\n${formatDiffs(unexpected)}`).toBe(true);
   expect(unexpected, `${label}: 説明のない差分\n${formatDiffs(unexpected)}`).toEqual([]);
 }
 

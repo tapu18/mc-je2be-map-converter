@@ -1,4 +1,6 @@
 import { summonItemRejection } from "../entity/special-summon.ts";
+import { isFrameType } from "../entity/frame.ts";
+import { targetEntityType } from "../entity_nbt/virtual.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import type { ArgumentValue, ItemPredicateTest } from "../../command/arguments.ts";
 import { irTextFormat } from "../../command/ir-codec.ts";
@@ -45,12 +47,12 @@ const slotGroups = new Map([
   ["weapon", ["weapon.mainhand", "weapon.offhand"]], ["armor", ["armor.head", "armor.chest", "armor.legs", "armor.feet"]],
 ]);
 
-/** `contents`, the only slot of a frame or a dropped item, can be read but not written (#1222). */
-function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot: ParsedNode | undefined, reads = false): Target | undefined {
+/** `contents` is the only slot of a dropped item (#1353) and of a frame, where it can only be read (#1222). */
+function target(kind: ParsedNode | undefined, node: ParsedNode | undefined, slot: ParsedNode | undefined): Target | undefined {
   if (!node || slot?.value?.kind !== "word") return;
   const block = kind?.name === "block";
   if (block ? node.value?.kind !== "coordinates" : kind?.name !== "entity" || !entityTarget(node.value)) return;
-  if (reads && !block && slot.value.value === "contents") return {block, argument: node, slots: ["contents"]};
+  if (!block && slot.value.value === "contents") return {block, argument: node, slots: ["contents"]};
   const name = slot.value.value === "weapon" ? "weapon.mainhand" : slot.value.value;
   const [group, index] = name.split(".");
   const groupSlots = slotGroups.get(group!);
@@ -106,12 +108,13 @@ function plan(ir: CommandIR): Plan | string | undefined {
   if (first?.name !== "replace") return "item modify のアイテム修飾子は未対応";
   const to = target(second, third, fourth);
   if (!to) return "item replace の配置先スロットまたは対象が未対応";
+  if (to.slots[0] === "contents" && isFrameType(targetEntityType(third!.value) ?? "")) return "item replace で額縁に中身を入れることはできない";
   if (fifth?.name === "with" && sixth?.value?.kind === "item") {
     const spec = stackSpec(sixth.value, seventh?.value?.kind === "number" ? seventh.value.value : 1, irTextFormat(ir) === "json");
     return typeof spec === "string" ? spec : {kind: "replace", to, source: spec.stack, warnings: spec.warnings};
   }
   if (fifth?.name === "from" && command.nodes.length === 8) {
-    const source = target(sixth, seventh, eighth, true);
+    const source = target(sixth, seventh, eighth);
     if (source?.slots.length === 1) return {kind: "replace", to, source};
   }
   return "item replace from は修飾子のない単一の取得元スロットに対応";
@@ -151,7 +154,7 @@ function resolve(state: RuntimeState, context: ExecutionContext, source: string,
 
 export function countItems(state: RuntimeState, context: ExecutionContext, source: string, nodes: ParsedNode[]): ExecutionResult {
   const [ , kind, input, slots, argument] = nodes;
-  const from = target(kind, input, slots, true);
+  const from = target(kind, input, slots);
   const predicate = argument?.value;
   if (!from || predicate?.kind !== "itemPredicate") return fail("unsupported items target or slots");
   const rejection = itemPredicateRejection(predicate);
@@ -163,7 +166,7 @@ export function countItems(state: RuntimeState, context: ExecutionContext, sourc
 
 export function itemConditionRejection(nodes: ParsedNode[], mappings?: MappingLookup): string | undefined {
   const [, kind, input, slots, argument] = nodes;
-  if (!target(kind, input, slots, true) || argument?.value?.kind !== "itemPredicate") return "items の対象・スロットが未対応";
+  if (!target(kind, input, slots) || argument?.value?.kind !== "itemPredicate") return "items の対象・スロットが未対応";
   return itemPredicateRejection(argument.value) ?? mappingRejection(argument.value.id, mappings);
 }
 

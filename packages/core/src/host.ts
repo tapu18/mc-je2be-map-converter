@@ -2,16 +2,19 @@
 // ここに載せるのは Node / DOM の API を使わず、パーサや文法表を引き込まないモジュールだけにする
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
 export type { ItemBlocks, NbtPathNode, TextFormat } from "./command/arguments.ts";
+export { pistonCandidates, type PistonState } from "./features/block/piston.ts";
 export { facings, loadedFacing, lostFacingFilter, rememberedFacing, type BlockValue, type HorizontalFacing, type FacingList, type RememberedBlocks } from "./features/block/remembered.ts";
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
 export type { ContainerLock, ContainerLockTable } from "./features/block_nbt/lock.ts";
+export { movingBlockKey, movingPistonOffset, movingStructureId, type MovingBlockTable } from "./features/block_nbt/moving-piston-keys.ts";
 export { bedrockTemplate, loadBlockNbt, structureName } from "./features/block_nbt/load-block.ts";
 export type { LoadBlock, LoadBlockTable, TemplateMirror, TemplateRotation } from "./features/block_nbt/load-block.ts";
 export { templatePosition, templateStructure, templateYaw } from "./features/block_nbt/template-contents.ts";
 export type { TemplateContainer, TemplateContents, TemplateEntity, TemplateFrameStructures, TemplatePainting } from "./features/block_nbt/template-contents.ts";
 export { paintingBlock, paintingCenter, paintingSize, paintingStructureId, templateFacing, type PaintingFacing } from "./features/entity/painting.ts";
-export { frameAngles, frameCenter, frameSupport, type FrameSpec } from "./features/entity/frame.ts";
-export { fallingStructureId, summonStructureId, type CloudState, type FallState, type SpecialSummon } from "./features/entity/special-summon.ts";
+export { frameAngles, frameCenter, frameSupport, type FrameSpec, type SavedFrame } from "./features/entity/frame.ts";
+export type { SummonInitial } from "./features/entity/summon.ts";
+export { fallingStructureId, summonStructureId, type CloudState, type FallingJavaBlock, type FallState, type SpecialSummon } from "./features/entity/special-summon.ts";
 export { rollLoot } from "./features/loot/evaluate.ts";
 export type { ContainerPlacement } from "./features/block_nbt/placement.ts";
 export { armorFactor, attributeValue, creativeModifiers, damageBeforeArmor, defaultBase, effectModifiers, spawnBase, sprintingModifier } from "./features/attribute/value.ts";
@@ -69,7 +72,7 @@ export type { ChainOrder, RuntimeChain, RuntimeChainBlock } from "./runtime/comm
 export { RuntimeState, SKIPPED, defaultExecutionBudget, describeBudget, executeCommand, functionCall, isNoResult, noResult, scheduledFunctionCalls } from "./runtime/command.ts";
 export type { BudgetDiagnostic, BudgetExceeded, ExecutionBudget } from "./runtime/command.ts";
 export { dimensionId, entityTarget, facingRotation, hasBedrockDimension, selectEntities, selectRuntimeEntities, resolvePosition } from "./runtime/context.ts";
-export type { Block, BlockNbtRead, EntityHint, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, Position, RewardCall, Rotation, RuntimeEntity } from "./runtime/context.ts";
+export type { Block, BlockNbtRead, EntityHint, EntityRelation, EntityTransform, ExecutionContext, ExecutionHost, FunctionLine, ItemNbtWrite, Position, RewardCall, Rotation, RuntimeEntity } from "./runtime/context.ts";
 export { loadDatapacks } from "./runtime/datapacks.ts";
 export type { Datapacks } from "./runtime/datapacks.ts";
 export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedForceloadArea, ScoreDisplayData } from "./runtime/init-pack.ts";
@@ -79,6 +82,7 @@ export { copyNbt, equalNbt, mergeNbt, nbtOrigin, setNbtOrigin, removeNbtPath, se
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
 export { matchesItem } from "./runtime/item-predicate.ts";
 export type { EquippedItem, ItemTest } from "./runtime/item-predicate.ts";
+export { countsWithTool, minedJavaBlock, type MinedBlockTable } from "./runtime/mined-blocks.ts";
 export { eventCriterion } from "./runtime/scores.ts";
 export { scoreboardView } from "./runtime/scoreboard-view.ts";
 export type { EventCriterion, ScoreChanges, ScoreWatch } from "./runtime/scores.ts";

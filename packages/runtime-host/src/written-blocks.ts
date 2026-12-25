@@ -4,6 +4,7 @@ import { writesBlocks } from "./block-writes.ts";
 import { bookshelfType, invalidateBookshelfAt, invalidateBookshelvesForCommand } from "./bookshelf.ts";
 import { forgetContainerLock, trackLockedBlocks } from "./container-locks.ts";
 import { forgetPotsForCommand, replacingPot, watchPotsForCommand } from "./decorated-pot.ts";
+import { followFallable, followFallableWrite } from "./falling-origins.ts";
 import { attempt } from "./host-result.ts";
 import { forgetLoadBlock, trackLoadBlocks } from "./load-blocks.ts";
 import { forgetFacing, rememberStructure } from "./remembered-blocks.ts";
@@ -26,6 +27,7 @@ export function trackBlockWrite(dimension: string, origin: Position | undefined,
     for (const settle of kept) settle?.();
     rememberStructure(dimension, origin, command);
     invalidateBookshelvesForCommand(dimension, origin, command);
+    followFallableWrite(dimension, origin, command);
     // Last, because it can place a template over the same blocks.
     settleLoads?.();
   };
@@ -41,11 +43,12 @@ export function writingBlock<T>(dimension: string, at: Position, mode: string, w
     const type = attempt(() => world.getDimension(dimension).getBlock({x, y, z})?.typeId);
     if (type.ok && type.value !== undefined && type.value !== bookshelfType) invalidateBookshelfAt(dimension, {x, y, z});
     for (const settle of settles) settle?.();
+    followFallable(dimension, {x, y, z});
   }
 }
 
 function forgetBlock(dimension: string, at: Vector3): void {
-  for (const forget of [forgetContainerLock, forgetSignClicks, forgetSavedLoot, forgetLoadBlock, forgetFacing, invalidateBookshelfAt]) forget(dimension, at);
+  for (const forget of [forgetContainerLock, forgetSignClicks, forgetSavedLoot, forgetLoadBlock, forgetFacing, invalidateBookshelfAt, followFallable]) forget(dimension, at);
   forgetPotsForCommand(dimension, undefined, `setblock ${at.x} ${at.y} ${at.z} block`);
 }
 

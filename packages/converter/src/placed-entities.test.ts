@@ -1,14 +1,14 @@
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { deserializeStorage, nbt, nbtToPlain, parseSnbt, writeNbt, type NbtCompound, type NbtTag } from "@je2be/core";
+import { deserializeStorage, nbt, nbtToPlain, parseSnbt, writeNbt, type ItemMapping, type NbtCompound, type NbtTag } from "@je2be/core";
 import { describe, expect, it } from "vitest";
 import { editActors, encodeLog } from "./bedrock-db.ts";
 import type { JavaWorld } from "./java-world.ts";
-import { collectWarnings } from "./convert-report.ts";
+import { classifyReason, collectWarnings } from "./convert-report.ts";
 import { selectScores } from "./convert.ts";
 import { JAVA_DEFAULT_LOOKS, LEGACY_LOOKS } from "./java-entity-looks.ts";
-import { collectPlacedEntities, restorePaintingTags } from "./placed-entities.ts";
+import { collectPlacedEntities, keepFrames, restorePaintingTags } from "./placed-entities.ts";
 
 const world = (entities: NbtCompound[]) => ({
   dimensions: () => ["minecraft:overworld"],
@@ -54,6 +54,38 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
     expect(entities).toHaveLength(1);
     expect(deserializeStorage(entities[0]!.displayNbt!).value.get("text")).toEqual(nbt.string("Old"));
     expect(report.skipped.map((s) => s.reason)).toEqual([expect.stringMatching(/^表示エンティティの NBT を読み取れない: /)]);
+  });
+});
+
+describe("collectPlacedEntities: 表示エンティティの乗客 (#1426)", () => {
+  const uuid = (n: number) => ({ type: "intArray", value: Int32Array.from([0, 0, 0, n]) }) as NbtTag;
+  const riders = (...passengers: NbtCompound[]) => ({ Passengers: nbt.list("compound", passengers) });
+  const villager = (n: number, extra: Record<string, NbtTag> = {}) => base("minecraft:villager", { UUID: uuid(n), Tags: nbt.list("string", [nbt.string("r")]), ...extra });
+  const passengerIssues = (entities: NbtCompound[], legacy = 3700) => collectPlacedEntities(world(entities), false, legacy, []);
+
+  it("mob 1 体を、台の直後に台の UUID 付きで再配置する", () => {
+    const { entities, report } = passengerIssues([base("minecraft:text_display", { UUID: uuid(1), ...riders(villager(2)) }), base("minecraft:pig", { UUID: uuid(3) })]);
+    expect(entities.map(({ type, uuid, vehicle, tags }) => [type, uuid?.at(-1), vehicle?.at(-1), tags])).toEqual([
+      ["je2be:text_display", "1", undefined, []], ["minecraft:villager_v2", "2", "1", ["r"]], ["minecraft:pig", "3", undefined, []],
+    ]);
+    expect(report.skipped).toEqual([]);
+    expect(report.fields.map(({ field }) => field)).not.toContain("Passengers");
+  });
+
+  it("ほかの組み合わせは、乗客ごとに理由を付けてスキップする", () => {
+    const display = (n: number, ...passengers: NbtCompound[]) => base("minecraft:text_display", { UUID: uuid(n), ...riders(...passengers) });
+    for (const [entity, placed, skipped] of [
+      [display(1, villager(2), villager(3)), 1, 2],
+      [display(1, villager(2, riders(villager(3)))), 1, 2],
+      [display(1, base("minecraft:item_display", { UUID: uuid(2) })), 1, 1],
+      [base("minecraft:pig", { UUID: uuid(1), ...riders(villager(2)) }), 1, 1],
+      [base("minecraft:text_display", { UUID: uuid(1), text: nbt.string('{"score":{"name":"@p","objective":"o"}}'), ...riders(villager(2)) }), 0, 2],
+    ] as const) {
+      const { entities, report } = passengerIssues([entity]);
+      expect([entities.length, report.skipped.length]).toEqual([placed, skipped]);
+      const codes = report.skipped.map(({ reason }) => classifyReason("entity", reason)?.code);
+      expect(codes.filter((code) => code === "ENTITY_PASSENGER")).toHaveLength(placed ? skipped : skipped - 1);
+    }
   });
 });
 
@@ -125,10 +157,10 @@ describe("Chunker に渡した額縁・絵画 (#852)", () => {
     ]);
     expect(report).toMatchObject({ scheduled: 0, skipped: [], chunker: 5, frameItems: { containers: 1, items: 1, issues: [] } });
     expect(report.fields.map(issue => [issue.type, issue.field])).toEqual([
-      ["minecraft:item_frame", "Tags"], ["minecraft:glow_item_frame", "Tags"], ["minecraft:glow_item_frame", "Invisible"],
+      ["minecraft:glow_item_frame", "Invisible"],
       ["minecraft:painting", "Tags"], ["minecraft:painting", "CustomName"],
     ]);
-    expect(codes).toEqual(["ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_FRAME_FIELD", "ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_PAINTING_NAME"]);
+    expect(codes).toEqual(["ENTITY_CHUNKER_FRAME_FIELD", "ENTITY_CHUNKER_TAGS", "ENTITY_CHUNKER_PAINTING_NAME"]);
   });
 
   it("額縁の中のアイテムで失われるデータを、額縁のブロックの座標で警告する", () => {
@@ -165,6 +197,44 @@ describe("Chunker に渡した額縁・絵画 (#852)", () => {
   });
 });
 
+describe("保存済みの額縁のエンティティ (#1416)", () => {
+  const collect = (frames: string[], dataVersion = 5023, items: ItemMapping[] = []) => collectPlacedEntities(world(frames.map(entity => parseSnbt(entity) as NbtCompound)), false, dataVersion, items);
+  const uuid = "00000001-0000-0002-0000-000300000004";
+
+  it("タグ・名前・スコアを持つ額縁だけにエンティティを付け、型だけで選ぶ行があれば全部に付ける", () => {
+    const frames = [`Tags:["a"]`, `CustomName:"n"`, "UUID:[I;1,2,3,4]", "ItemRotation:1b"].map((data, i) => `{id:"minecraft:glow_item_frame",Pos:[${i}.5d,2.5d,3.03125d],Facing:3b,${data}}`);
+    const kept = (sources: string[] = []) => {
+      const placed = collect(frames);
+      selectScores([{ objective: "o", criterion: "dummy", displayName: "o", scores: [{ participant: uuid, score: 7 }] } as never], placed.frames.map(({ entity }) => entity), placed.chunkerUuids);
+      const entities = keepFrames(placed, [], sources);
+      expect(placed.report.frames).toBe(entities.length);
+      return entities;
+    };
+    expect(kept()).toMatchObject([
+      { type: "je2be:glow_item_frame", tags: ["a"], savedFrame: { facing: 3 } }, { tags: [], initialState: { name: { display: "n" } } }, { uuid, scores: [["o", 7]] },
+    ]);
+    expect(kept(["kill @e[type=item_frame,distance=..3]"])).toHaveLength(4);
+  });
+
+  it("1.20.4 の tag と 1.20.5 以降の components を同じ形で渡す", () => {
+    const items = [{ javaId: "minecraft:clock", bedrockId: "minecraft:clock" }] as ItemMapping[];
+    const item = (data: string, version: number) => collect([`{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["a"],Item:{id:"minecraft:clock",${data}}}`], version, items).frames[0]!.entity.savedFrame!.item!;
+    const old = item(`Count:1b,tag:{k:1,display:{Name:'{"text":"N"}'}}`, 3700);
+    expect(old).toMatchObject({ id: "minecraft:clock", amount: 1, name: "N" });
+    expect(nbtToPlain(deserializeStorage(old.components!))).toEqual({ "minecraft:custom_data": { k: 1 } });
+    expect(item(`count:1,components:{"minecraft:custom_name":"N","minecraft:custom_data":{k:1}}`, 5023)).toEqual(old);
+  });
+
+  it("対応するアイテムがない額縁と、読み取れない額縁・重複した UUID を報告する", () => {
+    const placed = collect([
+      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["a"],UUID:[I;1,2,3,4],Item:{id:"minecraft:stick",count:1}}`,
+      `{id:"minecraft:item_frame",Pos:[2.5d,2.5d,3.03125d],Tags:["a"],UUID:[I;1,2,3,4]}`, `{id:"minecraft:item_frame",Pos:[3.5d,2.5d,3.03125d],Tags:["a"],Facing:9b}`,
+    ], 5023, [{ javaId: "minecraft:clock", bedrockId: "minecraft:clock" }] as ItemMapping[]);
+    expect(keepFrames(placed, [])).toHaveLength(1);
+    expect(placed.report.fields.map(({ field, reason }) => [field, classifyReason("entity", reason)?.code])).toEqual([["Tags", "ENTITY_FRAME_UNREADABLE"], ["Tags", "ENTITY_FRAME_UNREADABLE"], ["Item", "ENTITY_FRAME_ITEM"]]);
+  });
+});
+
 describe("保存済みの絵画のタグ (#1299)", () => {
   const varint = (value: number): Buffer => value < 128 ? Buffer.of(value) : Buffer.concat([Buffer.of(value & 127 | 128), varint(value >> 7)]);
   const slice = (bytes: Uint8Array) => Buffer.concat([varint(bytes.length), bytes]);
@@ -192,11 +262,10 @@ describe("保存済みの絵画のタグ (#1299)", () => {
       `{id:"minecraft:painting",Pos:[-15.96875d,2.5d,-1d],Facing:3b,Motive:"minecraft:pool",Tags:["w"]}`,
       `{id:"minecraft:painting",Pos:[40.5d,2.5d,3.03125d],facing:0b,variant:"minecraft:kebab",Tags:["gone"]}`,
       `{id:"minecraft:painting",Pos:[1.5d,2.5d,3.03125d],facing:0b,variant:"example:custom",Tags:["custom"]}`,
-      `{id:"minecraft:item_frame",Pos:[1.5d,2.5d,3.03125d],Tags:["frame"]}`,
     ].map(entity => parseSnbt(entity) as NbtCompound);
     const placed = collectPlacedEntities(world(paintings), false, 5023, []);
-    // A variant that Bedrock does not have and a frame are reported at once; the others wait for the converted world.
-    expect(placed.report.fields.map(issue => [issue.type, issue.field])).toEqual([["minecraft:painting", "Tags"], ["minecraft:item_frame", "Tags"]]);
+    // A variant that Bedrock does not have is reported at once; the others wait for the converted world.
+    expect(placed.report.fields.map(issue => [issue.type, issue.field])).toEqual([["minecraft:painting", "Tags"]]);
     expect(placed.paintingTags.map(({ facing, motif, tags }) => [facing, motif, tags])).toEqual([[0, "Kebab", ["s"]], [2, "meditative", ["n", "x"]], [3, "Pool", ["w"]], [0, "Kebab", ["gone"]]]);
 
     const db = mkdtempSync(join(tmpdir(), "je2be-painting-tags-"));
@@ -212,7 +281,7 @@ describe("保存済みの絵画のタグ (#1299)", () => {
         matches: (tag: NbtCompound) => { tags.set(tags.size + 1, (nbtToPlain(tag) as { Tags: string[] }).Tags); return false; }, apply: () => {} })));
       expect([...tags.values()]).toEqual([["n", "x"], ["kept", "s"], [], ["w"]]);
     } finally { rmSync(db, { recursive: true, force: true }); }
-    expect(placed.report.fields.map(issue => [issue.field, issue.pos?.x])).toEqual([["Tags", 1.5], ["Tags", 1.5], ["Tags", 40.5]]);
+    expect(placed.report.fields.map(issue => [issue.field, issue.pos?.x])).toEqual([["Tags", 1.5], ["Tags", 40.5]]);
   });
 });
 
