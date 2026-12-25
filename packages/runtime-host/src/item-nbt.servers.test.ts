@@ -240,7 +240,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
       expect(result).toMatchObject({
         respawn: {differentId: true, count: 3, delay: "undefined", tagsBeforeCopy: [], copiedTag: true},
         read: {success: true, result: 3},
-        write: {success: false, error: expect.stringContaining("cannot write the stack of a dropped item in place")},
+        // The runtime replaces the entity, and the rest of the session finds the new one (#1353).
+        write: {success: true, result: 1},
         delay: {success: false, error: expect.stringContaining("pickup delay")},
         remove: {success: true, result: 1},
         missing: {success: false, error: "no entity was found"},

@@ -1,13 +1,15 @@
 import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  achievableAdvancements, blockItemValueRejection, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep,
+  achievableAdvancements, blockItemValueRejection, entityItemValueRejection, itemWriteWarnings, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep, unconvertedOutcomes,
   volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
 
 /** BE reports only `successCount`, not Java's result value. */
 export const delegatedResult = "BE に任せた命令の結果の値（execute store result など）を後ろの命令が使う。BE では成否の数しか得られない";
+/** A function line in an old form that the converter could not bring to the current version (#1384). */
+export const unconvertedOutcome = "呼び出し先の関数に、新しい版の形に直せない旧版の行があり、その行の結果（execute store の書き込み先か、return で終わる関数の戻り値）を静的に判定できない";
 /**
  * In the launcher callback, delegated commands run at the next writable phase, so a later runtime read would see the
  * world before them (#364). A chain whose runtime reads entities after a delegation moves whole to the writable phase,
@@ -172,6 +174,9 @@ export class ChainAssessment {
 
   private assess(ir: CommandIR, frame: Frame): string | undefined {
     const { mappings } = this.options.ctx;
+    // The line fails alone (#1384). Only what it stores, or whether and with what it ends its function, stays unknown.
+    const unknown = unconvertedOutcomes(ir);
+    if (unknown) return unknown.has("store") || unknown.has("return") && frame.consumes ? unconvertedOutcome : undefined;
     // A store consumes the line's outcome even when the caller does not.
     const own: Frame = ir.context.some(step => step.kind === "store") ? { ...frame, consumes: "result" } : frame;
     if (ir.macro) {
@@ -185,7 +190,7 @@ export class ChainAssessment {
     const rejection = this.staticRejection(ir, frame);
     if (rejection) return this.skip(rejection, own);
     // As for click relations, a function line's open target is in the data pack report (#1180).
-    if (!frame.stack.size) this.blockUnresolved ??= equipmentReadWarnings(ir, { executorless: frame.executor === executorKinds.none })[0] ?? selectorNameWarnings(ir)[0] ?? frameSelectorWarnings(ir)[0];
+    if (!frame.stack.size) this.blockUnresolved ??= equipmentReadWarnings(ir, { executorless: frame.executor === executorKinds.none })[0] ?? itemWriteWarnings(ir)[0] ?? selectorNameWarnings(ir)[0] ?? frameSelectorWarnings(ir)[0];
     const condition = this.delegateBlockConditions(ir);
     if (condition) return condition;
     const unsupported = unsupportedChainStep(ir);
@@ -197,7 +202,7 @@ export class ChainAssessment {
     // Predicate resources can hide block/entity reads behind references. Evaluate the whole chain in the writable
     // phase, so native writes earlier in the chain (or an earlier fork) are visible through those resources.
     if (predicateReferences(ir).length) this.deferred = true;
-    const blockItems = blockItemValueRejection(ir, mappings);
+    const blockItems = blockItemValueRejection(ir, mappings) ?? entityItemValueRejection(ir, mappings);
     if (blockItems) return this.skip(blockItems, own);
     if (entityNbtNeedsWritablePhase(ir) || blockNbtNeedsWritablePhase(ir)) this.deferForNbt();
     const before = { ...this.delegated };

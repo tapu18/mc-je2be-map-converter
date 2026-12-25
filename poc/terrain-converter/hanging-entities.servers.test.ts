@@ -145,10 +145,10 @@ it.each(versions)("converts hanging entities from Java %s through Chunker and lo
       const output = join(work, "converter");
       const report = convertWorld(source.dir, output, conversion);
       expect(report.entities).toMatchObject({ scheduled: 1, chunker: 5, skipped: [] });
-      expect(report.entities.fields.map(field => field.field).sort()).toEqual(["CustomName", "CustomName", "Fixed", "Invisible", "Tags", "Tags"]);
+      expect(report.entities.fields.map(field => field.field).sort()).toEqual(["CustomName", "Fixed", "Invisible"]);
       expect(report.entities.frameItems).toEqual({ containers: 3, items: 3, issues: [] });
       expect(collectWarnings(report).map(warning => warning.code).sort()).toEqual([
-        ...Array(3).fill("ENTITY_CHUNKER_FRAME_FIELD"), "ENTITY_CHUNKER_PAINTING_NAME", ...Array(2).fill("ENTITY_CHUNKER_TAGS"),
+        ...Array(2).fill("ENTITY_CHUNKER_FRAME_FIELD"), "ENTITY_CHUNKER_PAINTING_NAME",
       ]);
       expect(describeScope(report, { converterVersion: "test", chunkerVersion: servers.chunker.version, mappingJavaVersion: servers.java.version }).processed)
         .toContain("額縁・光る額縁・絵画の計 5 体を地形変換器 Chunker に渡した");

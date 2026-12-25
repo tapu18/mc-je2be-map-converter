@@ -1,0 +1,268 @@
+{
+  "description": "data entity の根のフィルタ {SelectedItem:{…}}・{Item:{…}} の成否を、プレイヤー・落下アイテム・召喚した額縁で Java と照合する。アイテムなし、種類・個数・custom_data の違い、ほかのキーとの組、フィルタの後のパスを含む（#1424）",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "setblock 12 -60 4 stone",
+    "setblock 16 -60 4 stone",
+    "setblock 20 -60 4 stone",
+    "setblock 24 -60 4 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:summon": [
+        "summon item 4.5 -58.5 4.5 {Tags:[\"drop\"],NoGravity:1b,PickupDelay:32767,Item:{id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{k:7}}}}",
+        "summon item 8.5 -58.5 4.5 {Tags:[\"drop_apple\"],NoGravity:1b,PickupDelay:32767,Item:{id:\"minecraft:apple\",count:2}}",
+        "summon item_frame 12.5 -58.5 4.5 {Tags:[\"frame\"],Facing:1b,Item:{id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{k:7}}}}",
+        "summon item_frame 16.5 -58.5 4.5 {Tags:[\"frame_apple\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 20.5 -58.5 4.5 {Tags:[\"frame_empty\"],Facing:1b}",
+        "summon glow_item_frame 24.5 -58.5 4.5 {Tags:[\"glow\"],Facing:1b,Item:{id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{k:7}}}}",
+        "summon marker 28.5 -58.5 4.5 {Tags:[\"mark\"]}"
+      ],
+      "probe:hold": [
+        "clear Probe",
+        "item replace entity Probe hotbar.0 with black_dye[custom_data={k:1}] 3",
+        "item replace entity Probe inventory.0 with bread 2",
+        "item replace entity Probe armor.head with iron_helmet"
+      ],
+      "probe:held": [
+        "execute store success score held.black r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score held.white r if data entity Probe {SelectedItem:{id:\"minecraft:white_dye\"}}",
+        "execute store success score held.not_black r unless data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score held.any r if data entity Probe {SelectedItem:{}}",
+        "execute store success score held.count r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\",count:3}}",
+        "execute store success score held.count_byte r if data entity Probe {SelectedItem:{count:3b}}",
+        "execute store success score held.no_namespace r if data entity Probe {SelectedItem:{id:\"black_dye\"}}",
+        "execute store success score held.data r if data entity Probe {SelectedItem:{components:{\"minecraft:custom_data\":{k:1}}}}",
+        "execute store success score held.data_other r if data entity Probe {SelectedItem:{components:{\"minecraft:custom_data\":{k:2}}}}",
+        "execute store success score held.item_key r if data entity Probe {Item:{id:\"minecraft:black_dye\"}}",
+        "execute store success score held.self r as @a if data entity @s {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score held.inventory r if data entity Probe {Inventory:[{id:\"minecraft:bread\"}]}",
+        "execute store success score held.head r if data entity Probe {equipment:{head:{id:\"minecraft:iron_helmet\"}}}",
+        "execute store success score held.both r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"},Inventory:[{id:\"minecraft:bread\"}]}",
+        "execute store success score held.both_wrong r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"},Inventory:[{id:\"minecraft:cake\"}]}",
+        "execute store success score held.rest r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}.SelectedItem.count",
+        "execute store success score held.rest_pos r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}.Pos[0]"
+      ],
+      "probe:swap": [
+        "item replace entity Probe hotbar.0 with white_dye"
+      ],
+      "probe:swapped": [
+        "execute store success score swapped.black r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score swapped.white r if data entity Probe {SelectedItem:{id:\"minecraft:white_dye\"}}",
+        "execute store success score swapped.not_black r unless data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score swapped.any r if data entity Probe {SelectedItem:{}}",
+        "execute store success score swapped.count r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\",count:3}}",
+        "execute store success score swapped.count_byte r if data entity Probe {SelectedItem:{count:3b}}",
+        "execute store success score swapped.no_namespace r if data entity Probe {SelectedItem:{id:\"black_dye\"}}",
+        "execute store success score swapped.data r if data entity Probe {SelectedItem:{components:{\"minecraft:custom_data\":{k:1}}}}",
+        "execute store success score swapped.data_other r if data entity Probe {SelectedItem:{components:{\"minecraft:custom_data\":{k:2}}}}",
+        "execute store success score swapped.item_key r if data entity Probe {Item:{id:\"minecraft:black_dye\"}}",
+        "execute store success score swapped.self r as @a if data entity @s {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score swapped.inventory r if data entity Probe {Inventory:[{id:\"minecraft:bread\"}]}",
+        "execute store success score swapped.head r if data entity Probe {equipment:{head:{id:\"minecraft:iron_helmet\"}}}",
+        "execute store success score swapped.both r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"},Inventory:[{id:\"minecraft:bread\"}]}",
+        "execute store success score swapped.both_wrong r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"},Inventory:[{id:\"minecraft:cake\"}]}",
+        "execute store success score swapped.rest r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}.SelectedItem.count",
+        "execute store success score swapped.rest_pos r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}.Pos[0]"
+      ],
+      "probe:clear": [
+        "clear Probe"
+      ],
+      "probe:empty": [
+        "execute store success score empty.black r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score empty.white r if data entity Probe {SelectedItem:{id:\"minecraft:white_dye\"}}",
+        "execute store success score empty.not_black r unless data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score empty.any r if data entity Probe {SelectedItem:{}}",
+        "execute store success score empty.count r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\",count:3}}",
+        "execute store success score empty.count_byte r if data entity Probe {SelectedItem:{count:3b}}",
+        "execute store success score empty.no_namespace r if data entity Probe {SelectedItem:{id:\"black_dye\"}}",
+        "execute store success score empty.data r if data entity Probe {SelectedItem:{components:{\"minecraft:custom_data\":{k:1}}}}",
+        "execute store success score empty.data_other r if data entity Probe {SelectedItem:{components:{\"minecraft:custom_data\":{k:2}}}}",
+        "execute store success score empty.item_key r if data entity Probe {Item:{id:\"minecraft:black_dye\"}}",
+        "execute store success score empty.self r as @a if data entity @s {SelectedItem:{id:\"minecraft:black_dye\"}}",
+        "execute store success score empty.inventory r if data entity Probe {Inventory:[{id:\"minecraft:bread\"}]}",
+        "execute store success score empty.head r if data entity Probe {equipment:{head:{id:\"minecraft:iron_helmet\"}}}",
+        "execute store success score empty.both r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"},Inventory:[{id:\"minecraft:bread\"}]}",
+        "execute store success score empty.both_wrong r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"},Inventory:[{id:\"minecraft:cake\"}]}",
+        "execute store success score empty.rest r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}.SelectedItem.count",
+        "execute store success score empty.rest_pos r if data entity Probe {SelectedItem:{id:\"minecraft:black_dye\"}}.Pos[0]"
+      ],
+      "probe:world": [
+        "execute store success score drop.clock r if data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score drop.apple r if data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score drop.not_clock r unless data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score drop.any r if data entity @e[tag=drop,limit=1] {Item:{}}",
+        "execute store success score drop.one r if data entity @e[tag=drop,limit=1] {Item:{count:1}}",
+        "execute store success score drop.data r if data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score drop.data_other r if data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score drop.selected r if data entity @e[tag=drop,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score drop.tagged r if data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"drop\"]}",
+        "execute store success score drop.tagged_wrong r if data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score drop.rest r if data entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score drop.self r as @e[tag=drop] if data entity @s {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score drop_apple.clock r if data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score drop_apple.apple r if data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score drop_apple.not_clock r unless data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score drop_apple.any r if data entity @e[tag=drop_apple,limit=1] {Item:{}}",
+        "execute store success score drop_apple.one r if data entity @e[tag=drop_apple,limit=1] {Item:{count:1}}",
+        "execute store success score drop_apple.data r if data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score drop_apple.data_other r if data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score drop_apple.selected r if data entity @e[tag=drop_apple,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score drop_apple.tagged r if data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"drop_apple\"]}",
+        "execute store success score drop_apple.tagged_wrong r if data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score drop_apple.rest r if data entity @e[tag=drop_apple,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score drop_apple.self r as @e[tag=drop_apple] if data entity @s {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame.clock r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame.apple r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score frame.not_clock r unless data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame.any r if data entity @e[tag=frame,limit=1] {Item:{}}",
+        "execute store success score frame.one r if data entity @e[tag=frame,limit=1] {Item:{count:1}}",
+        "execute store success score frame.data r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score frame.data_other r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score frame.selected r if data entity @e[tag=frame,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score frame.tagged r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"frame\"]}",
+        "execute store success score frame.tagged_wrong r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score frame.rest r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score frame.self r as @e[tag=frame] if data entity @s {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_apple.clock r if data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_apple.apple r if data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score frame_apple.not_clock r unless data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_apple.any r if data entity @e[tag=frame_apple,limit=1] {Item:{}}",
+        "execute store success score frame_apple.one r if data entity @e[tag=frame_apple,limit=1] {Item:{count:1}}",
+        "execute store success score frame_apple.data r if data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score frame_apple.data_other r if data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score frame_apple.selected r if data entity @e[tag=frame_apple,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_apple.tagged r if data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"frame_apple\"]}",
+        "execute store success score frame_apple.tagged_wrong r if data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score frame_apple.rest r if data entity @e[tag=frame_apple,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score frame_apple.self r as @e[tag=frame_apple] if data entity @s {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_empty.clock r if data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_empty.apple r if data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score frame_empty.not_clock r unless data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_empty.any r if data entity @e[tag=frame_empty,limit=1] {Item:{}}",
+        "execute store success score frame_empty.one r if data entity @e[tag=frame_empty,limit=1] {Item:{count:1}}",
+        "execute store success score frame_empty.data r if data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score frame_empty.data_other r if data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score frame_empty.selected r if data entity @e[tag=frame_empty,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score frame_empty.tagged r if data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"frame_empty\"]}",
+        "execute store success score frame_empty.tagged_wrong r if data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score frame_empty.rest r if data entity @e[tag=frame_empty,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score frame_empty.self r as @e[tag=frame_empty] if data entity @s {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score glow.clock r if data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score glow.apple r if data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score glow.not_clock r unless data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score glow.any r if data entity @e[tag=glow,limit=1] {Item:{}}",
+        "execute store success score glow.one r if data entity @e[tag=glow,limit=1] {Item:{count:1}}",
+        "execute store success score glow.data r if data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score glow.data_other r if data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score glow.selected r if data entity @e[tag=glow,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score glow.tagged r if data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"glow\"]}",
+        "execute store success score glow.tagged_wrong r if data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score glow.rest r if data entity @e[tag=glow,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score glow.self r as @e[tag=glow] if data entity @s {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score mark.clock r if data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score mark.apple r if data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score mark.not_clock r unless data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score mark.any r if data entity @e[tag=mark,limit=1] {Item:{}}",
+        "execute store success score mark.one r if data entity @e[tag=mark,limit=1] {Item:{count:1}}",
+        "execute store success score mark.data r if data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score mark.data_other r if data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score mark.selected r if data entity @e[tag=mark,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score mark.tagged r if data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"mark\"]}",
+        "execute store success score mark.tagged_wrong r if data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score mark.rest r if data entity @e[tag=mark,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score mark.self r as @e[tag=mark] if data entity @s {Item:{id:\"minecraft:clock\"}}"
+      ],
+      "probe:remove": [
+        "data remove entity @e[tag=frame,limit=1] Item"
+      ],
+      "probe:removed": [
+        "execute store success score removed.clock r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score removed.apple r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:apple\"}}",
+        "execute store success score removed.not_clock r unless data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "execute store success score removed.any r if data entity @e[tag=frame,limit=1] {Item:{}}",
+        "execute store success score removed.one r if data entity @e[tag=frame,limit=1] {Item:{count:1}}",
+        "execute store success score removed.data r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:7}}}}",
+        "execute store success score removed.data_other r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\",components:{\"minecraft:custom_data\":{k:8}}}}",
+        "execute store success score removed.selected r if data entity @e[tag=frame,limit=1] {SelectedItem:{id:\"minecraft:clock\"}}",
+        "execute store success score removed.tagged r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"frame\"]}",
+        "execute store success score removed.tagged_wrong r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"},Tags:[\"nobody\"]}",
+        "execute store success score removed.rest r if data entity @e[tag=frame,limit=1] {Item:{id:\"minecraft:clock\"}}.Item.id",
+        "execute store success score removed.self r as @e[tag=frame] if data entity @s {Item:{id:\"minecraft:clock\"}}"
+      ],
+      "probe:merge": [
+        "data modify entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:apple\"}} merge value {Tags:[\"drop\",\"wrong\"]}",
+        "data modify entity @e[tag=drop,limit=1] {Item:{id:\"minecraft:clock\"}} merge value {Tags:[\"drop\",\"merged\"]}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:hold"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "function probe:held"
+    },
+    {
+      "run": "function probe:swap"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "function probe:swapped"
+    },
+    {
+      "run": "function probe:clear"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "function probe:empty"
+    },
+    {
+      "run": "function probe:summon"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function probe:world"
+    },
+    {
+      "run": "function probe:remove"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "function probe:removed"
+    },
+    {
+      "run": "function probe:merge"
+    },
+    {
+      "ticks": 3
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "entityTags": [
+      "drop"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r"
+  ]
+}

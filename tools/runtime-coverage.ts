@@ -160,7 +160,10 @@ function levelReason({kind, error}: LineRejection): RuntimeReason {
     default: return levelReasons[kind];
   }
 }
+/** Lines are judged without their world, so every block tag stands for a block that BE has. */
+const anyBlockTag: NonNullable<RewriteContext["blockTags"]> = {members: () => ["minecraft:stone"], absence: () => ""};
 function assess(ir: CommandIR, ctx: RewriteContext, host: ExecutionHost): Assessed {
+  if (!ctx.blockTags) ctx = {...ctx, blockTags: anyBlockTag};
   // The runtime's own judgement for this execute level, shared with the converter's diagnostics.
   const rejection = executeLevelRejection(ir, host, {mappings: ctx.mappings, textFormat: ctx.parser.options.textFormat});
   const terminal = ir.command ? commandForm(ir.command) : undefined;

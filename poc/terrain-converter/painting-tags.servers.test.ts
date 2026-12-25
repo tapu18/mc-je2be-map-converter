@@ -80,7 +80,7 @@ it("puts the Java tags of saved paintings on the converted paintings", async () 
         const command = `summon minecraft:painting ${x} ${y} ${z} {block_pos:[I;${x},${y},${z}],facing:${facing}b,variant:"minecraft:${variant}",Tags:${JSON.stringify(list)}}`;
         expect(await java.exec(command), command).toMatch(/Summoned/);
       }
-      // A frame is a block in Bedrock, so its tags stay a warning.
+      // The init pack gives a tagged frame an entity (#1416), which selectors for paintings must not find.
       expect(await java.exec('summon minecraft:item_frame 12 -50 5 {block_pos:[I;12,-50,5],Facing:3b,Tags:["a"]}')).toMatch(/Summoned/);
     } finally {
       await java.stop();
@@ -97,8 +97,8 @@ it("puts the Java tags of saved paintings on the converted paintings", async () 
     const output = join(work, "bedrock");
     const report = convertWorld(source, output, conversion);
     expect(report.entities.chunker).toBe(paintings.length + 1);
-    expect(collectWarnings(report).filter(warning => warning.code === "ENTITY_CHUNKER_TAGS")).toMatchObject([{ code: "ENTITY_CHUNKER_TAGS" }]);
-    expect(report.entities.fields).toMatchObject([{ type: "minecraft:item_frame", field: "Tags" }]);
+    expect(collectWarnings(report).filter(warning => warning.code === "ENTITY_CHUNKER_TAGS")).toEqual([]);
+    expect(report.entities).toMatchObject({ fields: [], frames: 1 });
 
     const bds = await BedrockServer.start({ world: output, tickingArea: area });
     try {

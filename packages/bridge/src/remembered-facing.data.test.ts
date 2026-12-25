@@ -18,6 +18,7 @@ const ctx = {
     row("stone", {}, {}),
     ...["floor", "wall", "ceiling"].flatMap(face => horizontal.flatMap(facing => ["true", "false"].map(powered => row("stone_button", {face, facing, powered},
       {button_pressed_bit: powered === "true", facing_direction: face === "floor" ? 1 : face === "ceiling" ? 0 : walls[facing]!})))),
+    ...["single", "left", "right"].map(type => row("chest", {type}, {})),
     ...["normal", "sticky"].flatMap(type => ["true", "false"].map(short => row("piston_head", {type, short}, {sticky: type === "sticky"}))),
   ]}),
 };
@@ -57,9 +58,9 @@ it("reports conditions on other states that Bedrock loses", () => {
     if (!parsed.ok) throw Error(parsed.error.message);
     return lostStateWarnings(toCommandIR(source, parsed.nodes), ctx.mappings);
   };
-  expect(warnings("execute if block 0 0 0 piston_head[short=false] run say a")).toEqual(["ambiguous block state: minecraft:piston_head (short)"]);
+  expect(warnings("execute if block 0 0 0 chest[type=left] run say a")).toEqual(["ambiguous block state: minecraft:chest (type)"]);
   expect(warnings("execute unless block 0 0 0 piston_head[type=sticky,short=true] run say a")).toEqual(["ambiguous block state: minecraft:piston_head (short)"]);
-  for (const condition of ["piston_head[type=sticky]", "piston_head", "stone_button[face=floor,facing=south]", "stone_button[face=wall,facing=south]", "stone"]) {
+  for (const condition of ["piston_head[short=false]", "piston_head[type=sticky,short=false]", "piston_head[type=sticky]", "piston_head", "stone_button[face=floor,facing=south]", "stone_button[face=wall,facing=south]", "stone"]) {
     expect(warnings(`execute if block 0 0 0 ${condition} run say a`), condition).toEqual([]);
   }
 });

@@ -173,7 +173,7 @@ it("shows the item of a frame in the place of another block with a display (#120
   expect(entities.map(({type, pos, rot, tags, frame, displayNbt}) => [type, Object.values(pos), rot.y, tags, frame, scale(displayNbt!)])).toEqual([
     ["je2be:item_display", [0.5, 0.5, 0.96875], 180, ["room"], true, [0.75, 0.75, 0.125]],
     ["je2be:item_display", [0.5, 0.03125, 0.5], 0, ["room"], true, [0.75, 0.125, 0.75]],
-    ["je2be:item_display", [1.03125, 0.5, 0.5], -90, ["room"], true, [0.75, 0.75, 1]],
+    ["je2be:item_display", [1.03125, 0.5, 0.5], 270, ["room"], true, [0.75, 0.75, 1]],
   ]);
   expect(issues.map(({kind, reason}) => [kind, reason]).sort()).toEqual([
     ["approximated", "minecraft:item_frame の ItemRotation: 表示エンティティの板では回さない（1 件）"],

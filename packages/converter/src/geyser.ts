@@ -94,6 +94,34 @@ export function geyserSourceDirectory(cache: string): string {
   return join(cache, GEYSER_SOURCE.revision);
 }
 
+/** 再試行までの待ち時間。サーバーの `Retry-After`（秒か日時）があれば上限の範囲で従う。 */
+function retryDelay(attempt: number, retryAfter: string | null): number {
+  const backoff = 2000 * 2 ** (attempt - 1);
+  if (!retryAfter) return backoff;
+  const requested = /^\d+$/.test(retryAfter) ? Number(retryAfter) * 1000 : Date.parse(retryAfter) - Date.now();
+  return Number.isNaN(requested) ? backoff : Math.min(Math.max(requested, backoff), 60_000);
+}
+
+/** 429・5xx・通信エラーは一時的な失敗として間隔を空けてやり直す（#1462）。404 などはすぐ失敗させる。 */
+async function download(url: string, attempts = 5): Promise<Uint8Array> {
+  for (let attempt = 1; ; attempt++) {
+    let failure: Error, retryAfter: string | null = null;
+    try {
+      const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
+      if (response.ok) return new Uint8Array(await response.arrayBuffer());
+      failure = new Error(`${url}: HTTP ${response.status}`);
+      if (response.status !== 429 && response.status < 500) attempt = attempts;
+      retryAfter = response.headers.get("retry-after");
+    } catch (error) {
+      failure = new Error(`${url}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
+    }
+    if (attempt >= attempts) throw failure;
+    const wait = retryDelay(attempt, retryAfter);
+    console.warn(`retry ${attempt}/${attempts - 1} in ${wait}ms: ${failure.message}`);
+    await new Promise(resolve => setTimeout(resolve, wait));
+  }
+}
+
 /** 固定 revision の原データを取得してそのディレクトリを返す。同じ revision の既存ファイルも検証する。 */
 export async function fetchGeyserSources(cache: string): Promise<string> {
   const directory = geyserSourceDirectory(cache);
@@ -105,9 +133,7 @@ export async function fetchGeyserSources(cache: string): Promise<string> {
       continue;
     }
     const url = `https://raw.githubusercontent.com/GeyserMC/mappings/${GEYSER_SOURCE.revision}/${name}`;
-    const response = await fetch(url, { signal: AbortSignal.timeout(60_000) });
-    if (!response.ok) throw new Error(`${url}: HTTP ${response.status}`);
-    const bytes = new Uint8Array(await response.arrayBuffer());
+    const bytes = await download(url);
     verifyMappingSource(name, bytes);
     const tmp = `${path}.${process.pid}.tmp`;
     try {

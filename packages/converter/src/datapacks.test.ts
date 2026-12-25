@@ -235,7 +235,8 @@ it("selects 1.20.4 for a saved world and its legacy data pack", () => {
       expect.anything(), { value: { kind: "item", components: [{ key: "minecraft:custom_data" }] } },
     ] } } } });
     if (decoded.ok) expect(decoded.document.ir.command?.nodes[1]?.value).not.toHaveProperty("legacyTag");
-    expect(result.packs[0]!.functions["demo:unsupported"]).toBeUndefined();
+    // Java reads the line, so the function stays and only this line fails (#1384).
+    expect(result.packs[0]!.functions["demo:unsupported"]).toHaveLength(1);
     expect(result.report.diagnostics).toEqual([{
       pack: "old", path: "data/demo/functions/unsupported.mcfunction:1",
       reason: expect.stringContaining("1.20.4 → 1.20.5"), start: 10, end: 28, command: "give @s stick{HideFlags:1}",
@@ -433,7 +434,7 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
     expect(result.nativeCommands).toEqual([["say", "say"]]);
     expect(result.report.diagnostics).toEqual([{
       pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "entity NBT selector unsupported", command,
-      error: "unsupported entity NBT: nbt= cannot read Brain. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround, fall_distance, FallDistance, player SleepTimer and armor stand NoGravity",
+      error: "unsupported entity NBT: nbt= cannot read Brain. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround, fall_distance, FallDistance, player SleepTimer, armor stand NoGravity, marker and interaction data, falling block BlockState and the id of active_effects",
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
   } finally { rmSync(world, {recursive: true, force: true}); }
@@ -668,6 +669,35 @@ it("keeps 1.20.4 functions with particle options and runs their other lines (#11
     ]}});
     expect(unsupportedLine).toHaveBeenCalledTimes(particles.length + 1);
     expect(ran).toEqual(["say", ...particles.map(() => "particle"), "say"]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("keeps functions with lines that have no current form, and fails only those lines (#1384)", () => {
+  const old = "give @s stick{HideFlags:1}";
+  const world = packWorld([["old", 26, "functions", {
+    "a.mcfunction": `say\n${old}\nsay\nfunction demo:returns\nsay\n`,
+    "returns.mcfunction": `return run ${old}\nsay\n`,
+    "invalid.mcfunction": `say\n${old}\ninvalid\n`,
+  }]], 3700);
+  try {
+    const result = collectDatapacks(world);
+    expect(Object.keys(result.packs[0]!.functions).sort()).toEqual(["demo:a", "demo:returns"]);
+    expect([...result.omittedFunctions]).toEqual(["demo:invalid"]);
+    const unsupportedLine = vi.fn(), runNative = vi.fn(() => ({success: true as const, result: 1}));
+    const state = new RuntimeState({entities: () => [], readBlock: () => undefined, unsupportedLine, runNative});
+    loadDatapacks(state, {schemaVersion: 1, packs: result.packs});
+    const source = "function demo:a";
+    executeCommand(state, {source, context: [], command: {name: "function", nodes: [
+      {kind: "argument", name: "name", start: 9, end: source.length, value: {kind: "resource", id: "demo:a", tag: false}},
+    ]}});
+    // `return run` ends its function even though its command fails.
+    expect(runNative).toHaveBeenCalledTimes(3);
+    expect(unsupportedLine.mock.calls).toEqual([
+      ["unsupported execute step", old, {function: "demo:a", line: 2}],
+      ["unsupported execute step", `return run ${old}`, {function: "demo:returns", line: 1}],
+    ]);
+    const warnings = collectWarnings({scores: {skipped: []}, entities: {skipped: [], fields: []}, storage: {errors: []}, datapacks: result.report} as unknown as ConvertReport);
+    expect(warnings.find(({where}) => where?.includes("/a.mcfunction:2"))).toMatchObject({code: "CMD_VERSION_UPGRADE", what: old, message: expect.stringContaining("この行だけが実行時に失敗し、関数の残りは動く")});
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
@@ -1304,14 +1334,33 @@ it("reports name= whose Java name the runtime cannot read (#1210)", () => {
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
+it("reports what a write of a dropped item's stack does not keep, and targets that may be frames (#1353)", () => {
+  // The other forms are in packages/bridge/src/dropped-item-lines.data.test.ts, with the real grammar.
+  const lines = [
+    "data merge entity @e[type=item,limit=1] {Item:{count:2}}",
+    'data modify entity @s Item.components."minecraft:custom_data".a set value 1',
+    "data modify entity @e[type=glow_item_frame,limit=1] Item.count set value 2",
+    'data modify entity @e[type=item,limit=1] Item set value {id:"minecraft:nope",count:1}',
+  ];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
+    const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([
+      [lines[0], "DP_DROPPED_ITEM_REPLACED", "caution"], [lines[1], "DP_DROPPED_ITEM_TARGET", "action"], [lines[2], "DP_ENTITY_NBT", "action"], [lines[3], "DP_ENTITY_NBT", "action"],
+    ]);
+    expect(report.diagnostics.slice(0, 2).map(d => classifyReason("chain", d.error!)?.code)).toEqual(["CHAIN_DROPPED_ITEM_REPLACED", "CHAIN_DROPPED_ITEM_TARGET"]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
 it("reports the frame selectors and the frame keys that Bedrock cannot reproduce (#1222)", () => {
-  const lines = ["execute as @e[type=item_frame,tag=a] run say", "execute as @e[type=!item_frame,tag=a] run say", "execute as @e[tag=a] run say",
+  const lines = ["execute as @e[type=item_frame,tag=!a] run say", "execute as @e[type=item_frame,tag=a] run say", "execute as @e[type=!item_frame] run say", "execute as @e[tag=a] run say",
     "summon item_frame ~ ~ ~ {Tags:[a],Fixed:1b,Invisible:1b,Invulnerable:1b}", "summon item_frame ~ ~ ~ {Tags:[a]}"];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
   try {
     const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
     const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
-    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_FRAME_SELECTOR", "caution"], ...Array<unknown>(3).fill([lines[3], "DP_SUMMON_NBT", "caution"])]);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_FRAME_SELECTOR", "caution"], ...Array<unknown>(3).fill([lines[4], "DP_SUMMON_NBT", "caution"])]);
     for (const key of ["Fixed", "Invisible", "Invulnerable"]) expect(warnings.some(w => w.detail?.includes(`${key} (`)), key).toBe(true);
     expect(classifyReason("chain", report.diagnostics[0]!.error!)).toMatchObject({ code: "CHAIN_FRAME_SELECTOR" });
   } finally { rmSync(world, { recursive: true, force: true }); }

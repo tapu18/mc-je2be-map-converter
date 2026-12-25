@@ -1,14 +1,14 @@
 import { world, type Block, type Container, type ItemStack } from "@minecraft/server";
 import {
-  child, componentStackSpec, copyNbt, equalNbt, nbt, nbtOrigin,
+  child, copyNbt, equalNbt, nbt, nbtOrigin,
   type BlockNbtRead, type ContainerPlacement, type ExecutionHost, type ExecutionResult, type ItemBlocks, type NbtCompound, type NbtTag, type Position, type TextFormat,
 } from "@je2be/core/host";
-import { buildStack } from "./item-command.ts";
-import { itemLore, setItemLore, stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
+import { stackEditor } from "./stack-edit.ts";
 import { containerLock, isComparableLock, setContainerLock } from "./container-locks.ts";
 import { bedrockDimension } from "./native.ts";
 import { editLoadBlock, loadBlockRoot, loadBlockType } from "./load-blocks.ts";
 import { awaitsLoot, forgetSavedLoot } from "./saved-loot.ts";
+import { isMovingBlock, movingPistonRoot, UnreadableMovingBlock } from "./moving-pistons.ts";
 import { potItem, potType, UnreadablePot } from "./decorated-pot.ts";
 import { bookshelfItems, bookshelfType, writtenBookContent } from "./bookshelf.ts";
 
@@ -50,9 +50,7 @@ export const blockNbtStore: NonNullable<ExecutionHost["blockNbtStore"]> = (dimen
 };
 
 export function blockNbt(itemIds: ReadonlyMap<string, string>) {
-  const {toJava, bedrockId, stackNbt} = stackCodec(itemIds);
-  // An item without a Java row keeps its Bedrock ID, so that the other slots stay readable and it can still be moved.
-  const entry = (stack: ItemStack, slot?: number) => stackNbt(stack, slot, toJava.get(stack.typeId) ?? stack.typeId);
+  const {entry, stackFor} = stackEditor(itemIds, "block");
   /** An entry with the components that can be read but not written back. */
   function readEntry(stack: ItemStack, slot?: number): NbtCompound {
     const item = entry(stack, slot), book = writtenBookContent(stack);
@@ -69,6 +67,11 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     if (load) {
       if (position) for (const [axis, key] of ["x", "y", "z"].entries()) load.value.set(key, nbt.int(position[axis]!));
       return load;
+    }
+    if (isMovingBlock(block)) {
+      const root = movingPistonRoot(block);
+      if (position) for (const [axis, key] of ["x", "y", "z"].entries()) root.value.set(key, nbt.int(position[axis]!));
+      return root;
     }
     const shelf = block.typeId === bookshelfType;
     const books = shelf ? bookshelfItems(block) : undefined;
@@ -97,68 +100,6 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
       if (lock) root.value.set("lock", lock);
     }
     return root;
-  }
-
-  /** The stack for one entry of an edited list, or undefined for an entry Java drops. */
-  function stackFor(tag: NbtCompound, json: boolean, blocks?: ItemBlocks): ItemStack | undefined {
-    const id = child(tag, "id");
-    if (id?.type !== "string") return;
-    const components = child(tag, "components");
-    const written = components?.type === "compound" ? components : nbt.compound({});
-    const origin = nbtOrigin(tag) as ItemStack | undefined;
-    const before = origin && entry(origin, 0);
-    const beforeId = before && child(before, "id")!.value;
-    const javaId = id.value.includes(":") ? id.value : "minecraft:" + id.value;
-    const spec = (value: NbtCompound) => {
-      const result = componentStackSpec(javaId, value, json, id => blocks?.[id]);
-      return typeof result === "string" ? unsupported(result) : result;
-    };
-    let stack: ItemStack;
-    const previous = before && child(before, "components");
-    if (!origin || beforeId !== javaId || previous && !components) {
-      const kept = nbt.compound({}), fresh = nbt.compound({});
-      const held = origin && beforeId !== javaId ? storedItemComponents(origin).value : undefined;
-      for (const [name, value] of written.value) {
-        const known = held?.get(name);
-        (known && equalNbt(known, value) ? kept : fresh).value.set(name, value);
-      }
-      stack = buildStack(spec(fresh), bedrockId);
-      // Java keeps the components when only the ID changes; the projection does not list names and lore.
-      if (origin && beforeId !== javaId) {
-        if (stack.nameTag === undefined && origin.nameTag !== undefined) stack.nameTag = origin.nameTag;
-        if (!itemLore(stack).length) setItemLore(stack, itemLore(origin));
-      }
-      if (kept.value.size) {
-        const stored = storedItemComponents(stack);
-        for (const [name, value] of kept.value) stored.value.set(name, value);
-        storeItemComponents(stack, stored);
-      }
-    } else {
-      stack = origin.clone();
-      const old = previous?.type === "compound" ? previous.value : new Map<string, NbtTag>();
-      const changed = nbt.compound({});
-      for (const [name, value] of written.value) {
-        const known = old.get(name);
-        if (!known || !equalNbt(known, value)) changed.value.set(name, value);
-      }
-      const removed = [...old.keys()].filter(name => !written.value.has(name));
-      if (removed.includes("minecraft:damage")) changed.value.set("minecraft:damage", nbt.int(0));
-      if (changed.value.size) {
-        const edits = spec(changed), itemName = old.get("minecraft:item_name");
-        // Java shows item_name only without a custom_name. The stack's name is a custom one unless item_name gave it.
-        const custom = stack.nameTag !== undefined && stack.nameTag !== (itemName && spec(nbt.compound({"minecraft:item_name": itemName})).name);
-        if (custom && !child(changed, "minecraft:custom_name") && !child(changed, "custom_name")) delete edits.name;
-        stack = buildStack(edits, bedrockId, stack);
-      }
-      const stored = storedItemComponents(stack);
-      if (removed.filter(name => stored.value.delete(name)).length) storeItemComponents(stack, stored);
-    }
-    // Java's codec reads a missing or out-of-range count as one.
-    const count = numeric(child(tag, "count")) ?? 1;
-    const amount = count < 1 || count > 99 ? 1 : count;
-    if (amount > stack.maxAmount) return unsupported(`count ${amount} exceeds the Bedrock maximum stack size of ${javaId}`);
-    if (stack.amount !== amount) stack.amount = amount;
-    return stack;
   }
 
   function edit(dimension: string, position: Position, change: (root: NbtCompound) => ExecutionResult, format: TextFormat, blocks?: ItemBlocks): ExecutionResult {
@@ -240,7 +181,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
   return {virtual, edit, place, read: (dimension: string, position: Position): BlockNbtRead => {
     const block = at(dimension, position);
     try { return block && virtual(block, position); } catch (error) {
-      if (error instanceof UnreadablePot) return fail(error.message);
+      if (error instanceof UnreadablePot || error instanceof UnreadableMovingBlock) return fail(error.message);
       throw error;
     }
   }};
