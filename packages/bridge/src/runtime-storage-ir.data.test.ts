@@ -4,7 +4,7 @@ import { CommandParser, compileMacroTemplate, executeCommand, nbtToPlain, Runtim
 import { paths } from "./paths.ts";
 
 it.each([
-  ["storage-forms", "26.3", "snbt"], ["snbt-unsigned", "26.3", "snbt"],
+  ["storage-forms", "26.3", "snbt"], ["storage-arrays", "26.3", "snbt"], ["snbt-unsigned", "26.3", "snbt"],
   // Java before 1.21.5 reads the numbers that 26.3 rejects as strings (#1539).
   ["snbt-number-syntax", "26.3", "snbt"], ["snbt-number-syntax", "1.21.4", "json"],
 ] as const)("executes %s and matches the values, command results and success flags of Java %s", (name, version, textFormat) => {
@@ -25,6 +25,9 @@ it.each([
   for (const [id, lines] of Object.entries(scenario.datapack.functions) as [string, string[]][]) state.functions.set(id, lines.map(parse));
   for (const line of [...scenario.setup, ...scenario.actions.map((a: {run: string}) => a.run)]) executeCommand(state, parse(line));
   for (const id of scenario.observe.storage) expect(nbtToPlain(state.storage.get(id)), id).toEqual(expected.state.storage[id]);
+  for (const [objective, scores] of Object.entries((expected.state.scores ?? {}) as Record<string, Record<string, number>>)) {
+    expect(Object.fromEntries(Object.keys(scores).map(holder => [holder, state.scores.get(holder, objective)])), objective).toEqual(scores);
+  }
 });
 
 it("executes storage-paths actions through CommandIR and matches Java's recorded state", () => {
