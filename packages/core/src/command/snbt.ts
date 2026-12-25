@@ -179,10 +179,15 @@ function readPrimitive(r: StringReader): NbtTag {
 export function parseNumber(word: string): NbtTag | undefined {
   const im = INT_PATTERN.exec(word);
   if (im) {
-    const [, sign = "", body = "", , suffix = ""] = im;
-    const digits = body.replace(/_/g, "");
-    const n = BigInt(sign === "-" ? `-${digits}` : digits);
+    const [, sign = "", body = "", signedness = "", suffix = ""] = im;
+    const magnitude = BigInt(body.replace(/_/g, ""));
     const kind = suffix.toLowerCase();
+    // 符号の接尾辞がなければ、10進は符号あり、16進・2進は符号なし（datapack/snbt-unsigned）
+    const unsigned = signedness ? signedness.toLowerCase() === "u" : /^0[xb]/i.test(body);
+    const bits = kind === "b" ? 8 : kind === "s" ? 16 : kind === "l" ? 64 : 32;
+    // 符号なしの範囲に収まる値は、同じビット列の符号ありの値になる。範囲外は Java が拒むので折り返さない（#1539）
+    const wraps = unsigned && sign !== "-" && magnitude < 1n << BigInt(bits);
+    const n = wraps ? BigInt.asIntN(bits, magnitude) : sign === "-" ? -magnitude : magnitude;
     if (kind === "l") return { type: "long", value: n };
     const v = Number(n);
     if (kind === "b") return { type: "byte", value: v };

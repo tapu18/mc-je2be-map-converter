@@ -21,6 +21,11 @@ describe("parseSnbt", () => {
     expect(parseSnbt("5ub")).toEqual({ type: "byte", value: 5 });
   });
 
+  it("負の16進・2進の整数", () => {
+    expect(parseSnbt("-0x1Fsi")).toEqual({ type: "int", value: -31 });
+    expect(parseSnbt("-0x80sb")).toEqual({ type: "byte", value: -128 });
+  });
+
   it("真偽値と bool() / uuid()", () => {
     expect(parseSnbt("true")).toEqual({ type: "byte", value: 1 });
     expect(parseSnbt("bool(0)")).toEqual({ type: "byte", value: 0 });
