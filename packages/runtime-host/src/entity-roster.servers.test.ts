@@ -62,7 +62,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id}) => {
     const marker = (...tags) => ({type: "compound", value: new Map([["Tags", {type: "list", elementType: "string", value: tags.map(value => ({type: "string", value}))}]])});
     step("summonMarker with tags", () => host.summonMarker("minecraft:overworld", [8, 100, 8], marker("a", "c")));
     step("summonInteraction", () => host.summonInteraction("minecraft:overworld", [9, 100, 9], marker("c")));
-    const last = fresh.entities().at(-1).id;
+    const last = fresh.entities().find(e => e.type === "minecraft:interaction").id;
     step("write tags", () => host.writeEntityFields(last, {tags: ["b", "c"]}));
     step("write data", () => host.writeEntityFields(last, {data: {type: "compound", value: new Map([["x", {type: "int", value: 1}]])}}));
     step("tag without a target", () => run("tag @e[tag=none] add a"));
@@ -91,8 +91,11 @@ system.afterEvents.scriptEventReceive.subscribe(({id}) => {
     try {
       await bds.exec("gamerule doMobSpawning false");
       expect((await bds.exec("tickingarea add 0 100 0 15 100 15 entity_roster")).result?.successCount).toBe(1);
-      await expect.poll(async () => (await bds.request<boolean>("loaded", {pos: [5, 100, 5], dimension: "overworld"})).result,
-        {timeout: 30_000}).toBe(true);
+      // An entity in a dimension that is not loaded is not listed.
+      expect((await bds.exec("execute in nether run tickingarea add 0 100 0 15 100 15 entity_roster_nether")).result?.successCount).toBe(1);
+      for (const dimension of ["overworld", "nether"]) {
+        await expect.poll(async () => (await bds.request<boolean>("loaded", {pos: [5, 100, 5], dimension})).result, {timeout: 30_000}).toBe(true);
+      }
       bds.console("scriptevent je2be:entity_roster");
       await waitForLog(bds.log, line => line.includes("ENTITY_ROSTER ")).catch(() => { throw Error(bds.log.join("\n")); });
       const [report] = jsonLines(bds.log, "ENTITY_ROSTER") as [{steps: {name: string; result: {success: boolean}; changed: boolean; same: boolean; pigs: boolean}[]; dimensions: string[]; kept: number; after: number}];
