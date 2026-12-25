@@ -12,7 +12,8 @@ import { rewriteResources } from "../rewrite-resources.ts";
 import { createDataPack, waitBedrockTicks } from "../poc-kit.ts";
 import { observeBedrockEffects } from "./effects.ts";
 import { scenariosDir } from "./load.ts";
-import { loadScenarioDatapack, scenarioFunctionPath, startScenarioJava } from "./datapack.ts";
+import { loadScenarioDatapack, scenarioFunctionPath, startScenarioJava, type ScenarioJavaVersion } from "./datapack.ts";
+import { scenarioJavaVersion } from "./java-version.ts";
 import { normalizeBedrock, type BedrockBlockMapper, type RawBlock, type RawEntity, type RawScores } from "./normalize.ts";
 import { blockRange, facePoint, javaAction, runJavaSetup, ScenarioError } from "./run-java.ts";
 import type { Action, Face, NormalizedState, Observe, Scenario, ScenarioCommandBlock, Vec3 } from "./types.ts";
@@ -33,13 +34,13 @@ const chunkerJar = (): string => {
 };
 
 /** 保存したワールドを、Tier3 の BE 側の実装を取り込んだときと同じ形に書き直す（#1152） */
-function applyBedrockRewrite(s: Scenario, world: string): BedrockRewrite[] {
+function applyBedrockRewrite(s: Scenario, world: string, version?: ScenarioJavaVersion): BedrockRewrite[] {
   if (!s.bedrockRewrite) return [];
   const { script, functions, javaFunctions = {}, commands = [] } = s.bedrockRewrite;
   const code = compileBedrockRewrite(readFileSync(join(scenariosDir, script), "utf8"), functions);
   const existing = Object.fromEntries(functions.filter(id => s.datapack?.functions[id]).map(id => [id, [] as string[]]));
   for (const [id, lines] of Object.entries({ ...javaFunctions, ...existing })) {
-    const file = scenarioFunctionPath(world, id);
+    const file = scenarioFunctionPath(world, id, version?.functionDirectory);
     mkdirSync(dirname(file), { recursive: true });
     writeFileSync(file, lines.map(line => line + "\n").join(""));
   }
@@ -52,25 +53,26 @@ function applyBedrockRewrite(s: Scenario, world: string): BedrockRewrite[] {
  * 呼び出し側で work を消すこと
  */
 export async function buildConvertedWorld(s: Scenario, log: string[]): Promise<{ work: string; world: string; report: ConvertReport }> {
-  if (s.datapack) {
+  const version = await scenarioJavaVersion(s.java);
+  if (s.datapack && !version) {
     const grammar = javaGrammarSources().find((source) => source.version === fixedJavaVersion());
     if (!grammar) throw new ScenarioError("fixed Java grammar source missing");
     await setupJavaGrammar(grammar);
   }
-  const java = await startScenarioJava(s.datapack);
+  const java = await startScenarioJava(s.datapack, version);
   const work = mkdtempSync(join(tmpdir(), "je2be-scenario-convert-"));
   try {
     try {
       await java.exec("tick freeze");
       await runJavaSetup(java, s, log);
-      if (s.datapack) await loadScenarioDatapack(java, s.datapack, log);
+      if (s.datapack) await loadScenarioDatapack(java, s.datapack, log, version);
       for (const a of s.actions) await javaAction(java, a, log);
       await java.dump({});
     } finally {
       await java.stop();
     }
     cpSync(java.worldDirectory, join(work, "java"), { recursive: true });
-    const bedrockRewrites = applyBedrockRewrite(s, join(work, "java"));
+    const bedrockRewrites = applyBedrockRewrite(s, join(work, "java"), version);
     const world = join(work, "bedrock");
     const report = convertWorld(join(work, "java"), world, { java: paths.java, chunkerJar: chunkerJar(), rewrite: await rewriteResources(), bedrockRewrites });
     log.push(`convert: ${JSON.stringify(report)}`);

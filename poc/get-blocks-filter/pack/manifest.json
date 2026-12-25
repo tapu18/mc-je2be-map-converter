@@ -1,0 +1,23 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc get blocks filter",
+    "description": "getBlocks の条件が別の種類に一致する組のPoC（#1477）",
+    "uuid": "b3f0c7d7-4028-4f26-8150-740a01866475",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "8cd0f2cb-4191-4f64-a707-86b3dd74604d",
+      "version": [0, 1, 0],
+      "entry": "scripts/main.js"
+    },
+    { "type": "data", "uuid": "0311cc96-6cb4-4cfe-8fe2-5d3baa726639", "version": [0, 1, 0] }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" }
+  ]
+}

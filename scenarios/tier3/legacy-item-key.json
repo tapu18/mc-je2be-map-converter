@@ -1,0 +1,94 @@
+{
+  "description": "作品の版と有効パック（#1448）: 1.20.4 の旧形式のアイテムの tag で鍵を数え、update_1_21 のブロックを置く。BE では鍵の印をエンティティのタグに移し、数える関数を Script API に替える",
+  "java": {
+    "version": "1.20.4",
+    "enabledPacks": [
+      "bundle",
+      "update_1_21"
+    ]
+  },
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "t3:check": [
+        "summon item 8.5 -58 8.5 {PickupDelay:32767s,Age:-32768s,NoGravity:1b,Item:{id:\"minecraft:stone\",Count:3b,tag:{t3_key:1b}}}",
+        "summon item 10.5 -58 8.5 {PickupDelay:32767s,Age:-32768s,NoGravity:1b,Item:{id:\"minecraft:stone\",Count:1b,tag:{t3_other:1b}}}",
+        "function t3:count",
+        "execute if score #key t matches 1 run setblock 5 -60 5 tuff_bricks",
+        "execute if score #none t matches 1 run setblock 7 -60 5 tuff_bricks"
+      ],
+      "t3:count": [
+        "execute store result score #key t if entity @e[type=item,nbt={Item:{Count:3b,tag:{t3_key:1b}}}]",
+        "execute store result score #none t if entity @e[type=item,nbt={Item:{tag:{t3_none:1b}}}]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t3:check"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "bedrockRewrite": {
+    "script": "tier3/legacy-item-key.ts",
+    "functions": [
+      "t3:count"
+    ],
+    "javaFunctions": {
+      "t3:check": [
+        "summon item 8.5 -58 8.5 {Tags:[\"t3_key\"],PickupDelay:32767s,Age:-32768s,NoGravity:1b,Item:{id:\"minecraft:stone\",Count:3b}}",
+        "summon item 10.5 -58 8.5 {Tags:[\"t3_other\"],PickupDelay:32767s,Age:-32768s,NoGravity:1b,Item:{id:\"minecraft:stone\",Count:1b}}",
+        "function t3:count",
+        "execute if score #key t matches 1 run setblock 5 -60 5 tuff_bricks",
+        "execute if score #none t matches 1 run setblock 7 -60 5 tuff_bricks"
+      ]
+    }
+  },
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "blocks": [
+      {
+        "from": [
+          5,
+          -60,
+          5
+        ]
+      },
+      {
+        "from": [
+          7,
+          -60,
+          5
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#key",
+    "scores.t.#none",
+    "blocks"
+  ]
+}

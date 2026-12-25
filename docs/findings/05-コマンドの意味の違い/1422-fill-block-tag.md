@@ -24,7 +24,7 @@ BE の空気は 1 種類なので、`air` だけのタグでも `cave_air` だ�
 
 ## `getBlocks` の種類の条件
 
-`Dimension.getBlocks` に `includeTypes: ["minecraft:sand"]` を渡すと、`red_sand` も数えた（`sand` 2 個と `red_sand` 1 個の範囲で 3）。`excludeTypes` に `minecraft:sand` を渡したときも `red_sand` が除かれた。`fill … replace minecraft:sand` は `sand` だけを置き換える。両方を含むタグの変更数には影響しない。
+`Dimension.getBlocks` に `includeTypes: ["minecraft:sand"]` を渡すと、`red_sand` も数えた（`sand` 2 個と `red_sand` 1 個の範囲で 3）。`fill … replace minecraft:sand` は `sand` だけを置き換える。一致する組の一覧と変更数の数え方は [#1477](../04-Script-API/1477-get-blocks-filter.md)。
 
 ## 時間
 
