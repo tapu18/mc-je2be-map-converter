@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, paths } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { CommandParser, readAdvancementDefinition, serializeCommandIR, toCommandIR, type CommandTreeNode, type MappingTables } from "@je2be/core";
 import { writeInitPack } from "@je2be/converter";
 
@@ -56,6 +57,7 @@ it("grants what a command achieves once, and leaves other changes of the same ti
 import { EntityDamageCause, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import * as main from "./main.js";
+${layFloorSource}
 let started = false;
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
  if (id !== "probe:events" || started) return; started = true;
@@ -63,7 +65,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   const dim = world.getDimension("overworld");
   while (!main.session || !dim.isChunkLoaded({x: 8, y: 80, z: 8})) await system.waitTicks(1);
   const session = main.session, {scores, advancements} = session.state;
-  dim.runCommand("fill 0 79 0 18 79 14 stone");
+  await layFloor(dim, "fill 0 79 0 18 79 14 stone");
   const call = name => {
    const id = "test:"+name;
    const result = session.execute({source:"function "+id,context:[],command:{name:"function",nodes:[{kind:"argument",name:"name",start:9,end:9+id.length,value:{kind:"resource",id,tag:false}}]}});

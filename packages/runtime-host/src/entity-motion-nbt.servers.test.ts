@@ -3,6 +3,7 @@ import {join} from "node:path";
 import {expect, it} from "vitest";
 import {CommandParser, normalizeCommandIR, serializeCommandIR, toCommandIR, type CommandTreeNode} from "@je2be/core";
 import {BedrockServer, jsonLines, paths} from "@je2be/bridge";
+import {layFloorSource} from "../../bridge/src/poc-kit.ts";
 import {fixedJavaVersion, SCRIPT_API_VERSION} from "@je2be/converter";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -40,7 +41,7 @@ const observer = String.raw`
 import {Direction, GameMode, system, world} from "@minecraft/server";
 import {spawnSimulatedPlayer} from "@minecraft/server-gametest";
 import {deserializeCommandIR, session} from "./main.js";
-
+${layFloorSource}
 const commands = Object.fromEntries(${JSON.stringify(encoded)}.map(([name, ir]) => [name, deserializeCommandIR(ir).document.ir]));
 const run = name => {
   const {core} = session.execute(commands[name]);
@@ -55,7 +56,7 @@ const spawn = (name,x,y,z) => spawnSimulatedPlayer({x,y,z,dimension:dim()}, name
 
 async function probe() {
   while (!session) await system.waitTicks(1);
-  dim().runCommand("fill 0 89 0 30 89 30 stone");
+  await layFloor(dim(), "fill 0 89 0 30 89 30 stone");
   dim().runCommand("gamerule fallDamage false");
   const p = spawn("DropProbe", 8.5, 150, 8.5);
   p.addTag("fall");

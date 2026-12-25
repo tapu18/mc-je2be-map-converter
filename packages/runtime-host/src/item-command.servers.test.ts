@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths, rewriteResources } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { child, parseJsonText, parseSnbt, type MappingTables, type NbtCompound, type NbtTag } from "@je2be/core";
 import { fixedJavaVersion, javaGrammarSources, loadRewriteContext, setupJavaGrammar, writeInitPack } from "@je2be/converter";
 import { loadScenarios } from "../../bridge/src/scenario/load.ts";
@@ -64,6 +65,7 @@ async function runInBedrock(converted: ReturnType<typeof collectDatapacks>, item
 import { GameMode, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session } from "./main.js";
+${layFloorSource}
 const test = (condition, message) => { if (!condition) throw Error(message); };
 const runFunction = (p, id) => {
   const result = session.execute({
@@ -145,7 +147,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   try {
     const dim = world.getDimension("overworld");
     while (!session || !dim.isChunkLoaded({x: 8, y: 80, z: 8})) await system.waitTicks(1);
-    dim.runCommand("fill 5 79 5 16 79 16 stone");
+    await layFloor(dim, "fill 5 79 5 16 79 16 stone");
     dim.runCommand("setblock ${chest} chest");
     const p = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "${player}", GameMode.Survival);
     await system.waitTicks(1);
@@ -236,7 +238,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   try {
     const dim = world.getDimension("overworld");
     while (!session || !dim.isChunkLoaded({x: 8, y: 80, z: 8})) await system.waitTicks(1);
-    dim.runCommand("fill 5 79 5 16 79 16 stone");
+    await layFloor(dim, "fill 5 79 5 16 79 16 stone");
     const p = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "${player}", GameMode.Survival);
     await system.waitTicks(1);
     runFunction(p, "probe:macro_clear");
@@ -304,7 +306,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   try {
     const dim = world.getDimension("overworld");
     while (!session || !dim.isChunkLoaded({x: 8, y: 80, z: 8})) await system.waitTicks(1);
-    dim.runCommand("fill 5 79 5 16 79 16 stone");
+    await layFloor(dim, "fill 5 79 5 16 79 16 stone");
     const p = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "${player}", GameMode.Survival);
     await system.waitTicks(5);
     runFunction(p, "probe:gear");
