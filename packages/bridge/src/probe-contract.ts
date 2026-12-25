@@ -30,6 +30,40 @@ export interface SmokeConfig {
   ticks: number;
   player?: string;
   clicks?: number;
+  /** Replaces the stage timing by one measurement of `tools/tick-profile.ts` (#1443). */
+  profile?: ProfileMode;
+}
+
+/** The measurements of `packages/runtime-host/src/probe/tick-profile.ts`. */
+export type ProfileMode = "plain" | "lines" | "calls" | "capacity";
+/** One kind of host operation, summed over the window. `repeated`: the same arguments earlier in the tick; `unchanged`: and no changing operation in between. */
+export interface HostCalls { ms: number; calls: number; repeated: number; repeatedMs: number; unchanged: number; unchangedMs: number; changing: boolean }
+/** One member of a Script API class. `repeated`: the same object and arguments earlier in the tick; `marker`: on a marker entity; `core`: outside every host operation, such as an entity's position. */
+export interface ApiCalls { ms: number; calls: number; repeated: number; repeatedMs: number; marker: number; markerMs: number; core: number; coreMs: number }
+/** The time between ticks, in ms, when a script callback is busy for `busy` ms in each. */
+export interface CapacityLevel { busy: number; mean: number; median: number; p95: number }
+export interface TickProfile {
+  /** "lines": exclusive ms and calls by "<function> <part>", summed over the window. */
+  lines?: TickLines;
+  /** "calls" */
+  host?: Record<string, HostCalls>;
+  /** Delegated commands by name and target selector. */
+  forms?: TickLines;
+  /** `readEntityField` by key. */
+  fields?: TickLines;
+  /** Commands the core ran in the window. */
+  instructions?: number;
+  /** Mean µs of single operations, measured after the window. */
+  singles?: Record<string, number>;
+  api?: Record<string, ApiCalls>;
+  /** Script API members that could not be watched. */
+  fixed?: string[];
+  /** Entities by type after the window. */
+  entities?: Record<string, number>;
+  /** getEntities calls of the window by dimension and query, with the ms of one before and after every marker is removed. */
+  enumerations?: { kind: string; count: number; withMarkers: number; withoutMarkers: number }[];
+  /** "capacity" */
+  capacity?: CapacityLevel[];
 }
 
 /** What the smoke probe reports at the end of the window, on the `stats` line (#1300). */

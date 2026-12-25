@@ -3,9 +3,12 @@ import type { ProbeConfigs, SmokeClick, SmokeItem, SmokeStats, TickStages } from
 import { entities } from "../data.js";
 import { dispatchEntityInteraction, probeHooks, RuntimeSession, session } from "../main.js";
 import { failureReason } from "./failure-reasons.ts";
+import { entitiesShape, tickProfiler } from "./tick-profile.ts";
 
 declare const PROBE_CONFIG: ProbeConfigs["smoke-corpus"];
-const {marker, ticks, player: playerName, clicks = 0} = PROBE_CONFIG;
+const {marker, ticks, player: playerName, clicks = 0, profile} = PROBE_CONFIG;
+// A profile measures instead of the stage timing below (#1443).
+const profiler = profile && tickProfiler(profile);
 
 const send = (...fields: (string | number)[]) => console.warn(marker + fields.join(" "));
 type FailureCounts = Map<string, [events: number, lines: number]>;
@@ -90,6 +93,9 @@ function close() {
   send("done", ticks - remaining, Number(tickTag), world.getAbsoluteTime());
   if (interval !== undefined) system.clearRun(interval);
   if (player && clicks > 0) clickInteractions(player).catch((error: unknown) => send("click_error", String(error).replace(/\s+/g, "_"))).finally(() => send("click_done"));
+  // In pieces, so that no console line gets too long, and without spaces, which a line can lose at its ends.
+  profiler?.finish().then(result => { for (const piece of JSON.stringify(result).replaceAll(" ", "\\u0020").match(/.{1,4000}/gs) ?? []) send("profile", piece); },
+    (error: unknown) => send("profile_error", String(error).replace(/\s+/g, "_"))).finally(() => send("profile_done"));
 }
 
 const bare = (dimension: string) => dimension.replace(/^minecraft:/, "");
@@ -208,12 +214,14 @@ function timed<A extends unknown[], R>(name: string | ((...args: A) => string), 
   };
 }
 const methods = RuntimeSession.prototype;
-methods.recordScoreTick = timed("recordScoreTick", methods.recordScoreTick);
-methods.syncScores = timed("syncScores", methods.syncScores);
-methods.runQueuedChains = timed("runQueuedChains", methods.runQueuedChains);
-methods.execute = timed("execute", methods.execute);
-methods.executeNativeNow = timed("executeNativeNow", methods.executeNativeNow);
-methods["executeWritable"] = timed("executeWritable", methods["executeWritable"]);
+if (!profiler) {
+  methods.recordScoreTick = timed("recordScoreTick", methods.recordScoreTick);
+  methods.syncScores = timed("syncScores", methods.syncScores);
+  methods.runQueuedChains = timed("runQueuedChains", methods.runQueuedChains);
+  methods.execute = timed("execute", methods.execute);
+  methods.executeNativeNow = timed("executeNativeNow", methods.executeNativeNow);
+  methods["executeWritable"] = timed("executeWritable", methods["executeWritable"]);
+}
 
 // The same host operations by the function line that called them ("fn-<n> <operation>"), so a cost can be traced to a
 // function by its probe number. The entity hint is reduced to its shape: "entities[players]", "entities[tags]" or "entities".
@@ -226,8 +234,7 @@ function hostKey(name: string, args: unknown[]): string {
   if (name === "readBlockNbt") nbtBlocks.add(`${String(args[0])} ${(args[1] as number[]).join(" ")}`);
   const origin = session?.state.executing, at = origin ? fn(origin.function) : "-";
   if (name !== "entities") return `${at} ${name}`;
-  const hint = args[0] as {tags: readonly string[]; playersOnly: boolean} | undefined;
-  return `${at} entities${hint?.playersOnly ? "[players]" : hint?.tags.length ? "[tags]" : ""}`;
+  return `${at} ${entitiesShape(args[0] as Parameters<typeof entitiesShape>[0])}`;
 }
 
 let hostTimed = false, hostDepth = 0;
@@ -257,11 +264,13 @@ function timeHost(): void {
 
 probeHooks.tick = {
   runStart() {
-    timeHost();
+    if (!profiler) timeHost();
     runStart = Date.now();
     inTick = !ended;
+    if (inTick) profiler?.start(runStart);
   },
   runEnd() {
+    if (inTick) profiler?.end();
     inTick = false;
     if (!ended) runTicks.push(Date.now() - runStart);
     if (!ended) { nbtBlocksSum += nbtBlocks.size; nbtBlocksMax = Math.max(nbtBlocksMax, nbtBlocks.size); }

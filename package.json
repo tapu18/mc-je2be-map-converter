@@ -32,6 +32,7 @@
     "blockers": "node tools/milestone-blockers.ts",
     "flaky": "node tools/flaky-tests.ts",
     "smoke:corpus": "node tools/smoke-corpus.ts",
+    "profile:tick": "node tools/tick-profile.ts",
     "handoff:worlds": "node tools/handoff-worlds.ts"
   },
   "devDependencies": {
