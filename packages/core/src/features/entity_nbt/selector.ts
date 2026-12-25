@@ -83,7 +83,7 @@ function matchesFallingBlock(block: FallingJavaBlock, pattern: NbtTag): boolean 
 }
 
 /** The fields that a value read as a whole does not cover. */
-function matchesCompared(host: ExecutionHost | undefined, entity: RuntimeEntity, key: string, pattern: NbtTag): boolean | string {
+function matchesCompared(host: ExecutionHost | undefined, entity: RuntimeEntity, key: string, pattern: NbtTag, looseLists?: true): boolean | string {
   if (key === "BlockState") {
     if (entity.type !== "minecraft:falling_block") return false;
     const block = host?.readFallingBlock?.(entity.id);
@@ -106,11 +106,11 @@ function matchesCompared(host: ExecutionHost | undefined, entity: RuntimeEntity,
   if (!field.ok) return field.error;
   // Java leaves out empty data (scenarios/datapack/nbt-selector-fields).
   const data = field.values[0];
-  return data?.type === "compound" && data.value.size > 0 && matchesNbt(data, pattern);
+  return data?.type === "compound" && data.value.size > 0 && matchesNbt(data, pattern, looseLists);
 }
 
 /** Read only the projected fields used by this predicate. Ordinary absence is a non-match. */
-export function matchesEntityNbt(host: ExecutionHost | undefined, entity: RuntimeEntity, pattern: NbtCompound): boolean | string {
+export function matchesEntityNbt(host: ExecutionHost | undefined, entity: RuntimeEntity, pattern: NbtCompound, looseLists?: true): boolean | string {
   const root = nbt.compound({}), scalars = nbt.compound({}), items: [string, NbtTag][] = [], compared: [string, NbtTag][] = [];
   for (const [key, tag] of pattern.value) {
     if (itemPatternFields.has(key)) { items.push([key, tag]); continue; }
@@ -128,13 +128,13 @@ export function matchesEntityNbt(host: ExecutionHost | undefined, entity: Runtim
     if (!field.ok) return field.error;
     if (field.values[0]) root.value.set(key, field.values[0]);
   }
-  if (!matchesNbt(root, scalars)) return false;
+  if (!matchesNbt(root, scalars, looseLists)) return false;
   for (const [key, tag] of compared) {
-    const result = matchesCompared(host, entity, key, tag);
+    const result = matchesCompared(host, entity, key, tag, looseLists);
     if (result !== true) return result;
   }
   for (const [key, tag] of items) {
-    const result = matchesItemPattern(host, entity, key, tag);
+    const result = matchesItemPattern(host, entity, key, tag, looseLists);
     if (result !== true) return result;
   }
   return true;
