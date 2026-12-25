@@ -45,6 +45,9 @@ it('includes the actionable retry reasons and failed check names', () => {
   expect(first).toContain('CI の完了は待たないでください');
   expect(first).toContain('CI の結果を見ないと満たせない完了条件');
   expect(first).not.toContain('draft で、実行中の CI はありません');
+  // Broad server test runs go to CI instead of holding this machine's lock (#1553).
+  expect(first).toContain('PR に ci:full ラベルを付けてから push し、結果を待たずに');
+  expect(first).toContain('docs/workflow.md「手元で流す実機テストの範囲」');
   // Tests that always fail on the base are queued by the worker that finds them (#1493).
   const always = first.split('\n').filter(line => line.includes('毎回落ちるテストなら'));
   expect(always).toHaveLength(1);

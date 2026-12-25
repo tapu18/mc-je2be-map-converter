@@ -37,7 +37,7 @@ npm run convert:world -- <配布ZIP|Javaワールド> [--out <出力.mcworld|デ
 npm run docs:compatibility # docs/compatibility/ の生成部分を作り直す。対応する形・値・警告コードを変えたら実行する
 npm run fuzz:commands   # スコア・storage・NBT の命令を seed から作り、Java と中核ランタイムの差を探す（docs/command-fuzz.md）
 npm run check           # 型チェック＋Nodeだけのテスト。変更のたびに通す
-npm run test:servers    # 実サーバーを起動するテスト（*.servers.test.ts）。数十秒かかる
+npm run test:servers    # 実サーバーを起動するテスト（*.servers.test.ts）。手元で流すのは変更が触るファイルまで。広い範囲は PR の ci:full（docs/workflow.md「手元で流す実機テストの範囲」）
 ```
 
 TypeScriptはNodeで直接実行する（型除去）。そのため enum、namespace、コンストラクタ引数でのプロパティ宣言は使わない（`erasableSyntaxOnly`）。相対importは `.ts` 拡張子付きで書く。

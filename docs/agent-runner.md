@@ -85,7 +85,7 @@ Claude を worker や PM にするときは、`agentArgs` に `--permission-mode
 
 実サーバーのテスト（`npm run test:servers` など `vitest.servers.config.ts` を使うもの）は、メモリが足りなくなるおそれがあるため、`maxParallel` に関係なく同じマシンで1組ずつ実行する。後から始めたテストは持ち主を表示して待つ。ロックは `~/.cache/je2be/server-tests.lock`（`JE2BE_SERVER_TEST_LOCK` で変更できる）で、持ち主が強制終了されても OS が解放するため、手動の削除は不要。vitest を通さずにサーバーを起動するスクリプトは対象外。
 
-待ち時間も worker の `timeoutSeconds` に含む。待っている間に時間切れになると通常の時間切れと同じ扱いになり、push 済みの変更があれば `maxAttempts` の回数を戻して同じ worktree で再開する。並列にするときは `timeoutSeconds` に待ち時間の余裕を持たせる。
+待ち時間も worker の `timeoutSeconds` に含む。待っている間に時間切れになると通常の時間切れと同じ扱いになり、push 済みの変更があれば `maxAttempts` の回数を戻して同じ worktree で再開する。並列にするときは `timeoutSeconds` に待ち時間の余裕を持たせる。待ちを増やさないため、worker が手元で流す範囲は [workflow.md の目安](workflow.md#手元で流す実機テストの範囲)に限り、それより広い確認は PR の `ci:full` に任せる（#1553）。
 
 ### 使用量の上限
 
