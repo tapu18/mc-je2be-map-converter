@@ -1,5 +1,6 @@
 import { world, type Entity, type Player } from "@minecraft/server";
-import { deserializeStorage, serializeStorage, entityUuid, savedOnGround, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
+import { serializeStorage, entityUuid, savedOnGround, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
+import { DecodedNbt } from "./decoded-nbt.ts";
 import { javaUuid, javaUuidProperty, writeCustomData } from "./entity-nbt.ts";
 import { holdOnGround } from "./on-ground.ts";
 
@@ -10,10 +11,12 @@ const freshUuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, 
   return (c === "x" ? r : (r & 3) | 8).toString(16);
 });
 
+const decoded = new DecodedNbt();
+/** Callers must not change the returned value. */
 export function readInteraction(entity: Entity): NbtCompound {
   const encoded = entity.getDynamicProperty(property);
   if (typeof encoded !== "string") throw Error("interaction NBT is not initialized");
-  return deserializeStorage(encoded);
+  return decoded.read(entity.id, encoded);
 }
 
 export function writeInteractionFields(entity: Entity, update: NonNullable<EntityFieldUpdate["interactionFields"]>): void {
