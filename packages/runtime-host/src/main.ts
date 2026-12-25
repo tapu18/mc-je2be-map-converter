@@ -1,6 +1,7 @@
 import { tickAttributes, trackAttributes } from "./attributes.ts";
 import { tickStopped, trackStopped } from "./no-ai.ts";
 import { trackPassengers } from "./passengers.ts";
+import { trackDecodedNbt } from "./decoded-nbt.ts";
 import { trackDisplays } from "./display.ts";
 import { registerInteractions } from "./interaction.ts";
 import { ActionFormData } from "@minecraft/server-ui";
@@ -63,6 +64,7 @@ trackAttributes();
 trackStopped();
 trackPassengers();
 trackDamage();
+trackDecodedNbt();
 trackDisplays(data.displayModels);
 registerScoreCriteria(() => session, startup, data.minedBlocks);
 registerInteractions();
