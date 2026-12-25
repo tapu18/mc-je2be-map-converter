@@ -54,6 +54,24 @@ it("creates what a path needs, as Java does", () => {
   expect(ensureNbtPath(root, path("l[{q:1}]"), parseSnbt("{}"))).toEqual([parseSnbt("{q:1}")]);
   expect(root).toEqual(parseSnbt("{l:[{q:2},{q:1}]}"));
 });
+// Recorded on Java 26.3 (#1535, scenarios/datapack/storage-filter-paths.json).
+it("assigns and removes through a final filter as Java does", () => {
+  const set = (source: string, at: string, value: string) => {
+    const root = parseSnbt(source);
+    return [setNbtPath(root, path(at), parseSnbt(value)), root];
+  };
+  expect(set("{l:[]}", "l[{a:1}]", "5")).toEqual([1, parseSnbt("{l:[5]}")]);
+  expect(set("{b:1}", "l[{a:1}]", "5")).toEqual([1, parseSnbt("{b:1,l:[5]}")]);
+  expect(set("{b:1}", "z{a:1}", "{a:2}")).toEqual([0, parseSnbt("{b:1}")]);
+  expect(set("{b:1}", "y.z{a:1}", "{a:2}")).toEqual([0, parseSnbt("{b:1,y:{}}")]);
+  expect(set("{z:{a:1,b:1}}", "z{a:1}", "{a:2}")).toEqual([1, parseSnbt("{z:{a:2}}")]);
+  expect(set("{b:1}", "{}", "{a:2}")).toEqual([0, parseSnbt("{b:1}")]);
+  const root = parseSnbt("{b:1,z:{a:1}}");
+  expect(removeNbtPath(root, path("{}"))).toBe(0);
+  expect(removeNbtPath(root, path("{b:1}"))).toBe(0);
+  expect(removeNbtPath(root, path("z{a:1}"))).toBe(1);
+  expect(root).toEqual(parseSnbt("{b:1}"));
+});
 it("keeps the origin of an item through copies, but not in storage", () => {
   const item = parseSnbt('{id:"a",components:{x:1}}'), stack = {};
   setNbtOrigin(item, stack);
@@ -63,4 +81,27 @@ it("keeps the origin of an item through copies, but not in storage", () => {
   expect(nbtOrigin(moved)).toBe(stack);
   expect(nbtOrigin(copyPlainNbt(moved))).toBeUndefined();
   expect(copyPlainNbt(moved)).toEqual(item);
+});
+// Recorded on Java 26.3 (#1534, scenarios/datapack/storage-arrays.json).
+it("edits the elements of numeric arrays like those of a list", () => {
+  const root = parseSnbt("{a:[I;1,2],b:[B;1b],l:[L;1L]}");
+  expect(getNbtPath(root, path("a[]"))).toEqual([parseSnbt("1"), parseSnbt("2")]);
+  expect(insertNbtPath(root, path("a"), 1, [parseSnbt("5L"), parseSnbt('"x"'), parseSnbt("-1.5d")])).toBe(1);
+  expect(insertNbtPath(root, path("b"), -1, [parseSnbt("300"), parseSnbt("10000000000.0d")])).toBe(1);
+  expect(insertNbtPath(root, path("l"), -1, [parseSnbt("-1.5f"), parseSnbt("-1.5d"), parseSnbt("10000000000000000000.0d")])).toBe(1);
+  expect(root).toEqual(parseSnbt("{a:[I;1,5,-2,2],b:[B;1b,44b,-1b],l:[L;1L,-1L,-2L,9223372036854775807L]}"));
+  expect(removeNbtPath(root, path("a[1]"))).toBe(1);
+  expect(setNbtPath(root, path("a[-1]"), parseSnbt("9"))).toBe(1);
+  expect(setNbtPath(root, path("a[0]"), parseSnbt('"x"'))).toBe(0);
+  expect(getNbtPath(root, path("a"))).toEqual([parseSnbt("[I;1,-2,9]")]);
+});
+it("fills a numeric array as Java does, comparing before it converts and clearing it for a value that is no number", () => {
+  const fill = (source: string, value: string) => {
+    const root = parseSnbt(source);
+    return [setNbtPath(root, path("a[]"), parseSnbt(value)), root];
+  };
+  expect(fill("{a:[I;1,1]}", "1")).toEqual([0, parseSnbt("{a:[I;1,1]}")]);
+  expect(fill("{a:[I;1,1]}", "1b")).toEqual([2, parseSnbt("{a:[I;1,1]}")]);
+  expect(fill("{a:[I;1,2]}", '"x"')).toEqual([0, parseSnbt("{a:[I;]}")]);
+  expect(fill("{a:[I;]}", '"x"')).toEqual([1, parseSnbt("{a:[I;]}")]);
 });

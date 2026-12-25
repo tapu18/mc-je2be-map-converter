@@ -1,3 +1,4 @@
+import type { RuntimeState } from "@je2be/core/host";
 import type { FailureCode } from "./diagnostics.ts";
 
 // 計測・検証用のフック（#968）。変換したワールドでは空のままで、probe/ のエントリだけがワールドの読み込み前に入れる。
@@ -23,4 +24,18 @@ export interface TickObserver {
   committed(): void;
 }
 
-export const probeHooks: { smoke?: SmokeObserver; tick?: TickObserver } = {};
+/**
+ * Compares every value that a tick reuses with one read again (#1517). Each kind of reuse calls `hit` where it answers
+ * from what it keeps; `docs/runtime-architecture.md` has the steps for a new one.
+ */
+export interface ReuseObserver {
+  /** The state whose `executing` names the function line of a hit. */
+  started(state: RuntimeState): void;
+  /** An operation or command that may write is about to run, to name what a kept value has survived. */
+  ran(operation: string): void;
+  /** `kept` is about to be used for `what`. `again` reads the same thing without anything kept, and changes nothing. */
+  hit(kind: ReuseKind, what: string, kept: unknown, again: () => unknown): void;
+}
+export type ReuseKind = "entities" | "entity" | "block states" | "block nbt" | "decoded nbt" | "scores";
+
+export const probeHooks: { smoke?: SmokeObserver; tick?: TickObserver; reuse?: ReuseObserver } = {};

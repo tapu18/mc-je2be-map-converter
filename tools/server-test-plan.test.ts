@@ -201,6 +201,8 @@ describe("server-test matrix", () => {
       expect(workflow).toContain(`max-parallel: \${{ (github.event_name == 'schedule' || inputs.periodic) && ${scheduledParallel} || 20 }}`);
       expect(workflow).toContain("SCHEDULE: ${{ github.event.schedule }}");
       expect(workflow).toContain("PERIODIC: ${{ inputs.periodic }}");
+      // 使い回しの検証モード（#1517）は定期だけ。夜間は製品と同じ動きで流す
+      expect(workflow).toContain(`JE2BE_VERIFY_REUSE: \${{ (inputs.periodic || (github.event_name == 'schedule' && github.event.schedule != '${nightlyCron}')) && '1' || '' }}`);
       expect(workflow).toContain("PR_NUMBER: ${{ github.event.pull_request.number }}");
     });
   });
