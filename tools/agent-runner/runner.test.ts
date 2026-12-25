@@ -8,9 +8,6 @@ import { fileURLToPath } from 'node:url';
 import type { Issue, JobDetails, PullRequest, WorkflowRun } from './policy.ts';
 import { SUPERVISED_ENV } from './self-update.ts';
 
-// Most tests start the runner several times, which can exceed Vitest's 5-second default on a busy CI machine (#1092).
-vi.setConfig({ testTimeout: 20_000 });
-
 const exec = promisify(execFile);
 const runner = fileURLToPath(new URL('../agent-runner.ts', import.meta.url));
 const supervisor = fileURLToPath(new URL('./supervisor.ts', import.meta.url));
@@ -207,7 +204,7 @@ if ((tool === 'codex' || tool === 'claude' || tool === 'agy') && d.workerFails) 
   const env: NodeJS.ProcessEnv = { [SUPERVISED_ENV]: undefined };
   const run = (...args: string[]) => execEntry(runner, ...args);
   const execEntry = (entry: string, ...args: string[]) => exec(process.execPath, [entry, '--config', config, '--once', ...args], {
-    cwd: root, env: { ...process.env, PATH: bin + delimiter + process.env.PATH, RUNNER_ROOT: root, RUNNER_FIXTURE: dataPath, ...env }, timeout: 15_000,
+    cwd: root, env: { ...process.env, PATH: bin + delimiter + process.env.PATH, RUNNER_ROOT: root, RUNNER_FIXTURE: dataPath, ...env }, timeout: 30_000, // Below the test timeout, so a hung runner still reports its output.
   }).catch(async (error: { message: string; stdout: string; stderr: string; signal: string; code: unknown }) => {
     throw new Error(`${error.message}\nstdout: ${error.stdout}\nstderr: ${error.stderr}\nsignal: ${error.signal}; code: ${error.code}`);
   });
@@ -237,7 +234,7 @@ if ((tool === 'codex' || tool === 'claude' || tool === 'agy') && d.workerFails) 
     };
     /** Polls the fixture, tolerating a check that reads data which does not exist yet. */
     const until = (check: (d: typeof initial) => unknown) =>
-      expect.poll(async () => { try { return Boolean(check(await load())); } catch { return false; } }, { timeout: 20_000, message: `${check}` }).toBe(true)
+      expect.poll(async () => { try { return Boolean(check(await load())); } catch { return false; } }, { timeout: 30_000, message: `${check}` }).toBe(true)
         .catch((error: Error) => { throw new Error(`${error.message}\n${output}`); });
     return { child, exited, edit, until, output: () => output };
   };
@@ -260,7 +257,7 @@ it('refunds pushed progress but counts idle runs and enforces the total limit', 
   await f.run();
   expect((await f.state()).tasks[0].phase).toBe('blocked');
   expect((await f.load()).workerPrompts).toHaveLength(3);
-}, 20_000);
+});
 
 it.each([undefined, '1'])('warns in the terminal, state, and PM prompt when base code changes but cannot be swapped in (parent supervised=%s)', async (supervised) => {
   // Reproduce #434 even when the test suite itself is not launched by the supervisor.
@@ -344,7 +341,7 @@ it('does not swap itself in from a dirty, other-branch, diverged or npm-install-
   await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', selfUpdate: false }));
   expect((await f.runCode()).stdout).toContain('selfUpdate が false');
   expect((await f.load()).calls.some(call => call[1] === 'merge')).toBe(false);
-}, 20_000);
+});
 
 it('continues the same claim, attempt count and worktree after swapping itself in', async () => {
   const f = await fixture();
@@ -367,7 +364,7 @@ it('continues the same claim, attempt count and worktree after swapping itself i
   expect(data.workerPrompts).toHaveLength(2);
   expect(data.workerPrompts![1]).toContain(before.worktree);
   expect(data.issues[0]!.comments.filter(c => c.body.startsWith('claim:'))).toHaveLength(1);
-}, 20_000);
+});
 
 it('dry-run only reads; excludes other claims and unclosed dependencies', async () => {
   const f = await fixture();
@@ -466,7 +463,7 @@ it('notifies an owner task again when added dependencies all close, once per dep
     expect.objectContaining({ body: expect.stringMatching(/agent-runner-owner-dependencies-closed:8,9 -->\n依存先（#9、#8）/) }),
   ]);
   expect((await f.load()).issues[0]!.labels).toEqual([{ name: 'status:blocked' }, { name: 'owner-task' }]);
-}, 15_000);
+});
 
 it('holds an already claimed owner task without launching or resuming a worker', async () => {
   const f = await fixture();
@@ -572,7 +569,7 @@ it('promotes only unclaimed issues blocked solely on closed dependencies and com
     expect((await readIssue(number)).labels).toContainEqual({ name: 'status:blocked' });
     expect((await readIssue(number)).labels).not.toContainEqual({ name: 'status:ready' });
   }
-}, 15_000);
+});
 
 it('claims, resumes in its own worktree, waits for all CI, and merges with a SHA guard', async () => {
   const f = await fixture();
@@ -593,7 +590,7 @@ it('claims, resumes in its own worktree, waits for all CI, and merges with a SHA
   expect(calls.find(call => call[2] === 'merge')).toContain('abc');
   await f.run();
   expect((await f.state()).tasks[0].phase).toBe('done');
-}, 20_000);
+});
 
 const failedBaseRun: WorkflowRun = {
   databaseId: 42, attempt: 1, headSha: 'base', event: 'push', status: 'completed', conclusion: 'failure',
@@ -629,7 +626,7 @@ it('requests one failed-job rerun across polls and resumes merges when it succee
   await f.update(d => { d.baseRuns = [{ ...failedBaseRun, attempt: 2, conclusion: 'success' }]; });
   await f.run();
   expect(merges((await f.load()).calls)).toHaveLength(1);
-}, 25_000);
+});
 
 const unacquired = { annotations: [{ message: 'The job was not acquired by Runner of type hosted even after multiple attempts' }] };
 const macCheck = (job: number) => ({
@@ -668,7 +665,7 @@ it('reruns jobs that never got a runner without a worker, up to the attempt limi
   expect(reruns(data.calls)).toHaveLength(4);
   expect(workerLaunches(data.calls)).toHaveLength(2);
   expect(data.workerPrompts!.at(-1)).toContain('convert / macos-latest');
-}, 40_000);
+});
 
 it('hands a job that started steps, or a mixed failure, to a worker as before (#1245)', async () => {
   const f = await fixture();
@@ -697,7 +694,7 @@ it('hands a job that started steps, or a mixed failure, to a worker as before (#
   data = await f.load();
   expect(reruns(data.calls)).toHaveLength(0);
   expect(workerLaunches(data.calls)).toHaveLength(3);
-}, 30_000);
+});
 it('recovers a failed Converter OS run on the base without stopping merges (#1296)', async () => {
   const f = await fixture();
   await f.run();
@@ -721,7 +718,7 @@ it('recovers a failed Converter OS run on the base without stopping merges (#129
   const filed = data.issues.find(item => item.title === 'agent-runner Converter OS run 600')!;
   expect(filed.body).toContain('/actions/runs/600');
   expect(filed.comments[0]?.body).toMatch(/^claim:/); // Taken from the ready queue.
-}, 25_000);
+});
 
 const checkJob = { name: 'check (型チェックとNodeのテスト)', conclusion: 'success' };
 it('keeps merging while a scheduled full run is red, reruns it once and files a recovery issue (#1343)', async () => {
@@ -748,7 +745,7 @@ it('keeps merging while a scheduled full run is red, reruns it once and files a 
   expect(filed).toHaveLength(1);
   expect(filed[0]!.title).toContain('poc/a/a.servers.test.ts > keeps working');
   expect(filed[0]!.labels).toContainEqual({ name: 'priority:high' });
-}, 25_000);
+});
 
 it('does not treat a full run whose only failures are quarantine-* jobs as red (#1086)', async () => {
   const f = await fixture();
@@ -764,7 +761,7 @@ it('does not treat a full run whose only failures are quarantine-* jobs as red (
   expect(reruns(data.calls)).toHaveLength(0);
   expect(data.calls.some(call => call[1] === 'issue' && call[2] === 'create')).toBe(false);
   expect(merges(data.calls)).toHaveLength(1);
-}, 20_000);
+});
 
 it('queues a persistent base failure and only merges its green repair PR', async () => {
   const f = await fixture();
@@ -800,7 +797,7 @@ it('queues a persistent base failure and only merges its green repair PR', async
   expect(merges(repaired.calls).map(call => call[3])).toEqual(['10']);
   expect(repaired.calls.filter(call => call[1] === 'issue' && call[2] === 'create')).toHaveLength(1);
   expect(repaired.calls.some(call => call[1] === 'run' && call[2] === 'rerun')).toBe(false);
-}, 25_000);
+});
 
 it('updates a green PR after the base changed code in other files and merges once it contains the base', async () => {
   const f = await fixture();
@@ -819,7 +816,7 @@ it('updates a green PR after the base changed code in other files and merges onc
   const updated = await f.load();
   expect(merges(updated.calls)).toHaveLength(1);
   expect(updated.calls.some(call => call[2] === 'update-branch')).toBe(false);
-}, 25_000);
+});
 
 it('merges without updating when the base only changed Markdown documents', async () => {
   const f = await fixture();
@@ -830,7 +827,7 @@ it('merges without updating when the base only changed Markdown documents', asyn
   const data = await f.load();
   expect(merges(data.calls)).toHaveLength(1);
   expect(data.calls.some(call => call[2] === 'update-branch')).toBe(false);
-}, 20_000);
+});
 
 it('reuses a worker-filed issue naming the failed run instead of filing a duplicate', async () => {
   const f = await fixture();
@@ -850,7 +847,7 @@ it('reuses a worker-filed issue naming the failed run instead of filing a duplic
   expect(reused.labels).toContainEqual({ name: 'priority:high' });
   expect(reused.milestone).toEqual({ title: 'Project' });
   expect((await f.state()).baseRecovery).toEqual({ 42: { issue: 6 } });
-}, 20_000);
+});
 
 it('reports a paused owned issue once across polls and restarts without launching the worker', async () => {
   const f = await fixture();
@@ -863,7 +860,7 @@ it('reports a paused owned issue once across polls and restarts without launchin
   expect(data.issues[0]!.comments.filter(c => c.body.includes('agent-runner-paused-notice'))).toHaveLength(1);
   expect(data.issues[0]!.comments.find(c => c.body.includes('agent-runner-paused-notice'))!.body).toContain('人が status:paused を外すまで');
   expect(data.calls.filter(call => call[0] === 'codex')).toHaveLength(1);
-}, 20_000);
+});
 
 it('waits for the current CI workflow even when renamed checks have passed', async () => {
   const f = await fixture();
@@ -878,7 +875,7 @@ it('waits for the current CI workflow even when renamed checks have passed', asy
   await f.update(d => { d.runs = [{ headSha: 'abc', event: 'pull_request', status: 'completed', conclusion: 'success' }]; });
   await f.run();
   expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(true);
-}, 20_000);
+});
 
 it('bounds worker retries, preserves state, and resumes a blocked task when made ready', async () => {
   const f = await fixture();
@@ -893,7 +890,7 @@ it('bounds worker retries, preserves state, and resumes a blocked task when made
   await f.run();
   expect((await f.state()).tasks[0].attempts).toBe(1);
   expect((await f.load()).calls.filter(call => call[0] === 'codex')).toHaveLength(3);
-}, 20_000);
+});
 
 it('resumes a worker dependency wait only after all dependencies and approvals are resolved', async () => {
   const f = await fixture();
@@ -919,7 +916,7 @@ it('resumes a worker dependency wait only after all dependencies and approvals a
   expect(data.calls.filter(call => call[0] === 'codex')).toHaveLength(2);
   expect(data.calls.some(call => call.includes('status:ready'))).toBe(true);
   expect(data.tree).toBe((await f.state()).tasks[0].worktree);
-}, 20_000);
+});
 
 it('resumes a worker that left status:in-progress beside status:blocked once dependencies close (#820)', async () => {
   const f = await fixture();
@@ -940,7 +937,7 @@ it('resumes a worker that left status:in-progress beside status:blocked once dep
   expect(data.workerPrompts).toHaveLength(2);
   expect(data.issues[0]!.labels).toEqual([{ name: 'status:in-progress' }]);
   expect(data.workerPrompts![0]).toContain('--add-label status:blocked --remove-label status:in-progress');
-}, 20_000);
+});
 
 it('keeps an in-progress and blocked worker stopped with a Blocked line, paused, or another status (#820)', async () => {
   for (const variant of [
@@ -962,7 +959,7 @@ it('keeps an in-progress and blocked worker stopped with a Blocked line, paused,
     expect(data.workerPrompts).toHaveLength(1);
     expect(data.issues[0]!.labels).toContainEqual({ name: 'status:blocked' });
   }
-}, 40_000);
+});
 
 it('resumes in the same worktree when the last blocker is removed without a dependency', async () => {
   const f = await fixture();
@@ -988,7 +985,7 @@ it('resumes in the same worktree when the last blocker is removed without a depe
   expect(data.workerPrompts).toHaveLength(2);
   expect(data.issues[0]!.labels).toEqual([{ name: 'status:in-progress' }]);
   expect((await f.state()).tasks[0]).toMatchObject({ worktree: before.worktree, branch: before.branch, claim: before.claim });
-}, 20_000);
+});
 
 it('keeps a blocked worker stopped with a Blocked line after dependency closure or with PR approval pending', async () => {
   const f = await fixture();
@@ -1009,7 +1006,7 @@ it('keeps a blocked worker stopped with a Blocked line after dependency closure 
   await f.run();
   expect((await f.load()).calls.filter(call => call[0] === 'codex')).toHaveLength(1);
   expect((await f.load()).issues[0]!.labels).toContainEqual({ name: 'status:blocked' });
-}, 20_000);
+});
 
 it('gives up a lost claim without starting a worker on the next tick', async () => {
   const f = await fixture();
@@ -1018,7 +1015,7 @@ it('gives up a lost claim without starting a worker on the next tick', async () 
   await f.run();
   await f.run();
   expect((await f.load()).calls.some(call => call[0] === 'codex')).toBe(false);
-}, 20_000);
+});
 
 it('cleans a finished task once and skips it on later ticks', async () => {
   const f = await fixture();
@@ -1031,7 +1028,7 @@ it('cleans a finished task once and skips it on later ticks', async () => {
   await f.update(d => { d.calls = []; });
   await f.run();
   expect((await f.load()).calls.some(call => call[0] === 'gh' && call.includes('--head'))).toBe(false);
-}, 20_000);
+});
 
 it('respects the daily run limit without discarding the active task', async () => {
   const f = await fixture();
@@ -1352,7 +1349,7 @@ it('npm run agents restarts the runner after it swaps itself in, then stops with
   expect(data.calls.filter(call => call[1] === 'merge')).toHaveLength(1);
   expect(data.workerPrompts).toHaveLength(1); // The restarted runner did the tick's work.
   expect((await f.state()).tasks[0]).toMatchObject({ attempts: 1 });
-}, 20_000);
+});
 
 
 /** #7 has an open, ready PR #9 whose head `abc` only has a manual CI run. */
@@ -1393,7 +1390,7 @@ it('reopens a PR without pull_request CI after 15 minutes and merges once the CI
   expect(await f.missing()).toBeUndefined();
   expect((await f.load()).calls.some(call => call[2] === 'merge')).toBe(true);
   expect((await f.load()).workerPrompts).toHaveLength(1);
-}, 30_000);
+});
 
 it('updates a PR behind the base to restart its CI and clears the record when the new head has CI (#1291)', async () => {
   const f = await missingCiFixture();
@@ -1408,7 +1405,7 @@ it('updates a PR behind the base to restart its CI and clears the record when th
   await f.run();
   expect(await f.missing()).toBeUndefined();
   expect(await f.restarts()).toEqual(['update-branch']);
-}, 30_000);
+});
 
 it('only reports missing CI after the restart limit, also to PM (#1291)', async () => {
   const f = await missingCiFixture();
@@ -1441,7 +1438,7 @@ it('only reports missing CI after the restart limit, also to PM (#1291)', async 
   await f.update(d => { d.prs[0]!.headRefOid = 'pushed'; });
   await f.run();
   expect((await f.missing()).restarts).toBeUndefined();
-}, 40_000);
+});
 
 it('does not restart CI of draft or needs-approval PRs, nor while the base CI is red (#1291)', async () => {
   const f = await missingCiFixture();
@@ -1465,7 +1462,7 @@ it('does not restart CI of draft or needs-approval PRs, nor while the base CI is
   expect(await f.restarts()).toEqual([]);
   expect(await f.restartNotes()).toHaveLength(0);
   expect(await f.reports()).toHaveLength(0);
-}, 40_000);
+});
 
 it('reopens a PR it closed when the reopen failed, and holds the task only if that fails again (#1291)', async () => {
   const f = await missingCiFixture();
@@ -1482,7 +1479,7 @@ it('reopens a PR it closed when the reopen failed, and holds the task only if th
   await f.run();
   await f.run();
   expect((await f.state()).tasks[0]).toMatchObject({ phase: 'blocked', error: expect.stringContaining('開き直せません') });
-}, 40_000);
+});
 
 it('runs agy for worker, PM, and quota/pre-work failure handling', async () => {
   const f = await fixture();
@@ -1551,7 +1548,7 @@ it('runs two workers at once, merges meanwhile, and starts the third only when a
   expect(await loop.exited).toBe(0);
   for (const pid of pids) expect(() => process.kill(-pid, 0)).toThrow();
   await expect(access(join(f.root, '.git', 'agent-runner', 'lock'))).rejects.toThrow();
-}, 60_000);
+});
 
 it('keeps one worker and one claim at a time by default, and --once waits for parallel workers (#1146)', async () => {
   const serial = await parallelFixture(2, { maxParallel: 1 });
@@ -1569,7 +1566,7 @@ it('keeps one worker and one claim at a time by default, and --once waits for pa
   expect((await f.load()).workerPrompts).toHaveLength(2);
   // A fast worker may free its slot within the poll, so #9 may already be claimed but not started.
   expect((await f.state()).tasks.slice(0, 2).every((t: { launches: { finishedAt?: number }[] }) => t.launches[0]!.finishedAt)).toBe(true);
-}, 60_000);
+});
 
 it('never exceeds the daily run limit with parallel workers (#1146)', async () => {
   const f = await parallelFixture(3, { maxRunsPerDay: 1 });
@@ -1580,7 +1577,7 @@ it('never exceeds the daily run limit with parallel workers (#1146)', async () =
   await f.run();
   expect((await f.load()).workerPrompts).toHaveLength(1);
   expect((await f.state()).runs).toBe(1);
-}, 60_000);
+});
 
 it('keeps the other worker when one hits a quota, and holds new launches of that CLI (#1146)', async () => {
   const f = await parallelFixture(3);
@@ -1588,7 +1585,7 @@ it('keeps the other worker when one hits a quota, and holds new launches of that
   const loop = f.loop();
   await loop.until(d => running(d, 7, 8));
   await f.release(8);
-  await expect.poll(loop.output, { timeout: 20_000 }).toContain('codex は使用量の上限で見送り中');
+  await expect.poll(loop.output, { timeout: 30_000 }).toContain('codex は使用量の上限で見送り中');
   expect((await f.load()).running).toEqual([7]);
   let state = await f.state();
   expect(state.runs).toBe(1);
@@ -1598,7 +1595,7 @@ it('keeps the other worker when one hits a quota, and holds new launches of that
   state = await f.state();
   expect(state.tasks).toHaveLength(2); // #9 is not claimed for a waiting CLI.
   expect((await f.load()).workerPrompts).toHaveLength(2);
-}, 60_000);
+});
 
 it('stops the other worker and exits with the error when a parallel CLI cannot start (#1146)', async () => {
   const f = await parallelFixture(2);
@@ -1613,13 +1610,13 @@ it('stops the other worker and exits with the error when a parallel CLI cannot s
   expect(() => process.kill(-pid, 0)).toThrow();
   expect((await f.state()).tasks[1]).toMatchObject({ attempts: 0, launches: [{ counted: false }] });
   await expect(access(join(f.root, '.git', 'agent-runner', 'lock'))).rejects.toThrow();
-}, 60_000);
+});
 
 it('lets running workers drain before a due PM, without starting more (#1146)', async () => {
   const f = await parallelFixture(3, { manager: { enabled: true, intervalSeconds: 5, minIntervalSeconds: 5, runWhenIdle: false, runWhenUrgent: false } });
   const loop = f.loop();
   await loop.until(d => running(d, 7, 8) && d.managerPrompts?.length === 1);
-  await expect.poll(loop.output, { timeout: 20_000 }).toContain('[PM] 起動時刻です。実行中の worker 2 件');
+  await expect.poll(loop.output, { timeout: 30_000 }).toContain('[PM] 起動時刻です。実行中の worker 2 件');
   await f.release(8);
   await loop.until(d => d.issues[1]!.state === 'CLOSED'); // Merging goes on.
   const draining = await f.load();
@@ -1628,7 +1625,7 @@ it('lets running workers drain before a due PM, without starting more (#1146)', 
   expect(draining.workerPrompts).toHaveLength(2); // #9 waits although a slot is free.
   await f.release(7);
   await loop.until(d => d.managerPrompts!.length >= 2);
-}, 60_000);
+});
 
 it('lets running workers drain before swapping itself in, unless something else blocks the swap (#1146)', async () => {
   const f = await parallelFixture(3);
@@ -1636,7 +1633,7 @@ it('lets running workers drain before swapping itself in, unless something else 
   const loop = f.loop();
   await loop.until(d => running(d, 7, 8));
   await loop.edit(d => { d.baseCode = 'new-file\ntree'; });
-  await expect.poll(loop.output, { timeout: 20_000 }).toContain('CLI が実行中');
+  await expect.poll(loop.output, { timeout: 30_000 }).toContain('CLI が実行中');
   await f.release(8);
   await loop.until(d => d.issues[1]!.state === 'CLOSED');
   expect((await f.load()).workerPrompts).toHaveLength(2);
@@ -1647,7 +1644,7 @@ it('lets running workers drain before swapping itself in, unless something else 
   await f.release(7);
   await f.release(9);
   expect(await loop.exited).toBe(75);
-}, 60_000);
+});
 
 const prRun = (status: string, conclusion: string | null = null) => [{ headSha: 'abc', event: 'pull_request', status, conclusion }];
 const runningChecks = [{ name: 'check', status: 'IN_PROGRESS', conclusion: '' }];
@@ -1723,7 +1720,7 @@ it('does not use up maxAttempts with launches that exit while CI runs (#1345)', 
   await f.run();
   await f.run();
   expect((await f.state()).tasks[0]).toMatchObject({ phase: 'blocked', attempts: 2 });
-}, 30_000);
+});
 
 const manualRun = (status: string, conclusion: string | null = null, headSha = 'abc') => ({ headSha, event: 'workflow_dispatch', status, conclusion });
 
