@@ -10,7 +10,7 @@ import { loadScenarioDatapack, startScenarioJava, type ScenarioJavaVersion } fro
 
 const add = (name: string) => `scoreboard players add #${name} r 1`;
 // Java 1.20.4 reads each line, and the converter cannot bring any of them to 26.3. In Java too they change no score here.
-const tagWrite = 'data modify entity @e[type=item,tag=none,limit=1] Item.tag.UUID set value 1';
+const tagWrite = 'data modify entity @e[type=item,tag=none,limit=1] Item.tag.HideFlags set value 1';
 const tagFilter = 'execute if data entity @e[type=item,tag=none,limit=1] {Item:{id:"minecraft:barrier",tag:{entity:"item"}}} run ';
 const blockState = 'execute if data entity @e[type=block_display,tag=none,limit=1] {block_state:{Name:"minecraft:stone"}} run ';
 const UNCONVERTED: [id: string, line: number][] = [["p:main", 2], ["p:main", 4], ["p:main", 6], ["p:returns", 2], ["p:tick", 2]];
