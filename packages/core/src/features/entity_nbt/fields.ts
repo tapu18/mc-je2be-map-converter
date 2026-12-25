@@ -2,7 +2,7 @@ import { isMannequinPose, mannequinJavaType, type MannequinPose } from "../entit
 import type { EquipmentItem } from "../entity/initial-equipment.ts";
 import { displayFields, isDisplayField } from "../entity/display-schema.ts";
 import { legacyFallDistance } from "./equipment.ts";
-import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
+import type { ItemBlocks, NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
@@ -27,6 +27,8 @@ export interface EntityWrite {
   path: readonly NbtPathNode[];
   value?: NbtTag;
   edit?: (root: NbtCompound) => number | string;
+  /** The Bedrock blocks of `can_break` and `can_place_on` in `value`. */
+  blocks?: ItemBlocks | undefined;
 }
 
 export interface EntityFieldUpdate {
