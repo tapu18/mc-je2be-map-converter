@@ -26,8 +26,15 @@
 
 分岐の上限と時間の上限は、この処理ではほぼ同じところで効く。同じ関数の 50行・25体（251 分岐、以前の上限では停止）は、3回とも 1 tick 30 ms 以内で完走した。
 
+## 大きな `fill` を続けて行う関数は 1,000 ms を超える
+
+シナリオ `datapack/fill-volume` の `t:ice`（39,600 ブロックの `fill` 5 回と小さい `fill` 1 回）は、1 回の呼び出しに 1,109・1,143・1,932 ms かかった（2026-12-25、手元で 3 回）。同じ関数を tick の中や `je2be:run` から呼べば、時間の上限で止まる。この上限は以前からのもので、#1364 では変えていない。
+
+期限を渡さない呼び出しにも 1,000 ms が付いたため、シナリオの `actions` を呼ぶ検証用プローブが CI で止まった（[実行](https://github.com/tapu18/silkport/actions/runs/51694871727/job/159802051762)）。`actions` は結果の照合が目的なので、プローブは 5,000 ms の期限を明示して渡す。
+
 ## 根拠
 
+- 大きな `fill`：`packages/runtime-host/src/probe/runtime-actions.ts` で `execute` の前後の時刻の差を取った
 - 12体・83体：`packages/bridge/src/coupled-tick/coupled-tick.servers.test.ts`。160体・256体：`node packages/bridge/src/coupled-tick/measure.ts 160 256`
 - 上限での停止：`poc/function-tick-cost/tick-cost.servers.test.ts`
 - 経路ごとの停止と、状態を確定しないこと（Node）：`packages/runtime-host/src/budget-paths.data.test.ts`、`packages/runtime-host/src/loop.data.test.ts`、`packages/bridge/src/runtime-branch-budget.data.test.ts`
