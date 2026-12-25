@@ -113,4 +113,12 @@ describe("report", () => {
     expect(text).toContain("| 隔離 #1189 |");
     expect(text).not.toContain("追跡なし");
   });
+
+  it("marks an isolated playtest by its scenario ID", () => {
+    const tests = parseFailedTests(" FAIL  packages/bridge/src/playtest.servers.test.ts > playtest maps > convert/remembered-facing: buttons survive conversion and pressing them matches Java");
+    const text = (playtests: Record<string, number>) =>
+      formatReport(new Date("2026-12-20T15:30:00Z"), runs, [{ run: runs[0]!, job: "servers / mixed-1", tests }], { files: {}, scenarios: {}, playtests }, []);
+    expect(text({ "convert/remembered-facing": 1437 })).toContain("| 隔離 #1437 |");
+    expect(text({ "convert/other": 1437 })).toContain("追跡なし");
+  });
 });
