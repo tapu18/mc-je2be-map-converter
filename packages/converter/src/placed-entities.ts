@@ -1,4 +1,4 @@
-import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, savedOnGround, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, savedOnGround, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, renamed1_21_9BlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { editActors } from "./bedrock-db.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
@@ -338,8 +338,8 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
 function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | undefined): { encoded: string; omitted: [string, string][] } | { error: string } {
   let input = entity;
   const block = child(entity, "block_state");
-  // 26.3 は {id, properties} で保存する。Name があるのはそれより前の保存形式（#782）。
-  if (block?.type === "compound" && block.value.has("Name")) input = nbt.compound(new Map([...entity.value, ["block_state", legacyDisplayBlockState(block)]]));
+  // 26.3 は {id, properties} で保存する。Name があるのはそれより前の保存形式（#782）。1.21.9 以降に chain というブロックはない（#1545）。
+  if (block?.type === "compound" && block.value.has("Name")) input = nbt.compound(new Map([...entity.value, ["block_state", legacyDisplayBlockState(renamed1_21_9BlockState(block))]]));
   // Before 1.20.5 a stack has `Count` and `tag`, and before 1.21.4 its model data is a number (#890).
   input = legacyDisplayModelData(legacyDisplayItem(input));
   let encoded: string;
