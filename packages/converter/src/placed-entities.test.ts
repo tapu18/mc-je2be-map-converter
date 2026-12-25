@@ -213,7 +213,8 @@ describe("保存済みの額縁のエンティティ (#1416)", () => {
     expect(kept()).toMatchObject([
       { type: "je2be:glow_item_frame", tags: ["a"], savedFrame: { facing: 3 } }, { tags: [], initialState: { name: { display: "n" } } }, { uuid, scores: [["o", 7]] },
     ]);
-    expect(kept(["kill @e[type=item_frame,distance=..3]"])).toHaveLength(4);
+    const all = kept(["kill @e[type=item_frame,distance=..3]"]);
+    expect(all.map(({ savedFrame }) => savedFrame!.turned)).toEqual([undefined, undefined, undefined, 1]);
   });
 
   it("1.20.4 の tag と 1.20.5 以降の components を同じ形で渡す", () => {

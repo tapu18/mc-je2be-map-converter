@@ -1,7 +1,7 @@
 import { EnchantmentTypes, ItemStack, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
 import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult, type RuntimeState } from "@je2be/core/host";
 import { writeItemStack } from "./dropped-item.ts";
-import { frameItem, isFrame } from "./frames.ts";
+import { fillFrame, frameItem, isFrame } from "./frames.ts";
 import { currentEntity } from "./replaced-entities.ts";
 import { commandSlots, setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
@@ -43,12 +43,11 @@ function entitySlot(entity: Entity, slot: string, scores?: RuntimeState["scores"
   const inventory = entity.getComponent("minecraft:inventory")?.container;
   const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
   const [kind, index] = slot.split(".");
-  if (slot === "contents") {
-    if (isFrame(entity)) return {read: () => frameItem(entity), write: () => unsupported("contents of an item frame can only be read")};
-  }
-  // A dropped item has one slot, which Java numbers 0.
-  if (entity.typeId === "minecraft:item") {
+  // A dropped item and a frame have one slot, which Java numbers 0.
+  const frame = isFrame(entity);
+  if (frame || entity.typeId === "minecraft:item") {
     if (slot !== "contents" && slot !== "container.0") return;
+    if (frame) return {read: () => frameItem(entity), write: stack => { fillFrame(entity, stack); return true; }};
     return {
       read: () => entity.getComponent("minecraft:item")?.itemStack,
       write: stack => {

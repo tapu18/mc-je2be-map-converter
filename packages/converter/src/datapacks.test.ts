@@ -1,11 +1,11 @@
 import { mkdirSync, mkdtempSync, rmSync, truncateSync, writeFileSync } from "node:fs";
-import { summonFrameStructures } from "./summon-frames.ts";
+import { frameStructures } from "./frame-structures.ts";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import AdmZip from "adm-zip";
 import { zipSync } from "fflate";
-import { CommandParser, damageTypeUnsupported, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag } from "@je2be/core";
+import { CommandParser, damageTypeUnsupported, defaultExecutionContext, loadDatapacks, deserializeCommandIR, executeCommand, frameStructureId, MappingLookup, nbt, nbtToPlain, readNbt, readSnbtCompound, plainFrameItem, StringReader, RuntimeState, toCommandIR, type CommandIR, rewriteNativeCommand, writeNbt, type NbtTag, type PlacedEntity } from "@je2be/core";
 import { clickText } from "@je2be/core/host";
 import { describe, expect, it, vi } from "vitest";
 import { collectDatapacks } from "./datapacks.ts";
@@ -80,6 +80,9 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
     }}}}, entity: {type: "literal", children: {target: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {
       targetPath: {type: "argument", parser: "minecraft:nbt_path", children: {set: {type: "literal", children: {value: {type: "literal", children: {
         value: {type: "argument", parser: "minecraft:nbt_tag", executable: true},
+      }}, from: {type: "literal", children: {
+        entity: {type: "literal", children: {source: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {sourcePath: {type: "argument", parser: "minecraft:nbt_path", executable: true}}}}},
+        storage: {type: "literal", children: {source: {type: "argument", parser: "minecraft:resource_location", children: {sourcePath: {type: "argument", parser: "minecraft:nbt_path", executable: true}}}}},
       }}}}}},
     }}}}}}}},
     kill: {type: "literal", executable: true, children: {targets: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "multiple"}, executable: true}}},
@@ -140,7 +143,9 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
     tellraw: { type: "literal", children: { targets: {
       type: "argument", parser: "minecraft:entity", children: { message: { type: "argument", parser: "minecraft:component", executable: true } },
     } } },
-    loot: { type: "literal", children: { spawn: { type: "literal", children: { pos: { type: "argument", parser: "minecraft:vec3", children: {
+    loot: { type: "literal", children: { replace: { type: "literal", children: { entity: { type: "literal", children: { entities: { type: "argument", parser: "minecraft:entity", children: { slot: { type: "argument", parser: "minecraft:item_slot", children: {
+      loot: { type: "literal", children: { loot_table: { type: "argument", parser: "minecraft:loot_table", executable: true } } },
+    } } } } } } } }, spawn: { type: "literal", children: { pos: { type: "argument", parser: "minecraft:vec3", children: {
       loot: { type: "literal", children: { loot_table: { type: "argument", parser: "minecraft:loot_table", executable: true } } },
       kill: { type: "literal", children: { target: { type: "argument", parser: "minecraft:entity", executable: true } } },
     } } } } } },
@@ -1334,22 +1339,24 @@ it("reports name= whose Java name the runtime cannot read (#1210)", () => {
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
-it("reports what a write of a dropped item's stack does not keep, and targets that may be frames (#1353)", () => {
+it("reports what a write of a dropped item's stack does not keep (#1353), and the types that frames can get (#1417)", () => {
   // The other forms are in packages/bridge/src/dropped-item-lines.data.test.ts, with the real grammar.
   const lines = [
     "data merge entity @e[type=item,limit=1] {Item:{count:2}}",
     'data modify entity @s Item.components."minecraft:custom_data".a set value 1',
     "data modify entity @e[type=glow_item_frame,limit=1] Item.count set value 2",
     'data modify entity @e[type=item,limit=1] Item set value {id:"minecraft:nope",count:1}',
+    "data modify entity @e[type=glow_item_frame,limit=1] Item set from entity @e[type=item,limit=1] Item",
   ];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
   try {
     const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
     const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
     expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([
-      [lines[0], "DP_DROPPED_ITEM_REPLACED", "caution"], [lines[1], "DP_DROPPED_ITEM_TARGET", "action"], [lines[2], "DP_ENTITY_NBT", "action"], [lines[3], "DP_ENTITY_NBT", "action"],
+      [lines[0], "DP_DROPPED_ITEM_REPLACED", "caution"], [lines[1], "DP_DROPPED_ITEM_REPLACED", "caution"], [lines[2], "DP_FRAME_SELECTOR", "caution"], [lines[3], "DP_ENTITY_NBT", "action"],
+      [lines[4], "DP_FRAME_ITEM_TYPE", "caution"], [lines[4], "DP_FRAME_SELECTOR", "caution"],
     ]);
-    expect(report.diagnostics.slice(0, 2).map(d => classifyReason("chain", d.error!)?.code)).toEqual(["CHAIN_DROPPED_ITEM_REPLACED", "CHAIN_DROPPED_ITEM_TARGET"]);
+    expect(["dropped item replaced", "frame item type limited"].map(reason => classifyReason("chain", report.diagnostics.find(d => d.reason === reason)!.error!)?.code)).toEqual(["CHAIN_DROPPED_ITEM_REPLACED", "CHAIN_FRAME_ITEM_TYPE"]);
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
@@ -1372,9 +1379,34 @@ it("makes one structure per item that summoned frames show (#1222)", () => {
   try {
     const clock = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [{javaId: "minecraft:clock", bedrockId: "minecraft:clock"}]});
     const result = collectDatapacks(world, { mappings: clock, blocksJson: "" });
-    const made = summonFrameStructures(result, new Map([["minecraft:clock", "minecraft:clock"]]));
+    const made = frameStructures(result, new Map([["minecraft:clock", "minecraft:clock"]]), new Map());
     expect(made).toHaveLength(2);
-    for (const [id] of made) expect(id).toMatch(/^je2be:summon_frame\.1\.0\.[0-9a-f]{16}$/);
-    expect(summonFrameStructures(result, new Map())).toEqual([]);
+    for (const [id] of made) expect(id).toMatch(/^je2be:frame\.0\.[0-9a-f]{16}$/);
+    expect(frameStructures(result, new Map(), new Map())).toEqual([]);
   } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("makes structures for the items that lines write into frames (#1417)", () => {
+  const ids = new Map(["clock", "apple", "stick", "emerald"].map(id => ["minecraft:" + id, "minecraft:" + id]));
+  const items = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [], items: [...ids].map(([javaId, bedrockId]) => ({javaId, bedrockId}))});
+  const named = nbt.compound({id: nbt.string("minecraft:clock"), count: nbt.int(1)}), target = "@e[type=glow_item_frame,limit=1]";
+  const saved: PlacedEntity[] = [];
+  const made = (...lines: string[]) => {
+    const world = packWorld([["one", 42, "function", {"a.mcfunction": lines.join("\n") + "\n"}]]);
+    try { return frameStructures(collectDatapacks(world, {mappings: items, blocksJson: ""}), ids, new Map([["a:t", {pools: [{rolls: 1, entries: [{kind: "item", id: "minecraft:emerald"}]}]}]]), saved).map(([id]) => id).sort(); }
+    finally { rmSync(world, {recursive: true, force: true}); }
+  };
+  const shows = (turned: number, ...list: (string | NbtTag)[]) => list.map(item => frameStructureId(true, turned, typeof item === "string" ? plainFrameItem("minecraft:" + item) : item)).sort();
+  const frame = "summon glow_item_frame ~ ~ ~ {ItemRotation:2b}", write = `data modify entity ${target} Item`;
+  expect(made(frame, `${write} set value {id:"minecraft:clock",count:1}`)).toEqual(shows(2, "clock", named));
+  expect(made(frame, `${write}.id set value "minecraft:apple"`, "give @a clock")).toEqual(shows(2, "apple"));
+  expect(made(frame, `loot replace entity ${target} container.0 loot a:t`)).toEqual(shows(2, "emerald"));
+  // The type is not known here, so every item that the packs name can appear.
+  expect(made(frame, `${write} set from storage a:b c`, "give @a clock", "give @a stick")).toEqual(shows(2, "clock", "stick"));
+  // Nothing summons a frame, and dropped items need no structure.
+  expect(made(`${write} set value {id:"minecraft:clock",count:1}`)).toEqual([]);
+  expect(made(frame, 'data modify entity @e[type=item,limit=1] Item.id set value "minecraft:apple"')).toEqual([]);
+  // A saved frame gets the structures in its own rotation, though nothing summons one.
+  saved.push({type: "je2be:glow_item_frame", dimension: "minecraft:overworld", pos: {x: 0, y: 0, z: 0}, rot: {x: 0, y: 0}, tags: ["a"], persistent: true, equipment: [], scores: [], savedFrame: {facing: 1, turned: 3}});
+  expect(made(`${write} set value {id:"minecraft:clock",count:1}`)).toEqual(shows(3, "clock", named));
 });
