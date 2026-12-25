@@ -138,9 +138,9 @@ function judgeMacroLine(reader: PackReader, ir: CommandIR, blocks: ReturnType<ty
   if (!rejection) diagnoseItemWrites(ir, site, diagnostics);
 }
 
-/** What a write into the stack of a dropped item does not keep (#1353). */
+/** What a write into the stack of a dropped item (#1353) or a frame (#1417) does not keep or allow. */
 function diagnoseItemWrites(ir: CommandIR, site: LineSite, diagnostics: PackReader["collection"]["diagnostics"]): void {
-  for (const error of itemWriteWarnings(ir)) diagnostics.push({...site, reason: error === itemWriteReplaces ? "dropped item replaced" : "dropped item target unchecked", error});
+  for (const error of itemWriteWarnings(ir)) diagnostics.push({...site, reason: error === itemWriteReplaces ? "dropped item replaced" : "frame item type limited", error});
 }
 
 function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLine, site: LineSite): boolean {

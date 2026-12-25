@@ -7,7 +7,6 @@ import { getNbtPath, matchesNbt } from "../../runtime/nbt-path.ts";
 import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
-import { isFrameType } from "../entity/frame.ts";
 import type { TextSource } from "../text/resolve.ts";
 import { isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, legacyItemFields, probedEquipmentTypes } from "./equipment.ts";
 import { itemPatternFields, matchesItemPattern, playerItemFields, unsupportedItemPattern } from "./item-pattern.ts";
@@ -32,29 +31,22 @@ const itemDiagnostics = new Map([
   ["drop_chances", "Bedrock has no per-entity equipment drop chance API"],
   ["DisabledSlots", "Bedrock has no Java armor stand DisabledSlots bitmask"],
 ]);
-const frameWriteReason = "Bedrock cannot put an item into a frame";
 const wholeComponents = "write Item.components as a value in the command, or copy the whole Item";
 /** Components a path can go into: the runtime reads back their old value. */
 const editableComponents = new Set(["minecraft:custom_data", "minecraft:custom_model_data", "minecraft:damage", "minecraft:enchantment_glint_override", "minecraft:item_name"]);
 
-/** Why the runtime cannot write this path of a dropped item's stack (#1353). `from`: the value comes from another NBT source. */
-function droppedItemWriteProblem(path: readonly NbtPathNode[], remove: boolean, from: boolean): string | undefined {
+/** Why the runtime cannot write this path of the stack of a dropped item (#1353) or a frame (#1417). `from`: the value comes from another NBT source. */
+function itemWriteProblem(path: readonly NbtPathNode[], remove: boolean, from: boolean): string | undefined {
   const [, field, component, ...rest] = path;
   if (!field) return;
-  if (field.kind !== "key" || !["id", "count", "components"].includes(field.key)) return "writable fields of a dropped item's stack are id, count and components";
+  if (field.kind !== "key" || !["id", "count", "components"].includes(field.key)) return "writable fields of the Item of a dropped item or a frame are id, count and components";
   if (field.key !== "components") return component ? `Item.${field.key} has no fields` : undefined;
   if (!component) return remove || from ? wholeComponents : undefined;
-  if (component.kind !== "key") return "name the component of the dropped item";
+  if (component.kind !== "key") return "name the component of the item";
   if (editableComponents.has(component.key)) return;
   const [index] = rest, lore = component.key === "minecraft:lore";
   if (!rest.length && (!remove || lore || component.key === "minecraft:custom_name") || lore && rest.length === 1 && index?.kind !== "key") return;
-  return `item component ${component.key} cannot be ${remove ? "removed from a dropped item" : "edited in part"}`;
-}
-
-/** Why an `Item` write fails on this target type (#1353). Frames can only lose their whole item (#1222). */
-export function frameWriteProblem(path: readonly NbtPathNode[] | undefined, remove: boolean, type: string | undefined): string | undefined {
-  if (itemPathKey(path) !== "Item" || remove && path!.length === 1) return;
-  return type !== undefined && isFrameType(type) ? frameWriteReason : undefined;
+  return `item component ${component.key} cannot be ${remove ? "removed" : "edited in part"}`;
 }
 
 export function itemPathKey(path: readonly NbtPathNode[] | undefined): string | undefined {
@@ -177,7 +169,7 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
   const [first, second, ...rest] = path ?? [];
   if (first?.kind === "key" && itemDiagnostics.has(first.key)) return itemDiagnostics.get(first.key);
   const item = itemPathKey(path);
-  if (item === "Item") return droppedItemWriteProblem(path!, remove, from);
+  if (item === "Item") return itemWriteProblem(path!, remove, from);
   if (item && legacyEquipmentSlots.has(item) && remove) return "removing a legacy equipment list or its elements is unsupported";
   if (item === "SelectedItem" || item === "EnderItems") return "Java player NBT cannot be modified";
   if (item) return itemComponentProblem(path!);
@@ -187,9 +179,9 @@ export function unsupportedEntityWrite(path: readonly NbtPathNode[] | undefined,
     if (remove && first.key === "variant") return "variant: removing a painting's variant is unsupported";
     if (isEntityField(first.key) && entityFieldPath(first.key, path!.slice(1), true)) return;
   }
-  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, supported inventory entries, the Item of dropped items and frames and parts of a dropped item's Item";
+  if (remove) return "removable paths include CustomName, Tags (including list elements), Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, supported inventory entries, the Item of dropped items and frames and its parts";
   if (first?.kind !== "key" || !isTransformKey(first.key) || rest.length || (second && second.kind !== "index" && second.kind !== "all")) {
-    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, painting variant, the Item of dropped items, and supported equipment and inventory paths";
+    return "writable fields include Pos, Rotation, Motion, Tags, CustomName, Fire, Health, Invulnerable, Owner, Thrower, PickupDelay, Age, armor stand Invisible and NoGravity, NoAI of some walking mobs, copper golem weather_state, painting variant, the Item of dropped items and frames, and supported equipment and inventory paths";
   }
 }
 

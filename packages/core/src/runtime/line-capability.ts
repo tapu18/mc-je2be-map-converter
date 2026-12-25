@@ -6,9 +6,11 @@ import { entityNbtRejection } from "../features/entity_nbt/registration.ts";
 import { equipmentReadProblem, itemPathKey, targetEntityType } from "../features/entity_nbt/virtual.ts";
 import { entitySelectorNbtRejection } from "../features/entity_nbt/selector.ts";
 import { noAiRejection } from "../features/entity_nbt/fields.ts";
+import { isFrameType } from "../features/entity/frame.ts";
 import { executeSummonRejection } from "../features/entity/execute-summon.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
+import { nbt, type NbtTag } from "../nbt/nbt.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
 import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, selfTypeAfter } from "./execute-steps.ts";
 import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds, type StoppableTags } from "./executor-kinds.ts";
@@ -158,44 +160,91 @@ export function runtimeLineRejection(ir: CommandIR, profile: HostProfile, option
   }
 }
 
-/** The entity whose stack a level of a line writes through `data`, `execute store`, `item replace` or `loot replace`. */
-function writtenItemTargets(line: CommandIR): {step?: ExecuteStep; target: ParsedNode; /** The slot exists on other entities too. */ shared?: boolean}[] {
-  const isItem = (path: ParsedNode | undefined) => path?.value?.kind === "nbtPath" && itemPathKey(path.value.path) === "Item";
-  const targets = line.context.flatMap(step => step.kind === "store" && step.nodes[1]?.name === "entity" && isItem(step.nodes[3]) ? [{step, target: step.nodes[2]!}] : []);
-  const {name, nodes = []} = line.command ?? {}, [operation, kind, target, argument] = nodes;
-  if (kind?.name !== "entity" || !target) return targets;
-  const slot = argument?.value?.kind === "word" ? argument.value.value : undefined;
-  const writes = name === "data" ? operation?.name === "modify" ? isItem(argument)
-    // Removing the whole item removes the entity, or empties a frame.
-    : operation?.name === "remove" ? isItem(argument) && argument?.value?.kind === "nbtPath" && argument.value.path.length > 1
-    : operation?.name === "merge" && argument?.value?.kind === "nbt" && argument.value.value.type === "compound" && argument.value.value.value.has("Item")
-    : (name === "item" || name === "loot") && operation?.name === "replace" && (slot === "contents" || slot === "container.0");
-  return writes ? [...targets, {target, shared: slot === "container.0"}] : targets;
+/** Where a written stack gets its type: a value or a loot table in the packs, elsewhere, or nowhere as it keeps the old one or goes away. */
+export type ItemTypeSource = "named" | "copied" | "kept" | "emptied";
+export interface ItemWrite {
+  /** The Java type of the target, if the line says. */
+  type: string | undefined;
+  source: ItemTypeSource;
+  /** The slot exists on other entities too. */
+  shared: boolean;
+}
+type Holes = (node: ParsedNode) => boolean;
+
+function dataItemSource([operation, , , at, mode, ...rest]: readonly ParsedNode[], open: Holes): ItemTypeSource | undefined {
+  const literal = [at, ...rest].find(node => node?.value?.kind === "nbt"), value = literal?.value?.kind === "nbt" ? literal.value.value : undefined;
+  const named = (item: NbtTag): ItemTypeSource => {
+    const id = item.type === "compound" ? item.value.get("id") : item;
+    if (open(literal!)) return "copied";
+    return id?.type === "string" && ["air", "minecraft:air"].includes(id.value) ? "emptied" : "named";
+  };
+  if (operation?.name === "merge") {
+    const item = value?.type === "compound" ? value.value.get("Item") : undefined;
+    return item && named(item);
+  }
+  const path = at?.value?.kind === "nbtPath" ? at.value.path : undefined;
+  if (itemPathKey(path) !== "Item") return;
+  // Removing the whole item removes the entity, or empties a frame.
+  if (operation?.name === "remove") return path!.length > 1 ? "kept" : undefined;
+  if (operation?.name !== "modify") return;
+  const field = path![1];
+  if (field && !(field.kind === "key" && field.key === "id")) return "kept";
+  if (!value) return "copied";
+  if (mode?.name !== "set") return named(nbt.compound({}));
+  return !field && value.type === "compound" && !value.value.has("id") ? "emptied" : named(value);
 }
 
-export const itemWriteUnchecked = "Item: the runtime writes the stack of dropped items only; the line fails for item frames";
-export const itemWriteReplaces = "Item: a new dropped item takes the place of the old one; Bedrock's own pickup delay starts again, and riders, vehicles and an unknown age are not carried over";
+/** The writes of a level of a line into the stack of a dropped item or a frame: `data`, `execute store`, `item replace` and `loot replace`. */
+function writtenItems(line: CommandIR, open: Holes): {step?: ExecuteStep; target: ParsedNode; source: ItemTypeSource; shared: boolean}[] {
+  const stores = line.context.flatMap(step => {
+    const path = step.kind === "store" && step.nodes[1]?.name === "entity" ? step.nodes[3]?.value : undefined;
+    return path?.kind === "nbtPath" && itemPathKey(path.path) === "Item" ? [{step, target: step.nodes[2]!, source: "kept" as const, shared: false}] : [];
+  });
+  const {name, nodes = []} = line.command ?? {}, [operation, kind, target, slot, from, item] = nodes;
+  if (kind?.name !== "entity" || !target) return stores;
+  if (name === "data") {
+    const source = dataItemSource(nodes, open);
+    return source ? [...stores, {target, source, shared: false}] : stores;
+  }
+  const word = slot?.value?.kind === "word" ? slot.value.value : undefined;
+  if (name !== "item" && name !== "loot" || operation?.name !== "replace" || word !== "contents" && word !== "container.0") return stores;
+  const source = name === "loot" ? "named" : from?.name !== "with" || !item || open(item) ? "copied"
+    : item.value?.kind === "item" && item.value.id === "minecraft:air" ? "emptied" : "named";
+  return [...stores, {target, source, shared: word === "container.0"}];
+}
 
-/**
- * What differs in lines that write the stack of a dropped item (#1353): the runtime replaces the entity, and cannot do the
- * same for an item frame. The second one is for targets whose type the line does not name.
- */
-export function itemWriteWarnings(ir: CommandIR): string[] {
-  const holes = ir.macro?.arguments ?? [];
-  const open = (node: ParsedNode) => holes.some(hole => hole.start < node.end && hole.end > node.start);
-  const warnings = new Set<string>();
+/** What a line writes into the stacks of dropped items (#1353) and frames (#1417), through `return run` nesting. */
+export function itemWrites(ir: CommandIR): ItemWrite[] {
+  const holes = ir.macro?.arguments ?? [], writes: ItemWrite[] = [];
+  const open: Holes = node => holes.some(hole => hole.start < node.end && hole.end > node.start);
   let self: string | undefined;
   for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
-    const written = writtenItemTargets(line);
-    const check = ({target, shared}: {target: ParsedNode; shared?: boolean}) => {
-      if ((open(target) ? undefined : targetEntityType(target.value, self)) === "minecraft:item") warnings.add(itemWriteReplaces);
-      else if (!shared) warnings.add(itemWriteUnchecked);
+    const written = writtenItems(line, open);
+    const add = (at: ExecuteStep | undefined) => {
+      for (const {step, target, source, shared} of written) if (step === at) writes.push({type: open(target) ? undefined : targetEntityType(target.value, self), source, shared});
     };
     for (const step of line.context) {
-      written.filter(write => write.step === step).forEach(check);
+      add(step);
       self = selfTypeAfter(step, self, open);
     }
-    written.filter(write => !write.step).forEach(check);
+    add(undefined);
+  }
+  return writes;
+}
+
+export const itemWriteReplaces = "Item: a new dropped item takes the place of the old one; Bedrock's own pickup delay starts again, and riders, vehicles and an unknown age are not carried over";
+export const itemWriteFrameTypes = "Item: an item frame can show only the item types that the data packs and command blocks name; the line fails for a frame that gets another type";
+
+/**
+ * What differs in lines that write these stacks: the runtime replaces a dropped item, and a frame needs a structure for the
+ * type. A target whose type the line does not name can be either.
+ */
+export function itemWriteWarnings(ir: CommandIR): string[] {
+  const warnings = new Set<string>();
+  for (const {type, source, shared} of itemWrites(ir)) {
+    if (type === undefined && shared) continue;
+    if (source === "copied" && (type === undefined || isFrameType(type))) warnings.add(itemWriteFrameTypes);
+    if (source !== "emptied" && (type === undefined || type === "minecraft:item")) warnings.add(itemWriteReplaces);
   }
   return [...warnings];
 }

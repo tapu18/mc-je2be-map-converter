@@ -12,7 +12,7 @@ import { writeMannequinPack } from "./mannequin-pack.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { recipeLockItem, type ConvertedRecipes } from "./recipes.ts";
 import type { SavedLoot } from "./saved-loot.ts";
-import { summonFrameStructures } from "./summon-frames.ts";
+import { frameStructures } from "./frame-structures.ts";
 import { visitSerializedCommands } from "./serialized-commands.ts";
 import { registerWorldPack, stableUuid } from "./world-packs.ts";
 
@@ -150,7 +150,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
   // A painting of a template is placed, and a new variant replaces it, from one structure per variant and facing (#1181).
   const paintings = loads?.templateContents?.some(([, contents]) => contents.paintings?.length) ? paintingStructures() : [];
   // The runtime places what BE's summon refuses from structures too (#964).
-  const placed = new Map([...paintings, ...summonFrameStructures([chains, datapacks, signClicks], new Map(itemIds)), ...summonStructures(commands, fallingBlocks([chains, datapacks, signClicks])), ...movingBlockStructures(movingBlocks.map(({states}) => states))]);
+  const placed = new Map([...paintings, ...frameStructures([chains, datapacks, signClicks], new Map(itemIds), new Map((datapacks?.packs ?? []).flatMap(pack => Object.entries(pack.lootTables ?? {}))), entities), ...summonStructures(commands, fallingBlocks([chains, datapacks, signClicks])), ...movingBlockStructures(movingBlocks.map(({states}) => states))]);
   if (lecterns?.assets.size || templates?.size || placed.size) {
     const structures = join(dir, "structures");
     const assets = [...(lecterns?.assets ?? [])].map(([name, bytes]) => [`je2be:${name}`, bytes] as const);

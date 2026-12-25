@@ -13,13 +13,17 @@ export interface FrameSpec {
   /** Java's `Facing`, which is also Bedrock's `facing_direction`: down, up, north, south, west, east. */
   facing: number;
   glow: boolean;
-  /** The item, and the structure with the block that shows it. No script can put an item into a frame. */
-  shown?: {stack: StackSpec; structure: string; /** Java's `ItemRotation`, 0 to 7. */ turned: number};
+  /** Java's `ItemRotation`, 0 to 7. */
+  turned: number;
+  /** The item, and its NBT, which names the structure with the block that shows it. No script can put an item into a frame. */
+  shown?: {stack: StackSpec; item: NbtTag};
 }
 
 /** A frame of the Java world. Chunker already placed its block with the item. */
 export interface SavedFrame {
   facing: number;
+  /** Java's `ItemRotation`, 0 to 7, unless 0. A write of another item places the frame again with it (#1417). */
+  turned?: number;
   /** The item with its Bedrock ID, for conditions and reads. `components` are its `customData` and `compared`, serialized. */
   item?: Omit<StackSpec, "customData" | "compared"> & {components?: string};
 }
@@ -47,8 +51,11 @@ function hash(text: string): string {
   }
   return [a, b].map(n => (n >>> 0).toString(16).padStart(8, "0")).join("");
 }
-export const frameStructureId = (glow: boolean, facing: number, turned: number, item: NbtTag): string =>
-  `je2be:summon_${glow ? "glow_" : ""}frame.${facing}.${turned}.${hash(serializeStorage(nbt.compound({item})))}`;
+/** The structure of a frame that faces up with this item. The runtime turns the block after placing it (poc/item-frame/turn.servers.test.ts). */
+export const frameStructureId = (glow: boolean, turned: number, item: NbtTag): string =>
+  `je2be:${glow ? "glow_" : ""}frame.${turned}.${hash(serializeStorage(nbt.compound({item})))}`;
+/** In place of the NBT: any stack of a Bedrock type, without a name or data (#1417). */
+export const plainFrameItem = (bedrockId: string): NbtTag => nbt.string(bedrockId);
 
 /**
  * Whether a selector of the line names a frame type without a tag. Only such a line can reach frames that have no tag, and only

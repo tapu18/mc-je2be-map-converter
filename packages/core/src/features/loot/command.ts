@@ -14,7 +14,7 @@ const fail = (error: string): Extract<ExecutionResult, {success: false}> => ({su
 /** Java's slot numbers: `replace` fills consecutive numbers from the named slot (measured on Java 26.3, #894). */
 const firstSlots: Record<string, [first: number, size: number]> = {container: [0, 54], hotbar: [0, 9], inventory: [9, 27]};
 const namedSlots: Record<string, number> = {
-  weapon: 98, "weapon.mainhand": 98, "weapon.offhand": 99, "armor.feet": 100, "armor.legs": 101, "armor.chest": 102, "armor.head": 103,
+  contents: 0, weapon: 98, "weapon.mainhand": 98, "weapon.offhand": 99, "armor.feet": 100, "armor.legs": 101, "armor.chest": 102, "armor.head": 103,
 };
 function slotNumber(name: string): number | undefined {
   if (Object.hasOwn(namedSlots, name)) return namedSlots[name];

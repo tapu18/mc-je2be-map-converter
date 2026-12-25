@@ -36,9 +36,9 @@ describe("writes of a dropped item's stack (#1353)", () => {
   });
 
   it("rejects what the runtime would lose or cannot see", () => {
-    expect(unsupportedEntityWrite(path("Item.tag.a"))).toBe("writable fields of a dropped item's stack are id, count and components");
+    expect(unsupportedEntityWrite(path("Item.tag.a"))).toBe("writable fields of the Item of a dropped item or a frame are id, count and components");
     expect(unsupportedEntityWrite(path('Item.components."minecraft:enchantments".sharpness'))).toBe("item component minecraft:enchantments cannot be edited in part");
-    expect(unsupportedEntityWrite(path('Item.components."minecraft:enchantments"'), true)).toBe("item component minecraft:enchantments cannot be removed from a dropped item");
+    expect(unsupportedEntityWrite(path('Item.components."minecraft:enchantments"'), true)).toBe("item component minecraft:enchantments cannot be removed");
     expect(unsupportedEntityWrite(path("Item.components"), true)).toBe("write Item.components as a value in the command, or copy the whole Item");
     expect(unsupportedEntityWrite(path("Item.components"), false, true)).toBe("write Item.components as a value in the command, or copy the whole Item");
   });

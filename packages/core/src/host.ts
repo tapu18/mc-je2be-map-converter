@@ -12,7 +12,7 @@ export type { LoadBlock, LoadBlockTable, TemplateMirror, TemplateRotation } from
 export { templatePosition, templateStructure, templateYaw } from "./features/block_nbt/template-contents.ts";
 export type { TemplateContainer, TemplateContents, TemplateEntity, TemplateFrameStructures, TemplatePainting } from "./features/block_nbt/template-contents.ts";
 export { paintingBlock, paintingCenter, paintingSize, paintingStructureId, templateFacing, type PaintingFacing } from "./features/entity/painting.ts";
-export { frameAngles, frameCenter, frameSupport, type FrameSpec, type SavedFrame } from "./features/entity/frame.ts";
+export { frameAngles, frameCenter, frameStructureId, frameSupport, plainFrameItem, type FrameSpec, type SavedFrame } from "./features/entity/frame.ts";
 export type { SummonInitial } from "./features/entity/summon.ts";
 export { fallingStructureId, summonStructureId, type CloudState, type FallingJavaBlock, type FallState, type SpecialSummon } from "./features/entity/special-summon.ts";
 export { rollLoot } from "./features/loot/evaluate.ts";

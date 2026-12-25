@@ -1,0 +1,286 @@
+{
+  "description": "召喚した額縁の Item を data modify・data merge・loot replace・item replace で書き換え、向き・空・再起動の後の中身を Java と照合する（#1417）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "setblock 4 -55 4 stone",
+    "setblock 8 -57 4 stone",
+    "setblock 12 -56 5 stone",
+    "setblock 16 -56 3 stone",
+    "setblock 21 -56 4 stone",
+    "setblock 23 -56 4 stone",
+    "setblock 4 -57 12 stone",
+    "setblock 8 -57 12 stone",
+    "setblock 12 -57 12 stone",
+    "setblock 16 -57 12 stone",
+    "setblock 20 -57 12 stone",
+    "setblock 24 -57 12 stone",
+    "setblock 28 -57 12 stone",
+    "setblock 32 -57 12 stone",
+    "setblock 4 -57 20 stone",
+    "setblock 8 -57 20 stone",
+    "setblock 12 -57 20 stone",
+    "setblock 16 -57 20 stone",
+    "setblock 36 -57 20 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon item_frame 4.5 -55.5 4.5 {Tags:[\"fr\",\"f0\"],Facing:0b}",
+        "summon glow_item_frame 8.5 -55.5 4.5 {Tags:[\"fr\",\"f1\"],Facing:1b}",
+        "summon item_frame 12.5 -55.5 4.5 {Tags:[\"fr\",\"f2\"],Facing:2b,ItemRotation:3b}",
+        "summon glow_item_frame 16.5 -55.5 4.5 {Tags:[\"fr\",\"f3\"],Facing:3b}",
+        "summon item_frame 20.5 -55.5 4.5 {Tags:[\"fr\",\"f4\"],Facing:4b}",
+        "summon glow_item_frame 24.5 -55.5 4.5 {Tags:[\"fr\",\"f5\"],Facing:5b}",
+        "summon glow_item_frame 4.5 -55.5 12.5 {Tags:[\"fr\",\"a\"],Facing:1b}",
+        "summon glow_item_frame 8.5 -55.5 12.5 {Tags:[\"fr\",\"b\"],Facing:1b,Item:{id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_name\":\"Heart\",\"minecraft:custom_data\":{k:1}}}}",
+        "summon item_frame 12.5 -55.5 12.5 {Tags:[\"fr\",\"c\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 16.5 -55.5 12.5 {Tags:[\"fr\",\"d\"],Facing:1b,Item:{id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:damage\":7,\"minecraft:custom_data\":{k:7}}}}",
+        "summon item_frame 20.5 -55.5 12.5 {Tags:[\"fr\",\"e\"],Facing:1b}",
+        "summon item_frame 24.5 -55.5 12.5 {Tags:[\"fr\",\"g\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 28.5 -55.5 12.5 {Tags:[\"fr\",\"h\"],Facing:1b}",
+        "summon item_frame 32.5 -55.5 12.5 {Tags:[\"fr\",\"i\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 4.5 -55.5 20.5 {Tags:[\"fr\",\"j\"],Facing:1b}",
+        "summon item_frame 8.5 -55.5 20.5 {Tags:[\"fr\",\"k\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 12.5 -55.5 20.5 {Tags:[\"fr\",\"l\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 16.5 -55.5 20.5 {Tags:[\"fr\",\"m\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "tag @e[tag=l] add pair",
+        "tag @e[tag=m] add pair",
+        "data modify storage t:s stack set value {id:\"minecraft:emerald\",count:4,components:{\"minecraft:custom_data\":{from:\"storage\"}}}",
+        "schedule function t:write 2t"
+      ],
+      "t:write": [
+        "execute store success score #f0.set t run data modify entity @e[tag=f0,limit=1] Item set value {id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{face:0}}}",
+        "execute store success score #f1.set t run data modify entity @e[tag=f1,limit=1] Item set value {id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{face:1}}}",
+        "execute store success score #f2.set t run data modify entity @e[tag=f2,limit=1] Item set value {id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{face:2}}}",
+        "execute store success score #f3.set t run data modify entity @e[tag=f3,limit=1] Item set value {id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{face:3}}}",
+        "execute store success score #f4.set t run data modify entity @e[tag=f4,limit=1] Item set value {id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{face:4}}}",
+        "execute store success score #f5.set t run data modify entity @e[tag=f5,limit=1] Item set value {id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_data\":{face:5}}}",
+        "execute store result score #a.set t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:barrier\",count:1,components:{\"minecraft:custom_data\":{entity:\"item\"}}}",
+        "execute store success score #a.same t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:barrier\",count:1,components:{\"minecraft:custom_data\":{entity:\"item\"}}}",
+        "execute store success score #a.nbt t if entity @e[type=glow_item_frame,tag=a,nbt={Item:{id:\"minecraft:barrier\",components:{\"minecraft:custom_data\":{entity:\"item\"}}}}]",
+        "execute store success score #a.items t if items entity @e[tag=a] contents barrier[custom_data~{entity:\"item\"}]",
+        "data modify storage t:o a.one set from entity @e[tag=a,limit=1] Item",
+        "execute store success score #a.plate t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:light_weighted_pressure_plate\",count:1}",
+        "data modify storage t:o a.two set from entity @e[tag=a,limit=1] Item",
+        "execute store success score #a.head t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:player_head\",count:1}",
+        "data modify storage t:o a.three set from entity @e[tag=a,limit=1] Item",
+        "execute store success score #a.uuid t run data modify entity @e[tag=a,limit=1] Item.components.\"minecraft:custom_data\".n set value 4",
+        "data modify storage t:o a.four set from entity @e[tag=a,limit=1] Item",
+        "execute as @e[tag=b] run function t:off",
+        "execute store success score #b.id t run data get entity @e[tag=b,limit=1] Item.id",
+        "execute store success score #b.again t run data modify entity @e[tag=b,limit=1] Item.id set value \"minecraft:air\"",
+        "execute store success score #b.count t run data modify entity @e[tag=b,limit=1] Item.count set value 2",
+        "execute store success score #b.gone t run data get entity @e[tag=b,limit=1] Item",
+        "execute store success score #b.refill t run data modify entity @e[tag=b,limit=1] Item set value {id:\"minecraft:apple\",count:1}",
+        "data modify storage t:o b.refill set from entity @e[tag=b,limit=1] Item",
+        "execute store success score #c.count t run data modify entity @e[tag=c,limit=1] Item.count set value 5",
+        "data modify storage t:o c.one set from entity @e[tag=c,limit=1] Item",
+        "execute store success score #c.many t run data modify entity @e[tag=c,limit=1] Item set value {id:\"minecraft:emerald\",count:6}",
+        "data modify storage t:o c.two set from entity @e[tag=c,limit=1] Item",
+        "execute store success score #c.many2 t run data modify entity @e[tag=c,limit=1] Item set value {id:\"minecraft:emerald\",count:6}",
+        "execute store success score #c.air t run data modify entity @e[tag=c,limit=1] Item set value {id:\"minecraft:air\",count:1}",
+        "execute store success score #c.gone t run data get entity @e[tag=c,limit=1] Item",
+        "execute store success score #c.empty t run data modify entity @e[tag=c,limit=1] Item set value {}",
+        "execute store success score #d.id t run data modify entity @e[tag=d,limit=1] Item.id set value \"minecraft:diamond_sword\"",
+        "data modify storage t:o d.one set from entity @e[tag=d,limit=1] Item",
+        "execute store success score #d.data t run data modify entity @e[tag=d,limit=1] Item.components.\"minecraft:custom_data\".extra set value 2",
+        "execute store success score #d.damage t run data remove entity @e[tag=d,limit=1] Item.components.\"minecraft:damage\"",
+        "data modify storage t:o d.two set from entity @e[tag=d,limit=1] Item",
+        "execute store success score #e.storage t run data modify entity @e[tag=e,limit=1] Item set from storage t:s stack",
+        "data modify storage t:o e.one set from entity @e[tag=e,limit=1] Item",
+        "execute store success score #e.frame t run data modify entity @e[tag=e,limit=1] Item set from entity @e[tag=f1,limit=1] Item",
+        "execute store success score #e.frame2 t run data modify entity @e[tag=e,limit=1] Item set from entity @e[tag=f1,limit=1] Item",
+        "data modify storage t:o e.two set from entity @e[tag=e,limit=1] Item",
+        "execute store success score #g.merge t run data merge entity @e[tag=g,limit=1] {Item:{id:\"minecraft:clock\"}}",
+        "data modify storage t:o g.one set from entity @e[tag=g,limit=1] Item",
+        "execute store result score #h.loot t run loot replace entity @e[tag=h] container.0 loot t:one",
+        "data modify storage t:o h.one set from entity @e[tag=h,limit=1] Item",
+        "execute store success score #h.uuid t run data modify entity @e[tag=h,limit=1] Item.components.\"minecraft:custom_data\".UUID set value [I;1,2,3,4]",
+        "data modify storage t:o h.two set from entity @e[tag=h,limit=1] Item",
+        "execute store result score #h.none t run loot replace entity @e[tag=h] container.0 loot t:none",
+        "execute store success score #h.gone t run data get entity @e[tag=h,limit=1] Item",
+        "execute store result score #h.many t run loot replace entity @e[tag=h] container.0 loot t:many",
+        "data modify storage t:o h.three set from entity @e[tag=h,limit=1] Item",
+        "execute store result score #i.contents t run loot replace entity @e[tag=i] contents loot t:one",
+        "data modify storage t:o i.one set from entity @e[tag=i,limit=1] Item",
+        "execute store result score #i.next t run loot replace entity @e[tag=i] container.1 loot t:one",
+        "data modify storage t:o i.two set from entity @e[tag=i,limit=1] Item",
+        "execute store result score #i.zero t run loot replace entity @e[tag=i] container.0 0 loot t:one",
+        "data modify storage t:o i.three set from entity @e[tag=i,limit=1] Item",
+        "execute store result score #i.pair t run loot replace entity @e[tag=i] container.0 2 loot t:none",
+        "execute store success score #i.gone t run data get entity @e[tag=i,limit=1] Item",
+        "execute store result score #j.with t run item replace entity @e[tag=j] container.0 with clock[custom_data={k:3}] 2",
+        "data modify storage t:o j.one set from entity @e[tag=j,limit=1] Item",
+        "execute store success score #j.next t run item replace entity @e[tag=j] container.1 with clock",
+        "execute store result score #k.with t run item replace entity @e[tag=k] contents with emerald",
+        "data modify storage t:o k.one set from entity @e[tag=k,limit=1] Item",
+        "execute store result score #k.from t run item replace entity @e[tag=k] contents from entity @e[tag=j,limit=1] contents",
+        "data modify storage t:o k.two set from entity @e[tag=k,limit=1] Item",
+        "execute store result score #k.air t run item replace entity @e[tag=k] contents with air",
+        "execute store success score #k.gone t run data get entity @e[tag=k,limit=1] Item",
+        "execute store success score #l.remove t run data remove entity @e[tag=l,limit=1] Item",
+        "execute store success score #l.set t run data modify entity @e[tag=l,limit=1] Item set value {id:\"minecraft:clock\",count:1}",
+        "data modify storage t:o l.one set from entity @e[tag=l,limit=1] Item",
+        "tp @e[tag=m] 36.5 -55.5 20.5",
+        "execute store success score #m.set t run data modify entity @e[tag=m,limit=1] Item set value {id:\"minecraft:clock\",count:1}",
+        "data modify storage t:o m.one set from entity @e[tag=m,limit=1] Item",
+        "execute store result score #all t run loot replace entity @e[tag=pair] container.0 loot t:one"
+      ],
+      "t:off": [
+        "execute store success score #b.off t run data modify entity @s Item.id set value \"minecraft:air\""
+      ],
+      "t:read": [
+        "execute store result score #a_.items t if entity @e[type=item]",
+        "execute store result score #a_.frames t if entity @e[type=item_frame]",
+        "execute store result score #a_.glows t if entity @e[type=glow_item_frame]",
+        "data modify storage t:o a_.f0 set from entity @e[tag=f0,limit=1] Item",
+        "data modify storage t:o a_.f1 set from entity @e[tag=f1,limit=1] Item",
+        "data modify storage t:o a_.f2 set from entity @e[tag=f2,limit=1] Item",
+        "data modify storage t:o a_.f3 set from entity @e[tag=f3,limit=1] Item",
+        "data modify storage t:o a_.f4 set from entity @e[tag=f4,limit=1] Item",
+        "data modify storage t:o a_.f5 set from entity @e[tag=f5,limit=1] Item",
+        "data modify storage t:o a_.a set from entity @e[tag=a,limit=1] Item",
+        "data modify storage t:o a_.b set from entity @e[tag=b,limit=1] Item",
+        "data modify storage t:o a_.c set from entity @e[tag=c,limit=1] Item",
+        "data modify storage t:o a_.d set from entity @e[tag=d,limit=1] Item",
+        "data modify storage t:o a_.e set from entity @e[tag=e,limit=1] Item",
+        "data modify storage t:o a_.g set from entity @e[tag=g,limit=1] Item",
+        "data modify storage t:o a_.h set from entity @e[tag=h,limit=1] Item",
+        "data modify storage t:o a_.i set from entity @e[tag=i,limit=1] Item",
+        "data modify storage t:o a_.j set from entity @e[tag=j,limit=1] Item",
+        "data modify storage t:o a_.k set from entity @e[tag=k,limit=1] Item",
+        "data modify storage t:o a_.l set from entity @e[tag=l,limit=1] Item",
+        "data modify storage t:o a_.m set from entity @e[tag=m,limit=1] Item",
+        "execute store result score #a_.yaw t run data get entity @e[tag=f2,limit=1] Rotation[0] 1000"
+      ],
+      "t:after": [
+        "execute store result score #b_.items t if entity @e[type=item]",
+        "execute store result score #b_.frames t if entity @e[type=item_frame]",
+        "execute store result score #b_.glows t if entity @e[type=glow_item_frame]",
+        "data modify storage t:o b_.f0 set from entity @e[tag=f0,limit=1] Item",
+        "data modify storage t:o b_.f1 set from entity @e[tag=f1,limit=1] Item",
+        "data modify storage t:o b_.f2 set from entity @e[tag=f2,limit=1] Item",
+        "data modify storage t:o b_.f3 set from entity @e[tag=f3,limit=1] Item",
+        "data modify storage t:o b_.f4 set from entity @e[tag=f4,limit=1] Item",
+        "data modify storage t:o b_.f5 set from entity @e[tag=f5,limit=1] Item",
+        "data modify storage t:o b_.a set from entity @e[tag=a,limit=1] Item",
+        "data modify storage t:o b_.b set from entity @e[tag=b,limit=1] Item",
+        "data modify storage t:o b_.c set from entity @e[tag=c,limit=1] Item",
+        "data modify storage t:o b_.d set from entity @e[tag=d,limit=1] Item",
+        "data modify storage t:o b_.e set from entity @e[tag=e,limit=1] Item",
+        "data modify storage t:o b_.g set from entity @e[tag=g,limit=1] Item",
+        "data modify storage t:o b_.h set from entity @e[tag=h,limit=1] Item",
+        "data modify storage t:o b_.i set from entity @e[tag=i,limit=1] Item",
+        "data modify storage t:o b_.j set from entity @e[tag=j,limit=1] Item",
+        "data modify storage t:o b_.k set from entity @e[tag=k,limit=1] Item",
+        "data modify storage t:o b_.l set from entity @e[tag=l,limit=1] Item",
+        "data modify storage t:o b_.m set from entity @e[tag=m,limit=1] Item",
+        "execute store result score #b_.yaw t run data get entity @e[tag=f2,limit=1] Rotation[0] 1000"
+      ],
+      "t:last": [
+        "kill @e[tag=fr]",
+        "execute store result score #last.items t if entity @e[type=item]"
+      ]
+    },
+    "lootTables": {
+      "t:one": {
+        "type": "minecraft:generic",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:player_head",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_custom_data",
+                    "tag": "{who:1}"
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "t:many": {
+        "type": "minecraft:generic",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:emerald",
+                "modifier": [
+                  {
+                    "type": "minecraft:set_count",
+                    "count": 5
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      },
+      "t:none": {
+        "type": "minecraft:generic",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:empty"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "schedule function t:read 1t"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "restart": true
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "schedule function t:after 1t"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "run": "schedule function t:last 1t"
+    },
+    {
+      "ticks": 5
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "entityTags": [
+      "fr"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

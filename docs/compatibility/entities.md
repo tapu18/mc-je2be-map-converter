@@ -38,7 +38,7 @@
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
 | `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
 | `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
-| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと `data remove … Item` | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。`Item` の書き換えは失敗する。プレイヤーが置いた額縁は選べない（`tag=` のない `type=` のセレクタに警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
+| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと[書き換え](#額縁の中身) | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。プレイヤーが置いた額縁は選べない（`tag=` のない `type=` のセレクタに警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
 ## 召喚と保存エンティティの初期状態
 
@@ -95,7 +95,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |
 | `SelectedItem` | ○ | × | × | ○ | プレイヤーだけ |
 | `EnderItems` | ○ | × | × | × | プレイヤーだけ。BDS で中身を読めるかは未確認 |
-| `Item` | ○ | ○ | ○ | ○ | 落下アイテムと、召喚した額縁だけ。額縁は読み取りと `Item` 全体の削除（空にする）だけ。落下アイテムは `id`・`count`・`components` も書ける（[範囲と差](#落下アイテムの中身)） |
+| `Item` | ○ | ○ | ○ | ○ | 落下アイテムと、召喚した額縁・エンティティを付けた保存済みの額縁だけ。`Item` 全体と `id`・`count`・`components` を書ける（範囲と差：[落下アイテム](#落下アイテムの中身)、[額縁](#額縁の中身)） |
 | `Health` | ○ | ○ | ○ | × | 体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可 |
 | `active_effects` | × | × | × | ○ | `nbt=` は `id` だけを比べる。BE にない効果は不可。`effect` コマンドは使える |
 | `BlockState` | × | × | × | ○ | 落下ブロックだけ。[読める個体](#落下ブロックの-blockstate)に限る |
@@ -183,7 +183,21 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `Item.components` 全体 | 命令に直接書いた値だけ。ほかから写すときは `Item` ごと写す |
 | 写す元 | 額縁・別の落下アイテム・容器などからは、名前・説明・エンチャントも写る。storage を通すとこれらは落ちる |
 
-書き換える行には警告 `DP_DROPPED_ITEM_REPLACED`（注意）を出す。対象が落下アイテムだと確認できない行には `DP_DROPPED_ITEM_TARGET`（要対応）を出す。
+書き換える行には警告 `DP_DROPPED_ITEM_REPLACED`（注意）を出す。
+
+## 額縁の中身
+
+`summon` で作った額縁と、選択用のエンティティを付けた保存済みの額縁の `Item` は、`data modify|merge|remove entity … Item…`、`execute store … Item.count`、`item replace entity … contents`（`container.0` も同じ）、`loot replace entity … container.0`（`contents` も同じ）で書き換えられる（[実測](../findings/04-Script-API/1417-write-frame-items.md））。`{}` か `minecraft:air` を書くと空になる。書けるパスとコンポーネントは[落下アイテム](#落下アイテムの中身)と同じ。
+
+| 項目 | 扱い |
+| --- | --- |
+| 個数 | Java と同じく、いつも 1 個になる |
+| 入れられる種類 | コマンドとデータパックに ID が出てくるアイテム。ほかの種類を storage・容器・プレイヤーの持ち物などから写すと、その行は失敗し、額縁は変わらない（警告 `CHAIN_FRAME_ITEM_TYPE`・`DP_FRAME_ITEM_TYPE`、注意） |
+| 画面に出るもの | アイテムの種類。名前・`custom_data` などはランタイムが覚え、後のコマンドで読める |
+| 額縁の回転 | 種類が変わる書き換えでは、召喚・保存したときの `ItemRotation` に戻る。プレイヤーが回した分は残らない |
+| プレイヤーが取り出したアイテム | コマンドに値を直接書いた `Item` のほかは、名前や `custom_data` のないアイテムが出てくる |
+| 旧形式（1.20.4 以前）の `Item set value {id,Count,tag}` | `tag` の独自のキーと `CustomModelData` は変換する。`HideFlags`・`BlockEntityTag`（旗の柄）などを含む値は、その行が失敗する（要対応） |
+| 対象にできない額縁 | プレイヤーが置いた額縁（警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
 ## 代替エンティティの近似
 
