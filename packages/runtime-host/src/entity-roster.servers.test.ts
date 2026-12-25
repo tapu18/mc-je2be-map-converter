@@ -45,6 +45,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id}) => {
       report.steps.push({name, result, changed: before !== JSON.stringify(now), same: JSON.stringify(now) === JSON.stringify(expected),
         ...(hints[4] && {pigs: now[4].length === pigs().length})});
     };
+    report.dimensions = [];
     session.beginTick();
     step("query", () => run("gamerule commandblockoutput"));
     step("summon", () => run("summon pig 6 100 6"));
@@ -53,7 +54,9 @@ system.afterEvents.scriptEventReceive.subscribe(({id}) => {
     step("tag remove", () => run("tag @e[type=pig,c=2] remove a"));
     step("tp", () => run("tp @e[type=pig,c=1] 9.5 100 9.5"));
     step("tp to another dimension", () => run("execute as @e[type=pig,c=1] in nether run tp @s 0 100 0"));
+    // The pig moved to the nether is older than the marker, but Java lists the overworld first.
     step("summonMarker", () => host.summonMarker("minecraft:overworld", [7, 100, 7], {type: "compound", value: new Map()}));
+    report.dimensions = host.entities().map(e => e.dimension);
     step("killEntity", () => host.killEntity(pigs()[0].id));
     step("kill", () => run("kill @e[type=armor_stand,tag=b]"));
     const marker = (...tags) => ({type: "compound", value: new Map([["Tags", {type: "list", elementType: "string", value: tags.map(value => ({type: "string", value}))}]])});
@@ -92,13 +95,16 @@ system.afterEvents.scriptEventReceive.subscribe(({id}) => {
         {timeout: 30_000}).toBe(true);
       bds.console("scriptevent je2be:entity_roster");
       await waitForLog(bds.log, line => line.includes("ENTITY_ROSTER ")).catch(() => { throw Error(bds.log.join("\n")); });
-      const [report] = jsonLines(bds.log, "ENTITY_ROSTER") as [{steps: {name: string; result: {success: boolean}; changed: boolean; same: boolean; pigs: boolean}[]; kept: number; after: number}];
+      const [report] = jsonLines(bds.log, "ENTITY_ROSTER") as [{steps: {name: string; result: {success: boolean}; changed: boolean; same: boolean; pigs: boolean}[]; dimensions: string[]; kept: number; after: number}];
       expect(report).not.toHaveProperty("error");
       for (const {name, same, pigs} of report.steps) expect({name, same, pigs}).toEqual({name, same: true, pigs: true});
       // A native command counts no success only when no executor found a target.
       for (const {name, result} of report.steps) expect({name, success: result.success}).toEqual({name, success: !name.endsWith("without a target") && name !== "tag add again"});
       // The steps really changed what a selection sees, so a stale answer would differ.
       expect(report.steps.filter(step => !step.changed).map(({name}) => name)).toEqual(["query", "tag add again", "write data", "tag without a target", "kill without a target", "tp without a target", "setblock"]);
+      const order = ["minecraft:overworld", "minecraft:the_nether"];
+      expect(new Set(report.dimensions)).toEqual(new Set(order));
+      expect(report.dimensions).toEqual([...report.dimensions].sort((a, b) => order.indexOf(a) - order.indexOf(b)));
       expect(report.kept).toBe(1);
       expect(report.after).toBe(0);
     } finally { await bds.stop(); }

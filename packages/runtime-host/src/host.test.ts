@@ -163,9 +163,11 @@ it("スコアを変えない BE コマンドだけを score-blind とみなす (
 
 it("実行位置によらない recipe は、人数を返すよう execute で包まない (#1043)", () => {
   setup();
+  const runCommand = vi.fn(() => ({successCount: 2}));
+  // Asked for once, and then kept.
+  fake.getDimension.mockReturnValueOnce({runCommand} as never);
   const sent = (command: string) => {
-    const runCommand = vi.fn(() => ({successCount: 2}));
-    fake.getDimension.mockReturnValueOnce({runCommand} as never);
+    runCommand.mockClear();
     expect(executeNative(defaultExecutionContext(), {command, completion: "synchronous"})).toEqual({success: true, result: 2});
     return (runCommand.mock.calls as unknown as string[][])[0]![0];
   };

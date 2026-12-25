@@ -2,18 +2,20 @@ import type { EntityHint, RuntimeEntity } from "@je2be/core/host";
 import { javaEntityType } from "@je2be/core/host";
 import { world, type Entity, type EntityQueryOptions } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
+import { dimensionOf } from "./dimension.ts";
 import { isDying } from "./entity-state.ts";
 import { orderId } from "./replaced-entities.ts";
 import { dimensions, runtimeEntity } from "./runtime-entity.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
 
-// `@e` の列挙（#736、#1281）と、同じ tick の中での使い回し（#1321）、種類とタグの索引（#1505）。
+// `@e` の列挙（#736、#1281）と `@s` などの ID での解決の、同じ tick の中での使い回し（#1321、#1507）、種類とタグの索引（#1505）。
 
 type Listing = {readonly tags: readonly string[]; readonly playersOnly: boolean; readonly entities: readonly Listed[]};
 
 /**
- * Host operations that cannot add, remove, move or tag an entity. Any other one, or one that this list does not know,
- * makes the next selection enumerate again. Block writes are not here: they can drop items.
+ * Host operations that cannot add, remove, move, turn or tag an entity, nor change the game mode or level of a player.
+ * Any other one, or one that this list does not know, makes the next selection or lookup ask Bedrock again. Block writes
+ * are not here: they can drop items.
  */
 export const rosterBlindHost: ReadonlySet<string> = new Set([
   "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "readFallingBlock", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
@@ -79,11 +81,13 @@ const QUERY_COST = 60;
 /**
  * The loaded entities in Java's order. Inside a tick the world changes only through the session, so listings, and an index
  * of the tags of every entity (#1505), are kept until something that may change them runs. Positions and the rest are read
- * again by the new wrappers that each selection gets.
+ * again by the new wrappers that each selection gets. An entity looked up by its ID is kept with what has been read of it
+ * (#1507), so it is also forgotten when any tag changes.
  */
 export class EntityRoster {
   private kept: Map<string, Listing> | undefined;
   private index: Index | undefined;
+  private readonly found = new Map<string, RuntimeEntity>();
   /** Tag queries sent to BE since the last change. */
   private queries = 0;
   /** Entities at the last full enumeration. */
@@ -101,18 +105,21 @@ export class EntityRoster {
 
   private forget(): void {
     this.kept?.clear();
+    this.found.clear();
     this.index = undefined;
     this.queries = 0;
     this.tagVersion++;
   }
   /** Any tag of any entity may have changed, but nothing else. */
   private forgetTags(): void {
+    this.found.clear();
     for (const [key, {tags}] of this.kept ?? []) if (tags.length) this.kept!.delete(key);
     if (this.index) this.index.tags = undefined;
     this.queries = 0;
     this.tagVersion++;
   }
   private forgetTag(tag: string): void {
+    this.found.clear();
     for (const [key, {tags}] of this.kept ?? []) if (tags.includes(tag)) this.kept!.delete(key);
     this.index?.changed.add(tag);
     this.tagVersion++;
@@ -139,7 +146,11 @@ export class EntityRoster {
     if (name === "writeEntityFields") {
       const fields = Object.entries(args[1] as object).flatMap(([key, value]) => value === undefined ? [] : [key]);
       if (!fields.every(key => passiveFields.has(key))) return this.changing(run);
-      try { return this.during(run); } finally { if (fields.includes("tags")) this.forgetTags(); }
+      try { return this.during(run); } finally {
+        // The width and height of an interaction change its box.
+        this.found.clear();
+        if (fields.includes("tags")) this.forgetTags();
+      }
     }
     if (!summonsOne(name, args)) return this.changing(run);
     let added = false;
@@ -154,10 +165,10 @@ export class EntityRoster {
   private add(id: string): boolean {
     const {index} = this, entity = world.getEntity(id);
     if (!entity?.isValid) return false;
-    const listed = new Listed(this, entity, id, entity.dimension.id), {tags} = listed;
+    const listed = new Listed(this, entity, id, entity.dimension.id.replace("minecraft:", "")), {tags} = listed;
     if (index) {
       const last = index.all.at(-1);
-      if (last && sortBySpawnOrder([last, listed], one => orderId(one.id))[1] !== listed) return false;
+      if (last && !follows(listed, last)) return false;
       index.all.push(listed);
       if (index.tags) for (const tag of tags) addTo(index.tags, tag, listed);
     }
@@ -192,6 +203,14 @@ export class EntityRoster {
       out.push(runtimeEntity(listed.entity, listed.dimension, undefined, listed.id, listed));
     }
     return out;
+  }
+
+  /** The entity with this ID, from `find` unless it is kept. An absent one is looked up again. */
+  byId(id: string, find: () => RuntimeEntity | undefined): RuntimeEntity | undefined {
+    if (!this.kept || this.changes) return find();
+    let entity = this.found.get(id);
+    if (!entity && (entity = find())) this.found.set(id, entity);
+    return entity;
   }
 
   private listing(tags: readonly string[], playersOnly: boolean): readonly Listed[] {
@@ -238,9 +257,9 @@ export class EntityRoster {
     const query: EntityQueryOptions = {};
     if (tags.length) query.tags = [...tags];
     if (playersOnly) query.type = "minecraft:player";
-    const loaded: Listed[] = [];
-    for (const dimension of dimensions) {
-      const source = world.getDimension(dimension);
+    // Java goes through the levels one by one, so the creation order holds within each dimension.
+    return dimensions.flatMap(dimension => {
+      const source = dimensionOf(dimension), loaded: Listed[] = [];
       for (const entity of source.getEntities(query)) {
         // BE answers a player query with the players of every dimension (#1281).
         if (playersOnly && entity.dimension.id !== source.id) continue;
@@ -248,9 +267,15 @@ export class EntityRoster {
         const id = entity.id;
         if (!isDying(id)) loaded.push(new Listed(this, entity, id, dimension));
       }
-    }
-    return sortBySpawnOrder(loaded, listed => orderId(listed.id));
+      return sortBySpawnOrder(loaded, listed => orderId(listed.id));
+    });
   }
+}
+
+/** Whether an enumeration lists `next` after `last`. */
+function follows(next: Listed, last: Listed): boolean {
+  const order = dimensions.indexOf(next.dimension) - dimensions.indexOf(last.dimension);
+  return order ? order > 0 : sortBySpawnOrder([last, next], one => orderId(one.id))[1] === next;
 }
 
 function addTo(lists: Map<string, Listed[]>, tag: string, listed: Listed): void {

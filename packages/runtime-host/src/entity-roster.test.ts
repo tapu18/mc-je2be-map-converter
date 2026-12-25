@@ -115,6 +115,25 @@ it("takes a summoned entity into the index, and enumerates again when the summon
   expect(enumerations(() => expect(ids()).toEqual([0, 1, 2, 3, 10, 11, 12, 13]))).toBe(1);
 });
 
+it("lists dimension by dimension, and takes a summoned entity into the index only at the end", () => {
+  const nether = {id: "minecraft:nether"};
+  add(0, "minecraft:pig", "a").dimension = nether;
+  roster.begin(); indexed();
+  expect(ids()).toEqual([1, 2, 3, 0]);
+  expect(ids(tagged("a"))).toEqual([1, 2, 0]);
+  const summon = (n: number, dimension?: {id: string}) => roster.operation("summonMarker", [], () => {
+    const entity = add(n, "je2be:marker", "a");
+    if (dimension) entity.dimension = dimension;
+    return {success: true, entity: entity.id};
+  });
+  summon(4, nether);
+  expect(enumerations(() => expect(ids()).toEqual([1, 2, 3, 0, 4]))).toBe(0);
+  expect(ids(tagged("a"))).toEqual([1, 2, 0, 4]);
+  summon(5);
+  expect(enumerations(() => expect(ids()).toEqual([1, 2, 3, 5, 0, 4]))).toBe(1);
+  expect(ids(tagged("a"))).toEqual([1, 2, 5, 0, 4]);
+});
+
 it("keeps listings over writes of fields that only the entity has, and reads tags again when they were written", () => {
   roster.begin(); indexed();
   const write = (fields: object) => roster.operation("writeEntityFields", ["1", fields], () => { (fake.entities[0] as Fake).tags = ["b"]; return done; });
@@ -195,4 +214,34 @@ it("lists what a running command has done so far to a selection nested in it", (
     return done;
   });
   expect(roster.select()).toHaveLength(5);
+});
+
+it("keeps an entity looked up by its ID until something may have changed it", () => {
+  const found = vi.fn(() => roster.select()[0]), lookups = (run: () => unknown) => { found.mockClear(); run(); return found.mock.calls.length; };
+  const look = () => roster.byId("x", found);
+  expect(lookups(() => { look(); look(); })).toBe(2);
+  roster.begin();
+  expect(lookups(() => { expect(look()).toBe(look()); roster.byId("y", found); })).toBe(2);
+  for (const command of ["gamerule commandblockoutput", "execute as @a at @s run playsound random.click @s"]) {
+    expect(lookups(() => { roster.native(command, () => done); look(); }), command).toBe(0);
+  }
+  // What it has read includes the tags, whichever tag changed.
+  expect(lookups(() => { roster.native("tag @s add z", () => failed); look(); })).toBe(0);
+  for (const command of ["tag @s add z", "tp @s 0 0 0", "gamemode creative @a", "xp 1L @a", "kill @s"]) {
+    expect(lookups(() => { roster.native(command, () => done); look(); }), command).toBe(1);
+  }
+  for (const fields of [{interactionFields: {}}, {tags: []}]) {
+    expect(lookups(() => { roster.operation("writeEntityFields", ["x", fields], () => done); look(); })).toBe(1);
+  }
+  expect(lookups(() => { roster.changing(() => { look(); look(); }); look(); look(); })).toBe(3);
+  roster.end();
+  expect(lookups(() => { look(); look(); })).toBe(2);
+  roster.begin();
+  expect(lookups(look)).toBe(1);
+});
+
+it("looks an absent entity up again", () => {
+  roster.begin();
+  expect(roster.byId("x", () => undefined)).toBeUndefined();
+  expect(roster.byId("x", () => roster.select()[0])).toBeDefined();
 });
