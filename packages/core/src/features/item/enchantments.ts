@@ -9,6 +9,9 @@ const maxLevels: Record<string, number> = {
   soul_speed: 3, swift_sneak: 3, thorns: 3, unbreaking: 3, vanishing: 1, wind_burst: 3,
 };
 const bedrockIds: Record<string, string> = {binding_curse: "binding", vanishing_curse: "vanishing"};
+const javaIds = new Map(Object.entries(bedrockIds).map(([java, bedrock]) => [bedrock, java]));
+/** The Java ID, with a namespace, of a Bedrock enchantment ID without one. */
+export const javaEnchantmentId = (id: string): string => "minecraft:" + (javaIds.get(id) ?? id);
 
 const worn = "mending unbreaking vanishing", armor = `binding blast_protection fire_protection projectile_protection protection thorns ${worn}`;
 const melee = `bane_of_arthropods fire_aspect knockback looting sharpness smite ${worn}`, digging = `efficiency fortune silk_touch ${worn}`;

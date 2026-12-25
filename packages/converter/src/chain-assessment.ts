@@ -1,7 +1,7 @@
 import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  achievableAdvancements, blockItemValueRejection, entityItemValueRejection, itemWriteWarnings, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep, unconvertedOutcomes,
+  achievableAdvancements, blockItemValueRejection, entityItemValueRejection, itemWriteWarnings, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep, unconvertedOutcomes, wholeItemReadWarnings,
   volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
@@ -190,7 +190,7 @@ export class ChainAssessment {
     const rejection = this.staticRejection(ir, frame);
     if (rejection) return this.skip(rejection, own);
     // As for click relations, a function line's open target is in the data pack report (#1180).
-    if (!frame.stack.size) this.blockUnresolved ??= equipmentReadWarnings(ir, { executorless: frame.executor === executorKinds.none })[0] ?? itemWriteWarnings(ir)[0] ?? selectorNameWarnings(ir)[0] ?? frameSelectorWarnings(ir)[0];
+    if (!frame.stack.size) this.blockUnresolved ??= equipmentReadWarnings(ir, { executorless: frame.executor === executorKinds.none })[0] ?? itemWriteWarnings(ir)[0] ?? wholeItemReadWarnings(ir)[0] ?? selectorNameWarnings(ir)[0] ?? frameSelectorWarnings(ir)[0];
     const condition = this.delegateBlockConditions(ir);
     if (condition) return condition;
     const unsupported = unsupportedChainStep(ir);

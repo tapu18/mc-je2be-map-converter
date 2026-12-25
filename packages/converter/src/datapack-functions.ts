@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, entityItemValueRejection, equipmentReadWarnings, itemWriteReplaces, itemWriteWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR, unconvertedLine,
+  blockItemValueRejection, blockItemWarnings, entityItemValueRejection, equipmentReadWarnings, itemWriteReplaces, itemWriteWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR, unconvertedLine, wholeItemReadWarnings,
   type ArgumentValue, type CommandIR,
 } from "@je2be/core";
 import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
@@ -138,8 +138,9 @@ function judgeMacroLine(reader: PackReader, ir: CommandIR, blocks: ReturnType<ty
   if (!rejection) diagnoseItemWrites(ir, site, diagnostics);
 }
 
-/** What a write into the stack of a dropped item (#1353) or a frame (#1417) does not keep or allow. */
+/** What a write into the stack of a dropped item (#1353) or a frame (#1417) does not keep or allow, and what a read of a whole item leaves out (#1497). */
 function diagnoseItemWrites(ir: CommandIR, site: LineSite, diagnostics: PackReader["collection"]["diagnostics"]): void {
+  for (const error of wholeItemReadWarnings(ir)) diagnostics.push({...site, reason: "dropped item NBT partial", error});
   for (const error of itemWriteWarnings(ir)) diagnostics.push({...site, reason: error === itemWriteReplaces ? "dropped item replaced" : "frame item type limited", error});
 }
 

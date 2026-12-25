@@ -169,8 +169,11 @@ export interface ExecutionHost {
   writeExperience?(id: string, level: number, points: number): ExecutionResult;
   /** Hurt one entity as Java's `damage` does (#962). Fails when the target takes no damage. */
   damageEntity?(id: string, damage: DamageRequest): ExecutionResult;
-  /** Resolve paths against live item state, including all matching list elements. */
-  readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
+  /**
+   * Resolve paths against live item state, including all matching list elements. `whole` also lists the name, the lore and the
+   * enchantments of a dropped item, so that a copy through storage keeps them (#1497).
+   */
+  readEntityItemNbt?(id: string, path: readonly NbtPathNode[], whole?: {textFormat: TextFormat | undefined}): {ok: true; values: NbtTag[]} | {ok: false; error: string};
   /** Apply one item field update. An absent value denotes data remove. */
   writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, options?: ItemNbtWrite): ExecutionResult;
   /** Block predicates are delegated as complete BE conditions in a writable phase. */

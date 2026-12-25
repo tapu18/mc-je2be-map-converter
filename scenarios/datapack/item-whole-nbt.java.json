@@ -1,0 +1,182 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#uuid.kept": 0,
+        "#items": 6,
+        "#f.level": 1,
+        "#a.x": 65,
+        "#a.y": -550,
+        "#f.data": 1,
+        "#count": 1,
+        "#b.x": 145,
+        "#differs": 1,
+        "#left": 0,
+        "#push": 0,
+        "#direct": 1,
+        "#d.x": 225,
+        "#merge": 1,
+        "#get": 1,
+        "#f.same": 0,
+        "#set": 1,
+        "#uuid": 1,
+        "#same": 0,
+        "#uuid.only": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "a": {
+          "Item": {
+            "components": {
+              "minecraft:lore": [
+                "one",
+                "two"
+              ],
+              "minecraft:enchantments": {
+                "minecraft:sharpness": 3
+              },
+              "minecraft:damage": 4,
+              "minecraft:custom_name": "Heart",
+              "minecraft:custom_data": {
+                "Pos": [
+                  1.5,
+                  2.5,
+                  3.5
+                ],
+                "key": "heart"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:diamond_sword"
+          },
+          "PickupDelay": 32767,
+          "Fire": 0,
+          "y": -550,
+          "Age": 19,
+          "tags": 3
+        },
+        "b": {
+          "Item": {
+            "components": {
+              "minecraft:lore": [
+                "red"
+              ],
+              "minecraft:custom_name": "Fruit"
+            },
+            "count": 5,
+            "id": "minecraft:apple"
+          },
+          "PickupDelay": -32768,
+          "Fire": 0,
+          "y": -590,
+          "Age": 19,
+          "tags": 3
+        },
+        "e": {
+          "now": {
+            "count": 9,
+            "id": "minecraft:stick"
+          }
+        },
+        "f": {
+          "one": {
+            "components": {
+              "minecraft:enchantments": {
+                "minecraft:sharpness": 2,
+                "minecraft:vanishing_curse": 1
+              },
+              "minecraft:custom_name": "Blade"
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          },
+          "two": {
+            "components": {
+              "minecraft:enchantments": {
+                "minecraft:sharpness": 4,
+                "minecraft:vanishing_curse": 1
+              },
+              "minecraft:custom_name": "Blade",
+              "minecraft:custom_data": {
+                "n": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          }
+        },
+        "end": {
+          "a": 32767,
+          "sword": {
+            "components": {
+              "minecraft:lore": [
+                "one",
+                "two"
+              ],
+              "minecraft:enchantments": {
+                "minecraft:sharpness": 3
+              },
+              "minecraft:damage": 4,
+              "minecraft:custom_name": "Heart",
+              "minecraft:custom_data": {
+                "Pos": [
+                  1.5,
+                  2.5,
+                  3.5
+                ],
+                "key": "heart"
+              }
+            },
+            "count": 1,
+            "id": "minecraft:diamond_sword"
+          },
+          "apple": {
+            "components": {
+              "minecraft:lore": [
+                "red"
+              ],
+              "minecraft:custom_name": "Fruit"
+            },
+            "count": 5,
+            "id": "minecraft:apple"
+          },
+          "b": -32768,
+          "c": {
+            "components": {
+              "minecraft:damage": 7
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          }
+        },
+        "got": {
+          "Item": {
+            "components": {
+              "minecraft:lore": [
+                "red"
+              ],
+              "minecraft:custom_name": "Fruit"
+            },
+            "count": 5,
+            "id": "minecraft:apple"
+          },
+          "PickupDelay": -32768,
+          "Fire": 0,
+          "y": -590,
+          "Age": 19,
+          "tags": 3
+        }
+      }
+    },
+    "entities": {
+      "minecraft:item e,it,more": 1,
+      "minecraft:item f,it": 1,
+      "minecraft:item a,it,old": 1,
+      "minecraft:item b,it,old": 1,
+      "minecraft:item c,it": 1,
+      "minecraft:item c,d,it": 1
+    }
+  }
+}
