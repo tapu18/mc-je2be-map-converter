@@ -175,7 +175,7 @@ export function prepareItemBlocks(ir: CommandIR, mappings: Pick<MappingLookup, "
     const blocks = value?.kind === "nbt" ? nbtItemBlocks(value.value, mappings) : undefined;
     if (value?.kind === "nbt" && blocks) value.bedrockBlocks = blocks;
   }
-  if (name === "data" && nodes[1]?.name === "block") {
+  if (name === "data" && (nodes[1]?.name === "block" || nodes[1]?.name === "entity")) {
     // The value of a path that ends in the component is the predicate itself.
     const path = nodes[3]?.value, last = path?.kind === "nbtPath" ? path.path.at(-1) : undefined;
     for (const {value} of nodes) {

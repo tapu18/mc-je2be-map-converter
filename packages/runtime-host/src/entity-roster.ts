@@ -3,6 +3,7 @@ import { javaEntityType } from "@je2be/core/host";
 import { world, type Entity, type EntityQueryOptions } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
 import { isDying } from "./entity-state.ts";
+import { orderId } from "./replaced-entities.ts";
 import { dimensions, runtimeEntity } from "./runtime-entity.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
 
@@ -17,7 +18,7 @@ type Listing = {readonly tags: readonly string[]; readonly entities: readonly Li
  * makes the next selection enumerate again. Block writes are not here: they can drop items.
  */
 export const rosterBlindHost: ReadonlySet<string> = new Set([
-  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "readFallingBlock", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock", "readBlockNbt", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule",
   "shuffle", "diagnostic", "unsupportedLine", "readEntityAttributes", "readExperience",
 ]);
@@ -110,5 +111,5 @@ function enumerate(dimension: string, tags: readonly string[], playersOnly: bool
     const id = entity.id;
     if (!isDying(id)) loaded.push({entity, id, dimension});
   }
-  return sortBySpawnOrder(loaded, listed => listed.id);
+  return sortBySpawnOrder(loaded, listed => orderId(listed.id));
 }

@@ -4,6 +4,7 @@ import type { AttributeId, AttributeModifiers, AttributeRecord, EntityAttributes
 import type { ContainerPlacement } from "../features/block_nbt/placement.ts";
 import type { DamageRequest } from "../features/damage/command.ts";
 import type { EntityInitialState } from "../features/entity/initial-state.ts";
+import type { FallingJavaBlock } from "../features/entity/special-summon.ts";
 import type { SummonInitial } from "../features/entity/summon.ts";
 import type { EntityField, EntityFieldUpdate } from "../features/entity_nbt/fields.ts";
 import type { ItemOperation } from "../features/item/command.ts";
@@ -72,6 +73,15 @@ export interface EntityHint { tags: readonly string[]; playersOnly: boolean; typ
 export type RewardCall = {id: string; context: ExecutionContext};
 
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
+/** How an item field update was written. */
+export interface ItemNbtWrite {
+  textFormat?: TextFormat | undefined;
+  /** The Bedrock blocks of `can_break` and `can_place_on` in the command. */
+  blocks?: ItemBlocks | undefined;
+  /** An edit that `value` alone does not describe, such as `append`. It gets a root with the field and returns the changes or an error. */
+  edit?: ((root: NbtCompound) => number | string) | undefined;
+}
+
 export interface ExecutionHost {
   /**
    * Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). With `hint`, the host
@@ -90,7 +100,8 @@ export interface ExecutionHost {
   broadcast?(message: string): void;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): SummonResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): SummonResult;
-  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): SummonResult;
+  /** `passenger` is the mob that rides the display (#1426). */
+  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat, passenger?: SummonInitial): SummonResult;
   /** `name` is the `CustomName` of `initial`, unless Bedrock cannot hold it. */
   summonMarker?(dimension: string, position: Position, initial: NbtCompound, name?: EntityInitialState["name"]): SummonResult;
   /** Kill one entity as Java would: BE's `kill @s`, except types whose BE kill drops items Java's does not (#709). */
@@ -128,6 +139,8 @@ export interface ExecutionHost {
   entityUuid?(id: string): readonly [number, number, number, number] | undefined;
   /** Undefined indicates an unavailable read. An empty result means the Java tag is absent. */
   readEntityField?(id: string, key: EntityField): {value?: NbtTag} | {error: string; writable?: true} | undefined;
+  /** The Java block of a falling block (#1423), or undefined for another type. An error when nothing tells which block it is. */
+  readFallingBlock?(id: string): FallingJavaBlock | {error: string} | undefined;
   /** The whole virtual NBT of a display entity (#890). Callers must not change it. */
   readDisplayNbt?(id: string): NbtCompound | undefined;
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
@@ -156,7 +169,7 @@ export interface ExecutionHost {
   /** Resolve paths against live item state, including all matching list elements. */
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
   /** Apply one item field update. An absent value denotes data remove. */
-  writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
+  writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, options?: ItemNbtWrite): ExecutionResult;
   /** Block predicates are delegated as complete BE conditions in a writable phase. */
   nativeBlockConditions?: boolean;
   /** Whether the chain provides a native delegate for this particular block condition. */

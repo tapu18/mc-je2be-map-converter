@@ -7,16 +7,21 @@ import type { MappingLookup } from "../../mappings/mappings.ts";
 import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
+import { entityNbtForm } from "../entity_nbt/capability.ts";
 import { equipmentTargetRejection, unsupportedEntityPath } from "../entity_nbt/virtual.ts";
 import { componentStackSpec, lossWarnings, type Losses } from "../item/components.ts";
 import { loadBlockKeys } from "./load-block.ts";
 import { lockRejection } from "./lock.ts";
+import { movingBlockKey, movingPistonValues } from "./moving-piston-keys.ts";
 
 /** Item components the host reads back from a Bedrock stack, including the stored Java item_name. */
 const readable = new Set(["minecraft:damage", "minecraft:custom_data", "minecraft:custom_model_data", "minecraft:item_name"]);
 const writtenBook = "minecraft:written_book_content";
-/** Single values of a block root. `is_waxed` belongs to signs and the rest to LOAD structure blocks. */
-const rootKeys = new Set<string>(["x", "y", "z", "is_waxed", ...loadBlockKeys]);
+/**
+ * Single values of a block root. `is_waxed` belongs to signs, those of moving pistons are only read (#1420), and the rest to
+ * LOAD structure blocks. Java saves no `block_state` for a moving piston, but maps test it for `blockState`: it never matches.
+ */
+const rootKeys = new Set<string>(["x", "y", "z", "is_waxed", "block_state", movingBlockKey, ...movingPistonValues, ...loadBlockKeys]);
 /** Keys that commands can write: those of a container, and the name of a LOAD structure block. */
 const writableKeys = new Set(["Items", "lock", "name"]);
 const stackKeys = new Set(["id", "count", "Slot", "components"]);
@@ -66,7 +71,8 @@ function rootFilter(filter: NbtTag, access: Access = "read"): string | undefined
     } else if (key === "item") {
       const reason = stackFilter(value, access);
       if (reason) return reason;
-    } else if (key !== "lock" && !rootKeys.has(key)) return `block key ${key} is not exposed`;
+    } else if (key === "blockState") return "blockState is compared only by the name of a block that Bedrock can tell apart, outside macro lines";
+    else if (key !== "lock" && !rootKeys.has(key)) return `block key ${key} is not exposed`;
   }
 }
 
@@ -237,9 +243,15 @@ export function functionBlockArgumentRejection(command: CommandIR["command"]): s
   return reason && prefix + reason;
 }
 
+/** `if|unless block` that names what a piston moves: the host places blocks to compare it (#1420). */
+function comparesMovingBlock(step: ExecuteStep): boolean {
+  const pattern = blockPredicateNbt(step);
+  return pattern?.type === "compound" && pattern.value.has(movingBlockKey);
+}
+
 /** Block NBT reads and writes use the Script API in the writable phase, after preceding delegated commands. */
 export function blockNbtNeedsWritablePhase(ir: CommandIR): boolean {
-  return blockNbtForm(ir)?.status === "runtime" || ir.context.some(isBlockDataStep);
+  return blockNbtForm(ir)?.status === "runtime" || ir.context.some(step => isBlockDataStep(step) || comparesMovingBlock(step));
 }
 
 type Check = {mappings: MappingLookup; json: boolean; losses?: Losses};
@@ -301,9 +313,38 @@ function pathIds(path: readonly NbtPathNode[] | undefined, check: Check): string
 export const literalItemsRejection = (items: NbtTag | undefined, mappings: MappingLookup, json: boolean, losses?: Losses): string | undefined =>
   literalStacks(items, {mappings, json, ...(losses && {losses})});
 
+/** The same for the `Item` of an entity (#1353). */
+function writtenItem(nodes: readonly ParsedNode[], value: NbtTag): NbtTag[] {
+  const path = pathOf(nodes[3]);
+  if (!path) return value.type === "compound" && value.value.has("Item") ? [value.value.get("Item")!] : [];
+  const [root, key, component, ...rest] = path;
+  if (root?.kind !== "key" || root.key !== "Item" || rest.length && !(component?.kind === "key" && component.key === "minecraft:lore")) return [];
+  if (!key) return [value];
+  if (key.kind !== "key") return [];
+  if (!component) return [nbt.compound({[key.key]: value})];
+  if (key.key !== "components" || component.kind !== "key") return [];
+  const element = rest.length || ["append", "prepend", "insert"].includes(nodes[4]?.name ?? "");
+  return [nbt.compound({components: nbt.compound({[component.key]: element ? nbt.list(value.type, [value]) : value})})];
+}
+
+/** Whether a line writes a literal into the `Item` of an entity. */
+const writesItem = (ir: CommandIR): boolean => {
+  const form = ir.command?.nodes[1]?.name === "entity" ? entityNbtForm(ir) : undefined;
+  return form?.status === "runtime" && "write" in form && form.write !== "remove";
+};
+
+/** `blockItemValueRejection` for the `Item` of an entity. */
+export function entityItemValueRejection(ir: CommandIR, mappings: MappingLookup): string | undefined {
+  if (ir.command?.run) return entityItemValueRejection(ir.command.run, mappings);
+  if (ir.command?.name !== "data" || !writesItem(ir)) return;
+  const reason = writtenStacks(ir.command).map(stack => literalStack(stack, {mappings, json: irTextFormat(ir) === "json"})).find(value => value);
+  return reason && `unsupported entity NBT: ${reason}`;
+}
+
 /** The stacks, or the parts of one stack, that a `data merge|modify block` writes as a literal. */
 function writtenStacks(command: CommandIR["command"]): NbtTag[] {
   const {nodes} = command!, literal = nodes.find(node => node.value?.kind === "nbt")?.value;
+  if (nodes[1]?.name === "entity" && literal?.kind === "nbt") return writtenItem(nodes, literal.value);
   if (nodes[1]?.name !== "block" || literal?.kind !== "nbt") return [];
   const path = pathOf(nodes[3]), value = literal.value;
   const entries = (tag: NbtTag | undefined) => tag?.type === "list" ? tag.value : [];
@@ -321,7 +362,7 @@ function writtenStacks(command: CommandIR["command"]): NbtTag[] {
 /** What a supported `data merge|modify block` loses of the items written in it, as `itemCommandWarnings` (#1059). */
 export function blockItemWarnings(ir: CommandIR): string[] {
   const form = blockNbtForm(ir);
-  if (form?.status !== "runtime" || form.kind !== "write") return [];
+  if (form ? form.status !== "runtime" || form.kind !== "write" : ir.command?.name !== "data" || !writesItem(ir)) return [];
   const losses: Losses = {looks: [], effects: []};
   const literal = ir.command!.nodes.find(node => node.value?.kind === "nbt")?.value;
   const blocks = literal?.kind === "nbt" ? literal.bedrockBlocks : undefined;

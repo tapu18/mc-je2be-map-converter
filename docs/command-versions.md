@@ -75,6 +75,9 @@ Java 26.3 / 1.21 / 1.20.6 の実サーバーでは、広い `min_format`/`max_fo
 丸めは診断する。ブロック・エンティティの既知の
 アイテム位置からカスタムフィールドを読む NBT パスは、`tag.<field>` から
 `components."minecraft:custom_data".<field>` に変わる。コマンド storage のパスはそのまま使う。
+書き込みのパスも同じ形に直し、`tag.display.Name`・`tag.display.Lore` は `components` の
+`minecraft:custom_name`・`minecraft:lore` にする（#1418、範囲は
+[アイテム](compatibility/items-and-text.md#旧アイテム-tag-への書き込み)）。
 JSON テキストの `show_item` は、文字列と真偽値の型を保持できるカスタムデータを
 `contents.tag` から `contents.components` に移す。
 
@@ -143,7 +146,10 @@ node tools/parse-corpus.ts /tmp/commands.jsonl --java
 
 ブロック `minecraft:chain` は 1.21.9 で `minecraft:iron_chain` に改名された（1.20.4〜26.3 の各版でデータ生成した `blocks.json` で確認。
 状態は両方とも `axis`・`waterlogged`）。1.20.4 にあって 26.3 にないブロックはこれだけ。変換器は旧版のコマンドのブロック引数を
-新しい名前に直して読む（`normalize-1-21-9.ts`、#1379）。タグの JSON とアイテムの引数は直していない。
+新しい名前に直して読む（`normalize-1-21-9.ts`、#1379）。
+アイテムの `minecraft:chain` も同じ版で `minecraft:iron_chain` に改名された（1.20.4〜26.3 の各版でデータ生成した `registries.json` で確認）。
+アイテムの引数（`give`・`clear`・`if items` など）は同じ境界で、ブロックタグの JSON はワールドの版のレジストリで解決した後に、
+新しい名前へ直す（`block-tags.ts`、#1401）。NBT の中のアイテム ID は直していない。
 
 テキスト形式の境目は安定リリース1.21.4と1.21.5で確認した。`textFormatFor` は
 DataVersion 4325、パック形式71を境にする。スナップショットでの最初の導入版は対象外。

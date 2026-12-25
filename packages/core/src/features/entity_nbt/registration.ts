@@ -57,7 +57,8 @@ function executeWrite(state: RuntimeState, ir: CommandIR, context: ExecutionCont
   const textFormat = irTextFormat(ir);
   const target = nodes[3]!.value!;
   const apply = (writes: readonly EntityWrite[], merge = false) => writeVirtualEntity(state.host, entity, writes, merge, textFormat, () => displayTextSource(state, entity.id));
-  const mergeRoot = (value: NbtCompound) => apply([...value.value].map(([key, value]) => ({path: [{kind: "key", key}], value})), true);
+  const literal = nodes.find(node => node.value?.kind === "nbt")?.value, blocks = literal?.kind === "nbt" ? literal.bedrockBlocks : undefined;
+  const mergeRoot = (value: NbtCompound) => apply([...value.value].map(([key, value]) => ({path: [{kind: "key", key}], value, blocks})), true);
   if (write === "merge" && target.kind === "nbt" && target.value.type === "compound") return mergeRoot(target.value);
   if (target.kind !== "nbtPath") return fail("missing target path");
   if (write === "remove") return apply([{path: target.path}]);
@@ -65,12 +66,12 @@ function executeWrite(state: RuntimeState, ir: CommandIR, context: ExecutionCont
   if (!Array.isArray(values)) return values;
   const last = values.at(-1);
   if (!last) return fail("source path missing");
-  if (nodes[4]!.name === "set") return apply([{path: target.path, value: last}]);
+  if (nodes[4]!.name === "set") return apply([{path: target.path, value: last, blocks}]);
   if (target.path[0]?.kind !== "filter") {
     const first = target.path[0];
     // Lists of mixed types came with the SNBT text format in 1.21.5. Display NBT is normalized afterwards.
     const mixed = textFormat !== "json" || first?.kind === "key" && isDisplayField(first.key);
-    return apply([{path: target.path, value: last, edit: root => {
+    return apply([{path: target.path, value: last, blocks, edit: root => {
       const problem = targetProblem(nodes, getNbtPath(root, target.path));
       if (problem) return problem;
       const result = editNbt(nodes, () => root, values, {mixed});

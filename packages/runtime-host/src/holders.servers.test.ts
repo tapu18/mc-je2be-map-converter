@@ -309,7 +309,7 @@ it("matches Java player death, leave, stick use and mining criteria in the runti
 
   const pack = mkdtempSync(join(paths.servers, "holder-criteria-"));
   try {
-    writePack(pack, `export const objectives = ${JSON.stringify(initial)}; export const entities = [];\n`, `
+    writePack(pack, `export const objectives = ${JSON.stringify(initial)}; export const entities = [];\nexport const minedBlocks = ${JSON.stringify(blocks.map(block => [`minecraft:${block}`, [[`minecraft:${block}`]]]))};\n`, `
 import { world, system, GameMode, ItemStack } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session, restoreState } from "./main.js";

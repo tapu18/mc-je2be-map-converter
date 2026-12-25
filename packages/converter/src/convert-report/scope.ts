@@ -26,6 +26,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   if (report.entities.scheduled) notChecked.push("エンティティの再配置の成否（失敗はワールドのコンテンツログに出る）");
   if (report.entities.chunker) {
     processed.push(`額縁・光る額縁・絵画の計 ${report.entities.chunker} 体を地形変換器 Chunker に渡した`);
+    if (report.entities.frames) processed.push(`そのうち額縁 ${report.entities.frames} 個に、セレクタ・データの読み取り用のエンティティを初回読み込み時に付ける`);
     const frames = report.entities.frameItems;
     if (frames) processed.push(`額縁 ${frames.containers} 個の中身のアイテムのデータを調べた（失われる・変わる・未確認の指摘 ${frames.issues.length} 件）`);
     notChecked.push("Chunker に渡した額縁・絵画の位置・向き・絵柄など、個々の変換結果");

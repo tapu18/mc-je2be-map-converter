@@ -55,10 +55,17 @@ jobs:
       - run: npm ci
       - name: Java 25 がないときの案内
         run: node tools/converter-smoke.ts missing-java
+      # macOS のランナーには Java 25 が入っておらず、temurin は api.adoptium.net から取得する。その停止で落ちたため（#1484）、
+      # macOS は別の配布元を使う。Windows はランナーに入っている Temurin を使い、外部から取得しない。
       - uses: actions/setup-java@v6
         with:
-          distribution: temurin
+          distribution: ${{ runner.os == 'macOS' && 'microsoft' || 'temurin' }}
           java-version: 25
+      - name: Geyser 対応表の原データをキャッシュ
+        uses: actions/cache@v6
+        with:
+          path: servers/geyser-source
+          key: geyser-source-${{ hashFiles('packages/converter/src/geyser-source.ts') }}
       # EULAへの同意はリポジトリの所有者が承認済み（CLAUDE.md 参照）。
       # ここから convert:world までは既定のシェル（Windows は PowerShell 7、macOS は bash）で docs/setup.md のとおりに実行する。
       - run: npm run setup:converter -- --accept-mojang-eula

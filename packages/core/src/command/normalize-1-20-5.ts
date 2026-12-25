@@ -1,5 +1,5 @@
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
-import { readNbtPath, type ArgumentValue, type ItemComponent, type NbtPathNode } from "./arguments.ts";
+import { readJsonText, readNbtPath, type ArgumentValue, type ItemComponent, type NbtPathNode } from "./arguments.ts";
 import { VANILLA_ITEM_KEYS } from "./legacy-item-keys.ts";
 import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
@@ -9,6 +9,8 @@ import { parseSnbt } from "./snbt.ts";
 
 const CUSTOM_DATA = "minecraft:custom_data";
 const CUSTOM_MODEL_DATA = "minecraft:custom_model_data";
+const CUSTOM_NAME = "minecraft:custom_name";
+const LORE = "minecraft:lore";
 
 function customDataProblem(tag: NbtCompound): string | undefined {
   if (!tag.value.size) return "空の旧アイテム tag の有無を保持できない";
@@ -76,11 +78,63 @@ function normalizeDisplayItemPath(path: NbtPathNode[]): NbtPathNode[] | string |
   return [root!, keyNode("components"), keyNode(CUSTOM_DATA), key!, ...parts];
 }
 
-function normalizePath(path: NbtPathNode[], source: string | undefined, writable: boolean): NbtPathNode[] | string {
+/** What a command does at a path it writes: a `data modify` operation, `remove` or `store`, and the value it names. */
+interface PathWrite { operation: string; literal?: NbtTag | undefined }
+
+function pathWrite(nodes: ParsedNode[], index: number, owner: string): PathWrite | undefined {
+  if (owner === "store") return { operation: "store" };
+  if (owner !== "data") return undefined;
+  if (nodes[0]?.name === "remove") return { operation: "remove" };
+  if (nodes[index]!.name !== "targetPath") return undefined;
+  const value = nodes.slice(index + 1).find(node => node.value?.kind === "nbt")?.value;
+  return { operation: nodes[index + 1]?.name ?? "", literal: value?.kind === "nbt" ? value.value : undefined };
+}
+
+function isJsonText(tag: NbtTag): boolean {
+  if (tag.type !== "string") return false;
+  const reader = new StringReader(tag.value);
+  try {
+    readJsonText(reader);
+    reader.skipWhitespace();
+    return !reader.canRead();
+  } catch (error) {
+    if (!(error instanceof CommandSyntaxError)) throw error;
+    return false;
+  }
+}
+
+/**
+ * The component path of a write below `tag.display`. Java 1.20.4 stores any value there, but 1.20.5 drops a component that
+ * is not JSON text and keeps the rest of the stack (measured in versioned-grammar-item-writes.servers.test.ts). A value
+ * copied from elsewhere is known only at run time, where the runtime reads it as JSON text.
+ */
+function displayWritePath(path: NbtPathNode[], { operation, literal }: PathWrite): NbtPathNode[] | string {
+  const [field, entry, ...rest] = path;
+  const name = keyOf(field) === "Name", lore = keyOf(field) === "Lore";
+  if (!name && !lore || rest.length || entry && (name || entry.kind !== "index" && entry.kind !== "all")) {
+    return "旧アイテム tag の display は、Name と Lore（行を含む）のほかへの書き込み・削除を変換できない";
+  }
+  const lines = lore && !entry;
+  if (operation !== "remove" && operation !== "set" && !(lines && ["append", "prepend", "insert"].includes(operation))) {
+    return "旧アイテム tag の display.Name・Lore に、テキストにならない値を書き込む";
+  }
+  const texts = !literal ? [] : lines && operation === "set" ? literal.type === "list" ? literal.value : undefined : [literal];
+  if (!texts?.every(isJsonText)) return "旧アイテム tag の display.Name・Lore に書き込む値が JSON テキストの文字列ではない";
+  return [keyNode(name ? CUSTOM_NAME : LORE), ...(entry ? [entry] : [])];
+}
+
+/** The stacks of a root filter `{Item:{…}}` hold `count` from 1.20.5 (#1424). One with `tag` is left to the checks of the path. */
+function normalizeRootFilter(path: NbtPathNode[]): NbtPathNode[] {
+  const [root, ...rest] = path;
+  return root?.kind === "filter" && root.compound && root.filter.type === "compound" && !containsTagKey(root.filter)
+    ? [{ ...root, filter: normalizeSelectorStacks(root.filter) }, ...rest] : path;
+}
+
+function normalizePath(path: NbtPathNode[], source: string | undefined, write: PathWrite | undefined): NbtPathNode[] | string {
+  if (source === "entity") path = normalizeRootFilter(path);
   const display = source === "entity" ? normalizeDisplayItemPath(path) : undefined;
   if (display) return display;
   if (source === "storage" || !hasTagPath(path)) return path;
-  if (writable) return "旧アイテム tag の書き込み・削除はコンポーネントの検証や生成を伴う";
   const root = keyOf(path[0]);
   let tagIndex: number | undefined;
   if (root && source === "entity" && ENTITY_ITEMS.has(root)) tagIndex = 1;
@@ -92,8 +146,14 @@ function normalizePath(path: NbtPathNode[], source: string | undefined, writable
     return "旧アイテム tag を参照する NBT パスの対象またはフィルタを変換できない";
   }
   const key = keyOf(path[tagIndex + 1]);
+  const components = [...path.slice(0, tagIndex), keyNode("components")];
+  if (write && key === "display") {
+    const display = displayWritePath(path.slice(tagIndex + 2), write);
+    return typeof display === "string" ? display : [...components, ...display];
+  }
+  if (write && key !== undefined && VANILLA_ITEM_KEYS.has(key)) return `旧アイテム tag の '${key}' への書き込み・削除はコンポーネントの検証や生成を伴う`;
   if (key === undefined || VANILLA_ITEM_KEYS.has(key)) return "旧アイテム tag 全体または専用フィールドを参照する NBT パスを変換できない";
-  return [...path.slice(0, tagIndex), keyNode("components"), keyNode(CUSTOM_DATA), ...path.slice(tagIndex + 1)];
+  return [...components, keyNode(CUSTOM_DATA), ...path.slice(tagIndex + 1)];
 }
 
 /** `Count` became an int `count`. Filters compare tag types, so the number changes type too. */
@@ -246,8 +306,7 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
   if (value?.kind === "nbtPath") {
     // The source literal precedes the single block position, entity or storage ID argument.
     const source = nodes[index - 2]?.name;
-    const writable = owner === "store" || (owner === "data" && (node.name === "targetPath" || nodes[0]?.name === "remove"));
-    const path = normalizePath(value.path, source, writable);
+    const path = normalizePath(value.path, source, pathWrite(nodes, index, owner));
     return typeof path === "string" ? path : { ...value, path: source === "block" ? normalizeBlockPath(path) : path };
   }
   if (value?.kind === "nbt" && (owner === "summon" || owner === "data" && nodes[1]?.name === "entity")) {
