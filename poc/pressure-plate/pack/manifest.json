@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc pressure plate",
+    "description": "踏まれた感圧板の状態を調べる PoC（#1512）",
+    "uuid": "23ae5731-bc69-4449-a468-9c12b898d73e",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    { "type": "script", "language": "javascript", "uuid": "9cb6a336-a900-4e34-98f4-f49c55120839", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

@@ -31,6 +31,9 @@ it("attaches a Bedrock block check only to conditions with exactly one Bedrock r
   // Conditions in `return run` and the terminal condition are prepared too.
   const nested = prepared("return run execute if block 0 0 0 stone");
   expect(nested.command?.run?.context[0]?.nodes[2]?.value).toMatchObject({bedrockPredicate: {id: "minecraft:stone"}});
+  // A plate that something steps on has the signal 1, while a placed `powered=true` has 15 (#1512).
+  expect(predicateOf("execute if block 0 0 0 stone_pressure_plate[powered=true] run say x")).toEqual({id: "minecraft:stone_pressure_plate", states: {}, except: {redstone_signal: 0}});
+  expect(predicateOf("execute if block 0 0 0 stone_pressure_plate[powered=false] run say x")).toEqual({id: "minecraft:stone_pressure_plate", states: {redstone_signal: 0}});
   // air, cave_air and void_air all become Bedrock air, so each of them checks it (#1223).
   for (const id of ["air", "cave_air", "void_air"]) {
     expect(predicateOf(`execute if block 0 0 0 minecraft:${id} run say x`), id).toEqual({id: "minecraft:air", states: {}});
@@ -68,7 +71,8 @@ it("gives the same answer as reading the block back for every Bedrock state of t
     for (const {observed, candidates} of reads.get(target.id) ?? []) {
       if (!candidates.length) continue;
       const hits = candidates.filter(block => (block.id === condition.id || isAirId(condition.id) && isAirId(block.id)) && Object.entries(condition.states).every(([k, v]) => block.states[k] === v)).length;
-      const matched = Object.entries(target.states).every(([k, v]) => observed[k] === v);
+      const holds = (states: typeof target.states) => Object.entries(states).every(([k, v]) => observed[k] === v);
+      const matched = holds(target.states) && !(target.except && holds(target.except));
       // The read path must not be ambiguous, and must agree with Block.matches.
       if ((hits !== 0 && hits !== candidates.length) || (hits > 0) !== matched) failures.push(`${key} on ${JSON.stringify(observed)}`);
       checked++;

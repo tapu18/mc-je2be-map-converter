@@ -1,0 +1,1075 @@
+{
+ "entered": {
+  "acacia_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "bamboo_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "birch_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "cherry_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "crimson_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "dark_oak_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "heavy_weighted_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 1,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 1,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 1,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 2
+    ],
+    "wire": 2,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 1,
+    "after": 0
+   }
+  },
+  "jungle_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "light_weighted_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 1,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 1,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 3
+    ],
+    "wire": 3,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 12
+    ],
+    "wire": 12,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 1,
+    "after": 0
+   }
+  },
+  "mangrove_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "pale_oak_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "polished_blackstone_pressure_plate": {
+   "item": {
+    "on": [],
+    "wire": 0,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [],
+    "wire": 0,
+    "after": 0
+   },
+   "items12": {
+    "on": [],
+    "wire": 0,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "poplar_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "spruce_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "stone_pressure_plate": {
+   "item": {
+    "on": [],
+    "wire": 0,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [],
+    "wire": 0,
+    "after": 0
+   },
+   "items12": {
+    "on": [],
+    "wire": 0,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "warped_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  },
+  "wooden_pressure_plate": {
+   "item": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "armor_stand": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items3": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "items12": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   },
+   "player": {
+    "on": [ 1
+    ],
+    "wire": 15,
+    "after": 0
+   }
+  }
+ },
+ "placed": {
+  "acacia_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "bamboo_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "birch_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "cherry_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "crimson_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "dark_oak_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "heavy_weighted_pressure_plate 1": {
+   "now": 1,
+   "wire": 1,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "jungle_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "light_weighted_pressure_plate 1": {
+   "now": 1,
+   "wire": 1,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "mangrove_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "pale_oak_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "polished_blackstone_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "poplar_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "spruce_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "stone_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "warped_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "wooden_pressure_plate 1": {
+   "now": 1,
+   "wire": 15,
+   "later": 1,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "acacia_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "bamboo_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "birch_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "cherry_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "crimson_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "dark_oak_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "heavy_weighted_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "jungle_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "light_weighted_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 1
+   ],
+   "after": 1
+  },
+  "mangrove_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "pale_oak_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "polished_blackstone_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "poplar_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "spruce_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "stone_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "warped_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  },
+  "wooden_pressure_plate 15": {
+   "now": 15,
+   "wire": 15,
+   "later": 15,
+   "stepped": [ 15
+   ],
+   "after": 15
+  }
+ },
+ "unmapped": {
+  "age": [
+   {
+    "values": [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+    ],
+    "blocks": [ "soul_fire"
+    ]
+   }
+  ],
+  "age_bit": [
+   {
+    "values": [
+     true
+    ],
+    "blocks": [ "bamboo", "bamboo_sapling"
+    ]
+   }
+  ],
+  "attachment": [
+   {
+    "values": [ "multiple"
+    ],
+    "blocks": [ "grindstone"
+    ]
+   }
+  ],
+  "coral_fan_direction": [
+   {
+    "values": [ 1
+    ],
+    "blocks": [ "brain_coral_fan", "bubble_coral_fan", "dead_brain_coral_fan", "dead_bubble_coral_fan", "dead_fire_coral_fan", "dead_horn_coral_fan", "dead_tube_coral_fan", "fire_coral_fan", "horn_coral_fan", "tube_coral_fan"
+    ]
+   }
+  ],
+  "covered_bit": [
+   {
+    "values": [
+     true
+    ],
+    "blocks": [ "snow_layer"
+    ]
+   }
+  ],
+  "deprecated": [
+   {
+    "values": [ 1, 2, 3
+    ],
+    "blocks": [ "bone_block", "hay_block"
+    ]
+   }
+  ],
+  "facing_direction": [
+   {
+    "values": [ 0, 1
+    ],
+    "blocks": [ "acacia_hanging_sign", "acacia_wall_sign", "bamboo_hanging_sign", "bamboo_wall_sign", "birch_hanging_sign", "birch_wall_sign", "black_glazed_terracotta", "blue_glazed_terracotta", "brown_glazed_terracotta", "cherry_hanging_sign", "cherry_wall_sign", "crimson_hanging_sign", "crimson_wall_sign", "cyan_glazed_terracotta", "dark_oak_hanging_sign", "darkoak_wall_sign", "gray_glazed_terracotta", "green_glazed_terracotta", "jungle_hanging_sign", "jungle_wall_sign", "ladder", "light_blue_glazed_terracotta", "lime_glazed_terracotta", "magenta_glazed_terracotta", "mangrove_hanging_sign", "mangrove_wall_sign", "oak_hanging_sign", "orange_glazed_terracotta", "pale_oak_hanging_sign", "pale_oak_wall_sign", "pink_glazed_terracotta", "poplar_hanging_sign", "poplar_wall_sign", "purple_glazed_terracotta", "red_glazed_terracotta", "silver_glazed_terracotta", "spruce_hanging_sign", "spruce_wall_sign", "wall_banner", "wall_sign", "warped_hanging_sign", "warped_wall_sign", "white_glazed_terracotta", "yellow_glazed_terracotta"
+    ]
+   },
+   {
+    "values": [ 1
+    ],
+    "blocks": [ "hopper", "melon_stem", "pumpkin_stem"
+    ]
+   },
+   {
+    "values": [ 0
+    ],
+    "blocks": [ "creeper_head", "dragon_head", "piglin_head", "player_head", "skeleton_skull", "wither_skeleton_skull", "zombie_head"
+    ]
+   }
+  ],
+  "fill_level": [
+   {
+    "values": [ 1, 2, 5
+    ],
+    "blocks": [ "cauldron"
+    ]
+   }
+  ],
+  "growing_plant_age": [
+   {
+    "values": [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 16, 17, 18, 19, 20, 21, 22, 23, 24, 25
+    ],
+    "blocks": [ "cave_vines_body_with_berries"
+    ]
+   }
+  ],
+  "growth": [
+   {
+    "values": [ 1, 2, 5, 6
+    ],
+    "blocks": [ "beetroot"
+    ]
+   },
+   {
+    "values": [ 4, 5, 6, 7
+    ],
+    "blocks": [ "leaf_litter", "pink_petals", "sweet_berry_bush", "wildflowers"
+    ]
+   },
+   {
+    "values": [ 2, 4, 6
+    ],
+    "blocks": [ "pitcher_crop"
+    ]
+   },
+   {
+    "values": [ 1, 2, 3, 5, 6, 7
+    ],
+    "blocks": [ "torchflower_crop"
+    ]
+   }
+  ],
+  "hanging": [
+   {
+    "values": [
+     true
+    ],
+    "blocks": [ "suspicious_gravel", "suspicious_sand"
+    ]
+   }
+  ],
+  "huge_mushroom_bits": [
+   {
+    "values": [ 10, 11, 12, 13, 15
+    ],
+    "blocks": [ "brown_mushroom_block", "red_mushroom_block"
+    ]
+   },
+   {
+    "values": [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 11, 12, 13, 14
+    ],
+    "blocks": [ "mushroom_stem"
+    ]
+   }
+  ],
+  "infiniburn_bit": [
+   {
+    "values": [
+     true
+    ],
+    "blocks": [ "bedrock"
+    ]
+   }
+  ],
+  "liquid_depth": [
+   {
+    "values": [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+    ],
+    "blocks": [ "lava", "water"
+    ]
+   },
+   {
+    "values": [ 0
+    ],
+    "blocks": [ "flowing_lava", "flowing_water"
+    ]
+   }
+  ],
+  "minecraft:cardinal_direction": [
+   {
+    "values": [ "south", "west", "east"
+    ],
+    "blocks": [ "pumpkin"
+    ]
+   }
+  ],
+  "minecraft:vertical_half": [
+   {
+    "values": [ "top"
+    ],
+    "blocks": [ "acacia_double_slab", "andesite_double_slab", "bamboo_double_slab", "bamboo_mosaic_double_slab", "birch_double_slab", "black_concrete_double_slab", "black_wool_double_slab", "blackstone_double_slab", "blue_concrete_double_slab", "blue_wool_double_slab", "brick_double_slab", "brown_concrete_double_slab", "brown_wool_double_slab", "cherry_double_slab", "cinnabar_brick_double_slab", "cinnabar_double_slab", "cobbled_deepslate_double_slab", "cobblestone_double_slab", "crimson_double_slab", "cut_red_sandstone_double_slab", "cut_sandstone_double_slab", "cyan_concrete_double_slab", "cyan_wool_double_slab", "dark_oak_double_slab", "dark_prismarine_double_slab", "deepslate_brick_double_slab", "deepslate_tile_double_slab", "diorite_double_slab", "double_cut_copper_slab", "end_stone_brick_double_slab", "exposed_double_cut_copper_slab", "granite_double_slab", "gray_concrete_double_slab", "gray_wool_double_slab", "green_concrete_double_slab", "green_wool_double_slab", "jungle_double_slab", "light_blue_concrete_double_slab", "light_blue_wool_double_slab", "light_gray_concrete_double_slab", "light_gray_wool_double_slab", "lime_concrete_double_slab", "lime_wool_double_slab", "magenta_concrete_double_slab", "magenta_wool_double_slab", "mangrove_double_slab", "mossy_cobblestone_double_slab", "mossy_stone_brick_double_slab", "mud_brick_double_slab", "nether_brick_double_slab", "normal_stone_double_slab", "oak_double_slab", "orange_concrete_double_slab", "orange_wool_double_slab", "oxidized_double_cut_copper_slab", "pale_oak_double_slab", "petrified_oak_double_slab", "pink_concrete_double_slab", "pink_wool_double_slab", "polished_andesite_double_slab", "polished_blackstone_brick_double_slab", "polished_blackstone_double_slab", "polished_cinnabar_double_slab", "polished_deepslate_double_slab", "polished_diorite_double_slab", "polished_granite_double_slab", "polished_sulfur_double_slab", "polished_tuff_double_slab", "poplar_double_slab", "prismarine_brick_double_slab", "prismarine_double_slab", "purple_concrete_double_slab", "purple_wool_double_slab", "purpur_double_slab", "quartz_double_slab", "red_concrete_double_slab", "red_nether_brick_double_slab", "red_sandstone_double_slab", "red_wool_double_slab", "resin_brick_double_slab", "sandstone_double_slab", "smooth_quartz_double_slab", "smooth_red_sandstone_double_slab", "smooth_sandstone_double_slab", "smooth_stone_double_slab", "spruce_double_slab", "stone_brick_double_slab", "sulfur_brick_double_slab", "sulfur_double_slab", "tuff_brick_double_slab", "tuff_double_slab", "warped_double_slab", "waxed_double_cut_copper_slab", "waxed_exposed_double_cut_copper_slab", "waxed_oxidized_double_cut_copper_slab", "waxed_weathered_double_cut_copper_slab", "weathered_double_cut_copper_slab", "white_concrete_double_slab", "white_wool_double_slab", "yellow_concrete_double_slab", "yellow_wool_double_slab"
+    ]
+   }
+  ],
+  "output_lit_bit": [
+   {
+    "values": [
+     true
+    ],
+    "blocks": [ "unpowered_comparator"
+    ]
+   },
+   {
+    "values": [
+     false
+    ],
+    "blocks": [ "powered_comparator"
+    ]
+   }
+  ],
+  "pillar_axis": [
+   {
+    "values": [ "x", "z"
+    ],
+    "blocks": [ "chiseled_quartz_block", "purpur_block", "quartz_block", "smooth_quartz"
+    ]
+   }
+  ],
+  "portal_axis": [
+   {
+    "values": [ "unknown"
+    ],
+    "blocks": [ "portal"
+    ]
+   }
+  ],
+  "redstone_signal": [
+   {
+    "values": [ 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14
+    ],
+    "blocks": [ "acacia_pressure_plate", "bamboo_pressure_plate", "birch_pressure_plate", "cherry_pressure_plate", "crimson_pressure_plate", "dark_oak_pressure_plate", "jungle_pressure_plate", "mangrove_pressure_plate", "pale_oak_pressure_plate", "polished_blackstone_pressure_plate", "poplar_pressure_plate", "spruce_pressure_plate", "stone_pressure_plate", "warped_pressure_plate", "wooden_pressure_plate"
+    ]
+   }
+  ],
+  "stability_check": [
+   {
+    "values": [
+     false
+    ],
+    "blocks": [ "scaffolding"
+    ]
+   }
+  ],
+  "structure_block_type": [
+   {
+    "values": [ "invalid", "export"
+    ],
+    "blocks": [ "structure_block"
+    ]
+   }
+  ],
+  "suspended_bit": [
+   {
+    "values": [
+     false
+    ],
+    "blocks": [ "trip_wire"
+    ]
+   }
+  ],
+  "torch_facing_direction": [
+   {
+    "values": [ "unknown"
+    ],
+    "blocks": [ "copper_torch", "redstone_torch", "soul_torch", "torch", "unlit_redstone_torch"
+    ]
+   }
+  ],
+  "update_bit": [
+   {
+    "values": [
+     true
+    ],
+    "blocks": [ "acacia_leaves", "azalea_leaves", "azalea_leaves_flowered", "birch_leaves", "cherry_leaves", "dark_oak_leaves", "flower_pot", "jungle_leaves", "mangrove_leaves", "oak_leaves", "orange_poplar_leaves", "pale_oak_leaves", "red_poplar_leaves", "spruce_leaves", "yellow_poplar_leaves"
+    ]
+   }
+  ]
+ }
+}

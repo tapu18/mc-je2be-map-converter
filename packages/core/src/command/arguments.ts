@@ -5,7 +5,7 @@ import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts } from "./snbt.ts";
 
-import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { BedrockBlockCheck, BedrockBlockState } from "../mappings/mappings.ts";
 import type { ContainerState } from "../features/block_nbt/placement.ts";
 import type { SignPlacement } from "../features/text/sign.ts";
 
@@ -86,7 +86,7 @@ export type ArgumentValue =
   /** プレイヤー名、UUID、スコアの保持者名、`*` */
   | { kind: "name"; value: string }
   | { kind: "coordinates"; coordinates: Coordinate[] }
-  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; container?: ContainerState; bedrockPredicate?: BedrockBlockState }
+  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; container?: ContainerState; bedrockPredicate?: BedrockBlockCheck }
   | { kind: "item"; id: string; tag: boolean; components: ItemComponent[]; legacyTag?: NbtCompound }
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
   /** `bedrockBlocks` is set by conversion only: the blocks that `can_break` and `can_place_on` in a block's items name (#1059). */

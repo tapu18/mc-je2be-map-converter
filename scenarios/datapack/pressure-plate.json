@@ -1,0 +1,314 @@
+{
+  "description": "感圧板にプレイヤー（オーク）・防具立て（磨かれたブラックストーン）・アイテム（シラカバは踏まれ、石は踏まれない）を乗せて離し、powered=true・powered=false・ID だけ・#pressure_plates・unless・predicate で読む。powered=true で保存した感圧板、軽量の加重感圧板の power、fill の条件の powered=true も比べる（#1512）",
+  "players": [
+    "Stepper"
+  ],
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add r dummy",
+    "setblock 12 -60 12 minecraft:oak_pressure_plate",
+    "setblock 16 -60 12 minecraft:polished_blackstone_pressure_plate",
+    "setblock 20 -60 12 minecraft:stone_pressure_plate",
+    "setblock 24 -60 12 minecraft:birch_pressure_plate",
+    "setblock 28 -60 12 minecraft:stone_pressure_plate[powered=true]",
+    "setblock 32 -60 12 minecraft:light_weighted_pressure_plate"
+  ],
+  "datapack": {
+    "functions": {
+      "plate:before": [
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate[powered=true] run scoreboard players set before_oak_on r 1",
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate[powered=false] run scoreboard players set before_oak_off r 1",
+        "execute unless block 12 -60 12 minecraft:oak_pressure_plate[powered=true] run scoreboard players set before_oak_not_on r 1",
+        "execute unless block 12 -60 12 minecraft:oak_pressure_plate[powered=false] run scoreboard players set before_oak_not_off r 1",
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate run scoreboard players set before_oak_id r 1",
+        "execute if block 12 -60 12 #minecraft:pressure_plates run scoreboard players set before_oak_tag r 1",
+        "execute if block 12 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set before_oak_tag_on r 1",
+        "execute unless block 12 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set before_oak_not_tag_off r 1",
+        "execute if block 12 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set before_oak_other r 1",
+        "execute positioned 12 -60 12 if predicate plate:oak_on run scoreboard players set before_oak_predicate r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=true] run scoreboard players set before_black_on r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=false] run scoreboard players set before_black_off r 1",
+        "execute unless block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=true] run scoreboard players set before_black_not_on r 1",
+        "execute unless block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=false] run scoreboard players set before_black_not_off r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate run scoreboard players set before_black_id r 1",
+        "execute if block 16 -60 12 #minecraft:pressure_plates run scoreboard players set before_black_tag r 1",
+        "execute if block 16 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set before_black_tag_on r 1",
+        "execute unless block 16 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set before_black_not_tag_off r 1",
+        "execute if block 16 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set before_black_other r 1",
+        "execute positioned 16 -60 12 if predicate plate:black_on run scoreboard players set before_black_predicate r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set before_stone_on r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set before_stone_off r 1",
+        "execute unless block 20 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set before_stone_not_on r 1",
+        "execute unless block 20 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set before_stone_not_off r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate run scoreboard players set before_stone_id r 1",
+        "execute if block 20 -60 12 #minecraft:pressure_plates run scoreboard players set before_stone_tag r 1",
+        "execute if block 20 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set before_stone_tag_on r 1",
+        "execute unless block 20 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set before_stone_not_tag_off r 1",
+        "execute if block 20 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set before_stone_other r 1",
+        "execute positioned 20 -60 12 if predicate plate:stone_on run scoreboard players set before_stone_predicate r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate[powered=true] run scoreboard players set before_birch_on r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate[powered=false] run scoreboard players set before_birch_off r 1",
+        "execute unless block 24 -60 12 minecraft:birch_pressure_plate[powered=true] run scoreboard players set before_birch_not_on r 1",
+        "execute unless block 24 -60 12 minecraft:birch_pressure_plate[powered=false] run scoreboard players set before_birch_not_off r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate run scoreboard players set before_birch_id r 1",
+        "execute if block 24 -60 12 #minecraft:pressure_plates run scoreboard players set before_birch_tag r 1",
+        "execute if block 24 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set before_birch_tag_on r 1",
+        "execute unless block 24 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set before_birch_not_tag_off r 1",
+        "execute if block 24 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set before_birch_other r 1",
+        "execute positioned 24 -60 12 if predicate plate:birch_on run scoreboard players set before_birch_predicate r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set before_saved_on r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set before_saved_off r 1",
+        "execute unless block 28 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set before_saved_not_on r 1",
+        "execute unless block 28 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set before_saved_not_off r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate run scoreboard players set before_saved_id r 1",
+        "execute if block 28 -60 12 #minecraft:pressure_plates run scoreboard players set before_saved_tag r 1",
+        "execute if block 28 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set before_saved_tag_on r 1",
+        "execute unless block 28 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set before_saved_not_tag_off r 1",
+        "execute if block 28 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set before_saved_other r 1",
+        "execute positioned 28 -60 12 if predicate plate:saved_on run scoreboard players set before_saved_predicate r 1",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=0] run scoreboard players set before_light r 0",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=1] run scoreboard players set before_light r 1",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=2] run scoreboard players set before_light r 2"
+      ],
+      "plate:on": [
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate[powered=true] run scoreboard players set on_oak_on r 1",
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate[powered=false] run scoreboard players set on_oak_off r 1",
+        "execute unless block 12 -60 12 minecraft:oak_pressure_plate[powered=true] run scoreboard players set on_oak_not_on r 1",
+        "execute unless block 12 -60 12 minecraft:oak_pressure_plate[powered=false] run scoreboard players set on_oak_not_off r 1",
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate run scoreboard players set on_oak_id r 1",
+        "execute if block 12 -60 12 #minecraft:pressure_plates run scoreboard players set on_oak_tag r 1",
+        "execute if block 12 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set on_oak_tag_on r 1",
+        "execute unless block 12 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set on_oak_not_tag_off r 1",
+        "execute if block 12 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set on_oak_other r 1",
+        "execute positioned 12 -60 12 if predicate plate:oak_on run scoreboard players set on_oak_predicate r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=true] run scoreboard players set on_black_on r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=false] run scoreboard players set on_black_off r 1",
+        "execute unless block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=true] run scoreboard players set on_black_not_on r 1",
+        "execute unless block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=false] run scoreboard players set on_black_not_off r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate run scoreboard players set on_black_id r 1",
+        "execute if block 16 -60 12 #minecraft:pressure_plates run scoreboard players set on_black_tag r 1",
+        "execute if block 16 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set on_black_tag_on r 1",
+        "execute unless block 16 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set on_black_not_tag_off r 1",
+        "execute if block 16 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set on_black_other r 1",
+        "execute positioned 16 -60 12 if predicate plate:black_on run scoreboard players set on_black_predicate r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set on_stone_on r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set on_stone_off r 1",
+        "execute unless block 20 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set on_stone_not_on r 1",
+        "execute unless block 20 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set on_stone_not_off r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate run scoreboard players set on_stone_id r 1",
+        "execute if block 20 -60 12 #minecraft:pressure_plates run scoreboard players set on_stone_tag r 1",
+        "execute if block 20 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set on_stone_tag_on r 1",
+        "execute unless block 20 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set on_stone_not_tag_off r 1",
+        "execute if block 20 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set on_stone_other r 1",
+        "execute positioned 20 -60 12 if predicate plate:stone_on run scoreboard players set on_stone_predicate r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate[powered=true] run scoreboard players set on_birch_on r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate[powered=false] run scoreboard players set on_birch_off r 1",
+        "execute unless block 24 -60 12 minecraft:birch_pressure_plate[powered=true] run scoreboard players set on_birch_not_on r 1",
+        "execute unless block 24 -60 12 minecraft:birch_pressure_plate[powered=false] run scoreboard players set on_birch_not_off r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate run scoreboard players set on_birch_id r 1",
+        "execute if block 24 -60 12 #minecraft:pressure_plates run scoreboard players set on_birch_tag r 1",
+        "execute if block 24 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set on_birch_tag_on r 1",
+        "execute unless block 24 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set on_birch_not_tag_off r 1",
+        "execute if block 24 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set on_birch_other r 1",
+        "execute positioned 24 -60 12 if predicate plate:birch_on run scoreboard players set on_birch_predicate r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set on_saved_on r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set on_saved_off r 1",
+        "execute unless block 28 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set on_saved_not_on r 1",
+        "execute unless block 28 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set on_saved_not_off r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate run scoreboard players set on_saved_id r 1",
+        "execute if block 28 -60 12 #minecraft:pressure_plates run scoreboard players set on_saved_tag r 1",
+        "execute if block 28 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set on_saved_tag_on r 1",
+        "execute unless block 28 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set on_saved_not_tag_off r 1",
+        "execute if block 28 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set on_saved_other r 1",
+        "execute positioned 28 -60 12 if predicate plate:saved_on run scoreboard players set on_saved_predicate r 1",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=0] run scoreboard players set on_light r 0",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=1] run scoreboard players set on_light r 1",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=2] run scoreboard players set on_light r 2"
+      ],
+      "plate:after": [
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate[powered=true] run scoreboard players set after_oak_on r 1",
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate[powered=false] run scoreboard players set after_oak_off r 1",
+        "execute unless block 12 -60 12 minecraft:oak_pressure_plate[powered=true] run scoreboard players set after_oak_not_on r 1",
+        "execute unless block 12 -60 12 minecraft:oak_pressure_plate[powered=false] run scoreboard players set after_oak_not_off r 1",
+        "execute if block 12 -60 12 minecraft:oak_pressure_plate run scoreboard players set after_oak_id r 1",
+        "execute if block 12 -60 12 #minecraft:pressure_plates run scoreboard players set after_oak_tag r 1",
+        "execute if block 12 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set after_oak_tag_on r 1",
+        "execute unless block 12 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set after_oak_not_tag_off r 1",
+        "execute if block 12 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set after_oak_other r 1",
+        "execute positioned 12 -60 12 if predicate plate:oak_on run scoreboard players set after_oak_predicate r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=true] run scoreboard players set after_black_on r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=false] run scoreboard players set after_black_off r 1",
+        "execute unless block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=true] run scoreboard players set after_black_not_on r 1",
+        "execute unless block 16 -60 12 minecraft:polished_blackstone_pressure_plate[powered=false] run scoreboard players set after_black_not_off r 1",
+        "execute if block 16 -60 12 minecraft:polished_blackstone_pressure_plate run scoreboard players set after_black_id r 1",
+        "execute if block 16 -60 12 #minecraft:pressure_plates run scoreboard players set after_black_tag r 1",
+        "execute if block 16 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set after_black_tag_on r 1",
+        "execute unless block 16 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set after_black_not_tag_off r 1",
+        "execute if block 16 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set after_black_other r 1",
+        "execute positioned 16 -60 12 if predicate plate:black_on run scoreboard players set after_black_predicate r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set after_stone_on r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set after_stone_off r 1",
+        "execute unless block 20 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set after_stone_not_on r 1",
+        "execute unless block 20 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set after_stone_not_off r 1",
+        "execute if block 20 -60 12 minecraft:stone_pressure_plate run scoreboard players set after_stone_id r 1",
+        "execute if block 20 -60 12 #minecraft:pressure_plates run scoreboard players set after_stone_tag r 1",
+        "execute if block 20 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set after_stone_tag_on r 1",
+        "execute unless block 20 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set after_stone_not_tag_off r 1",
+        "execute if block 20 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set after_stone_other r 1",
+        "execute positioned 20 -60 12 if predicate plate:stone_on run scoreboard players set after_stone_predicate r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate[powered=true] run scoreboard players set after_birch_on r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate[powered=false] run scoreboard players set after_birch_off r 1",
+        "execute unless block 24 -60 12 minecraft:birch_pressure_plate[powered=true] run scoreboard players set after_birch_not_on r 1",
+        "execute unless block 24 -60 12 minecraft:birch_pressure_plate[powered=false] run scoreboard players set after_birch_not_off r 1",
+        "execute if block 24 -60 12 minecraft:birch_pressure_plate run scoreboard players set after_birch_id r 1",
+        "execute if block 24 -60 12 #minecraft:pressure_plates run scoreboard players set after_birch_tag r 1",
+        "execute if block 24 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set after_birch_tag_on r 1",
+        "execute unless block 24 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set after_birch_not_tag_off r 1",
+        "execute if block 24 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set after_birch_other r 1",
+        "execute positioned 24 -60 12 if predicate plate:birch_on run scoreboard players set after_birch_predicate r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set after_saved_on r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set after_saved_off r 1",
+        "execute unless block 28 -60 12 minecraft:stone_pressure_plate[powered=true] run scoreboard players set after_saved_not_on r 1",
+        "execute unless block 28 -60 12 minecraft:stone_pressure_plate[powered=false] run scoreboard players set after_saved_not_off r 1",
+        "execute if block 28 -60 12 minecraft:stone_pressure_plate run scoreboard players set after_saved_id r 1",
+        "execute if block 28 -60 12 #minecraft:pressure_plates run scoreboard players set after_saved_tag r 1",
+        "execute if block 28 -60 12 #minecraft:pressure_plates[powered=true] run scoreboard players set after_saved_tag_on r 1",
+        "execute unless block 28 -60 12 #minecraft:pressure_plates[powered=false] run scoreboard players set after_saved_not_tag_off r 1",
+        "execute if block 28 -60 12 minecraft:acacia_pressure_plate[powered=true] run scoreboard players set after_saved_other r 1",
+        "execute positioned 28 -60 12 if predicate plate:saved_on run scoreboard players set after_saved_predicate r 1",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=0] run scoreboard players set after_light r 0",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=1] run scoreboard players set after_light r 1",
+        "execute if block 32 -60 12 minecraft:light_weighted_pressure_plate[power=2] run scoreboard players set after_light r 2"
+      ],
+      "plate:enter": [
+        "tp Stepper 12.5 -60 12.5",
+        "summon minecraft:armor_stand 16.5 -60 12.5 {Tags:[\"step\"]}",
+        "summon minecraft:item 20.5 -60 12.5 {Tags:[\"step\"],Item:{id:\"minecraft:stick\",count:1}}",
+        "summon minecraft:item 24.5 -60 12.5 {Tags:[\"step\"],Item:{id:\"minecraft:stick\",count:1}}",
+        "summon minecraft:armor_stand 32.5 -60 12.5 {Tags:[\"step\"]}",
+        "summon minecraft:armor_stand 32.5 -60 12.5 {Tags:[\"step\"]}"
+      ],
+      "plate:leave": [
+        "tp Stepper 8.5 -60 30.5",
+        "tp @e[tag=step] 20.5 -60 30.5"
+      ],
+      "plate:fill": [
+        "setblock 12 -60 20 minecraft:oak_pressure_plate[powered=true]",
+        "setblock 13 -60 20 minecraft:oak_pressure_plate",
+        "execute if block 12 -60 20 minecraft:oak_pressure_plate[powered=true] run scoreboard players set fill_placed r 1",
+        "execute store result score fill_count r run fill 12 -60 20 13 -60 20 minecraft:gold_block replace minecraft:oak_pressure_plate[powered=true]",
+        "execute if block 13 -60 20 minecraft:oak_pressure_plate[powered=false] run scoreboard players set fill_kept r 1"
+      ]
+    },
+    "predicates": {
+      "plate:oak_on": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:oak_pressure_plate",
+            "state": {
+              "powered": "true"
+            }
+          }
+        }
+      },
+      "plate:black_on": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:polished_blackstone_pressure_plate",
+            "state": {
+              "powered": "true"
+            }
+          }
+        }
+      },
+      "plate:stone_on": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:stone_pressure_plate",
+            "state": {
+              "powered": "true"
+            }
+          }
+        }
+      },
+      "plate:birch_on": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:birch_pressure_plate",
+            "state": {
+              "powered": "true"
+            }
+          }
+        }
+      },
+      "plate:saved_on": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:stone_pressure_plate",
+            "state": {
+              "powered": "true"
+            }
+          }
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "function plate:before"
+    },
+    {
+      "run": "function plate:enter"
+    },
+    {
+      "ticks": 15
+    },
+    {
+      "run": "function plate:on"
+    },
+    {
+      "run": "function plate:leave"
+    },
+    {
+      "ticks": 45
+    },
+    {
+      "run": "function plate:after"
+    },
+    {
+      "run": "function plate:fill"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "blocks": [
+      {
+        "from": [
+          12,
+          -60,
+          20
+        ],
+        "to": [
+          12,
+          -60,
+          20
+        ]
+      }
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "blocks"
+  ]
+}
