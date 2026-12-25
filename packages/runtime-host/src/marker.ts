@@ -1,6 +1,7 @@
 import { world, type Entity } from "@minecraft/server";
-import { nbt, entityUuid, type EntityInitialState, type NbtCompound } from "@je2be/core/host";
+import { nbt, entityUuid, savedOnGround, type EntityInitialState, type NbtCompound } from "@je2be/core/host";
 import { javaUuidProperty, setEntityName, writeCustomData } from "./entity-nbt.ts";
+import { holdOnGround } from "./on-ground.ts";
 
 /** Summon a marker, whose Java UUID must be unused in every dimension. As in Java, `Pos` in the NBT does not move it (#1358). */
 export function spawnMarker(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid?: string, name?: EntityInitialState["name"]): Entity {
@@ -29,6 +30,7 @@ export function placeMarker(dimension: string, position: {x: number; y: number; 
   try {
     entity.setDynamicProperty(javaUuidProperty, uuid);
     writeCustomData(entity, data?.type === "compound" ? data : nbt.compound({}));
+    holdOnGround(entity, savedOnGround(initial));
     if (name) setEntityName(entity, name.display, name.stored);
     if (tags?.type === "list") for (const tag of tags.value) {
       if (tag.type === "string" && !entity.addTag(tag.value) && !entity.hasTag(tag.value)) throw Error("marker tag was rejected");

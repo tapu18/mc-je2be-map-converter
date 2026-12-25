@@ -12,7 +12,7 @@ export function isMarkerSummon(ir: CommandIR): boolean {
   return ir.command?.name === "summon" && entity?.kind === "resource" && entity.id === "minecraft:marker";
 }
 /** The root keys that the host applies to a summoned marker (runtime-host's marker.ts). */
-const markerSummonKeys: readonly string[] = ["Tags", "Rotation", "UUID", "Pos", "CustomName", "data"];
+const markerSummonKeys: readonly string[] = ["Tags", "Rotation", "UUID", "Pos", "CustomName", "data", "OnGround"];
 /** The initial NBT, and its `CustomName` as other summons read it (#990). */
 function markerInitial(ir: CommandIR) {
   const tag = ir.command!.nodes.find(node => node.value?.kind === "nbt")?.value;

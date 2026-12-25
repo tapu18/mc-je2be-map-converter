@@ -254,7 +254,9 @@ main の全件（定期・夜間の schedule 実行と、main の `workflow_disp
 - 判定は隔離ジョブ（`servers / quarantine-*`）以外の失敗・取消・時間切れ（`gh run view <id> --json jobs`）。隔離ジョブだけの失敗は成功として扱う（#1086）。全件の中の `check` の失敗も、ここで復旧 Issue にする（マージを止めるのは push 実行の `check` だけ）。
 - 初回の試行の失敗は `gh run rerun <id> --failed` を1回だけ要求する。要求した run ID と時刻は事前に状態ファイルの `fullRecovery` に保存する。
 - 再実行後も失敗なら、失敗ジョブのログから落ちたテスト名を取り出し、題が `agent-runner full CI run <run ID>: <落ちたテスト>` の復旧 Issue を `status:ready`・`priority:high`・`type:bug` と先頭のマイルストーンで作る。本文に、落ちたテスト名とジョブの URL、最後に成功した全件とその後のコミットの範囲（比較の URL とマージの一覧）を書く。ログにテスト名がなければ（準備の失敗、時間切れ）ジョブ名を書く。
-- 本文とコメントに落ちたテストの目印（`agent-runner-full-ci-tests`）を残し、次の失敗と照合する。開いている復旧 Issue に載っているテストはその Issue へコメントで追記し、載っていないテストの分だけ新しい Issue を1件作る。閉じた Issue は、閉じる前に始まった実行の失敗に限り、対応済みとして扱う。題に run ID を含む開いた Issue を worker が先に作っていれば、それに追記する。目印を読むのは collaborator の Issue とコメントだけ。
+- 本文とコメントに落ちたテストの目印（`agent-runner-full-ci-tests`）を残し、次の失敗と照合する。開いている復旧 Issue に載っているテストはその Issue へコメントで追記し、載っていないテストの分だけ新しい Issue を1件作る。閉じた Issue は、閉じる前に始まった実行の失敗に限り、対応済みとして扱う。目印を読むのは collaborator の Issue とコメントだけ。
+- 新しい Issue を作る前に、worker が先に起票した Issue を探す。題に run ID を含む開いた Issue と、落ちたテストの目印（`<!-- agent-runner-failed-test: <ファイル> > <テスト名> -->`。書き方は [workflow.md](workflow.md#main-で毎回落ちるテストを-pr-の-ci-で見つけたら)）を持つ Issue が対象（#1493）。見つけた Issue は復旧 Issue として使い、`priority:high` を付け、設定済みのマイルストーンになければ先頭のマイルストーンに移し、失敗の詳細をコメントする。`status:ready` は、状態ラベル・`needs-approval`・`owner-task`・有効な claim のどれもない場合だけ付ける。同じテストを載せた復旧 Issue が既にあれば、そちらを優先する。ラベルを付けるのは最初に使うときだけで、以後の失敗ではコメントだけを足す。
+- 復旧 Issue が閉じたら、同じテストの目印を持ち、その前からある開いた Issue に「同じテストの復旧 Issue が閉じた」と 1 回だけコメントする（#1493）。知らせた復旧 Issue の番号は状態ファイルの `fullClosed` に保存する。閉じるかどうかは worker か PM が決め、管理プログラムは Issue を閉じず、`Depends on:` の行も書き換えない。
 
 GitHub の cron は数時間遅れるか、始まらない（[実測](findings/20-実機-CI-の計時-108/1445-schedule-start-delay.md)）。「3 時間ごと」を保つため、同じ巡回で次をすべて満たせば `gh workflow run ci.yml --ref <base> -f periodic=true` で定期と同じ範囲の全件を1回起動する（#1445）。
 

@@ -3,7 +3,7 @@ import { system, world, EntityHealCause, EquipmentSlot, type Entity, type Entity
 import { advancementGrants, isConsumableItem, isUsableBlock, type AdvancementEvent, type TriggerItem } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
-import { throwOnBudget, tickDeadline } from "./tick-budget.ts";
+import { throwOnBudget, launchDeadline } from "./tick-budget.ts";
 import { attackerOf, carried, creditedPlayer, creditHit, damage, entity, hits, inventoryOf, item, sameStack } from "./advancement-events.ts";
 import { achievedChange, achievedDeath, achievedHit, noteCommandHit } from "./command-events.ts";
 
@@ -24,7 +24,7 @@ function wear({player, slot, beforeItemStack: before, itemStack: after}: PlayerI
  * Throws when a reward exceeds a safety budget, so that the caller stops before a commit (#873).
  */
 export function dispatchAdvancement(runtime: RuntimeSession, event: AdvancementEvent): void {
-  const timeExpired = tickDeadline(Date.now());
+  const timeExpired = launchDeadline(Date.now());
   for (const {ir, context} of advancementGrants(runtime.state, event)) {
     const result = runtime.execute(ir, context, undefined, {timeExpired});
     if (result.status !== "executed" || !result.projection.ok || "status" in result.core) throw Error("advancement grant failed: " + JSON.stringify(result));

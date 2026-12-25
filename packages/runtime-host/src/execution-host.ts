@@ -28,6 +28,7 @@ import { entityItems } from "./item-nbt.ts";
 import { killEntity } from "./kill.ts";
 import { lecternPlacer } from "./lectern.ts";
 import { spawnMarker } from "./marker.ts";
+import { groundTeleported, onGround } from "./on-ground.ts";
 import { mountDisplay } from "./passengers.ts";
 import { bedrockDimension, nativeNumber } from "./native.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
@@ -185,7 +186,7 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         const e = currentEntity(id);
         if (!e?.isValid) return undefined;
         switch (flag) {
-          case "is_on_ground": return e.isOnGround;
+          case "is_on_ground": return onGround(e);
           case "is_on_fire": return !!e.getComponent("minecraft:onfire");
           case "is_sneaking": return e.isSneaking;
           case "is_sprinting": return e.isSprinting;
@@ -245,8 +246,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : undefined;
     },
     matchBlock: (dimension, [x, y, z], predicate) => {
-      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
-        ?.matches(predicate.id, predicate.states));
+      const result = attempt(() => {
+        const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+        return block && block.matches(predicate.id, predicate.states) && !(predicate.except && block.matches(predicate.id, predicate.except));
+      });
       return result.ok ? result.value : undefined;
     },
     summonEntity: (dimension, position, initial) => {
@@ -381,9 +384,9 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       });
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
-    settleTeleport: id => {
-      const result = attempt(() => { const entity = currentEntity(id); if (entity?.isValid) { settlePainting(entity); settleFrame(entity); } });
-      if (!result.ok) console.warn(`[je2be] hanging entity after tp: ${result.error.message}`);
+    settleTeleport: (id, moved) => {
+      const result = attempt(() => { const entity = currentEntity(id); if (entity?.isValid) { settlePainting(entity); settleFrame(entity); if (moved) groundTeleported(entity); } });
+      if (!result.ok) console.warn(`[je2be] entity after tp: ${result.error.message}`);
     },
     spectate: (player, target) => {
       const result = attempt(() => spectate(player, target));

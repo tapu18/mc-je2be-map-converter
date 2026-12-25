@@ -13,7 +13,7 @@ import { rememberedWrite } from "./remembered-blocks.ts";
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
-import { budgetFailure, throwOnBudget, tickDeadline } from "./tick-budget.ts";
+import { budgetFailure, throwOnBudget, launchDeadline } from "./tick-budget.ts";
 
 // ランタイムのセッション：スコアの同期、制限付き実行、チェーンの待ち行列（#634 で host.ts から分割）。
 
@@ -143,7 +143,7 @@ function resolvedLocals(command: NonNullable<CommandIR["command"]>, native: stri
   return {written: native.replace(/\^\S* \^\S* \^\S*/g, () => positions[next++ % positions.length]!)};
 }
 
-/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`; without either, `tickDeadline` from the call. */
+/** Safety limits of one execution. Inside a tick, the tick's own deadline applies instead of `timeExpired`; without either, `launchDeadline` from the call. */
 export interface ExecutionLimits { budget?: ExecutionBudget; timeExpired?: () => boolean }
 
 const known = (result: CommandResult): ExecutionResult => "status" in result ? {success: false, error: "unknown native result"} : result;
@@ -193,7 +193,11 @@ export class RuntimeSession {
   readonly unsupportedLines = new Set<string>();
   constructor(state = new RuntimeState(), resolveNative?: NativeCommandResolver, options: SessionOptions = {}) {
     this.state = state;
-    this.events = new CommandEvents(state);
+    this.events = new CommandEvents(state, (holder, criteria) => {
+      // Inside a command the execution's own watch projects the change.
+      if (this.writing) this.changeEventScores(holder, criteria);
+      else this.recordScoreEvent(holder, criteria);
+    });
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
       const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...clearedItems(terminal, context, source, state), ...resolvedLocals(terminal, native.command, context, source, state.host), ...rememberedWrite(terminal, context, source, state.host!)});
@@ -239,8 +243,8 @@ export class RuntimeSession {
     }
     const {itemCommand, damageEntity, killEntity} = state.host;
     if (itemCommand) state.host.itemCommand = operation => this.events.items(operation, () => itemCommand(operation));
-    if (damageEntity) state.host.damageEntity = (id, damage) => this.events.damage(() => damageEntity(id, damage));
-    if (killEntity) state.host.killEntity = id => this.events.kills(() => killEntity(id));
+    if (damageEntity) state.host.damageEntity = (id, damage) => this.events.damage(id, () => damageEntity(id, damage));
+    if (killEntity) state.host.killEntity = id => this.events.kills(() => [world.getEntity(id)], () => killEntity(id));
     state.host.takeRewards = () => this.events.take();
     this.rewriteHost = {
       state,
@@ -270,7 +274,7 @@ export class RuntimeSession {
           }
           // From an event handler or interval of `Rewrite.start`: the budgets of a function launched directly (#1109, #1173).
           const ir = functionCall(id);
-          const run = this.execute(ir, context, undefined, {timeExpired: tickDeadline(Date.now())});
+          const run = this.execute(ir, context, undefined, {timeExpired: launchDeadline(Date.now())});
           if (run.status !== "executed") return {success: false, error: `runtime is ${run.status}`};
           const failure = budgetFailure(run.core);
           if (failure === undefined) return known(run.core);
@@ -463,17 +467,19 @@ export class RuntimeSession {
 
   /** Apply a game event through the same deferred projection used by restricted commands. */
   recordScoreEvent(holder: string, criteria: readonly EventCriterion[]): void {
-    if (!this.consistent) return;
+    if (this.consistent) this.changeEventScores(holder, criteria, () => { this.beginRestricted(); });
+  }
+  private changeEventScores(holder: string, criteria: readonly EventCriterion[], before?: () => void): void {
     for (const [objective, criterion] of this.state.scores.eventCriteria) {
       if (!criteria.includes(criterion)) continue;
-      this.beginRestricted();
+      before?.();
       this.state.scores.change(holder, objective, 1);
     }
   }
 
   /**
    * Keep an event that Bedrock reports before the tick's command blocks but Java counts after them: the next tick tag is
-   * the first to see it (#1425).
+   * the first to see it (#1425, #1485).
    */
   queueScoreEvent(holder: string, criteria: readonly EventCriterion[]): void { this.queuedScoreEvents.push([holder, criteria]); }
 
@@ -500,7 +506,7 @@ export class RuntimeSession {
   }
 
   /** Evaluate during a custom command, leaving score projection for the next writable tick. */
-  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired: () => boolean = tickDeadline(Date.now())): CommandResult {
+  executeRestricted(ir: CommandIR, context: ExecutionContext, chainCommands?: ReadonlyMap<string, string>, timeExpired: () => boolean = launchDeadline(Date.now())): CommandResult {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
@@ -546,7 +552,7 @@ export class RuntimeSession {
       return projection;
     };
     const outer = this.writing;
-    const expired = this.timeExpired ?? limits?.timeExpired ?? tickDeadline(Date.now());
+    const expired = this.timeExpired ?? limits?.timeExpired ?? launchDeadline(Date.now());
     const writing: NonNullable<RuntimeSession["writing"]> = this.writing = {
       flush, timeExpired: () => writing.overrun !== undefined || expired(),
       beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command, request.context) || blockConditionSource(request.source)) || flush().ok ? undefined

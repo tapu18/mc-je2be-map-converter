@@ -1,0 +1,148 @@
+{
+  "description": "条件のリストが値のリストより長い、または重複を含むときの NBT の部分一致を、storage・パスの絞り込み・nbt=・predicate・ブロック・マクロで照合する（#1480）。長さを比べない最後の版 1.20.4 の作品を変換する",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "forceload add 0 0 15 15"
+  ],
+  "datapack": {
+    "functions": {
+      "t:storage": [
+        "data modify storage t:c v set value [{a:1,b:1}]",
+        "execute store success score #split t if data storage t:c {v:[{a:1},{b:1}]}",
+        "data modify storage t:c v set value [1]",
+        "execute store success score #repeat t if data storage t:c {v:[1,1]}",
+        "data modify storage t:c v set value [1,2]",
+        "execute store success score #same t if data storage t:c {v:[1,2]}",
+        "data modify storage t:c v set value [1,2]",
+        "execute store success score #swapped t if data storage t:c {v:[2,1]}",
+        "data modify storage t:c v set value [1,2]",
+        "execute store success score #repeat_same_length t if data storage t:c {v:[1,1]}",
+        "data modify storage t:c v set value [1,2,3]",
+        "execute store success score #shorter t if data storage t:c {v:[2]}",
+        "data modify storage t:c v set value [1,2,3]",
+        "execute store success score #shorter_repeat t if data storage t:c {v:[2,2]}",
+        "data modify storage t:c v set value [1,2]",
+        "execute store success score #longer_all t if data storage t:c {v:[1,2,1]}",
+        "data modify storage t:c v set value [1,2]",
+        "execute store success score #longer_missing t if data storage t:c {v:[1,2,3]}",
+        "data modify storage t:c v set value [1,2]",
+        "execute store success score #missing t if data storage t:c {v:[3]}",
+        "data modify storage t:c v set value [1]",
+        "execute store success score #empty t if data storage t:c {v:[]}",
+        "data modify storage t:c v set value []",
+        "execute store success score #empty_both t if data storage t:c {v:[]}",
+        "data modify storage t:c v set value []",
+        "execute store success score #empty_value t if data storage t:c {v:[1]}",
+        "data modify storage t:c v set value [\"x\"]",
+        "execute store success score #text t if data storage t:c {v:[\"x\",\"x\"]}",
+        "data modify storage t:c v set value [[1]]",
+        "execute store success score #nested t if data storage t:c {v:[[1,1]]}",
+        "data modify storage t:c v set value [{l:[1]}]",
+        "execute store success score #nested_compound t if data storage t:c {v:[{l:[1,1]}]}",
+        "data modify storage t:c v set value [{l:[{a:1,b:1}]},{l:[]}]",
+        "execute store success score #nested_split t if data storage t:c {v:[{l:[{a:1},{b:1}]}]}",
+        "data modify storage t:c v set value [I;1]",
+        "execute store success score #int_array t if data storage t:c {v:[I;1,1]}",
+        "data modify storage t:c v set value [I;1,2]",
+        "execute store success score #int_array_same t if data storage t:c {v:[I;1,2]}",
+        "data modify storage t:c v set value [I;1,2]",
+        "execute store success score #int_array_shorter t if data storage t:c {v:[I;1]}"
+      ],
+      "t:uses": [
+        "data modify storage t:u list set value [{l:[{a:1,b:1}]},{l:[{a:1,b:1},{c:1}]}]",
+        "execute store result score #path t if data storage t:u list[{l:[{a:1},{b:1}]}]",
+        "execute store result score #path_root t if data storage t:u {list:[{l:[{a:1},{b:1}]}]}.list[]",
+        "data modify storage t:u list[{l:[{a:1},{b:1}]}].hit set value 1",
+        "execute store result score #written t if data storage t:u list[{hit:1}]",
+        "data remove storage t:u list[{l:[{a:1},{b:1}]}]",
+        "execute store result score #left t if data storage t:u list[]",
+        "data modify storage t:u made[{l:[{a:1},{b:1}]}].x set value 1",
+        "execute store result score #made t if data storage t:u made[].l[]",
+        "summon marker 4 -58 4 {Tags:[\"m\",\"one\"],data:{l:[{a:1,b:1}]}}",
+        "summon marker 4 -58 6 {Tags:[\"m\",\"two\"],data:{l:[{a:1,b:1},{c:1}]}}",
+        "execute store result score #selector t if entity @e[type=marker,tag=m,nbt={data:{l:[{a:1},{b:1}]}}]",
+        "execute store result score #not_selector t if entity @e[type=marker,tag=m,nbt=!{data:{l:[{a:1},{b:1}]}}]",
+        "execute store result score #predicate t if entity @e[type=marker,tag=m,predicate=t:split]",
+        "execute store result score #tags t if entity @e[type=marker,tag=m,predicate=t:tags]",
+        "setblock 8 -58 4 chest",
+        "item replace block 8 -58 4 container.3 with minecraft:apple 2",
+        "execute store success score #block t if block 8 -58 4 chest{Items:[{Slot:3b},{id:\"minecraft:apple\"}]}",
+        "execute store success score #block_path t if data block 8 -58 4 {Items:[{Slot:3b},{id:\"minecraft:apple\"}]}",
+        "kill @e[type=marker,tag=m]"
+      ],
+      "t:macro": [
+        "$execute store success score #macro t if data storage t:c {v:$(p)}",
+        "$execute store success score #macro_filter t if data storage t:c w[$(q)]"
+      ],
+      "t:call": [
+        "data modify storage t:c v set value [1]",
+        "data modify storage t:c w set value [{l:[{a:1,b:1}]}]",
+        "function t:macro {p:\"[1,1]\",q:\"{l:[{a:1},{b:1}]}\"}"
+      ],
+      "t:go": [
+        "function t:storage",
+        "function t:uses",
+        "schedule function t:call 1t"
+      ]
+    },
+    "predicates": {
+      "t:split": {
+        "condition": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "nbt": "{data:{l:[{a:1},{b:1}]}}"
+        }
+      },
+      "t:tags": {
+        "condition": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "nbt": "{Tags:[\"m\",\"one\",\"m\"]}"
+        }
+      }
+    }
+  },
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:go"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "requiredObservations": [
+    "scores.t.#split",
+    "scores.t.#path",
+    "scores.t.#selector",
+    "scores.t.#predicate",
+    "scores.t.#tags",
+    "scores.t.#block",
+    "scores.t.#macro",
+    "scores.t.#macro_filter"
+  ]
+}

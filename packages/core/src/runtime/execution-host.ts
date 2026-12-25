@@ -10,7 +10,7 @@ import type { EntityField, EntityFieldUpdate } from "../features/entity_nbt/fiel
 import type { ItemOperation } from "../features/item/command.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import type { SignPlacement } from "../features/text/sign.ts";
-import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { BedrockBlockCheck } from "../mappings/mappings.ts";
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { EquippedItem, EquipmentSlotName } from "./item-predicate.ts";
@@ -146,8 +146,11 @@ export interface ExecutionHost {
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;
   /** Apply validated virtual NBT fields to one entity. Players only take a rotation (`rotate`); Java rejects their NBT writes. */
   writeEntityTransform?(id: string, transform: EntityTransform): ExecutionResult;
-  /** After a native `tp` that ran as the entity: a painting moves to Java's place on its wall (#1181). */
-  settleTeleport?(id: string): void;
+  /**
+   * After a native `tp` that ran as the entity: a painting moves to Java's place on its wall (#1181). `moved` tells that
+   * the `tp` moved the entity itself and not only others, which sets Java's `OnGround` (#1481).
+   */
+  settleTeleport?(id: string, moved: boolean): void;
   /**
    * Let a player in spectator mode look through `target`, or stop without one (#1137). The player follows the target until
    * it is gone, or the player is moved, changes game mode or sneaks. Spectating the same target again changes nothing.
@@ -180,7 +183,7 @@ export interface ExecutionHost {
   readBlockCandidates?(dimension: string, position: Position): readonly Block[] | {success: false; error: string};
   itemCommand?(operation: ItemOperation): ExecutionResult;
   placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;
-  matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
+  matchBlock?(dimension: string, position: Position, predicate: BedrockBlockCheck): boolean | undefined;
   placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
   /**

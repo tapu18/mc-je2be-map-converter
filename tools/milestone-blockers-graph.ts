@@ -153,6 +153,30 @@ export function analyzeBlockers(open: GraphIssue[], closed: Iterable<number>, ta
   };
 }
 
+export interface Unattended {
+  issue: GraphIssue;
+  // この Issue を直接待っている status:blocked の Issue
+  waiting: number[];
+}
+
+const statedLabels = ['needs-approval', 'owner-task', 'owner-inbox'];
+
+// 有効な claim のある status:blocked の Issue が待つ依存先のうち、誰も着手しないまま残るもの（#1493）。
+// 状態ラベルも claim もなければ、管理プログラムの着手候補に入らない。目標の依存ツリーの外も対象にする。
+// 所有者を待つもの（ボトルネックの欄に出る）は除く。claimed: 有効な claim のある Issue の番号。
+export function unattendedDependencies(open: GraphIssue[], claimed: ReadonlySet<number>): Unattended[] {
+  const waiting = new Map<number, number[]>();
+  for (const issue of open) {
+    if (!hasLabel(issue, 'status:blocked') || !claimed.has(issue.number)) continue;
+    for (const dep of dependencies(issue.body)) waiting.set(dep, [...(waiting.get(dep) ?? []), issue.number]);
+  }
+  return open
+    .filter(issue => waiting.has(issue.number) && !claimed.has(issue.number)
+      && !issue.labels.some(({ name }) => name.startsWith('status:') || statedLabels.includes(name)))
+    .map(issue => ({ issue, waiting: waiting.get(issue.number)!.sort((a, b) => a - b) }))
+    .sort((a, b) => b.waiting.length - a.waiting.length || a.issue.number - b.issue.number);
+}
+
 function cell(text: string): string {
   return text.replace(/\|/g, '\\|').replace(/\s+/g, ' ').trim();
 }
@@ -166,7 +190,7 @@ function refs(numbers: number[]): string {
   return numbers.map(n => `#${n}`).join(' ');
 }
 
-export function formatReport(report: BlockerReport): string {
+export function formatReport(report: BlockerReport, unattended: Unattended[] = []): string {
   const out: string[] = ['# 締めの Issue の未完了依存', ''];
   out.push('| 目標 | タイトル | 開いている依存 | 最深段数 |', '| --- | --- | --- | --- |');
   for (const t of report.targets) {
@@ -192,6 +216,7 @@ export function formatReport(report: BlockerReport): string {
   }
 
   const warnings = [
+    ...unattended.map(u => `状態ラベルも claim もない依存先: #${u.issue.number}（${refs(u.waiting)} の worker が待っている。${cell(u.issue.title)}）`),
     ...report.cycles.map(c => `循環依存: ${[...c, c[0]!].map(n => `#${n}`).join(' → ')}`),
     ...report.unknownDependencies.map(u => `存在しない依存先: #${u.from} → #${u.to}（Issue 一覧にない。PR 番号や誤記の可能性）`),
     ...report.targets.filter(t => t.missing).map(t => `目標 #${t.number} は開いている Issue にない`),

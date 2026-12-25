@@ -180,7 +180,7 @@ export function displayValueRejection(key: string, tag: NbtTag, textFormat: Text
 export function displayWarnings(type: string, initial: NbtCompound = nbt.compound({}), textFormat?: TextFormat): string[] {
   const warnings = ["display: typed NBT retained; interpolation, lighting, shadows, culling and Java text layout are not reproduced"];
   if (type.endsWith(":text_display")) warnings.push("display: TextPrimitive approximates static text, background, depth, rotation and uniform scale; opacity, alignment, line wrapping, quaternion rotations, nonuniform scale and directional billboards differ; shape capacity can prevent rendering");
-  for (const key of initial.value.keys()) if (!["Tags", "Rotation", "UUID", "Pos", "width", "height", "Passengers", ...displayFields].includes(key)) warnings.push(`summon NBT 未対応キー: ${key}`);
+  for (const key of initial.value.keys()) if (!["Tags", "Rotation", "UUID", "Pos", "OnGround", "width", "height", "Passengers", ...displayFields].includes(key)) warnings.push(`summon NBT 未対応キー: ${key}`);
   return [...warnings, ...displayPassenger(initial, textFormat).warnings];
 }
 export function displaySummonInput(ir: CommandIR) {

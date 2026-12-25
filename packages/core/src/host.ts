@@ -62,7 +62,7 @@ export { toRawText } from "./features/text/rawtext.ts";
 export { bedrockSignFacing, signClickKey, signSideFacing } from "./features/text/sign-click-table.ts";
 export type { SignClickTable, SignClicks } from "./features/text/sign-click-table.ts";
 export type { SignPlacement } from "./features/text/sign.ts";
-export { child, entityUuid } from "./java/world.ts";
+export { child, entityUuid, savedOnGround } from "./java/world.ts";
 export type { BlockReadMappings } from "./mappings/mappings.ts";
 export { blockReadLookup, OTHER_JAVA_BLOCK, type BlockReadTable, type CompactBlockReads } from "./mappings/block-reads.ts";
 export { nbt } from "./nbt/nbt.ts";

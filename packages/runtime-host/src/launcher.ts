@@ -8,7 +8,7 @@ import { DETAIL_PROPERTY, type Diagnostics } from "./diagnostics.ts";
 import type { RuntimeSession } from "./host.ts";
 import { probeHooks } from "./probe-hooks.ts";
 import type { StartupQueue } from "./startup-queue.ts";
-import { BudgetError, throwOnBudget, tickDeadline } from "./tick-budget.ts";
+import { BudgetError, throwOnBudget, launchDeadline } from "./tick-budget.ts";
 
 const positionOf = ({x, y, z}: Vector3): Position => [x, y, z];
 const dimensions = new Set(["minecraft:overworld", "minecraft:the_nether", "minecraft:the_end"]);
@@ -61,7 +61,7 @@ export function runChain(session: RuntimeSession, id: string, chain: Parameters<
 export function runFunction(session: RuntimeSession, id: string, context: ExecutionContext): CommandResult {
   return haltOnBudget(session, id, () => {
     const ir = functionCall(id);
-    const result = session.executeRestricted(ir, context, undefined, tickDeadline(Date.now()));
+    const result = session.executeRestricted(ir, context, undefined, launchDeadline(Date.now()));
     throwOnBudget(ir.source, result);
     return result;
   });

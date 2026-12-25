@@ -177,7 +177,7 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
         let match: boolean;
         if (test.key === customData) {
           const data = storedItemComponents(stack).value.get(customData);
-          match = data !== undefined && (!value || (test.op === "~" ? matchesNbt(data, value) : equalNbt(data, value)));
+          match = data !== undefined && (!value || (test.op === "~" ? matchesNbt(data, value, test.looseLists) : equalNbt(data, value)));
         } else if (test.key !== count) {
           match = matchesStoredComponent(test, storedItemComponents(stack).value.get(test.key), stack.typeId);
         } else if (value?.type === "int") match = value.value === stack.amount;

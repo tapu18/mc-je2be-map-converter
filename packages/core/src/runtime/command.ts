@@ -221,8 +221,9 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
         value = fail("native command queued");
       } else value = native ?? fail("unsupported command");
       // A native `tp` runs as the entity it moves. Settling an entity that did not move changes nothing.
-      const executor = request.kind === "native" && value.success && ["tp", "teleport"].includes(request.command.name) ? request.context.executor : undefined;
-      if (executor !== undefined) state.host?.settleTeleport?.(executor);
+      if (request.kind === "native" && value.success && ["tp", "teleport"].includes(request.command.name) && request.context.executor !== undefined) {
+        state.host?.settleTeleport?.(request.context.executor, movesExecutor(request.command));
+      }
     } else if (request.kind === "branch" && ++branches > budget.branches) return exceeded("branches", origins[origins.length - 1], lines[lines.length - 1]!);
     while (frames.length) {
       state.executing = origins[origins.length - 1];
@@ -239,6 +240,12 @@ export function executeCommand(state: RuntimeState, ir: CommandIR, budget: Execu
       : value.success ? {success: true, result: value.result} : {success: false, error: value.error};
   }
 }
+
+/** Whether a `tp` moves its executor: `tp @s …`, or `tp …` without targets. */
+const movesExecutor = ({nodes}: NonNullable<CommandIR["command"]>): boolean => {
+  const targets = nodes.find(node => node.kind === "argument" && node.name === "targets")?.value;
+  return !targets || targets.kind === "selector" && targets.selector.variable === "s";
+};
 
 /** Run reward functions after the command that achieved them. The command's own outcome stays. */
 function* runRewards(rewards: readonly RewardCall[], depth: number, outcome: Outcome): Frame {

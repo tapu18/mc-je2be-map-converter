@@ -1,4 +1,5 @@
 import { normalize1_20_5ItemsAndText } from "./normalize-1-20-5.ts";
+import { normalizeLooseLists } from "./normalize-loose-lists.ts";
 import { normalize1_21Attribute } from "./normalize-1-21.ts";
 import { normalize1_21_2Arguments } from "./normalize-1-21-2.ts";
 import { normalize1_21_4CustomModelData } from "./normalize-1-21-4.ts";
@@ -23,7 +24,10 @@ const boundaries: readonly {
   to: string;
   apply: (ir: CommandIR, blockDefaults?: BlockDefaults) => CommandIR | CommandNormalization;
 }[] = [
-  { from: "1.20.4", to: "1.20.5", apply: normalize1_20_5ItemsAndText },
+  { from: "1.20.4", to: "1.20.5", apply: ir => {
+    const items = normalize1_20_5ItemsAndText(ir);
+    return items.ok ? normalizeLooseLists(items.ir) : items;
+  } },
   { from: "1.20.6", to: "1.21", apply: normalize1_21Attribute },
   { from: "1.21.1", to: "1.21.2", apply: normalize1_21_2Arguments },
   { from: "1.21.3", to: "1.21.4", apply: normalize1_21_4CustomModelData },

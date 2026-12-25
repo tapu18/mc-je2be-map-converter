@@ -5,7 +5,7 @@ import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts } from "./snbt.ts";
 
-import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { BedrockBlockCheck, BedrockBlockState } from "../mappings/mappings.ts";
 import type { ContainerState } from "../features/block_nbt/placement.ts";
 import type { SignPlacement } from "../features/text/sign.ts";
 
@@ -35,12 +35,15 @@ export interface SelectorArgument {
   value: SelectorValue;
 }
 
+/** Set by normalization on conditions of old versions: a list of the condition may be longer than the list it matches (#1480). */
+export type LooseLists = true;
+
 export type SelectorValue =
   | { kind: "number"; value: number }
   | { kind: "range"; range: Range }
   | { kind: "string"; value: string }
   | { kind: "resource"; id: string; tag: boolean }
-  | { kind: "nbt"; value: NbtTag }
+  | { kind: "nbt"; value: NbtTag; looseLists?: LooseLists }
   | { kind: "scores"; scores: Record<string, Range> }
   | { kind: "advancements"; advancements: Record<string, boolean | Record<string, boolean>> };
 
@@ -68,6 +71,7 @@ export interface ItemPredicateTest {
   /** `=` は値の一致、`~` は述語、なしは存在 */
   op?: "=" | "~";
   value?: NbtTag;
+  looseLists?: LooseLists;
 }
 
 export type NbtPathNode =
@@ -75,7 +79,7 @@ export type NbtPathNode =
   | { kind: "index"; index: number }
   | { kind: "all" }
   /** `[{…}]` filters list elements; `compound` marks `{…}`, which tests the compound itself. */
-  | { kind: "filter"; filter: NbtTag; compound?: true };
+  | { kind: "filter"; filter: NbtTag; compound?: true; looseLists?: LooseLists };
 
 export type ArgumentValue =
   | { kind: "bool"; value: boolean }
@@ -86,7 +90,7 @@ export type ArgumentValue =
   /** プレイヤー名、UUID、スコアの保持者名、`*` */
   | { kind: "name"; value: string }
   | { kind: "coordinates"; coordinates: Coordinate[] }
-  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; sign?: SignPlacement; container?: ContainerState; bedrockPredicate?: BedrockBlockState }
+  | { kind: "block"; id: string; tag: boolean; states: Record<string, string>; nbt?: NbtTag; looseLists?: LooseLists; sign?: SignPlacement; container?: ContainerState; bedrockPredicate?: BedrockBlockCheck }
   | { kind: "item"; id: string; tag: boolean; components: ItemComponent[]; legacyTag?: NbtCompound }
   | { kind: "itemPredicate"; id: string; tag: boolean; alternatives: ItemPredicateTest[][]; legacyTag?: NbtCompound }
   /** `bedrockBlocks` is set by conversion only: the blocks that `can_break` and `can_place_on` in a block's items name (#1059). */

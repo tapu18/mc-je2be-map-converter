@@ -102,7 +102,7 @@ const nbt: Check = v => one(
 const range = obj({}, { min: num, max: num });
 const selectorValue: Check = one(
   obj({kind: lit("number"), value: num}), obj({kind: lit("range"), range}), obj({kind: lit("string"), value: str}),
-  obj({kind: lit("resource"), id: str, tag: bool}), obj({kind: lit("nbt"), value: nbt}),
+  obj({kind: lit("resource"), id: str, tag: bool}), obj({kind: lit("nbt"), value: nbt}, {looseLists: bool}),
   obj({kind: lit("scores"), scores: record(range)}), obj({kind: lit("advancements"), advancements: record(one(bool, record(bool)))}),
 );
 const selector = obj({variable: str, arguments: arr(obj({key: str, negated: bool, value: selectorValue}))});
@@ -115,11 +115,11 @@ const value = one(
   obj({kind: lit("long"), value: x => typeof x === "bigint" && x >= -(1n << 63n) && x < (1n << 63n)}),
   obj({kind: lit("string", "name", "word"), value: str}), obj({kind: lit("selector"), selector}),
   obj({kind: lit("coordinates"), coordinates: arr(obj({kind: lit("absolute", "relative", "local"), value: num}))}),
-  obj({kind: lit("block"), id: str, tag: bool, states: record(str)}, {nbt, bedrockPredicate: obj(blockState), container: obj({...blockState, mode: lit("replace", "keep", "destroy")}, {bedrockBlocks: itemBlocks}), sign: obj({...blockState, mode: lit("replace", "keep", "destroy"), front: str, back: str, waxed: bool}, {clicks: signClicks})}),
+  obj({kind: lit("block"), id: str, tag: bool, states: record(str)}, {nbt, looseLists: bool, bedrockPredicate: obj(blockState, {except: blockState.states}), container: obj({...blockState, mode: lit("replace", "keep", "destroy")}, {bedrockBlocks: itemBlocks}), sign: obj({...blockState, mode: lit("replace", "keep", "destroy"), front: str, back: str, waxed: bool}, {clicks: signClicks})}),
   obj({kind: lit("item"), id: str, tag: bool, components: arr(obj({removed: bool, key: str}, {value: nbt, bedrockBlocks: arr(str)}))}),
-  obj({kind: lit("itemPredicate"), id: str, tag: bool, alternatives: arr(arr(obj({key: str, negated: bool}, {op: lit("=", "~"), value: nbt})))}),
+  obj({kind: lit("itemPredicate"), id: str, tag: bool, alternatives: arr(arr(obj({key: str, negated: bool}, {op: lit("=", "~"), value: nbt, looseLists: bool})))}),
   obj({kind: lit("nbt"), value: nbt}, {bedrockBlocks: itemBlocks, fallingBlock: obj(blockState), fallingJava: obj({id: str}, {properties: record(str)})}),
-  obj({kind: lit("nbtPath"), path: arr(one(obj({kind: lit("key"), key: str}, {legacyCount: bool}), obj({kind: lit("index"), index: num}), obj({kind: lit("all")}), obj({kind: lit("filter"), filter: nbt}, {compound: bool})))}),
+  obj({kind: lit("nbtPath"), path: arr(one(obj({kind: lit("key"), key: str}, {legacyCount: bool}), obj({kind: lit("index"), index: num}), obj({kind: lit("all")}), obj({kind: lit("filter"), filter: nbt}, {compound: bool, looseLists: bool})))}),
   obj({kind: lit("text"), format: lit("json", "snbt"), value: nbt}, {nbtText: lit("compact"), clicks: obj({choices: arr(obj({label: str, command: str, permission: lit("operator", "trigger")}, {native: str}))}, {chat: str, hints: arr(str)})}), obj({kind: lit("resource"), id: str, tag: bool}),
   obj({kind: lit("particle"), id: str}, {options: nbt}), obj({kind: lit("range"), range}), obj({kind: lit("time"), ticks: num}),
 );
