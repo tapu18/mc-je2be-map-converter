@@ -19,7 +19,7 @@ export interface BedrockStartOptions {
   worldSettings?: "preserve";
   /** 検証パックの準備待ち。起動失敗の検証で短縮する */
   bridgeReadyTimeoutMs?: number;
-  /** チャンクを読み込ませておく範囲（x, z の最小・最大）。既定は 0..63 */
+  /** チャンクを読み込ませておく範囲（x, z の最小・最大）。既定は 0..63。start と restart は範囲の全チャンクが読めるまで待つ */
   tickingArea?: [number, number, number, number] | false;
   /**
    * 変換したワールド（world）のランタイムで、使い回した値を取り直した値と比べる（#1517）。
@@ -212,11 +212,16 @@ export class BedrockServer {
 
       if (opts.tickingArea === false) return server;
 
-      const [x0, z0, x1, z1] = opts.tickingArea ?? [0, 0, 63, 63];
+      const area = opts.tickingArea ?? [0, 0, 63, 63];
+      const [x0, z0, x1, z1] = area;
       proc.write(`tickingarea add ${x0} 0 ${z0} ${x1} 0 ${z1} je2be`);
+      // 1チャンクでも読めていないと、範囲にまたがる fill は例外を投げずに何も置かない（#1336、#1514）
       const deadline = Date.now() + 60_000;
-      while (!(await server.request<boolean>("loaded", { pos: [x0, 0, z0] })).result) {
-        if (Date.now() > deadline) throw new Error("ticking area did not load");
+      for (;;) {
+        const res = await server.request<number[][]>("unloadedChunks", { area });
+        if (!res.ok) throw new Error(`unloadedChunks: ${res.error}`);
+        if (res.result!.length === 0) break;
+        if (Date.now() > deadline) throw new Error(`ticking area did not load: ${JSON.stringify(res.result)}`);
         await new Promise((r) => setTimeout(r, 250));
       }
       return server;
