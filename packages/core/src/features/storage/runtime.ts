@@ -112,7 +112,8 @@ export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: Nb
     if (!values.every(v => v.type === "compound")) return fail("merge values must be compounds");
     let count = 0;
     for (const target of ensureNbtPath(root(), targetPath, {type: "compound", value: new Map()})) {
-      if (target.type !== "compound") continue;
+      // Java stops at the first other type, keeping what earlier targets received (#1536).
+      if (target.type !== "compound") return fail("expected a compound at the target path");
       let changed = false;
       for (const v of values) if (v.type === "compound" && mergeNbt(target, v)) changed = true;
       if (changed) count++;
