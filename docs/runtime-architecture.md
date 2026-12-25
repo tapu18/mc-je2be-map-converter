@@ -246,6 +246,33 @@ Java の UUID の重なりは、召喚の NBT で `UUID` を指定したとき�
 
 時計だけが進んだ tick の確定（#877）：予定とほかの単位が変わらなければ、索引・marker・単位を書かず、動的プロパティ `je2be:state:clock` に `{"generation", "tick"}` だけを書く。復元では、この `generation` が確定世代と同じときだけ `tick` を論理時刻に使い、違えば schedule の単位にある時刻を使う。予定かほかの単位が変わった tick は、現在の時刻を入れた schedule の単位を含む新しい世代を従来どおり marker で確定する。そのため、途中で失敗しても前の世代とその時計が残る。schedule の単位は時刻 0 でも常に保存する。このプロパティのない以前の保存データはそのまま読める。BDS の実測は `docs/findings/08-性能/877-idle-clock-commit.md`。
 
+### 使い回しの検証モード（#1517）
+
+使い回した値が古くても、失敗も警告も出ずに結果だけが変わる。そのため、使い回しが当たるたびに同じものを取り直して比べるモードを持つ。製品の既定では無効で、当たった箇所で `probeHooks.reuse` があるかを見るだけになる。
+
+| 種類（`ReuseKind`） | 使い回し | 比べるもの |
+| --- | --- | --- |
+| `entities` | 列挙と、種類・タグの索引（`EntityRoster.select`、#1321・#1505） | 選んだエンティティの並び・次元・種類と、読んであるタグ |
+| `entity` | ID での解決（`EntityRoster.byId`、#1507） | 有無と、そのオブジェクトがもう読んである属性 |
+| `block states`・`block nbt` | ブロックの状態と NBT（`BlockReads`、#1320） | 候補の ID と状態、NBT |
+| `decoded nbt` | marker・interaction・表示エンティティの復号した NBT（`DecodedNbt.read`、#1508） | 同じ文字列をもう一度復号した値 |
+| `scores` | tick の中で BE のスコアを読み直さないこと（`syncScores`、#770） | BE から読んだスコア |
+
+- 比較は `packages/runtime-host/src/probe/reuse-check.ts`（比べ方は `reuse-compare.ts`）がパックの外から足す。`BedrockServer.start` の `verifyReuse: true` で入り、停止・再起動のときに比べた回数を `JE2BE_REUSE_COUNTS` の行に出す。不一致があれば停止が失敗し、種類・対象・関数と行・直前の書き込みの操作・最初に違った場所と両方の値を示す
+- 環境変数 `JE2BE_VERIFY_REUSE=1` で、シナリオの BE の照合と代表マップの通しがこのモードになる。`bedrockRuntime: "actions"` のシナリオは、ふだんは操作を tick の外で呼ぶので使い回しを通らない。このモードでは、続けて行う操作を 1 つの tick の中（`beginTick`〜`endTick`）で呼ぶ。CI では定期の全件だけで有効にする。取り直しで tick が長くなるため、時間を測るテストでは使わない
+- 手元では `JE2BE_VERIFY_REUSE=1 JE2BE_SCENARIO_IDS='["datapack/entity-nbt-write"]' npm run test:servers -- packages/bridge/src/scenario/scenarios.servers.test.ts` のように、変更が触るシナリオだけ流す
+
+使い回しを足すときの手順：
+
+1. `probe-hooks.ts` の `ReuseKind` に種類を足す（今ある種類で足りれば足さない）
+2. 覚えた値を返す直前に `probeHooks.reuse?.hit(種類, 対象, 覚えた値, () => 取り直した値)` を呼ぶ。取り直しは覚えた値を一切使わず、世界も、覚えた値も変えない。遅延して読む属性は、もう読んであるものだけを渡す
+3. 覚えた値を捨てない書き込みの経路を足したら、その前に `probeHooks.reuse?.ran(操作)` を呼ぶ。`runTracked` と `changingEntities` を通る操作には要らない
+4. `reuse-check.test.ts` に、わざと古くした値で不一致が報告されるテストを足し、関係するシナリオを検証モードで流して、その種類の回数が 0 でなく、不一致が 0 件であることを確かめる
+
+#1509（Java の UUID から前に見つけたエンティティを引く手がかり）はまだ入っていない。入れるときに、手がかりが当たったときの答えを、全エンティティを走査した答えとこの手順で比べる。
+
+全件を流した結果と時間の増分は `docs/findings/08-性能/1517-reuse-check.md`。
+
 ## 積み重なるアイテムの独自データ（#981）
 
 BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・`item_name`・`enchantment_glint_override`、旗の `banner_patterns`・`tooltip_display`）は、アイテムごとに `serializeStorage` の JSON 1 つで持つ。積み重ならないアイテムは動的プロパティ `je2be:item_components` に入れる。BE は積み重なるアイテムに動的プロパティを許さないので、説明の `{"translate":"§r","with":["<JSON>"]}` に入れる（#980 で承認、[実測](findings/04-Script-API/966-stackable-item-data.md)）。読み書きは `packages/core/src/features/item/lore-data.ts`。

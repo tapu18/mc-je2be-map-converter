@@ -1,0 +1,131 @@
+{
+  "description": "改名されたブロック（#1545）: 1.20.4 の NBT に書いた chain は 1.21.9 で iron_chain になった。落下ブロックが着地して置くブロックと、落下ブロック・ブロック表示の条件を比べる",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "summon block_display 30.5 -58 10.5 {Tags:[\"saved\"],block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}"
+  ],
+  "datapack": {
+    "functions": {
+      "t4:place": [
+        "summon falling_block 10.5 -56 10.5 {BlockState:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "summon falling_block 13.5 -56 10.5 {BlockState:{Name:\"chain\"}}",
+        "summon falling_block 22.5 -50 10.5 {Tags:[\"hang\"],NoGravity:1b,BlockState:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "summon block_display 33.5 -58 10.5 {Tags:[\"shown\"],block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "summon block_display 36.5 -58 10.5 {Tags:[\"merged\"],block_state:{Name:\"minecraft:stone\"}}",
+        "summon block_display 39.5 -58 10.5 {Tags:[\"set\"],block_state:{Name:\"minecraft:stone\"}}",
+        "data merge entity @e[type=block_display,tag=merged,limit=1] {block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "data modify entity @e[type=block_display,tag=set,limit=1] block_state set value {Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}"
+      ],
+      "t4:check": [
+        "execute store success score #hang t if entity @e[type=falling_block,nbt={BlockState:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}]",
+        "execute store success score #hang.stone t if entity @e[type=falling_block,nbt={BlockState:{Name:\"minecraft:stone\"}}]",
+        "execute store success score #saved t if data entity @e[type=block_display,tag=saved,limit=1] {block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "execute store success score #saved.stone t if data entity @e[type=block_display,tag=saved,limit=1] {block_state:{Name:\"minecraft:stone\"}}",
+        "execute store success score #shown t if data entity @e[type=block_display,tag=shown,limit=1] {block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "execute store success score #shown.stone t if data entity @e[type=block_display,tag=shown,limit=1] {block_state:{Name:\"minecraft:stone\"}}",
+        "execute store success score #merged t if data entity @e[type=block_display,tag=merged,limit=1] {block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "execute store success score #merged.stone t if data entity @e[type=block_display,tag=merged,limit=1] {block_state:{Name:\"minecraft:stone\"}}",
+        "execute store success score #set t if data entity @e[type=block_display,tag=set,limit=1] {block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "execute store success score #set.stone t if data entity @e[type=block_display,tag=set,limit=1] {block_state:{Name:\"minecraft:stone\"}}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t4:place"
+        },
+        {
+          "pos": [
+            10,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "summon falling_block 19.5 -56 10.5 {BlockState:{Name:\"minecraft:chain\",Properties:{axis:\"x\"}}}"
+        },
+        {
+          "pos": [
+            14,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t4:check"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 40
+    },
+    {
+      "run": "setblock 10 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 40
+    },
+    {
+      "run": "setblock 14 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 40
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "blocks": [
+      {
+        "from": [
+          10,
+          -60,
+          10
+        ]
+      },
+      {
+        "from": [
+          13,
+          -60,
+          10
+        ]
+      },
+      {
+        "from": [
+          19,
+          -60,
+          10
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#hang",
+    "scores.t.#saved",
+    "scores.t.#shown",
+    "scores.t.#merged",
+    "scores.t.#set",
+    "blocks"
+  ]
+}

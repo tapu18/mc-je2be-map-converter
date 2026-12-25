@@ -1,0 +1,273 @@
+{
+  "java": "26.3",
+  "state": {
+    "storage": {
+      "probe:out": {
+        "store_list_missing": {
+          "b": 1,
+          "l": [
+            7
+          ]
+        },
+        "remove_list_empty": {
+          "l": []
+        },
+        "remove_key_missing": {
+          "b": 1
+        },
+        "store_list_unmatched": {
+          "l": [
+            {
+              "b": 1
+            }
+          ]
+        },
+        "remove_list": {
+          "l": [
+            {
+              "b": 1
+            }
+          ]
+        },
+        "store_key_missing_parent": {
+          "b": 1,
+          "y": {}
+        },
+        "list_empty_from": {
+          "l": [
+            "text"
+          ]
+        },
+        "list_missing": {
+          "b": 1,
+          "l": [
+            5
+          ]
+        },
+        "remove_list_unmatched": {
+          "l": [
+            {
+              "b": 1
+            }
+          ]
+        },
+        "list_empty_child": {
+          "l": [
+            {
+              "a": 1,
+              "x": 2
+            }
+          ]
+        },
+        "list_empty": {
+          "l": [
+            5
+          ]
+        },
+        "store_key_missing": {
+          "b": 1
+        },
+        "list_empty_compound": {
+          "l": [
+            {
+              "a": 2
+            }
+          ]
+        },
+        "key_missing_parent": {
+          "b": 1,
+          "y": {}
+        },
+        "key_append": {
+          "b": 1,
+          "z": {
+            "a": 1
+          }
+        },
+        "result": {
+          "remove_list_empty": 0,
+          "remove_key_missing": 0,
+          "remove_root_unmatched": 0,
+          "remove_list": 2,
+          "root_child_unmatched": 0,
+          "list_empty_from": 1,
+          "list_missing": 1,
+          "remove_list_unmatched": 0,
+          "list_empty_child": 1,
+          "list_empty": 1,
+          "list_empty_compound": 1,
+          "key_missing_parent": 0,
+          "key_append": 0,
+          "key_unmatched": 0,
+          "key_matched": 1,
+          "remove_key_unmatched": 0,
+          "root_set": 0,
+          "key_missing_empty": 0,
+          "key_merge": 1,
+          "key_same": 0,
+          "remove_key": 1,
+          "remove_root_empty": 0,
+          "root_child": 1,
+          "remove_root_child": 1,
+          "list_unmatched": 0,
+          "list_matched": 1,
+          "list_empty_merge": 1,
+          "key_missing": 0,
+          "list_nested": 2,
+          "remove_root_matched": 0,
+          "key_other_type": 0,
+          "root_merge": 1,
+          "key_child": 1
+        },
+        "key_unmatched": {
+          "z": {
+            "a": 3
+          }
+        },
+        "key_matched": {
+          "z": {
+            "a": 2
+          }
+        },
+        "remove_key_unmatched": {
+          "z": {
+            "a": 3
+          }
+        },
+        "store_key_unmatched": {
+          "z": {
+            "a": 3
+          }
+        },
+        "key_missing_empty": {
+          "b": 1
+        },
+        "key_merge": {
+          "b": 1,
+          "z": {
+            "a": 1,
+            "c": 3
+          }
+        },
+        "store_list_empty": {
+          "l": [
+            7
+          ]
+        },
+        "key_same": {
+          "z": {
+            "a": 1
+          }
+        },
+        "remove_key": {
+          "b": 1
+        },
+        "store_key_child": {
+          "b": 1,
+          "z": {
+            "a": 1,
+            "x": 7
+          }
+        },
+        "store_key_matched": {
+          "z": 7
+        },
+        "list_unmatched": {
+          "l": [
+            {
+              "b": 1
+            }
+          ]
+        },
+        "list_matched": {
+          "l": [
+            {
+              "a": 1
+            },
+            {
+              "b": 2
+            },
+            {
+              "a": 1
+            }
+          ]
+        },
+        "list_empty_merge": {
+          "l": [
+            {
+              "a": 1,
+              "c": 3
+            }
+          ]
+        },
+        "key_missing": {
+          "b": 1
+        },
+        "list_nested": {
+          "l": [
+            [
+              5
+            ],
+            [
+              5
+            ]
+          ]
+        },
+        "store_success_list_empty": {
+          "l": [
+            1
+          ]
+        },
+        "success": {
+          "remove_list_empty": 0,
+          "remove_key_missing": 0,
+          "remove_root_unmatched": 0,
+          "remove_list": 1,
+          "root_child_unmatched": 0,
+          "list_empty_from": 1,
+          "list_missing": 1,
+          "remove_list_unmatched": 0,
+          "list_empty_child": 1,
+          "list_empty": 1,
+          "list_empty_compound": 1,
+          "key_missing_parent": 0,
+          "key_append": 0,
+          "key_unmatched": 0,
+          "key_matched": 1,
+          "remove_key_unmatched": 0,
+          "root_set": 0,
+          "key_missing_empty": 0,
+          "key_merge": 1,
+          "key_same": 0,
+          "remove_key": 1,
+          "remove_root_empty": 0,
+          "root_child": 1,
+          "remove_root_child": 1,
+          "list_unmatched": 0,
+          "list_matched": 1,
+          "list_empty_merge": 1,
+          "key_missing": 0,
+          "list_nested": 1,
+          "remove_root_matched": 0,
+          "key_other_type": 0,
+          "root_merge": 1,
+          "key_child": 1
+        },
+        "key_other_type": {
+          "z": 3
+        },
+        "key_child": {
+          "b": 1,
+          "z": {
+            "a": 1,
+            "x": 2
+          }
+        }
+      },
+      "probe:root": {
+        "b": 1,
+        "d": 4
+      }
+    }
+  }
+}
