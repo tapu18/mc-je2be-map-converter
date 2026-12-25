@@ -1,0 +1,44 @@
+{
+  "description": "#1532: 0 で割る /=・%= は失敗するが、値のない対象と割る側を 0 で作る。既にある値は変えない",
+  "setup": [
+    "scoreboard objectives add f dummy",
+    "scoreboard objectives add r dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:scores/zero_divisor": [
+        "scoreboard players set #z f 0",
+        "scoreboard players set #seven_div f 7",
+        "execute store result score #div_unset_result r store success score #div_unset_ok r run scoreboard players operation #u_div f /= #z f",
+        "execute if score #u_div f matches 0 run scoreboard players set #div_unset_matches r 1",
+        "execute store result score #div_unset_get_result r store success score #div_unset_get_ok r run scoreboard players get #u_div f",
+        "execute store result score #div_seven_result r store success score #div_seven_ok r run scoreboard players operation #seven_div f /= #z f",
+        "execute store result score #div_both_unset_result r store success score #div_both_unset_ok r run scoreboard players operation #both_div f /= #source_div f",
+        "execute store result score #div_self_unset_result r store success score #div_self_unset_ok r run scoreboard players operation #self_div f /= #self_div f",
+        "scoreboard players set #seven_mod f 7",
+        "execute store result score #mod_unset_result r store success score #mod_unset_ok r run scoreboard players operation #u_mod f %= #z f",
+        "execute if score #u_mod f matches 0 run scoreboard players set #mod_unset_matches r 1",
+        "execute store result score #mod_unset_get_result r store success score #mod_unset_get_ok r run scoreboard players get #u_mod f",
+        "execute store result score #mod_seven_result r store success score #mod_seven_ok r run scoreboard players operation #seven_mod f %= #z f",
+        "execute store result score #mod_both_unset_result r store success score #mod_both_unset_ok r run scoreboard players operation #both_mod f %= #source_mod f",
+        "execute store result score #mod_self_unset_result r store success score #mod_self_unset_ok r run scoreboard players operation #self_mod f %= #self_mod f"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:scores/zero_divisor"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "f",
+      "r"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.f",
+    "scores.r"
+  ]
+}
