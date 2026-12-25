@@ -39,9 +39,10 @@ system.afterEvents.scriptEventReceive.subscribe(({id}) => {
     const report = {total: all.length, players: all.filter(e => e.type === "minecraft:player").length, cases: []};
     const hints = [...tags.map(tag => ({tags: [tag], playersOnly: false})), {tags: ["a", "名前"], playersOnly: false},
       {tags: ["Mixed", "x-y_z+1", "0"], playersOnly: false}, {tags: ["absent"], playersOnly: false},
-      {tags: [], playersOnly: true}, {tags: ["a"], playersOnly: true}];
+      {tags: [], playersOnly: true}, {tags: ["a"], playersOnly: true},
+      {tags: ["Mixed"], playersOnly: false, without: ["mixed", "名前"]}, {tags: [], playersOnly: false, without: ["A"]}];
     for (const hint of hints) {
-      const expected = all.filter(e => (!hint.playersOnly || e.type === "minecraft:player") && hint.tags.every(t => e.tags.includes(t))).map(e => e.id);
+      const expected = all.filter(e => (!hint.playersOnly || e.type === "minecraft:player") && hint.tags.every(t => e.tags.includes(t)) && !hint.without?.some(t => e.tags.includes(t))).map(e => e.id);
       const narrowed = host.entities(hint).map(e => e.id);
       report.cases.push({hint, expected: expected.length, same: JSON.stringify(expected) === JSON.stringify(narrowed)});
     }
@@ -63,7 +64,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id}) => {
       const [result] = jsonLines(bds.log, "ENTITY_HINT") as [{total: number; players: number; cases: {hint: unknown; expected: number; same: boolean}[]}];
       expect(result.total).toBeGreaterThanOrEqual(41);
       expect(result.players).toBe(1);
-      expect(result.cases.slice(-2).map(({expected}) => expected)).toEqual([1, 1]);
+      expect(result.cases.slice(-4, -2).map(({expected}) => expected)).toEqual([1, 1]);
       for (const {hint, same} of result.cases) expect(same, JSON.stringify(hint)).toBe(true);
       // Each single tag selects a proper, non-empty subset, so a filter that ignored case or symbols would show.
       for (const {expected} of result.cases.slice(0, tags.length)) expect(expected).toBeGreaterThan(0);

@@ -78,13 +78,13 @@ it("projects scores before a delegated command that can read them, and not befor
     "scoreboard players set #a clock 2",
     "fill 1 2 3 4 5 6 minecraft:air",
     "scoreboard players set #a clock 3",
-    "tag @e[scores={clock=3}] add seen",
+    "effect clear @e[scores={clock=3}]",
     "scoreboard players set #a clock 4",
     "particle minecraft:flame 1 2 3",
   ], {
     "setblock 1 2 3 minecraft:stone": "setblock 1 2 3 stone",
     "fill 1 2 3 4 5 6 minecraft:air": "fill 1 2 3 4 5 6 air",
-    "tag @e[scores={clock=3}] add seen": "tag @e[scores={clock=3}] add seen",
+    "effect clear @e[scores={clock=3}]": "effect clear @e[scores={clock=3}]",
     "particle minecraft:flame 1 2 3": "particle minecraft:basic_flame_particle 1 2 3",
   });
   run();
@@ -94,11 +94,11 @@ it("projects scores before a delegated command that can read them, and not befor
     ["setblock 1 2 3 stone", undefined],
     ["fill 1 2 3 4 5 6 air", undefined],
     // A selector can read scores: every earlier change is on BE first.
-    [prefix + "tag @e[scores={clock=3}] add seen", 3],
+    [prefix + "effect clear @e[scores={clock=3}]", 3],
     [prefix + "particle minecraft:basic_flame_particle 1 2 3", 3],
   ]);
   expect(fake.objectives.get("clock")!.scores.get("#a")).toBe(4);
-  // One projection before the tag command and one after the function.
+  // One projection before the effect command and one after the function.
   expect(fake.writes).toBe(2);
 });
 
@@ -134,7 +134,8 @@ it("needs no projection before tag and tp of a plain @s, and needs one before an
 it("projects once for several changes around a tag of @s (#1365)", () => {
   const {run} = session(["scoreboard players set #a clock 1", "tag @s add a", "scoreboard players set #a clock 2"], {"tag @s add a": "tag @s add a"});
   run();
-  expect(fake.commands.map(entry => entry.seen)).toEqual([undefined]);
+  // The runtime selects the target itself (#1506).
+  expect(fake.commands).toEqual([]);
   expect(fake.writes).toBe(1);
   expect(fake.objectives.get("clock")!.scores.get("#a")).toBe(2);
 });

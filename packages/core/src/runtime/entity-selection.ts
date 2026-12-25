@@ -88,11 +88,12 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
     entities = [executor];
   } else {
     // Narrow the enumeration to what the filter below requires anyway (#1281).
-    const tags = args.flatMap(({key, value, negated}) => key === "tag" && value.kind === "string" && value.value && !negated ? [value.value] : []);
+    const tags: string[] = [], without: string[] = [];
+    for (const {key, value, negated} of args) if (key === "tag" && value.kind === "string" && value.value) (negated ? without : tags).push(value.value);
     const type = args.flatMap(({key, value, negated}) => key === "type" && value.kind === "resource" && !value.tag && !negated ? [value.id] : [])[0];
     const players = playersOnly || type === "minecraft:player";
-    entities = host?.entities(players || tags.length || type !== undefined
-      ? {tags, playersOnly: players, ...(type !== undefined && !players && {type})} : undefined) ?? [];
+    entities = host?.entities(players || tags.length || without.length || type !== undefined
+      ? {tags, playersOnly: players, ...(type !== undefined && !players && {type}), ...(without.length && {without})} : undefined) ?? [];
   }
   const origin = [...context.position] as Position;
   let worldLimited = false;

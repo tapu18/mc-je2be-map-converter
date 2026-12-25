@@ -176,6 +176,11 @@ export class EntityRoster {
     return true;
   }
 
+  /** Run something that adds or removes one tag and changes nothing else. */
+  retag(tag: string, run: () => void): void {
+    try { this.during(run); } finally { this.forgetTag(tag); }
+  }
+
   /** Run a delegated command and forget what it may have changed. */
   native<T extends {success?: boolean; error?: string}>(command: string, run: () => T): T {
     if (!this.kept || rosterBlindNative(command)) return run();
@@ -196,10 +201,14 @@ export class EntityRoster {
   // With a hint, the rest is left out before any is wrapped: BE's filter and the index keep entities with every tag, as the
   // selection does, and players are the only entities Java's type maps from BE's player (#1281).
   select(hint?: EntityHint): RuntimeEntity[] {
-    const entities = this.listing(hint?.tags ?? [], hint?.playersOnly ?? false), type = hint?.type;
+    const entities = this.listing(hint?.tags ?? [], hint?.playersOnly ?? false), type = hint?.type, without = hint?.without;
     const out: RuntimeEntity[] = [];
     for (const listed of entities) {
       if (type !== undefined && listed.type !== type) continue;
+      if (without) {
+        const {tags} = listed;
+        if (without.some(tag => tags.includes(tag))) continue;
+      }
       out.push(runtimeEntity(listed.entity, listed.dimension, undefined, listed.id, listed));
     }
     return out;
