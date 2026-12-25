@@ -1,11 +1,12 @@
 // 明示した --commands / --blocks と版別資材の選択が、コマンドブロックとデータパックで揃うことを確かめる（#843）。
 import { createHash } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { deflateSync, gzipSync } from "node:zlib";
 import { deserializeCommandIR, MappingLookup, nbt, writeNbt, type CommandTreeNode } from "@je2be/core";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { blockReadNeeds } from "./block-reads.ts";
 import { prepareWorldCommands, type RewriteResources } from "./command-rewrite.ts";
 import { collectDatapacks } from "./datapacks.ts";
 import { fixedJavaDataVersion, fixedJavaVersion, loadJavaGrammars, type JavaGrammarInstallation } from "./java-grammars.ts";
@@ -151,4 +152,35 @@ it("region/ の ._r.0.0.mca を読み書きせず、正規のリージョンだ�
   expect(prepareWorldCommands(world, res, mappings).report.counts.rewritten).toBe(1);
   expect(readFileSync(join(world, "region", "._r.0.0.mca"))).toEqual(junk);
   expect(readFileSync(join(world, "region", "r.0.0.mca"))).not.toEqual(before);
+});
+
+it("改名前の chain の省いた状態を、旧版の既定値で補う（#1499）", () => {
+  const states = ["x", "y", "z"].map(axis => ({ axis, waterlogged: "false" }));
+  const chain = new MappingLookup({ schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, items: [],
+    blocks: states.map(s => ({ java: { id: "minecraft:iron_chain", states: s }, bedrock: { id: "minecraft:iron_chain", states: { pillar_axis: s.axis } } })) });
+  const place = setblock.children!.setblock!;
+  const condition: CommandTreeNode = { type: "literal", children: { block: { type: "literal", children: { pos: { type: "argument", parser: "minecraft:block_pos", children: { block: { type: "argument", parser: "minecraft:block_predicate", redirect: ["execute"] } } } } } } };
+  const old = install({ type: "root", children: { setblock: place, execute: { type: "literal", children: { if: condition, run: { type: "literal" } } } } }, 3700, "1.20.4");
+  old.source.functionDirectory = "functions";
+  writeFileSync(join(dir, "grammars", "1.20.4", "blocks.json"), JSON.stringify({ "minecraft:chain": { states: states.map(s => ({ properties: s, ...(s.axis === "y" && { default: true }) })) } }));
+  vi.mocked(loadJavaGrammars).mockReturnValue([old]);
+  const convert = (line: string) => {
+    const world = makeWorld(3700, line.replace("$", "").replace("$(x)", "0"), line);
+    renameSync(join(world, "datapacks", "one", "data", "demo", "function"), join(world, "datapacks", "one", "data", "demo", "functions"));
+    const packs = collectDatapacks(world, { mappings: chain, blocksJson: res.blocksJson });
+    const { bedrock } = prepareWorldCommands(world, res, chain).report.commandBlocks[0]!;
+    rmSync(world, { recursive: true });
+    return { bedrock, packs };
+  };
+  for (const [block, axis] of [["chain", "y"], ["minecraft:chain[axis=x]", "x"]]) {
+    const { bedrock, packs } = convert(`setblock 0 0 0 ${block}`);
+    expect(bedrock).toBe(`setblock 0 0 0 minecraft:iron_chain ["pillar_axis"="${axis}"]`);
+    expect(packs.report.diagnostics).toEqual([]);
+    expect(packs.nativeCommands.map(([, command]) => command)).toEqual([bedrock]);
+  }
+  const { packs } = convert("$setblock $(x) 0 0 chain");
+  expect(packs.report.diagnostics).toEqual([]);
+  expect(packs.macroBlocks?.defaults["minecraft:iron_chain"]).toEqual({ axis: "y", waterlogged: "false" });
+  const lines = (line: string) => Object.values(convert(line).packs.packs[0]!.functions).flat();
+  expect(blockReadNeeds(lines("$execute if block $(x) 0 0 chain run setblock 0 0 0 chain"))).toEqual(new Set(["minecraft:iron_chain"]));
 });

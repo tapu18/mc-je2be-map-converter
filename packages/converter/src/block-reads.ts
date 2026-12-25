@@ -1,4 +1,4 @@
-import { bedrockIdsReading, eventCriterion, compactBlockReads, comparedMovingBlock, deserializeCommandIR, lostFacingFilter, movingBlockKey, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
+import { bedrockIdsReading, eventCriterion, compactBlockReads, comparedMovingBlock, deserializeCommandIR, lostFacingFilter, movingBlockKey, normalizeCommandIR, testsLostFacing, type BlockReadMappings, type CommandIR, type CompactBlockReads, type ExecuteStep } from "@je2be/core";
 
 type Macro = CommandIR["macro"];
 type LocationTest = {blocks?: unknown; bedrock?: unknown};
@@ -10,9 +10,17 @@ type RuntimeDataVisitor = {
   command?(command: NonNullable<CommandIR["command"]>, macro: Macro): void;
 };
 
+/** A macro template keeps the IDs of its own release, and the runtime normalizes each expanded line (#1499). */
+function expandedForm(value: any): any {
+  if (typeof value.macro?.version !== "string" || typeof value.source !== "string" || !Array.isArray(value.context)) return value;
+  const normalized = normalizeCommandIR(value, value.macro.version);
+  return normalized.ok ? normalized.ir : value;
+}
+
 /** Visit the execute steps and the block tests of location predicates in runtime data. */
 function visitRuntimeData(values: readonly unknown[], visitor: RuntimeDataVisitor): void {
-  const visit = (value: any, macro?: Macro): void => {
+  const visit = (raw: any, macro?: Macro): void => {
+    const value = raw && typeof raw === "object" ? expandedForm(raw) : raw;
     if (typeof value === "string") {
       if (!value.startsWith("{") && !value.startsWith("[") || !visitor.mayMatch(value)) return;
       const decoded = deserializeCommandIR(value);
