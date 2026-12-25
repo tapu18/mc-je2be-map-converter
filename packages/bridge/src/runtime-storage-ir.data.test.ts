@@ -1,14 +1,23 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
-import { CommandParser, executeCommand, nbtToPlain, RuntimeState, toCommandIR, type CommandTreeNode } from "@je2be/core";
+import { CommandParser, compileMacroTemplate, executeCommand, nbtToPlain, RuntimeState, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { paths } from "./paths.ts";
 
-it.each(["storage-forms", "snbt-unsigned"])("executes %s and matches Java's values, command results and success flags", name => {
-  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
+it.each([
+  ["storage-forms", "26.3", "snbt"], ["snbt-unsigned", "26.3", "snbt"],
+  // Java before 1.21.5 reads the numbers that 26.3 rejects as strings (#1539).
+  ["snbt-number-syntax", "26.3", "snbt"], ["snbt-number-syntax", "1.21.4", "json"],
+] as const)("executes %s and matches the values, command results and success flags of Java %s", (name, version, textFormat) => {
+  const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat});
   const scenario = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.json`, import.meta.url), "utf8"));
-  const expected = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.java.json`, import.meta.url), "utf8"));
+  const expected = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.java${version === "26.3" ? "" : `.${version}`}.json`, import.meta.url), "utf8"));
   const state = new RuntimeState();
   const parse = (line: string) => {
+    if (line.startsWith("$")) {
+      const compiled = compileMacroTemplate(parser, line, version);
+      if (!compiled.ok) throw new Error(`${line}: ${compiled.reason}`);
+      return compiled.ir;
+    }
     const parsed = parser.parse(line);
     if (!parsed.ok) throw new Error(`${line}: ${parsed.error.message}`);
     return toCommandIR(line, parsed.nodes);
