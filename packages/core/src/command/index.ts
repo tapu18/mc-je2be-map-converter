@@ -25,3 +25,4 @@ export * from "./normalize-1-21.ts";
 export * from "./normalize-1-21-9.ts";
 export { normalize1_20_5ItemsAndText } from "./normalize-1-20-5.ts";
 export { normalizeCommandIR, type CommandNormalization } from "./normalize-command.ts";
+export { unconvertedLine, unconvertedOutcomes, type LineOutcome } from "./unconverted-line.ts";
