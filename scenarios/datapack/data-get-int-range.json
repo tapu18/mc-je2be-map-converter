@@ -1,0 +1,58 @@
+{
+  "description": "#1537: data get の結果が int の範囲を超えるとき、両端で止める。storage・エンティティ・ブロックの読み取りと、スコア・storage への store、return run を確かめる",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "data merge storage m2:range {long_over:3000000000L,long_under:-3000000000L,long_max:9223372036854775807L,double_over:1e10,double_under:-1e10,float_over:1e20f,int_max:2147483647,int_min:-2147483648,floor_under:-2147483648.5d,one:1,list:[1]}",
+    "setblock 2 -50 2 oak_sign",
+    "summon marker 4 -50 4 {Tags:[\"range\"],data:{v:3000000000L,one:1}}"
+  ],
+  "datapack": {
+    "functions": {
+      "m2:range": [
+        "execute store result score #long_over r store success score #long_over_ok r run data get storage m2:range long_over",
+        "execute store result score #long_under r store success score #long_under_ok r run data get storage m2:range long_under",
+        "execute store result score #long_max r store success score #long_max_ok r run data get storage m2:range long_max",
+        "execute store result score #double_over r store success score #double_over_ok r run data get storage m2:range double_over",
+        "execute store result score #double_under r store success score #double_under_ok r run data get storage m2:range double_under",
+        "execute store result score #float_over r store success score #float_over_ok r run data get storage m2:range float_over",
+        "execute store result score #int_max r store success score #int_max_ok r run data get storage m2:range int_max",
+        "execute store result score #int_min r store success score #int_min_ok r run data get storage m2:range int_min",
+        "execute store result score #floor_under r store success score #floor_under_ok r run data get storage m2:range floor_under",
+        "execute store result score #scale_over r store success score #scale_over_ok r run data get storage m2:range one 10000000000",
+        "execute store result score #scale_under r store success score #scale_under_ok r run data get storage m2:range one -10000000000",
+        "execute store result score #scale_back r store success score #scale_back_ok r run data get storage m2:range long_over 0.5",
+        "execute store result score #scale_list r store success score #scale_list_ok r run data get storage m2:range list[0] 10000000000",
+        "execute store result score #entity_long r store success score #entity_long_ok r run data get entity @e[type=marker,tag=range,limit=1] data.v",
+        "execute store result score #entity_scale r store success score #entity_scale_ok r run data get entity @e[type=marker,tag=range,limit=1] data.one -10000000000",
+        "execute store result score #block_scale r store success score #block_scale_ok r run data get block 2 -50 2 x 10000000000",
+        "execute store result score #block_under r store success score #block_under_ok r run data get block 2 -50 2 y 10000000000",
+        "execute store result storage m2:out float float 0.5 run data get storage m2:range long_max",
+        "execute store result storage m2:out double double 1 run data get storage m2:range long_under",
+        "execute store result storage m2:out long long 2 run data get storage m2:range double_over",
+        "execute store result storage m2:out int int 1 run data get storage m2:range long_over",
+        "execute store result score #returned r run function m2:returned"
+      ],
+      "m2:returned": [
+        "return run data get storage m2:range long_under"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function m2:range"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "storage": [
+      "m2:out"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "storage.m2:out"
+  ]
+}
