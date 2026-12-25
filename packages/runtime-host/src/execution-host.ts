@@ -32,6 +32,7 @@ import { spawnMarker } from "./marker.ts";
 import { groundTeleported, onGround } from "./on-ground.ts";
 import { mountDisplay } from "./passengers.ts";
 import { bedrockDimension, nativeNumber } from "./native.ts";
+import { probeHooks } from "./probe-hooks.ts";
 import { dimensions, relatedEntities, runtimeEntity } from "./runtime-entity.ts";
 import type { SessionOptions } from "./session.ts";
 import { spawnSpecial } from "./special-summon.ts";
@@ -86,11 +87,14 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
         const hasBook = entry.book ? String(!!block.getComponent("minecraft:inventory")?.container?.getItem(0)) : undefined;
         // Most callers compare only the state, so the block entity is read on demand.
         let nbt: NbtCompound | undefined | null = null;
+        const virtual = () => {
+          const read = attempt(() => containers.virtual(block));
+          return read.ok ? read.value : undefined;
+        };
         const readNbt = () => {
           if (nbt === null) {
-            const read = attempt(() => containers.virtual(block));
-            nbt = read.ok ? read.value : undefined;
-          }
+            nbt = virtual();
+          } else probeHooks.reuse?.hit("block nbt", `${dimension} ${position.join(" ")}`, nbt, virtual);
           return nbt;
         };
         for (const row of entry.rows) {

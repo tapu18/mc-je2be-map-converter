@@ -1,5 +1,6 @@
 import { world } from "@minecraft/server";
 import { deserializeStorage, type NbtCompound } from "@je2be/core/host";
+import { probeHooks } from "./probe-hooks.ts";
 
 const caches: DecodedNbt[] = [];
 
@@ -12,7 +13,10 @@ export class DecodedNbt {
   constructor() { caches.push(this); }
   read(id: string, encoded: string): NbtCompound {
     const known = this.#kept.get(id);
-    if (known?.encoded === encoded) return known.value;
+    if (known?.encoded === encoded) {
+      probeHooks.reuse?.hit("decoded nbt", id, known.value, () => deserializeStorage(encoded));
+      return known.value;
+    }
     const value = deserializeStorage(encoded);
     this.keep(id, encoded, value);
     return value;
