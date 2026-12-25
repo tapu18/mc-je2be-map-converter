@@ -1,0 +1,44 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "f": {
+        "#seven_div": 7,
+        "#seven_mod": 7,
+        "#both_div": 0,
+        "#self_div": 0,
+        "#z": 0,
+        "#source_mod": 0,
+        "#u_mod": 0,
+        "#self_mod": 0,
+        "#both_mod": 0,
+        "#source_div": 0,
+        "#u_div": 0
+      },
+      "r": {
+        "#div_both_unset_ok": 0,
+        "#mod_self_unset_result": 0,
+        "#div_unset_matches": 1,
+        "#mod_unset_ok": 0,
+        "#div_unset_get_ok": 1,
+        "#mod_unset_get_ok": 1,
+        "#div_self_unset_result": 0,
+        "#mod_both_unset_ok": 0,
+        "#mod_self_unset_ok": 0,
+        "#div_seven_ok": 0,
+        "#mod_unset_matches": 1,
+        "#div_both_unset_result": 0,
+        "#mod_seven_ok": 0,
+        "#div_unset_result": 0,
+        "#mod_both_unset_result": 0,
+        "#div_unset_ok": 0,
+        "#div_self_unset_ok": 0,
+        "#mod_seven_result": 0,
+        "#div_seven_result": 0,
+        "#mod_unset_get_result": 0,
+        "#div_unset_get_result": 0,
+        "#mod_unset_result": 0
+      }
+    }
+  }
+}
