@@ -121,11 +121,11 @@ const blockAt = (dimension: string, [x, y, z]: Position): Block | undefined => {
 const looksLike = (block: Block | undefined, permutation: BlockPermutation): boolean =>
   !!block && block.matches(permutation.type.id, permutation.getAllStates());
 
-/** The positions in the box that hold one of the block types. Throws when a part is not loaded. */
-export function find(dimension: string, box: Bounds, includeTypes?: string[]): Position[] {
+/** The positions in the box that hold one of the block types, which must not be air. Throws when a part is not loaded. */
+export function find(dimension: string, box: Bounds, includeTypes: string[]): Position[] {
   const target = world.getDimension(dimension);
   return splitBox(box).flatMap(({from: [x, y, z], to: [x2, y2, z2]}) =>
-    [...target.getBlocks(new BlockVolume({x, y, z}, {x: x2, y: y2, z: z2}), includeTypes ? {includeTypes} : {}).getBlockLocationIterator()].map(toPosition));
+    [...target.getBlocks(new BlockVolume({x, y, z}, {x: x2, y: y2, z: z2}), {includeTypes}).getBlockLocationIterator()].map(toPosition));
 }
 
 interface Source {at: Position; to: Position; permutation: BlockPermutation; facing: HorizontalFacing | undefined}
@@ -194,16 +194,28 @@ export function writeSelected(dimension: string, write: RememberedWrite, command
   return result.ok ? result.value : {success: false, error: result.error.message};
 }
 
-/** The positions that a `setblock` or `fill` writes, seen before it. */
+function* positionsIn({from, to}: Bounds): Generator<Position> {
+  for (let x = from[0]; x <= to[0]; x++) for (let y = from[1]; y <= to[1]; y++) for (let z = from[2]; z <= to[2]; z++) yield [x, y, z];
+}
+
+const AIR = "minecraft:air";
+/**
+ * The positions that a `setblock` or `fill` writes, seen before it. `getBlocks` leaves out the air of a section that
+ * never held a block, and takes every block for air in one that has held a waterlogged block (#1477). So it is only
+ * asked for other blocks, and air is told by the type at each position (#1501).
+ */
 function targets(dimension: string, {name, positions, modes}: RememberedWrite, command: string): Position[] {
   const [from, to = from] = positions, box = blockBox([from!, to!]);
-  if (modes.has("keep")) return find(dimension, box, ["minecraft:air"]);
-  const filters = name === "fill" ? filledStates(command)?.filters : undefined;
-  if (filters) return find(dimension, box, [...new Set(filters.map(({id}) => id))]).filter(at => {
-    const block = blockAt(dimension, at);
-    return filters.some(({id, states}) => block?.matches(id, states));
-  });
-  const all = find(dimension, box);
+  if (!writable(dimension, box)) return [];
+  const filters = modes.has("keep") ? [{id: AIR, states: {}}] : name === "fill" ? filledStates(command)?.filters : undefined;
+  if (filters) {
+    const ids = [...new Set(filters.map(({id}) => id))];
+    return (ids.includes(AIR) ? [...positionsIn(box)] : find(dimension, box, ids)).filter(at => {
+      const block = blockAt(dimension, at);
+      return filters.some(({id, states}) => block?.typeId === id && block.matches(id, states));
+    });
+  }
+  const all = [...positionsIn(box)];
   return modes.has("hollow") || modes.has("outline") ? all.filter(at => at.some((n, axis) => n === box.from[axis] || n === box.to[axis])) : all;
 }
 
