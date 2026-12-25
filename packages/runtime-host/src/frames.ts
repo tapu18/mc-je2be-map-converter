@@ -1,5 +1,5 @@
 import { BlockPermutation, ItemStack, StructureSaveMode, system, world, type Block, type Container, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { frameAngles, frameCenter, frameSupport, deserializeStorage, type FrameSpec, type Position, type SavedFrame } from "@je2be/core/host";
+import { deserializeStorage, frameAngles, frameCenter, frameStructureId, frameSupport, plainFrameItem, type FrameSpec, type NbtTag, type Position, type SavedFrame } from "@je2be/core/host";
 import { buildStack } from "./item-command.ts";
 
 // Item frames that `summon` created (#1222, poc/item-frame). Bedrock's frame is a block. A script can read only the type of the
@@ -14,6 +14,8 @@ interface Frame {
   facing: number; glow: boolean; block: Position; dimension: string;
   /** Whether the frame has its Bedrock block. Java allows another block in its place, and a frame that nothing holds for a while. */
   shown: boolean;
+  /** Java's `ItemRotation` when the frame was summoned or converted. Scripts cannot see that a player turned the item. */
+  turned?: number;
 }
 interface Tracked extends Frame { /** What a player holds while clicking the empty frame, with its whole amount. */ offered?: ItemStack; /** How many checks in a row found nothing that holds the frame. */ loose?: number }
 const frames = new Map<string, Tracked>();
@@ -24,8 +26,8 @@ const blockOf = ({x, y, z}: Vector3): Position => [Math.floor(x), Math.floor(y),
 const blockType = (glow: boolean) => glow ? "minecraft:glow_frame" : "minecraft:frame";
 const empty = ({glow, facing}: Frame) => BlockPermutation.resolve(blockType(glow), {facing_direction: facing});
 
-function save(entity: Entity, {facing, glow, block, dimension, shown}: Frame): void {
-  entity.setDynamicProperty(property, JSON.stringify({facing, glow, block, dimension, shown}));
+function save(entity: Entity, {facing, glow, block, dimension, shown, turned}: Frame): void {
+  entity.setDynamicProperty(property, JSON.stringify({facing, glow, block, dimension, shown, ...(turned && {turned})}));
 }
 function stateOf(entity: Entity): Tracked | undefined {
   const known = frames.get(entity.id), saved = known || !isFrame(entity) ? undefined : entity.getDynamicProperty(property);
@@ -55,17 +57,30 @@ function visibleItem(block: Block): string | undefined {
   return id === block.typeId ? undefined : id;
 }
 
+/** The structure that shows an item. `item` is its NBT as a command names it, or `plainFrameItem`. */
+function structureOf({glow, turned = 0}: Pick<Frame, "glow" | "turned">, item: NbtTag): string | undefined {
+  // Only a macro can summon a frame whose rotation the converter did not see.
+  return [turned, 0].map(turn => frameStructureId(glow, turn, item)).find(id => world.structureManager.get(id));
+}
+function show(frame: Frame, structure: string): void {
+  const dimension = world.getDimension(frame.dimension), at = vector(frame.block);
+  world.structureManager.place(structure, dimension, at);
+  // The structure faces up. The block keeps its item while the type stays.
+  dimension.getBlock(at)!.setPermutation(empty(frame));
+}
+
 export function spawnFrame(dimension: Dimension, position: Position, type: string, spec: FrameSpec, stack: ItemStack | undefined): Entity {
-  const {facing, glow, shown} = spec, at = blockOf(vector(position)), block = dimension.getBlock(vector(at));
+  const {facing, glow, turned, shown} = spec, at = blockOf(vector(position)), block = dimension.getBlock(vector(at));
   if (!block) throw Error(`the block of the item frame at ${at.join(" ")} is not loaded`);
-  if (shown && !world.structureManager.get(shown.structure)) throw Error(`no structure shows the item ${shown.stack.id} in a frame`);
+  const structure = shown && structureOf(spec, shown.item);
+  if (shown && !structure) throw Error(`no structure shows the item ${shown.stack.id} in a frame`);
   const entity = dimension.spawnEntity(type as "minecraft:pig", vector(frameCenter(at, facing)));
   try {
-    const place = {facing, glow, block: at, dimension: dimension.id}, supported = held(place) !== false;
+    const place = {facing, glow, turned, block: at, dimension: dimension.id}, supported = held(place) !== false;
     const frame: Frame = {...place, shown: block.isAir && supported};
     if (stack) slotOf(entity).setItem(0, stack);
     if (!frame.shown) console.warn(`[je2be] the item frame at ${at.join(" ")} is not visible: ${supported ? `${block.typeId} is in its place` : "nothing holds it"}`);
-    else if (shown) world.structureManager.place(shown.structure, dimension, vector(at));
+    else if (structure) show(frame, structure);
     else block.setPermutation(empty(frame));
     const [yaw] = frameAngles[facing]!;
     entity.setRotation({x: 0, y: yaw});
@@ -76,13 +91,13 @@ export function spawnFrame(dimension: Dimension, position: Position, type: strin
 }
 
 /** Give a frame that the converter left as a block the entity that commands select (#1416). */
-export function attachFrame(dimension: Dimension, position: Vector3, type: string, {facing, item}: SavedFrame, attempt: (field: string, run: () => void) => void): Entity {
+export function attachFrame(dimension: Dimension, position: Vector3, type: string, {facing, turned, item}: SavedFrame, attempt: (field: string, run: () => void) => void): Entity {
   const at = blockOf(position), glow = type === "je2be:glow_item_frame", block = dimension.getBlock(vector(at));
   if (!block) throw Error(`the block of the item frame at ${at.join(" ")} is not loaded`);
   const entity = dimension.spawnEntity(type as "minecraft:pig", vector(frameCenter(at, facing)));
   // Java allows several frames, or a frame and another block, in one place. Bedrock shows one of them.
   const shown = block.typeId === blockType(glow) && block.permutation.getState("facing_direction") === facing && !frameAt(block);
-  const frame: Frame = {facing, glow, block: at, dimension: dimension.id, shown};
+  const frame: Frame = {facing, glow, block: at, dimension: dimension.id, shown, ...(turned && {turned})};
   if (!shown) console.warn(`[je2be] the saved item frame at ${at.join(" ")} is not visible: ${block.typeId} is in its place`);
   save(entity, frame);
   frames.set(entity.id, frame);
@@ -121,6 +136,26 @@ export function emptyFrame(entity: Entity): boolean {
     block.setPermutation(empty(frame));
   }
   return true;
+}
+
+/**
+ * Java's `Item` write (#1417). `named` is the item as the command names it, which the converter made a structure for. Without one,
+ * the block shows the plain type, and the entity keeps the rest. Fails before any change when no structure shows the type.
+ */
+export function fillFrame(entity: Entity, stack: ItemStack | undefined, named?: NbtTag): void {
+  if (!stack) { emptyFrame(entity); return; }
+  const frame = stateOf(entity), block = frame && ownBlock(frame), kept = one(stack)!;
+  if (block) {
+    const structure = named && structureOf(frame, named);
+    if (structure) show(frame, structure);
+    else if (visibleItem(block) !== kept.typeId) {
+      const plain = structureOf(frame, plainFrameItem(kept.typeId));
+      if (!plain) throw Error(`unsupported item frame: no command or loot table names ${kept.typeId}, so no structure can show it`);
+      show(frame, plain);
+    }
+    delete frame.offered;
+  }
+  slotOf(entity).setItem(0, kept);
 }
 
 /** Java removes a killed frame without drops. */

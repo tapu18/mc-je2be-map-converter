@@ -46,9 +46,9 @@ describe("types that Bedrock's summon refuses (#964)", () => {
   });
   it("prepares frames with their facing and, for an item, the structure that shows it (#1222)", () => {
     expect(summoned("summon item_frame ~ ~ ~").initial).toMatchObject({type: "je2be:item_frame", special: {kind: "frame", frame: {facing: 0, glow: false}}});
-    expect(summoned("summon item_frame ~ ~ ~").initial?.special).not.toHaveProperty("frame.shown");
+    expect(summoned("summon item_frame ~ ~ ~").initial?.special).not.toHaveProperty("frame.shown.stack");
     const filled = (n: number) => summoned(`summon glow_item_frame ~ ~ ~ {Tags:["a"],Facing:4b,ItemRotation:3b,Item:{id:"minecraft:clock",count:1,components:{"minecraft:custom_data":{n:${n}}}}}`).initial;
-    expect(filled(1)).toMatchObject({type: "je2be:glow_item_frame", tags: ["a"], special: {frame: {facing: 4, glow: true, shown: {turned: 3, stack: {id: "minecraft:clock"}}}}});
+    expect(filled(1)).toMatchObject({type: "je2be:glow_item_frame", tags: ["a"], special: {frame: {facing: 4, glow: true, turned: 3, shown: {stack: {id: "minecraft:clock"}}}}});
     expect(filled(1)).toEqual(filled(1));
     expect(filled(1)).not.toEqual(filled(2));
     const lost = warnings("summon item_frame ~ ~ ~ {Tags:[a],Fixed:1b,Invisible:1b,Invulnerable:1b}");

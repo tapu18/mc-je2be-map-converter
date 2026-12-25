@@ -4,32 +4,17 @@ import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths, rewriteResources } from "@je2be/bridge";
 import { layFloorSource } from "../../bridge/src/poc-kit.ts";
-import { readNbt, type NbtTag } from "@je2be/core";
 import { writeInitPack, loadRewriteContext, setupJavaGrammar, javaGrammarSources, fixedJavaVersion } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
 import { ClickClient } from "../../../poc/tellraw-click/java-client.ts";
-import { clickBot as bot, clickDatapack, clickOffers } from "../../bridge/src/scenario/runtime-host/click.ts";
+import { clickBot as bot, clickDatapack, clickOffers, receivedCommands } from "../../bridge/src/scenario/runtime-host/click.ts";
 
 function offlineProfile(name: string) {
   const bytes = createHash("md5").update("OfflinePlayer:" + name).digest();
   bytes[6] = (bytes[6]! & 15) | 48; bytes[8] = (bytes[8]! & 63) | 128;
   const hex = bytes.toString("hex");
   return {name, uuid: [hex.slice(0, 8), hex.slice(8, 12), hex.slice(12, 16), hex.slice(16, 20), hex.slice(20)].join("-")};
-}
-function receivedCommands(message: Buffer): string[] {
-  if (message[0] !== 10) return [];
-  const commands: string[] = [];
-  const walk = (tag: NbtTag): void => {
-    if (tag.type === "list") tag.value.forEach(walk);
-    if (tag.type !== "compound") return;
-    const event = tag.value.get("click_event");
-    const command = event?.type === "compound" ? event.value.get("command") : undefined;
-    if (command?.type === "string") commands.push(command.value);
-    for (const [key, value] of tag.value) if (key !== "click_event") walk(value);
-  };
-  walk(readNbt(Buffer.concat([message.subarray(0, 1), Buffer.alloc(2), message.subarray(1, -1)]), "java").tag);
-  return commands;
 }
 
 it("matches Java client choices, trigger consumption, OP checks and current player context through BDS form responses", async () => {
@@ -137,8 +122,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   state.scores.addObjective("choice","trigger"); state.scores.set(p.name,"choice",0); state.scores.setTriggerEnabled(p.name,"choice",true);
   const snapshot = () => responses.push([state.scores.get(p.name,"choice"),state.scores.get(p.name,"clicked"),state.scores.get("#offers","clicked"),dim.getBlock({x:13,y:80,z:8}).typeId === "minecraft:gold_block",dim.getBlock({x:13,y:80,z:8}).typeId === "minecraft:diamond_block"]);
   const call = id => ({source:"function "+id,context:[],command:{name:"function",nodes:[{kind:"argument",name:"name",parser:"minecraft:function",start:9,end:9+id.length,value:{kind:"resource",id,tag:false}}]}});
-  const offer = id => { reply = undefined; const result = runtime.execute(call("probe:offer_"+id)); if (!reply || result.status !== "executed" || !(result.core.success || result.core.error === "no result")) throw Error("offer failed "+JSON.stringify(result)); };
-  const choose = async (id, move=false, selection=0) => {offer(id); if(move) p.teleport({x:12.5,y:80,z:8.5}); reply({canceled:false,selection}); await system.waitTicks(2); snapshot();};
+  // The form opens in the tick after the line (#1392).
+  const offer = async id => { reply = undefined; const result = runtime.execute(call("probe:offer_"+id)); await system.waitTicks(2); if (!reply || result.status !== "executed" || !(result.core.success || result.core.error === "no result")) throw Error("offer failed "+JSON.stringify(result)); };
+  const choose = async (id, move=false, selection=0) => {await offer(id); if(move) p.teleport({x:12.5,y:80,z:8.5}); reply({canceled:false,selection}); await system.waitTicks(2); snapshot();};
   await choose("trigger"); await choose("trigger"); await choose("function");
   state.scores.setTriggerEnabled(p.name,"choice",true);
   await choose("wrapped");
@@ -147,9 +133,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   await choose("more",false,1); menus.push(offered); await choose("less"); menus.push(offered);
   // Cancelled, out-of-range, stale and disconnected form responses cannot run a command.
   const before = state.scores.get(p.name,"clicked");
-  offer("function"); reply({canceled:true}); await system.waitTicks(1);
-  offer("function"); reply({canceled:false,selection:99}); await system.waitTicks(1);
-  offer("function"); const stale = reply; offer("trigger"); stale({canceled:false,selection:0}); reply({canceled:true}); await system.waitTicks(1);
+  await offer("function"); reply({canceled:true}); await system.waitTicks(1);
+  await offer("function"); reply({canceled:false,selection:99}); await system.waitTicks(1);
+  await offer("function"); const stale = reply; await offer("trigger"); stale({canceled:false,selection:0}); reply({canceled:true}); await system.waitTicks(1);
   if(state.scores.get(p.name,"clicked") !== before || state.scores.get(outsider.name,"clicked") !== 0) throw Error("invalid response ran");
   // Real API show is exercised on GameTest too; its lack of UI input is recorded separately from injected responses.
   const actualForm = new ActionFormData().title("click probe").button("choose");

@@ -39,7 +39,7 @@ function frameItem(tag: NbtTag | undefined, dataVersion: number | undefined, bed
 /** The entity of a saved frame. Undefined when its direction cannot be read. */
 export function savedFrame(source: NbtCompound, type: string, dimension: string, pos: PlacedEntity["pos"], uuid: string | undefined, dataVersion: number | undefined,
   bedrockId: (id: string) => string | undefined, blocks: MappingLookup | undefined): { entity: PlacedEntity; issues: [field: string, reason: string][] } | undefined {
-  const facing = Number(child(source, "Facing")?.value ?? 0), issues: [string, string][] = [];
+  const facing = Number(child(source, "Facing")?.value ?? 0), turned = (Number(child(source, "ItemRotation")?.value ?? 0) % 8 + 8) % 8, issues: [string, string][] = [];
   if (![0, 1, 2, 3, 4, 5].includes(facing)) return undefined;
   const tags = list(child(source, "Tags")).flatMap(tag => {
     if (tag.type === "string" && tag.value.length > 0 && tag.value.length < 256) return [tag.value];
@@ -53,7 +53,7 @@ export function savedFrame(source: NbtCompound, type: string, dimension: string,
   return {
     entity: {
       type: `je2be:${type.replace("minecraft:", "")}`, dimension, pos, rot: { x: 0, y: 0 }, ...(uuid && { uuid }), tags, persistent: true, equipment: [], scores: [],
-      ...(state.name && { initialState: { name: state.name } }), savedFrame: { facing, ...(typeof item === "object" && { item }) },
+      ...(state.name && { initialState: { name: state.name } }), savedFrame: { facing, ...(turned && { turned }), ...(typeof item === "object" && { item }) },
     }, issues,
   };
 }

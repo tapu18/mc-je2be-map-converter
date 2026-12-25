@@ -33,15 +33,23 @@ export interface LootTable {pools: LootPool[]; functions?: LootFunction[]}
 /** Every condition of a table and the tables it names, for the converter's shared-state analysis. */
 export function lootConditions(id: string, tables: ReadonlyMap<string, LootTable>): Predicate[] { return visitLoot(id, tables).conditions; }
 
-/** Everything a table reaches: conditions, entries that cannot be rolled, and the tables by ID, in the order found. */
-function visitLoot(id: string, tables: ReadonlyMap<string, LootTable>): {conditions: Predicate[]; unsupported: string[]; names: Set<string>} {
-  const unsupported: string[] = [], found: Predicate[] = [], seen = new Set<string>();
+/** The Java IDs of the items a table can give. */
+export function lootItems(id: string, tables: ReadonlyMap<string, LootTable>): Set<string> { return visitLoot(id, tables).items; }
+
+/** Everything a table reaches: items, conditions, entries that cannot be rolled, and the tables by ID, in the order found. */
+function visitLoot(id: string, tables: ReadonlyMap<string, LootTable>): {conditions: Predicate[]; unsupported: string[]; names: Set<string>; items: Set<string>} {
+  const items = new Set<string>(), unsupported: string[] = [], found: Predicate[] = [], seen = new Set<string>();
   const add = (part: {when?: Predicate; functions?: LootFunction[]}) => {
     for (const {when} of [part, ...part.functions ?? []]) if (when) found.push(when);
   };
   const entry = (value: LootEntry): void => {
     add(value);
     if (value.kind === "unsupported") unsupported.push(value.reason);
+    if (value.kind === "item") {
+      items.add(value.id);
+      // `set_enchantments` turns it into the other one.
+      if (value.id === "minecraft:book") items.add("minecraft:enchanted_book");
+    }
     if ("children" in value) value.children.forEach(entry);
     else if (value.kind === "table") table(value.table);
   };
@@ -56,7 +64,7 @@ function visitLoot(id: string, tables: ReadonlyMap<string, LootTable>): {conditi
     for (const pool of value.pools) { add(pool); pool.entries.forEach(entry); }
   };
   table(id);
-  return {conditions: found, unsupported, names: seen};
+  return {conditions: found, unsupported, names: seen, items};
 }
 
 /** Whether a condition can change between the load of a container and the moment a player opens it. */
