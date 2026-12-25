@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { isFailedJob, parseFailedTests } from '../flaky-tests.ts';
-import { mainlineConclusion, recoveryIssueFor } from './policy.ts';
+import { inertBaseChange, mainlineConclusion, recoveryIssueFor } from './policy.ts';
 import type { Issue, WorkflowRun } from './policy.ts';
 import type { Context } from './context.ts';
 import type { GitHub } from './github.ts';
@@ -12,12 +12,19 @@ type Failure = { name: string; job: string; url: string };
 type RecoveryIssue = Pick<Issue, 'number' | 'title' | 'body' | 'state' | 'comments'> & { author: { login: string } | null; closedAt: string | null };
 
 const listed = 100; // Keep issue bodies and comments below GitHub's 65,536 characters.
+const hour = 60 * 60 * 1000;
+/** The planned interval of the periodic runs in ci.yml, and the runs per day it allows (#1343). */
+export const fullIntervalMs = 3 * hour;
+export const fullRunsPerDay = 24 * hour / fullIntervalMs;
+/** GitHub may keep listing the finished first attempt for a while after a rerun request. */
+const rerunLagMs = hour / 4;
 const hash = (name: string) => createHash('sha256').update(name).digest('hex').slice(0, 16);
 const testsMarker = (failures: Failure[]) => `<!-- agent-runner-full-ci-tests:${failures.map(({ name }) => hash(name)).join(',')} -->`;
 const markedTests = (text: string) => [...text.matchAll(/<!-- agent-runner-full-ci-tests:([0-9a-f,]*) -->/g)].flatMap(match => match[1]!.split(','));
 
 /**
- * Watches the periodic and nightly full runs on the base (#1343). A red run is rerun once and then filed as a
+ * Watches the full runs on the base (#1343): periodic, nightly and dispatched ones. GitHub starts cron runs hours
+ * late or not at all, so it also dispatches a run when none started for the planned interval (#1445). A red run is rerun once and then filed as a
  * recovery issue. It never stops merges: only the base's push CI does (base-ci.ts).
  */
 export function createFullCi({ config, log }: Pick<Context, 'config' | 'log'>, github: GitHub, { state, save }: Pick<Store, 'state' | 'save'>) {
@@ -45,7 +52,7 @@ export function createFullCi({ config, log }: Pick<Context, 'config' | 'log'>, g
     for (const older of runs.slice(runs.indexOf(run) + 1)) {
       if (older.status === 'completed' && await conclusionOf(older) === 'success') { good = older; break; }
     }
-    if (!good) return `- 最後に成功した全件: 直近 ${runs.length} 件の定期実行にない`;
+    if (!good) return `- 最後に成功した全件: 直近 ${runs.length} 件の全件の実行にない`;
     const head = `- 最後に成功した全件: ${url(`actions/runs/${good.databaseId}`)}（\`${good.headSha}\`）\n`;
     if (good.headSha === run.headSha) return `${head}- コミットの範囲: なし（同じコミットで成功していた。揺れか環境の変化の可能性がある）`;
     const range = `- コミットの範囲: [\`${good.headSha.slice(0, 8)}...${run.headSha.slice(0, 8)}\`](${url(`compare/${good.headSha}...${run.headSha}`)})`;
@@ -87,13 +94,13 @@ export function createFullCi({ config, log }: Pick<Context, 'config' | 'log'>, g
       issues.push(item.number);
       // The run may already be written here if the state was lost after the last write.
       if (item.state === 'OPEN' && !texts.some(text => text.includes(url(`actions/runs/${id}`) + '（')))
-        await comment(item.number, `${config.base} の定期の全件 CI で、再実行後も同じテストが失敗しました。\n\n${details(run, covered, range)}`);
+        await comment(item.number, `${config.base} の全件 CI で、再実行後も同じテストが失敗しました。\n\n${details(run, covered, range)}`);
       if (item.number === adopted) await gh(['issue', 'edit', String(item.number), '--add-label', 'priority:high']);
     }
     if (rest.length) {
       const created = (await gh(['issue', 'create',
         '--title', `agent-runner full CI run ${id}: ${rest[0]!.name.slice(0, 120)}${rest.length > 1 ? ` ほか ${rest.length - 1} 件` : ''}`,
-        '--body', `${config.base} の定期の全件 CI が、失敗ジョブの再実行後も失敗しています。自動マージは止めていません。原因を直すか、変更と無関係な揺れなら docs/workflow.md の「揺れる実機テスト」に従って隔離してください。\n\n` +
+        '--body', `${config.base} の全件 CI が、失敗ジョブの再実行後も失敗しています。自動マージは止めていません。原因を直すか、変更と無関係な揺れなら docs/workflow.md の「揺れる実機テスト」に従って隔離してください。\n\n` +
           `${details(run, rest, range)}\n\n## 完了条件\n\n- [ ] 落ちたテストが、修正 PR の CI（変更したテスト自身か \`ci:full\` ラベル）で成功する、または隔離して追跡 Issue に記録されている\n- [ ] \`npm run check\` が通る`,
         '--label', 'status:ready', '--label', 'priority:high', '--label', 'type:bug',
         ...(config.milestones ? ['--milestone', config.milestones[0]!] : [])])).trim();
@@ -104,31 +111,65 @@ export function createFullCi({ config, log }: Pick<Context, 'config' | 'log'>, g
     return issues;
   };
 
+  /** Runs dispatched on the base count too, whether a person or this runner started them. Newest first. */
+  const fullRuns = async (): Promise<FullRun[]> => (await Promise.all(['schedule', 'workflow_dispatch'].map(event =>
+    json<FullRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', event, '--limit', '100',
+      '--json', 'databaseId,attempt,headSha,event,status,conclusion,createdAt'])))).flat().sort((a, b) => b.databaseId - a.databaseId);
+
+  /** Rerun or file the newest full run if it is red. Returns true while a requested rerun may still be starting. */
+  const recover = async (runs: FullRun[]): Promise<boolean> => {
+    const run = runs.find(entry => entry.conclusion !== 'cancelled');
+    if (!run || run.status !== 'completed' || run.conclusion === 'success') return false;
+    const id = run.databaseId;
+    const recovery = state.fullRecovery?.[id] ?? {};
+    if (recovery.issues) return false;
+    if (run.attempt === 1 && recovery.rerunRequested) return Date.now() - (recovery.rerunAt ?? 0) < rerunLagMs;
+    if (await conclusionOf(run) === 'success') return false;
+    (state.fullRecovery ??= {})[id] = recovery;
+    if (run.attempt === 1) {
+      // Persist first, as in base-ci.ts: a lost response can still mean the request was accepted.
+      recovery.rerunRequested = true;
+      recovery.rerunAt = Date.now();
+      await save();
+      log(`${config.base} の全件 CI run ${id} の失敗ジョブを再実行します（自動マージは続けます）`);
+      await gh(['run', 'rerun', String(id), '--failed']);
+      return true;
+    }
+    recovery.issues = await report(runs, run);
+    await save();
+    log(`${config.base} の全件 CI run ${id} が再実行後も失敗。復旧 Issue ${recovery.issues.map(number => `#${number}`).join(' ')}（自動マージは続けます）`);
+    return false;
+  };
+
+  /** Dispatch a full run when cron has not started one for the interval and the base has changed since. */
+  const startIfLate = async (runs: FullRun[]): Promise<void> => {
+    if (runs.some(run => run.status !== 'completed')) return;
+    const now = Date.now();
+    if (state.fullStart && now - state.fullStart.at < fullIntervalMs) return;
+    // A cancelled run was replaced or stopped, so it did not test its commit.
+    const started = runs.filter(run => run.conclusion !== 'cancelled');
+    const last = started[0];
+    if (last && now - Date.parse(last.createdAt) < fullIntervalMs) return;
+    // Late cron runs can bunch up. Never add to a day that already has the planned number of runs.
+    if (started.filter(run => now - Date.parse(run.createdAt) < 24 * hour).length >= fullRunsPerDay) return;
+    if (last) {
+      const changed = (await git(['diff', '--no-renames', '--name-only', '-z', last.headSha, `origin/${config.base}`])).split('\0').filter(Boolean);
+      if (changed.every(inertBaseChange)) return;
+    }
+    // Persist first: a lost response can still mean the request was accepted.
+    state.fullStart = { at: now };
+    await save();
+    log(`${config.base} の全件 CI を起動します（最後の開始: ${last?.createdAt ?? 'なし'}）`);
+    await gh(['workflow', 'run', 'ci.yml', '--ref', config.base, '-f', 'periodic=true']);
+  };
+
   return {
-    /** Handle the newest full run once per tick. Failures here are logged and never hold merges. */
+    /** Handle the newest full run, then start one if cron is late. Failures here are logged and never hold merges. */
     refresh: async (): Promise<void> => {
       try {
-        const runs = await json<FullRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', config.base, '--event', 'schedule', '--limit', '100',
-          '--json', 'databaseId,attempt,headSha,event,status,conclusion,createdAt']);
-        const run = runs.find(entry => entry.conclusion !== 'cancelled');
-        if (!run || run.status !== 'completed' || run.conclusion === 'success') return;
-        const id = run.databaseId;
-        const recovery = state.fullRecovery?.[id] ?? {};
-        if (recovery.issues || (run.attempt === 1 && recovery.rerunRequested)) return;
-        if (await conclusionOf(run) === 'success') return;
-        (state.fullRecovery ??= {})[id] = recovery;
-        if (run.attempt === 1) {
-          // Persist first, as in base-ci.ts: a lost response can still mean the request was accepted.
-          recovery.rerunRequested = true;
-          await save();
-          log(`${config.base} の定期の全件 CI run ${id} の失敗ジョブを再実行します（自動マージは続けます）`);
-          await gh(['run', 'rerun', String(id), '--failed']);
-          return;
-        }
-        recovery.issues = await report(runs, run);
-        await save();
-        log(`${config.base} の定期の全件 CI run ${id} が再実行後も失敗。復旧 Issue ${recovery.issues.map(number => `#${number}`).join(' ')}（自動マージは続けます）`);
-      } catch (error) { log(`定期の全件 CI を確認できません（自動マージは続けます）: ${String(error)}`); }
+        const runs = await fullRuns();
+        if (!await recover(runs)) await startIfLate(runs);
+      } catch (error) { log(`全件 CI を確認・起動できません（自動マージは続けます）: ${String(error)}`); }
     },
   };
 }
