@@ -25,6 +25,15 @@ export function matchesNbt(value: NbtTag, pattern: NbtTag, looseLists = false): 
   return value.value === pattern.value;
 }
 
+export type NbtArray = Extract<NbtTag, {type: "byteArray" | "intArray" | "longArray"}>;
+export const isNbtArray = (tag: NbtTag): tag is NbtArray => tag.type === "byteArray" || tag.type === "intArray" || tag.type === "longArray";
+/** The elements of a numeric array as tags. Paths treat them like list elements (e.g. UUID[0]), but changing one does not change the array. */
+export function arrayElements(tag: NbtArray): NbtTag[] {
+  if (tag.type === "longArray") return Array.from(tag.value, value => ({type: "long", value}));
+  const type = tag.type === "byteArray" ? "byte" : "int";
+  return Array.from(tag.value, value => ({type, value}));
+}
+
 /** Resolve all existing values in a parsed NBT path, preserving list order. */
 export function getNbtPath(root: NbtTag, path: readonly NbtPathNode[]): NbtTag[] {
   let current = [root];
@@ -37,12 +46,12 @@ export function getNbtPath(root: NbtTag, path: readonly NbtPathNode[]): NbtTag[]
       } else if (node.kind === "index" && tag.type === "list") {
         const child = tag.value.at(node.index);
         if (child !== undefined) next.push(child);
-      } else if (node.kind === "index" && (tag.type === "byteArray" || tag.type === "intArray" || tag.type === "longArray")) {
-        // Java indexes numeric arrays like lists (e.g. UUID[0]).
+      } else if (node.kind === "index" && isNbtArray(tag)) {
         const child = tag.value.at(node.index);
         if (typeof child === "bigint") next.push({type: "long", value: child});
         else if (child !== undefined) next.push({type: tag.type === "byteArray" ? "byte" : "int", value: child});
       } else if (node.kind === "all" && tag.type === "list") next.push(...tag.value);
+      else if (node.kind === "all" && isNbtArray(tag)) next.push(...arrayElements(tag));
       else if (node.kind === "filter") {
         if (node.compound) { if (matchesNbt(tag, node.filter, node.looseLists)) next.push(tag); }
         else if (tag.type === "list") next.push(...tag.value.filter(child => matchesNbt(child, node.filter, node.looseLists)));

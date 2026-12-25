@@ -94,7 +94,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `ArmorItems` | × | × | × | × | 旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める |
 | `Inventory` | ○ | ○ | ○ | × | プレイヤー（書き込み不可）・村人・ピグリンだけ |
 | `SelectedItem` | ○ | × | × | ○ | プレイヤーだけ |
-| `EnderItems` | ○ | × | × | × | プレイヤーだけ。BDS で中身を読めるかは未確認 |
+| `EnderItems` | ○ | × | × | × | プレイヤーだけ |
 | `Item` | ○ | ○ | ○ | ○ | 落下アイテムと、召喚した額縁・エンティティを付けた保存済みの額縁だけ。`Item` 全体と `id`・`count`・`components` を書ける（範囲と差：[落下アイテム](#落下アイテムの中身)、[額縁](#額縁の中身)） |
 | `Health` | ○ | ○ | ○ | × | 体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可 |
 | `active_effects` | × | × | × | ○ | `nbt=` は `id` だけを比べる。BE にない効果は不可。`effect` コマンドは使える |
@@ -212,8 +212,23 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | プレイヤーが取り出したアイテム | コマンドに値を直接書いた `Item` のほかは、名前や `custom_data` のないアイテムが出てくる |
 | 旗 | 色と柄が出る。柄が出るのは、`Item` に値を直接書く行と、`summon` に書いた旗だけ。ほかから写した旗は、同じ色と柄を額縁に直接書く行があれば柄も出て、なければ色だけになる。`Item` 全体の読み取りには、どちらでも柄と `tooltip_display` が残る（[実測](../findings/04-Script-API/1468-frame-banners.md)）。`banner_patterns` だけを読み書きするパス、`give`・`item replace`・`loot` で渡す柄つきの旗、BE にない柄は使えない |
 | 旧形式（1.20.4 以前）の `Item set value {id,Count,tag}` | `tag` の独自のキーと `CustomModelData` は変換する。旗では `BlockEntityTag.Patterns` と、`HideFlags`（1 と 64 のビットを含まない値）も変換する。ほかの専用キー（`display`・`Enchantments`・旗以外の `HideFlags` など）を含む値は、その行が失敗する（要対応） |
-| 旧形式の `Item.Count` の読み取り | `Item.count` として読む。書き込みと削除は変換しない |
+| 旧形式の `Item.Count` | 読み書きできる（[旧形式の個数](#旧形式の個数-count)） |
 | 対象にできない額縁 | プレイヤーが置いた額縁（警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
+
+## 旧形式の個数 `Count`
+
+1.20.4 以前のワールド・パックの `data … entity`・`execute if|unless data entity`・`execute store … entity` にある `Count` のパスは、`count` に直す（[実測](../findings/09-コマンドの文法-Java-26-3/1524-legacy-item-counts.md)）。アイテムを絞るフィルタ（`Inventory[{id:…,Count:3b}]`）の `Count` と、`Inventory`・`HandItems`・`ArmorItems` に直接書く値の `Count` も同じ。
+
+| パス | 読み取り | 書き込み |
+| --- | --- | --- |
+| `Item.Count` | 落下アイテム・額縁 | `set`・`remove`・`execute store`。Java 1.20.4 と同じく byte に切り詰め、0 以下・数でない値・削除ではアイテムがなくなる（落下アイテムは消え、額縁は空になる）。額縁はいつも 1 個。BE の最大の重ね数を超える個数では、その行が失敗する |
+| `SelectedItem.Count`・`EnderItems[…].Count` | プレイヤー | Java でも不可（要対応） |
+| `Inventory[…].Count` | プレイヤー・村人・ピグリン | 村人・ピグリンだけ。個数がなくなったアイテムは消える |
+| `HandItems[…].Count`・`ArmorItems[…].Count` | 防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレム。`HandItems[{id:…}].Count` のように種類で絞る。`HandItems[0].Count` のような番号の形は、スロットが空でなければ行が失敗する（警告 `CHAIN_ENTITY_EQUIPMENT_TARGET`・`DP_ENTITY_EQUIPMENT_TARGET`） | 不可（要対応）。`HandItems[0]` へのアイテム全体の書き込みは使える |
+| チェスト付きエンティティの `Items[…].Count` | 不可（要対応） | 不可（要対応） |
+
+- 読んだ値は、Java 1.20.4 と同じく byte（`5b`）になる。
+- JSON テキストの `nbt`、`data merge entity` と `summon` に書く `HandItems` などの `Count` は、まだ直していない（未確認、[#1571](https://github.com/tapu18/silkport/issues/1571)）。
 
 ## 代替エンティティの近似
 
