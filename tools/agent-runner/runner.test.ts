@@ -592,6 +592,30 @@ it('claims, resumes in its own worktree, waits for all CI, and merges with a SHA
   expect((await f.state()).tasks[0].phase).toBe('done');
 });
 
+it('merges a quarantine PR through its own issue and leaves the claimed tracking issue open (#1554)', async () => {
+  const f = await fixture();
+  const tracking = { number: 7, title: 'Flaky a.servers.test.ts', body: '', state: 'OPEN', labels: [{ name: 'status:in-progress' }],
+    comments: [issueComment('claim: other-worker (branch 7-fix)')] };
+  await f.update(d => {
+    d.issues = [tracking, { number: 8, title: '隔離: a.servers.test.ts（#7）', body: '追跡: #7', state: 'OPEN',
+      labels: [{ name: 'status:ready' }, { name: 'priority:high' }], comments: [] }];
+    d.workers = {}; // The worker's PR closes #8 only and has passing checks.
+  });
+  await f.run(); // claim
+  await f.run(); // worker opens the PR
+  // A PR that only refers to its issue never merges, however green it is (the shape of #1541).
+  await f.update(d => { d.prs[0]!.closingIssuesReferences = []; });
+  await f.run();
+  expect(merges((await f.load()).calls)).toHaveLength(0);
+  await f.update(d => { d.prs[0]!.closingIssuesReferences = [{ number: 8 }]; });
+  await f.run();
+  const data = await f.load();
+  expect(merges(data.calls)).toHaveLength(1);
+  expect(data.workerPrompts).toHaveLength(1);
+  expect(data.issues.find(item => item.number === 8)!.state).toBe('CLOSED');
+  expect(data.issues.find(item => item.number === 7)).toEqual(tracking);
+});
+
 const failedBaseRun: WorkflowRun = {
   databaseId: 42, attempt: 1, headSha: 'base', event: 'push', status: 'completed', conclusion: 'failure',
 };

@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { CommandParser, executeCommand, nbtToPlain, RuntimeState, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { paths } from "./paths.ts";
 
-it.each(["storage-forms", "storage-arrays"])("executes %s and matches Java's values, command results and success flags", name => {
+it.each(["storage-forms", "storage-arrays", "storage-filter-paths"])("executes %s and matches Java's values, command results and success flags", name => {
   const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
   const scenario = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.json`, import.meta.url), "utf8"));
   const expected = JSON.parse(readFileSync(new URL(`../../../scenarios/datapack/${name}.java.json`, import.meta.url), "utf8"));

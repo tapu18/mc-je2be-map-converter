@@ -149,6 +149,8 @@ jobs:
           JE2BE_SCENARIO_SKIP_JAVA: ${{ matrix.skipJava[0] && toJSON(matrix.skipJava) || '' }}
           JE2BE_PLAYTEST_IDS: ${{ matrix.playtests[0] && toJSON(matrix.playtests) || '' }}
           JE2BE_RETRY_REPORT: servers/test-retries.jsonl
+          # 定期の全件は使い回しの検証モード（#1517）。夜間・手動・PR は製品と同じ動きで流す
+          JE2BE_VERIFY_REUSE: ${{ (inputs.periodic || (github.event_name == 'schedule' && github.event.schedule != '23 18 * * *')) && '1' || '' }}
         run: node tools/run-server-test-job.ts
       - name: ログと実測結果を保存
         if: always()
