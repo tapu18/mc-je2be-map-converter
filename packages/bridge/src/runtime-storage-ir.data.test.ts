@@ -4,7 +4,8 @@ import { CommandParser, compileMacroTemplate, executeCommand, nbtToPlain, Runtim
 import { paths } from "./paths.ts";
 
 it.each([
-  ["storage-forms", "26.3", "snbt"], ["storage-arrays", "26.3", "snbt"], ["snbt-unsigned", "26.3", "snbt"],
+  ["storage-forms", "26.3", "snbt"], ["storage-arrays", "26.3", "snbt"], ["storage-filter-paths", "26.3", "snbt"],
+  ["snbt-unsigned", "26.3", "snbt"],
   // Java before 1.21.5 reads the numbers that 26.3 rejects as strings (#1539).
   ["snbt-number-syntax", "26.3", "snbt"], ["snbt-number-syntax", "1.21.4", "json"],
 ] as const)("executes %s and matches the values, command results and success flags of Java %s", (name, version, textFormat) => {
