@@ -4,6 +4,7 @@ import {join} from "node:path";
 import {expect, it} from "vitest";
 import {CommandParser, paintingStructures, toCommandIR, type CommandTreeNode} from "@je2be/core";
 import {BedrockServer, jsonLines, paths} from "@je2be/bridge";
+import {layFloorSource} from "../../bridge/src/poc-kit.ts";
 import {SCRIPT_API_VERSION} from "@je2be/converter";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
@@ -32,6 +33,7 @@ const lines = Object.fromEntries([...setup, ...names.flatMap(name => [...change(
 const observer = `
 import {ItemStack, system, world} from "@minecraft/server";
 import {session} from "./main.js";
+${layFloorSource}
 const lines = JSON.parse(${JSON.stringify(JSON.stringify(lines, (_, value) => value instanceof Map ? {map: [...value]} : value))}, (_, value) => Array.isArray(value?.map) ? new Map(value.map) : value);
 const cases = ${JSON.stringify(Object.fromEntries(names.map(name => [name, {x: x(name), before: cases[name]!.before, change: change(name), read: read(name)}])))};
 const out = (kind, row) => console.warn("PAINTING_TEST " + JSON.stringify({kind, ...row}));
@@ -40,7 +42,7 @@ const dim = () => world.getDimension("overworld");
 const one = tag => dim().getEntities({tags: [tag]});
 const items = at => dim().getEntities({type: "minecraft:item"}).filter(e => Math.abs(e.location.x - at - 0.5) < 3.5).map(e => e.nameTag || e.getComponent("minecraft:item").itemStack.typeId);
 async function test() {
-  dim().runCommand("fill 0 -60 0 63 -50 0 stone"); dim().runCommand("fill 0 -60 1 63 -50 4 air"); dim().runCommand("fill 0 -61 1 63 -61 4 stone");
+  await layFloor(dim(), "fill 0 -60 0 63 -50 0 stone"); dim().runCommand("fill 0 -60 1 63 -50 4 air"); dim().runCommand("fill 0 -61 1 63 -61 4 stone");
   out("setup", {results: ${JSON.stringify(setup)}.map(run)});
   // An objective that the runtime does not manage, and an item that lay there before.
   const raw = world.scoreboard.addObjective("raw", "raw");

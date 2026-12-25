@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { expect, it } from "vitest";
 import { MappingLookup } from "@je2be/core";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { writeInitPack, fixedJavaVersion, javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
 import { loadScenarioDatapack, startScenarioJava } from "../../bridge/src/scenario/datapack.ts";
@@ -88,14 +89,14 @@ it("compares item-specific and wildcard consumption with Java and observes BDS c
 import { GameMode, ItemStack, system, world } from "@minecraft/server";
 import { LookDuration, spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session } from "./main.js";
-
+${layFloorSource}
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   if (id !== "probe:consume") return;
   try {
     const dim = world.getDimension("overworld");
     const start = {x: 8.5, y: 80, z: 8.5};
     while (!session || !dim.isChunkLoaded(start)) await system.waitTicks(1);
-    dim.runCommand("fill 5 79 5 16 79 16 stone");
+    await layFloor(dim, "fill 5 79 5 16 79 16 stone");
     const byPlayer = new Map();
     for (const [event, label] of [["itemStartUse", "start"], ["itemCompleteUse", "complete"], ["itemReleaseUse", "release"]]) {
       world.afterEvents[event].subscribe(e => {

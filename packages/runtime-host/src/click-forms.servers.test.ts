@@ -3,6 +3,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "no
 import { dirname, join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths, rewriteResources } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { writeInitPack, loadRewriteContext, setupJavaGrammar, javaGrammarSources, fixedJavaVersion } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
 import { startScenarioJava, loadScenarioDatapack } from "../../bridge/src/scenario/datapack.ts";
@@ -96,12 +97,13 @@ import { ActionFormData } from "@minecraft/server-ui";
 import { RuntimeSession, RuntimeState, deserializeCommandIR } from "./main.js";
 import { datapacks } from "./datapacks.js";
 import { nativeCommands } from "./data.js";
+${layFloorSource}
 let started = false;
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
  if (id !== "probe:click" || started) return; started = true;
  try {
   const dim = world.getDimension("overworld");
-  dim.runCommand("fill 5 79 5 18 79 12 stone");
+  await layFloor(dim, "fill 5 79 5 18 79 12 stone");
   const p = spawnSimulatedPlayer({dimension: dim, x:8.5,y:80,z:8.5}, "${bot}", GameMode.Survival);
   p.addTag("click_recipient"); p.commandPermissionLevel = CommandPermissionLevel.Any;
   const outsider = spawnSimulatedPlayer({dimension: dim, x:10.5,y:80,z:8.5}, "OtherProbe", GameMode.Survival);

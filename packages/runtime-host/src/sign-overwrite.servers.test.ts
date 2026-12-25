@@ -2,6 +2,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { signClickKey, type SignClickTable } from "@je2be/core";
 import { writeInitPack } from "@je2be/converter";
 
@@ -74,6 +75,7 @@ it("keeps or replaces the block entity as measured in Java 26.3", async () => {
 import { Direction, GameMode, ItemStack, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import * as main from "./main.js";
+${layFloorSource}
 const writes = ${JSON.stringify(writes.map(([, bedrock], index) => bedrock.replaceAll("@", at(index))))};
 system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
  if (id !== "probe:overwrite") return;
@@ -81,7 +83,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   for (let i = 0; i < 200 && !main.session; i++) await system.waitTicks(1);
   if (!main.session) throw Error("runtime session did not start");
   const dim = world.getDimension("overworld"), sign = 'standing_sign ["ground_sign_direction"=0]';
-  dim.runCommand("fill 0 79 0 40 79 14 stone");
+  await layFloor(dim, "fill 0 79 0 40 79 14 stone");
   dim.runCommand("setblock ${plainSign} 80 5 "+sign);
   dim.runCommand('structure save "probe:sign" ${plainSign} 80 5 ${plainSign} 80 5 false memory');
   const block = i => dim.getBlock({x: 1 + 2 * i, y: 80, z: 5});

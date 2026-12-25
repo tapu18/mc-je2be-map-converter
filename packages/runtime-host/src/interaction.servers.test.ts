@@ -2,6 +2,7 @@ import { readFileSync, writeFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, paths } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { CommandParser, deserializeStorage, serializeCommandIR, toCommandIR, type CommandTreeNode } from "@je2be/core";
 import { loadScenarios } from "../../bridge/src/scenario/load.ts";
 import { javaTicks, buildConvertedWorld } from "../../bridge/src/scenario/run.ts";
@@ -39,6 +40,7 @@ it("delivers attributed clicks for placed and summoned interactions, with remova
 import {session, deserializeCommandIR, dispatchEntityInteraction} from "./main.js";
 import {system, world, GameMode} from "@minecraft/server";
 import {spawnSimulatedPlayer, LookDuration} from "@minecraft/server-gametest";
+${layFloorSource}
 const commands = ${JSON.stringify(wire)};
 let dimension;
 const target = tag => dimension.getEntities({type:"je2be:interaction",tags:[tag]})[0];
@@ -65,7 +67,7 @@ system.afterEvents.scriptEventReceive.subscribe(async event => {
       world.setDynamicProperty("je2be:initialized", undefined);
       world.setDynamicProperty("je2be:entity_progress", 0);
     } else if (op === "clicks") {
-      dimension.runCommand("fill 8 -51 8 26 -51 26 stone");
+      await layFloor(dimension, "fill 8 -51 8 26 -51 26 stone");
       const bot = spawnSimulatedPlayer({x:12.5,y:-50,z:10.5,dimension},"InteractionBot",GameMode.Survival);
       bot.setDynamicProperty("je2be:java_uuid","000000c9-ffff-ff36-0000-00cbffffff34");
       result = [];

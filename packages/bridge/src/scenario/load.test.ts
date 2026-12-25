@@ -2,7 +2,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { afterEach, expect, it, vi } from "vitest";
-import { loadScenarios } from "./load.ts";
+import { loadPlaytestScenarios, loadScenarios } from "./load.ts";
 
 const dirs: string[] = [];
 afterEach(() => { for (const dir of dirs.splice(0)) rmSync(dir, {recursive: true, force: true}); });
@@ -66,4 +66,21 @@ it("accepts interact only in play, by a listed player, on a plain tag (#1182)", 
   expect(load({ play: [click("other")] })).toThrow("interact");
   expect(load({ play: [click("bot", "a] @e[")] })).toThrow("interact");
   expect(load({ actions: [click("bot")] })).toThrow("interact");
+});
+
+it("reads the source version and its built-in packs, and keeps such a scenario out of the playtest maps (#1448)", () => {
+  const load = (java: unknown, extra: object = {}) => {
+    const dir = mkdtempSync(join(tmpdir(), "je2be-scenario-load-"));
+    dirs.push(dir);
+    writeFileSync(join(dir, "old.json"), JSON.stringify({ description: "old", setup: [], actions: [], observe: {}, play: [{ ticks: 1 }], java, ...extra }));
+    return dir;
+  };
+  const java = { version: "1.20.4", enabledPacks: ["bundle", "update_1_21"] };
+  expect(loadScenarios(load(java))).toMatchObject([{ id: "old", java }]);
+  expect(loadPlaytestScenarios(load(java))).toEqual([]);
+  expect(loadPlaytestScenarios(load(undefined))).toHaveLength(1);
+  for (const bad of [{}, { version: "latest" }, { version: "1.20.4", enabledPacks: ["vanilla"] }, { version: "1.20.4", enabledPacks: ["file/pack"] }, { version: "1.20.4", enabledPacks: ["bundle", "bundle"] }]) {
+    expect(() => loadScenarios(load(bad)), JSON.stringify(bad)).toThrow("enabledPacks");
+  }
+  expect(() => loadScenarios(load(java, { players: ["bot"] }))).toThrow("players");
 });
