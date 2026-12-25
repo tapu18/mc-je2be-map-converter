@@ -10,7 +10,7 @@ import type { EntityField, EntityFieldUpdate } from "../features/entity_nbt/fiel
 import type { ItemOperation } from "../features/item/command.ts";
 import type { LecternBook } from "../features/lectern/placement.ts";
 import type { SignPlacement } from "../features/text/sign.ts";
-import type { BedrockBlockState } from "../mappings/mappings.ts";
+import type { BedrockBlockCheck } from "../mappings/mappings.ts";
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import type { CommandResult, ExecutionResult } from "./index.ts";
 import type { EquippedItem, EquipmentSlotName } from "./item-predicate.ts";
@@ -180,7 +180,7 @@ export interface ExecutionHost {
   readBlockCandidates?(dimension: string, position: Position): readonly Block[] | {success: false; error: string};
   itemCommand?(operation: ItemOperation): ExecutionResult;
   placeLectern?(dimension: string, position: Position, book: LecternBook, keep: boolean): ExecutionResult;
-  matchBlock?(dimension: string, position: Position, predicate: BedrockBlockState): boolean | undefined;
+  matchBlock?(dimension: string, position: Position, predicate: BedrockBlockCheck): boolean | undefined;
   placeSign?(dimension: string, position: Position, sign: SignPlacement): ExecutionResult;
   writeBlock?(dimension: string, position: Position, block: Block): ExecutionResult;
   /**

@@ -96,6 +96,24 @@ describe("mapping lookup", () => {
     expect(lookup.runtimeBlockPredicate("custom:x")).toBeUndefined();
   });
 
+  it("reads every signal of a stepped plate as powered, and places the one of the table (#1512)", () => {
+    const plate = (id: string, powered: string, redstone_signal: number) => ({ java: { id, states: { powered } }, bedrock: { id, states: { redstone_signal } } });
+    const id = "minecraft:stone_pressure_plate", other = "minecraft:oak_pressure_plate";
+    const lookup = new MappingLookup({ ...tables(), blocks: [id, other].flatMap((id) => [plate(id, "false", 0), plate(id, "true", 15)]) });
+    const signals = Array.from({ length: 15 }, (_, i) => ({ id, states: { redstone_signal: i + 1 } }));
+    expect(lookup.block(id, { powered: "true" })).toMatchObject({ target: { states: { redstone_signal: 15 } }, sharedBy: 1 });
+    expect(lookup.placementRows(id)).toHaveLength(2);
+    expect(lookup.blockReadMappings()[id]).toEqual([[{ redstone_signal: 0 }, id, { powered: "false" }], ...signals.map(({ states }) => [states, id, { powered: "true" }])]);
+    expect(lookup.runtimeBlockPredicate(id, { powered: "true" })).toEqual({ id, states: {}, except: { redstone_signal: 0 } });
+    expect(lookup.runtimeBlockPredicate(id, { powered: "false" })).toEqual({ id, states: { redstone_signal: 0 } });
+    expect(lookup.runtimeBlockPredicate(id)).toEqual({ id, states: {} });
+    // One Bedrock command condition cannot say "not 0", but a list of them can.
+    expect(lookup.blockPredicate(id, { powered: "true" })).toEqual({ status: "inexact", reason: "overlap" });
+    expect(lookup.blockPredicateTargets(id, { powered: "true" })).toEqual({ status: "mapped", targets: signals });
+    expect(lookup.blockTagProblems([id, other], { powered: "true" })).toEqual({ ambiguous: [], lost: [], unmapped: [] });
+    expect(lookup.lostConditionStates(id, { powered: "true" })).toEqual([]);
+  });
+
   it("finds what a block tag cannot tell apart on Bedrock (#1275)", () => {
     const block = (java: string, bedrock: string, states: Record<string, string> = {}, bedrockStates: Record<string, string | number> = {}) =>
       ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: bedrockStates } });

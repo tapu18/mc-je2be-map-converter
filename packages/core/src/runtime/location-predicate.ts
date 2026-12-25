@@ -56,10 +56,10 @@ export function readLocation(v: unknown, mappings?: MappingLookup, sourceVersion
     const blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks);
     const block: NonNullable<LocationTest["block"]> = {...(blocks === undefined ? {} : {blocks}), state: state as Record<string, string>};
     if (blocks === undefined && Object.keys(state).length) throw Error("block state without blocks");
-    if (mappings) block.bedrock = (blocks ?? []).map(id => {
-      const mapped = mappings.blockPredicate(id, block.state);
+    if (mappings) block.bedrock = (blocks ?? []).flatMap(id => {
+      const mapped = mappings.blockPredicateTargets(id, block.state);
       if (mapped.status !== "mapped") throw Error(`block mapping ${id}: ${mapped.status}`);
-      return mapped.target;
+      return mapped.targets;
     });
     result.block = block;
   }
