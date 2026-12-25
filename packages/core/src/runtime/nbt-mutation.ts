@@ -1,5 +1,5 @@
 import type { NbtPathNode } from "../command/arguments.ts";
-import type { NbtTag } from "../nbt/nbt.ts";
+import { unwrapListElement, type NbtTag } from "../nbt/nbt.ts";
 import { getNbtPath, matchesNbt } from "./nbt-path.ts";
 
 /**
@@ -53,7 +53,7 @@ export function equalNbt(a: NbtTag, b: NbtTag): boolean {
 
 /**
  * Java 1.21.5+ lists hold any types, saved as compounds where a value of another type is `{"": value}`. Off by default,
- * because older versions refuse such a value; then nothing changes. Only display NBT, which is normalized afterwards, allows it.
+ * because older versions refuse such a value; then nothing changes (#1533, scenarios/datapack/storage-mixed-lists).
  */
 export interface ListOptions { mixed?: boolean }
 const wrapped = (tag: NbtTag): NbtTag => tag.type === "compound" ? tag : { type: "compound", value: new Map([["", tag]]) };
@@ -67,6 +67,15 @@ function fitElement(list: Extract<NbtTag, {type: "list"}>, value: NbtTag, mixed 
   list.value = list.value.map(wrapped);
   list.elementType = "compound";
   return wrapped(value);
+}
+
+/** Unwrap a list whose elements have come to share one type, so that equal lists have equal representations. */
+function settle(list: Extract<NbtTag, {type: "list"}>): void {
+  if (list.elementType !== "compound" || !list.value.length) return;
+  const type = unwrapListElement(list.value[0]!).type;
+  if (type === "compound" || !list.value.every(element => unwrapListElement(element).type === type)) return;
+  list.value = list.value.map(unwrapListElement);
+  list.elementType = type;
 }
 
 type Slot = { get(): NbtTag; set(value: NbtTag): void; remove(): void; created?: boolean };
@@ -102,30 +111,32 @@ function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag, mixed?: boo
     const index = node.index < 0 ? parent.value.length + node.index : node.index;
     if (index >= 0 && index < parent.value.length) indices = [index];
   } else if (node.kind === "all") {
-    if (create && !parent.value.length) append(parent, create());
+    if (create && !parent.value.length) append(parent, create(), mixed);
     indices = parent.value.map((_, i) => i);
   } else if (node.kind === "filter") {
     const { filter, looseLists } = node;
-    const matches = () => parent.value.flatMap((value, i) => matchesNbt(value, filter, looseLists) ? [i] : []);
+    const matches = () => parent.value.flatMap((value, i) => matchesNbt(unwrapListElement(value), filter, looseLists) ? [i] : []);
     indices = matches();
-    if (create && !indices.length && append(parent, copyNbt(filter))) indices = [parent.value.length - 1];
+    if (create && !indices.length && append(parent, copyNbt(filter), mixed)) indices = [parent.value.length - 1];
   }
   return indices.map(index => ({
-    get: () => parent.value[index]!,
+    get: () => unwrapListElement(parent.value[index]!),
     set: value => {
       const element = fitElement(parent, value, mixed);
-      if (element) parent.value[index] = element;
+      if (!element) return;
+      parent.value[index] = element;
+      settle(parent);
     },
-    remove: () => { parent.value.splice(index, 1); },
+    remove: () => { parent.value.splice(index, 1); settle(parent); },
   }));
 }
 
 const rootSlot = (root: NbtTag): Slot => ({ get: () => root, set: () => {}, remove: () => {} });
 
 /** Java's `getOrCreate`: the tags a path selects, creating what is missing along the way. `last` fills a missing final node. */
-export function ensureNbtPath(root: NbtTag, path: readonly NbtPathNode[], last: NbtTag): NbtTag[] {
+export function ensureNbtPath(root: NbtTag, path: readonly NbtPathNode[], last: NbtTag, {mixed}: ListOptions = {}): NbtTag[] {
   let targets = [rootSlot(root)];
-  for (const [i, node] of path.entries()) targets = targets.flatMap(slot => slots(slot, node, () => container(path[i + 1], last)));
+  for (const [i, node] of path.entries()) targets = targets.flatMap(slot => slots(slot, node, () => container(path[i + 1], last), mixed));
   return targets.map(slot => slot.get());
 }
 
@@ -133,13 +144,19 @@ export function ensureNbtPath(root: NbtTag, path: readonly NbtPathNode[], last: 
 export function setNbtPath(root: NbtTag, path: readonly NbtPathNode[], value: NbtTag, {mixed}: ListOptions = {}): number {
   if (!path.length) return 0;
   let parents = [rootSlot(root)];
-  for (let i = 0; i < path.length - 1; i++) parents = parents.flatMap(slot => slots(slot, path[i]!, () => container(path[i + 1], value)));
+  for (let i = 0; i < path.length - 1; i++) parents = parents.flatMap(slot => slots(slot, path[i]!, () => container(path[i + 1], value), mixed));
   const last = path[path.length - 1]!;
   let count = 0;
   for (const parent of parents) {
     const list = parent.get();
-    if (last.kind === "all" && list.type === "list" && !list.value.length) {
-      if (append(list, copyNbt(value), mixed)) count++;
+    if (last.kind === "all" && list.type === "list") {
+      // Java refills the whole list, so every version accepts a value of another type here.
+      const changed = list.value.length ? list.value.filter(element => !equalNbt(unwrapListElement(element), value)).length : 1;
+      if (changed) {
+        list.value = Array.from({length: list.value.length || 1}, () => copyNbt(value));
+        list.elementType = value.type;
+      }
+      count += changed;
       continue;
     }
     // An unmatched `[{…}]` as the final node assigns nothing.

@@ -5,7 +5,7 @@ import { readJsonText } from "../command/arguments.ts";
 import { StringReader } from "../command/reader.ts";
 // Java版ワールドの保存データの読み込み（region、チャンク、スコアボード、storage、エンティティ）。
 // 圧縮の展開は呼び出し側から渡す（Node / ゲーム内のどちらでも使えるように）。
-import { readNbt, writeNbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
+import { readNbt, unwrapListElement, writeNbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
 import type { ScoreDisplayData } from "../runtime/init-pack.ts";
 
 /** region のチャンクの圧縮形式。1=gzip、2=zlib、3=なし、4=LZ4 */
@@ -104,15 +104,6 @@ export function rewriteRegion(
 
 export function child(tag: NbtTag | undefined, key: string): NbtTag | undefined {
   return tag?.type === "compound" ? tag.value.get(key) : undefined;
-}
-
-/**
- * 26.x 系では、型の混ざったリストの要素が、キーが空文字の compound で包まれて保存される。
- * 例：パレットの `{"": "minecraft:stone"}`。包まれていれば中身を返す。
- */
-export function unwrapListElement(tag: NbtTag): NbtTag {
-  if (tag.type === "compound" && tag.value.size === 1 && tag.value.has("")) return tag.value.get("")!;
-  return tag;
 }
 
 /** NBT を JSON にしやすい値に変換する（long は文字列、配列は数値の配列） */
