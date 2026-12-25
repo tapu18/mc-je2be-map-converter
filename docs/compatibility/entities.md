@@ -130,7 +130,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `variant` | ○ | ○ | × | × | LOAD ストラクチャーブロックが置いた絵画だけ。書くと同じ基準のブロックに新しい絵画を置き直し、タグ・名前・スコアを引き継ぐ。壁か空きが足りない絵柄は、次の tick に元の絵柄へ戻る（Java は最大 100 tick ほど残ってから落ちる）。ほかの種類の `variant` は実行時に失敗する |
 | `facing` | ○ | × | × | × | LOAD ストラクチャーブロックが置いた絵画だけ。書き込みは不可 |
 | 表示エンティティのキー（`transformation`、`billboard`、`interpolation_duration`、`teleport_duration`、`start_interpolation`、`brightness`、`view_range`、`shadow_radius`、`shadow_strength`、`glow_color_override`、`text`、`background`、`shadow`、`line_width`、`text_opacity`、`alignment`、`see_through`、`default_background`、`item`、`item_display`、`block_state`） | ○ | ○ | ○ | × | `data`・`execute store` で読み書きできる。`text` のスコアとセレクタは書いた時点の値に固定する（Java と同じ）。回転・せん断・不均一な拡大を含む 16 成分の行列、`keybind`・`nbt`・`object` の文字は書けない |
-| NBT 全体（パスなし） | × | — | — | — |  |
+| NBT 全体（パスなし） | ○ | — | — | — | 落下アイテムだけ。種類は同じ行の `type=item` で判断し、書いていない行とほかの種類は不可。読めるキーだけを返す（[範囲](#落下アイテムの-nbt-全体)） |
 
 <!-- /generated -->
 
@@ -181,9 +181,23 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | 一部だけ変えられるコンポーネント | `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name`。`lore` は行の追加と、行ごとの変更・削除 |
 | まるごと書くコンポーネント | `custom_name` と、[`give` で使えるもの](items-and-text.md#アイテムのコンポーネント)。消せるのは `custom_name`・`lore` と上の行のものだけ |
 | `Item.components` 全体 | 命令に直接書いた値だけ。ほかから写すときは `Item` ごと写す |
-| 写す元 | 額縁・別の落下アイテム・容器などからは、名前・説明・エンチャントも写る。storage を通すとこれらは落ちる |
+| 写す元 | 額縁・別の落下アイテム・容器などからは、名前・説明・エンチャントも写る。storage を通すとこれらは落ちる（[NBT 全体](#落下アイテムの-nbt-全体)で写せば残る） |
 
 書き換える行には警告 `DP_DROPPED_ITEM_REPLACED`（注意）を出す。
+
+## 落下アイテムの NBT 全体
+
+パスのない `data get entity` と `data modify … from entity` は、対象が落下アイテムだと同じ行からわかるとき（`@e[type=item,…]`、`if entity @s[type=item]` の後の `@s` など）だけ使える。`data modify entity <落下アイテム> {} merge from …` で別の落下アイテムへ写せる（[実測](../findings/38-エンティティの装備-インベントリ-アイテムの-NBT-382/1497-dropped-item-whole-nbt.md)）。
+
+| 項目 | 扱い |
+| --- | --- |
+| 返すキー | `Pos`・`Motion`・`Rotation`・`UUID`・`Tags`・`CustomName`・`Fire`・`OnGround`・`NoGravity`・`Owner`・`Thrower`・`PickupDelay`・`Age`・`Item`。Java でキーがないときは入らない |
+| わからないときに省くキー | `PickupDelay`（書いた後だけわかる）、ランタイムが数える前からあったアイテムの `Age` |
+| 返さないキー | `Health`・`Air`・`Invulnerable`・`PortalCooldown`・`fall_distance` など |
+| `Item` のコンポーネント | `Item` のパスで読めるものに加えて、名前・説明・エンチャント・`unbreakable`。名前と説明は書式コードつきの 1 本の文字列になり、翻訳を含む説明は省く。薬の種類・本の中身・染めた色などは入らない |
+| `merge` の `UUID`・`OnGround` | 書いても変わらない。`UUID` は Java も元の値を保つ。`OnGround` は次の tick に物理で決まる |
+
+読む行には警告 `DP_DROPPED_ITEM_NBT`（注意）を出す。
 
 ## 額縁の中身
 

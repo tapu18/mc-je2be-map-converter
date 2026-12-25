@@ -1,5 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
-import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState } from "@je2be/core/host";
+import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState, type TextFormat } from "@je2be/core/host";
 import { bannerId } from "./banners.ts";
 import { writeItemStack } from "./dropped-item.ts";
 import { fillFrame, frameItem, isFrame } from "./frames.ts";
@@ -150,7 +150,7 @@ export function stackCodec(toBedrock: ReadonlyMap<string, string>) {
 }
 
 export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: RuntimeState["scores"]) {
-  const {editItem} = stackEditor(toBedrock, "entity");
+  const {editItem, wholeStack} = stackEditor(toBedrock, "entity");
   const {toJava, bedrockId, knownId, javaId, stackNbt} = stackCodec(toBedrock);
 
   /**
@@ -305,7 +305,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     return [nbt.int(candidateCount(entity, slot.command, item))];
   }
 
-  function read(entity: Entity, path: readonly NbtPathNode[]) {
+  function read(entity: Entity, path: readonly NbtPathNode[], whole?: {textFormat: TextFormat | undefined}) {
     checkComponentPath(path);
     const source = key(path[0]);
     const field = source === legacyInventory ? "Inventory" : source;
@@ -341,7 +341,10 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
       }
       if (field !== "Item" || entity.typeId !== "minecraft:item") return unsupported(field + " has no supported Bedrock entity representation on " + entity.typeId);
       const item = entity.getComponent("minecraft:item")?.itemStack;
-      return item ? readStack(item, parts) : [];
+      if (!item) return [];
+      if (!whole) return readStack(item, parts);
+      javaId(item);
+      return getNbtPath(wholeStack(item, whole.textFormat === "json"), parts);
     }
     const player = entity.typeId === "minecraft:player";
     if (!field || !(player || field === "Inventory" && mobInventory.has(entity.typeId))) {

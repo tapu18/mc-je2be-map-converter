@@ -81,7 +81,7 @@ vi.mock("./java-grammars.ts", async (importOriginal) => ({
       targetPath: {type: "argument", parser: "minecraft:nbt_path", children: {set: {type: "literal", children: {value: {type: "literal", children: {
         value: {type: "argument", parser: "minecraft:nbt_tag", executable: true},
       }}, from: {type: "literal", children: {
-        entity: {type: "literal", children: {source: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, children: {sourcePath: {type: "argument", parser: "minecraft:nbt_path", executable: true}}}}},
+        entity: {type: "literal", children: {source: {type: "argument", parser: "minecraft:entity", properties: {type: "entities", amount: "single"}, executable: true, children: {sourcePath: {type: "argument", parser: "minecraft:nbt_path", executable: true}}}}},
         storage: {type: "literal", children: {source: {type: "argument", parser: "minecraft:resource_location", children: {sourcePath: {type: "argument", parser: "minecraft:nbt_path", executable: true}}}}},
       }}}}}},
     }}}}}}}},
@@ -1357,6 +1357,17 @@ it("reports what a write of a dropped item's stack does not keep (#1353), and th
       [lines[4], "DP_FRAME_ITEM_TYPE", "caution"], [lines[4], "DP_FRAME_SELECTOR", "caution"],
     ]);
     expect(["dropped item replaced", "frame item type limited"].map(reason => classifyReason("chain", report.diagnostics.find(d => d.reason === reason)!.error!)?.code)).toEqual(["CHAIN_DROPPED_ITEM_REPLACED", "CHAIN_FRAME_ITEM_TYPE"]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
+it("reports what a read of a dropped item's whole NBT leaves out as a caution (#1497)", () => {
+  const lines = ["data modify entity @e[type=item,limit=1] Fire set from entity @e[type=item,limit=1]", "data modify entity @e[type=item,limit=1] Fire set from entity @s"];
+  const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
+  try {
+    const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
+    const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_DROPPED_ITEM_NBT", "caution"], [lines[1], "DP_ENTITY_NBT", "action"]]);
+    expect(classifyReason("chain", report.diagnostics[0]!.error!)).toMatchObject({ code: "CHAIN_DROPPED_ITEM_NBT" });
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 

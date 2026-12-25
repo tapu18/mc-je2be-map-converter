@@ -1,0 +1,105 @@
+{
+  "description": "落下アイテムの NBT 全体を storage へ写し、別の個体の根へ merge して元の個体を消す。続く行と 5 tick 後の Item・Tags・PickupDelay・位置・UUID を Java と照合する（#1497）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "fill 0 -60 0 40 -60 40 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon item 6.5 -55 2.5 {Tags:[\"it\",\"old\",\"a\"],NoGravity:1b,PickupDelay:32767s,Item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:custom_name\":\"Heart\",\"minecraft:lore\":[\"one\",\"two\"],\"minecraft:damage\":4,\"minecraft:enchantments\":{\"minecraft:sharpness\":3},\"minecraft:custom_data\":{key:\"heart\",Pos:[1.5d,2.5d,3.5d]}}}}",
+        "summon item 14.5 -58 2.5 {Tags:[\"it\",\"old\",\"b\"],PickupDelay:-32768s,Item:{id:\"minecraft:apple\",count:5,components:{\"minecraft:custom_name\":\"Fruit\",\"minecraft:lore\":[\"red\"]}}}",
+        "summon item 22.5 -58 2.5 {Tags:[\"it\",\"c\"],PickupDelay:32767s,Item:{id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:damage\":7}}}",
+        "summon item 30.5 -55 2.5 {Tags:[\"it\",\"d\"],NoGravity:1b,PickupDelay:32767s,Item:{id:\"minecraft:barrier\",count:1}}",
+        "summon item 6.5 -55 10.5 {Tags:[\"it\",\"e\"],NoGravity:1b,PickupDelay:32767s,Item:{id:\"minecraft:stick\",count:2}}",
+        "summon item 14.5 -55 10.5 {Tags:[\"it\",\"f\"],NoGravity:1b,PickupDelay:32767s,Item:{id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:custom_name\":\"Blade\",\"minecraft:enchantments\":{\"minecraft:sharpness\":2,\"minecraft:vanishing_curse\":1}}}}",
+        "schedule function t:write 20t"
+      ],
+      "t:write": [
+        "execute as @e[tag=a] at @s run function t:move",
+        "data modify storage t:o a set from storage t:o got",
+        "execute as @e[tag=b] at @s run function t:move",
+        "data modify storage t:o b set from storage t:o got",
+        "execute as @e[tag=d,type=item] run function t:direct",
+        "execute as @e[tag=e,type=item] run function t:edit",
+        "execute as @e[tag=f,type=item] run function t:sword",
+        "schedule function t:read 5t"
+      ],
+      "t:move": [
+        "execute positioned as @s[type=item] run summon item ~ ~ ~ {Tags:[\"push\",\"new\"],PickupDelay:-32768s,Item:{id:\"minecraft:barrier\",count:1}}",
+        "execute if entity @s[type=item] store result score #get t run data get entity @s",
+        "execute if entity @s[type=item] store success score #set t run data modify storage t:w item set from entity @s",
+        "data modify storage t:w old set from storage t:w item.UUID",
+        "execute if entity @s[type=item] run data modify storage t:w item.UUID set from entity @e[type=item,tag=new,limit=1] UUID",
+        "execute store success score #differs t run data modify storage t:w old set from storage t:w item.UUID",
+        "tag @e[type=item,tag=new] add seen",
+        "execute if entity @s[type=item] store success score #merge t run data modify entity @e[type=item,tag=new,limit=1] {} merge from storage t:w item",
+        "execute if entity @s[type=item] run kill @s",
+        "execute store success score #left t if entity @e[type=item,tag=new]",
+        "data modify storage t:o got set value {}",
+        "data modify storage t:o got.Item set from storage t:w item.Item",
+        "data modify storage t:o got.PickupDelay set from storage t:w item.PickupDelay",
+        "data modify storage t:o got.Age set from storage t:w item.Age",
+        "data modify storage t:o got.Fire set from storage t:w item.Fire",
+        "execute store result storage t:o got.y int 10 run data get storage t:w item.Pos[1]",
+        "execute store result storage t:o got.tags int 1 run data get storage t:w item.Tags"
+      ],
+      "t:direct": [
+        "execute store success score #direct t run data modify entity @s {} merge from entity @e[type=item,tag=c,limit=1]",
+        "tag @s add d"
+      ],
+      "t:edit": [
+        "execute if entity @s[type=item] run data modify storage t:w e set from entity @s",
+        "data modify storage t:o e.uuid set from storage t:w e.UUID",
+        "execute store success score #same t run data modify entity @s {} merge from storage t:w e",
+        "data modify storage t:w e.UUID set value [I;1,2,3,4]",
+        "execute store success score #uuid t run data modify entity @s {} merge from storage t:w e",
+        "execute store success score #uuid.kept t run data modify storage t:o e.uuid set from entity @s UUID",
+        "data remove storage t:o e.uuid",
+        "execute store success score #uuid.only t run data merge entity @e[type=item,tag=e,limit=1] {UUID:[I;1,2,3,4]}",
+        "data modify storage t:w e.UUID set from entity @s UUID",
+        "data modify storage t:w e.Item.count set value 9",
+        "data modify storage t:w e.Tags append value \"more\"",
+        "execute store success score #count t run data modify entity @s {} merge from storage t:w e",
+        "data modify storage t:o e.now set from entity @s Item"
+      ],
+      "t:sword": [
+        "execute if entity @s[type=item] run data modify storage t:w f set from entity @s",
+        "data modify storage t:o f.one set from storage t:w f.Item",
+        "execute store success score #f.same t run data modify entity @s {} merge from storage t:w f",
+        "data modify storage t:w f.Item.components.\"minecraft:custom_data\" set value {n:1}",
+        "execute store success score #f.data t run data modify entity @s {} merge from storage t:w f",
+        "data modify storage t:w f.Item.components.\"minecraft:enchantments\".\"minecraft:sharpness\" set value 4",
+        "execute store success score #f.level t run data modify entity @s {} merge from storage t:w f",
+        "execute if entity @s[type=item] run data modify storage t:w f set from entity @s",
+        "data modify storage t:o f.two set from storage t:w f.Item"
+      ],
+      "t:read": [
+        "execute store result score #items t if entity @e[type=item]",
+        "execute store result score #push t if entity @e[type=item,tag=push]",
+        "execute store result score #a.y t run data get entity @e[tag=a,limit=1] Pos[1] 10",
+        "execute store result score #a.x t run data get entity @e[tag=a,limit=1] Pos[0] 10",
+        "execute store result score #b.x t run data get entity @e[tag=b,limit=1] Pos[0] 10",
+        "execute store result score #d.x t run data get entity @e[tag=d,limit=1] Pos[0] 10",
+        "data modify storage t:o end.a set from entity @e[type=item,tag=a,limit=1] PickupDelay",
+        "data modify storage t:o end.b set from entity @e[type=item,tag=b,limit=1] PickupDelay",
+        "data modify storage t:o end.c set from entity @e[type=item,tag=d,limit=1] Item",
+        "data modify storage t:w end set from entity @e[type=item,tag=a,limit=1]",
+        "data modify storage t:o end.sword set from storage t:w end.Item",
+        "data modify storage t:w end set from entity @e[type=item,tag=b,limit=1]",
+        "data modify storage t:o end.apple set from storage t:w end.Item"
+      ]
+    }
+  },
+  "actions": [
+    {"run": "function t:start"},
+    {"ticks": 35}
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": ["t"],
+    "storage": ["t:o"],
+    "entityTags": ["it"]
+  }
+}

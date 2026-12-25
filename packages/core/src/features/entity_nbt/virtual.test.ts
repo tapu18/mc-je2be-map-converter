@@ -4,7 +4,7 @@ import { StringReader } from "../../command/reader.ts";
 import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionHost, RuntimeEntity } from "../../runtime/context.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
-import { equipmentReadProblem, matchVirtualEntityPath, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
+import { equipmentReadProblem, matchVirtualEntityPath, writeVirtualEntity, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
 
 const path = (s: string) => readNbtPath(new StringReader(s));
 
@@ -102,5 +102,53 @@ describe("Passengers in a condition (#1426)", () => {
   it("does not read what a passenger holds, nor the passengers outside a condition", () => {
     for (const text of ["Passengers[0].id", 'Passengers[{id:"minecraft:villager"}]', "{Passengers:[{}]}"]) expect(unsupportedEntityCondition(path(text)), text).toContain("Passengers");
     expect(unsupportedEntityPath(path("Passengers"))).toContain("Passengers");
+  });
+});
+
+describe("the whole NBT of a dropped item (#1497)", () => {
+  const entity = (type: string): RuntimeEntity => ({id: "1", type, tags: ["a"], dimension: "minecraft:overworld", position: [1, 2, 3], rotation: [0, 0], eyeHeight: 0});
+  const stack = nbt.compound({id: nbt.string("minecraft:clock"), count: nbt.int(2)});
+  const fields: Record<string, NbtTag> = {Tags: nbt.list("string", [nbt.string("a")]), Fire: nbt.short(0), OnGround: nbt.byte(1)};
+  const setup = (item: {success: true; result: number} | {success: false; error: string} = {success: true, result: 1}) => {
+    const calls: string[] = [];
+    const host = {
+      entityUuid: () => [1, 2, 3, 4], entityMotion: () => [0, 0, 0],
+      readEntityField: (_id: string, key: string) => key === "PickupDelay" || key === "Age" ? {error: `${key} is unknown`, writable: true}
+        : key === "NoGravity" ? {error: "unavailable"} : fields[key] ? {value: fields[key]} : {},
+      readEntityItemNbt: () => ({ok: true, values: [stack]}),
+      writeEntityItemNbt: () => { calls.push("item"); return item; },
+      writeEntityFields: (_id: string, update: object) => { calls.push(...Object.keys(update)); return {success: true, result: 1}; },
+      writeEntityTransform: (_id: string, update: object) => { calls.push(...Object.keys(update)); return {success: true, result: 1}; },
+    } as unknown as ExecutionHost;
+    const merge = (value: Record<string, NbtTag>, type = "minecraft:item") =>
+      writeVirtualEntity(host, entity(type), Object.entries(value).map(([key, tag]) => ({path: [{kind: "key", key}], value: tag})), true);
+    return {host, calls, merge};
+  };
+
+  it("lists the keys the host can read and leaves out the others", () => {
+    const result = matchVirtualEntityPath(setup().host, entity("minecraft:item"), []);
+    if (!result.ok) throw Error(result.error);
+    const [root] = result.values;
+    expect(root?.type === "compound" && [...root.value.keys()].sort()).toEqual(["Fire", "Item", "Motion", "OnGround", "Pos", "Rotation", "Tags", "UUID"]);
+    expect(matchVirtualEntityPath(setup().host, entity("minecraft:zombie"), [])).toMatchObject({ok: false, error: "unsupported entity NBT: reading an entity's whole NBT is not supported"});
+  });
+
+  it("merges the stack first, then the other fields, and keeps the UUID", () => {
+    const {calls, merge} = setup(), uuid = (last: number): NbtTag => ({type: "intArray", value: Int32Array.from([1, 2, 3, last])});
+    expect(merge({UUID: uuid(9), OnGround: nbt.byte(0), PickupDelay: nbt.short(5), Pos: nbt.list("double", [4, 5, 6].map(nbt.double)), Item: stack})).toEqual({success: true, result: 1});
+    expect(calls).toEqual(["item", "pickupDelay", "position"]);
+    const same = setup({success: false, error: "nothing changed"});
+    expect(same.merge({UUID: uuid(4), OnGround: nbt.byte(1), Fire: nbt.short(0), Item: stack})).toEqual({success: false, error: "nothing changed"});
+    expect(same.merge({UUID: uuid(9), Item: stack})).toEqual({success: true, result: 1});
+  });
+
+  it("changes nothing when a field or the stack is refused", () => {
+    const refused = setup({success: false, error: "unsupported item"});
+    expect(refused.merge({PickupDelay: nbt.short(5), Item: stack})).toEqual({success: false, error: "unsupported item"});
+    expect(refused.calls).toEqual(["item"]);
+    const field = setup();
+    expect(field.merge({Tags: nbt.int(1), Item: stack})).toMatchObject({success: false});
+    expect(field.merge({Tags: fields.Tags!, Item: stack}, "minecraft:item_frame")).toMatchObject({success: false, error: "unsupported entity NBT: mixed-field item merges cannot be applied atomically"});
+    expect(field.calls).toEqual([]);
   });
 });
