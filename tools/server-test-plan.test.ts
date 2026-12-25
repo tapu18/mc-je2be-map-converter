@@ -182,8 +182,15 @@ describe("server-test matrix", () => {
       expect(schedule([])).toEqual([]);
     });
 
+    it("gives the runner's catch-up run the periodic scope (#1445)", () => {
+      const catchUp = (sinceFull: string[] | undefined) => run({ event: "workflow_dispatch", periodic: "true", sinceFull });
+      expect(catchUp(undefined)).toEqual(normal);
+      expect(catchUp(["packages/core/src/index.ts"])).toEqual(normal);
+      expect(catchUp(["docs/workflow.md"])).toEqual([]);
+    });
+
     it("runs everything with measurements nightly and manually even without changes", () => {
-      for (const trigger of [{ event: "schedule", cron: nightlyCron }, { event: "workflow_dispatch" }]) {
+      for (const trigger of [{ event: "schedule", cron: nightlyCron }, { event: "workflow_dispatch" }, { event: "workflow_dispatch", periodic: "false" }]) {
         expect(run({ ...trigger, sinceFull: [], diff: [] })).toEqual([...normal, measured].sort());
       }
     });
@@ -191,8 +198,9 @@ describe("server-test matrix", () => {
     it("keeps the workflow's schedules, label and parallelism in step with the plan", () => {
       const workflow = readFileSync(join(repoRoot, ".github/workflows/ci.yml"), "utf8");
       expect([...workflow.matchAll(/- cron: "(.+)"/g)].map(([, cron]) => cron)).toEqual([nightlyCron, periodic]);
-      expect(workflow).toContain(`max-parallel: \${{ github.event_name == 'schedule' && ${scheduledParallel} || 20 }}`);
+      expect(workflow).toContain(`max-parallel: \${{ (github.event_name == 'schedule' || inputs.periodic) && ${scheduledParallel} || 20 }}`);
       expect(workflow).toContain("SCHEDULE: ${{ github.event.schedule }}");
+      expect(workflow).toContain("PERIODIC: ${{ inputs.periodic }}");
       expect(workflow).toContain("PR_NUMBER: ${{ github.event.pull_request.number }}");
     });
   });
@@ -403,15 +411,26 @@ describe("server-test matrix", () => {
 
   it("compares with the last full run only when the newest finished one succeeded", async () => {
     const env = { GITHUB_API_URL: "https://api.github.com", GITHUB_REPOSITORY: "owner/repo", GITHUB_TOKEN: "token" };
-    const answer = (...conclusions: string[]) => ({ ok: true, json: async () => ({
-      workflow_runs: conclusions.map((conclusion, index) => ({ id: 9 - index, head_sha: String(index).repeat(40), conclusion })) }) });
-    const fetcher = vi.fn().mockResolvedValueOnce(answer("success", "failure")).mockResolvedValueOnce(answer("cancelled", "success"))
-      .mockResolvedValueOnce(answer("failure", "success")).mockResolvedValueOnce(answer()).mockResolvedValueOnce({ ok: false, status: 403 });
-    vi.stubGlobal("fetch", fetcher);
-    const heads: (string | undefined)[] = [];
-    for (let i = 0; i < 5; i++) heads.push(await lastFullRunHead(env));
-    expect(heads).toEqual(["0".repeat(40), "1".repeat(40), undefined, undefined, undefined]);
-    expect(fetcher.mock.calls[0]![0]).toContain("ci.yml/runs?event=schedule&branch=main&status=completed");
+    // 新しい順の全件。手動・管理プログラムの起動（dispatch）も定期と合わせて新しさを比べる（#1445）
+    type Full = [event: "schedule" | "workflow_dispatch", conclusion: string];
+    const head = async (...full: Full[]) => {
+      vi.stubGlobal("fetch", vi.fn(async (url: string) => {
+        const { pathname, searchParams } = new URL(url);
+        expect(pathname).toBe("/repos/owner/repo/actions/workflows/ci.yml/runs");
+        expect([searchParams.get("branch"), searchParams.get("status")]).toEqual(["main", "completed"]);
+        return { ok: true, json: async () => ({ workflow_runs: full.flatMap(([event, conclusion], index) =>
+          event === searchParams.get("event") ? [{ id: 9 - index, head_sha: String(index).repeat(40), conclusion }] : []) }) };
+      }));
+      return lastFullRunHead(env);
+    };
+    expect(await head(["schedule", "success"], ["schedule", "failure"])).toBe("0".repeat(40));
+    expect(await head(["schedule", "cancelled"], ["schedule", "success"])).toBe("1".repeat(40));
+    expect(await head(["schedule", "failure"], ["schedule", "success"])).toBeUndefined();
+    expect(await head()).toBeUndefined();
+    expect(await head(["workflow_dispatch", "success"], ["schedule", "failure"])).toBe("0".repeat(40));
+    expect(await head(["workflow_dispatch", "failure"], ["schedule", "success"])).toBeUndefined();
+    vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403 })));
+    expect(await lastFullRunHead(env)).toBeUndefined();
   });
 
   it("reads the current ci:full label and runs everything when it cannot", async () => {

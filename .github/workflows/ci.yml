@@ -10,17 +10,22 @@ on:
         description: Run the isolated nightly tests too
         type: boolean
         default: false
+      periodic:
+        description: Same scope as the 3-hourly run (used by the agent runner when cron is late)
+        type: boolean
+        default: false
   schedule:
     # 夜間（03:23 JST）：計測専用の PoC と隔離中も含む全件。tools/server-test-plan.ts の nightlyCron と同じ値にする
     - cron: "23 18 * * *"
     # 定期の全件（3 時間ごと。18 時台は夜間が兼ねる）：計測専用の PoC と隔離中を除く（#1343）
     - cron: "23 0,3,6,9,12,15,21 * * *"
 
-# main への push と定期の CI は実行中に取り消さない（#1330、#1343）。
+# main の CI（push、定期、手動・管理プログラムの全件）は実行中に取り消さない（#1330、#1343、#1445）。
+# main の手動実行は定期と同じグループに入れ、全件を 2 つ同時に流さない。
 # 待機中の古い実行は新しい実行に置き換わり cancelled になる。
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.event_name }}
-  cancel-in-progress: ${{ github.event_name != 'push' && github.event_name != 'schedule' }}
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && 'schedule' || github.event_name }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
   check:
@@ -90,6 +95,7 @@ jobs:
           SCHEDULE: ${{ github.event.schedule }}
           GITHUB_TOKEN: ${{ github.token }}
           INCLUDE_QUARANTINE: ${{ inputs.include_quarantine }}
+          PERIODIC: ${{ inputs.periodic }}
         run: node tools/server-test-plan.ts
 
   servers:
@@ -102,7 +108,7 @@ jobs:
     strategy:
       fail-fast: false
       # 定期の全件は同時実行枠 20 を使い切らず、PR の check に空けておく（tools/server-test-plan.ts の scheduledParallel）
-      max-parallel: ${{ github.event_name == 'schedule' && 12 || 20 }}
+      max-parallel: ${{ (github.event_name == 'schedule' || inputs.periodic) && 12 || 20 }}
       matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - uses: actions/checkout@v7
@@ -184,5 +190,5 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           # 定期の全件は max-parallel で順に流すので、待ち時間と全体の経過時間の目安は当てない
-          LIMITED_PARALLEL: ${{ github.event_name == 'schedule' }}
+          LIMITED_PARALLEL: ${{ github.event_name == 'schedule' || inputs.periodic }}
         run: node tools/server-test-duration.ts
