@@ -6,11 +6,14 @@ import {
 import { buildStack } from "./item-command.ts";
 import { itemLore, setItemLore, stackCodec, storedItemComponents, storeItemComponents } from "./item-nbt.ts";
 
-// Edits of a stack through its Java NBT, for containers (#889) and dropped items (#1353).
+// Edits of a stack through its Java NBT, for containers (#889), dropped items (#1353) and item frames (#1417).
 
 const numeric = (tag: NbtTag | undefined): number | undefined =>
   tag && (typeof tag.value === "number" || typeof tag.value === "bigint") ? Math.trunc(Number(tag.value)) : undefined;
 const nameKey = "minecraft:custom_name", loreKey = "minecraft:lore", itemNameKey = "minecraft:item_name";
+
+/** Java reads a stack of air as no item. */
+const isAir = (tag: NbtCompound) => ["minecraft:air", "air"].includes(child(tag, "id")?.value as string);
 
 const sameText = (a: ItemStack, b: ItemStack) => a.nameTag === b.nameTag && JSON.stringify(itemLore(a)) === JSON.stringify(itemLore(b));
 
@@ -95,9 +98,15 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
 
   /**
    * Edit one stack under the key `Item`. Unlike `entry`, the root also has the name and the lore, so that commands can change
-   * or remove them. `stack` is undefined when the edit leaves no item.
+   * or remove them. The root of an empty frame has no item, and the result has no `stack` when the edit leaves none.
    */
-  function editItem(stack: ItemStack, change: (root: NbtCompound) => number | string, {json, blocks, fresh}: {json: boolean; blocks?: ItemBlocks | undefined; /** The command wrote all the components. */ fresh: boolean}): {changed: number; stack?: ItemStack | undefined} | {error: string} {
+  function editItem(stack: ItemStack | undefined, change: (root: NbtCompound) => number | string, {json, blocks, fresh}: {json: boolean; blocks?: ItemBlocks | undefined; /** The command wrote all the components. */ fresh: boolean}): {changed: number; stack?: ItemStack | undefined} | {error: string} {
+    if (!stack) {
+      const root = nbt.compound({}), changed = change(root);
+      if (typeof changed === "string") return {error: changed};
+      const after = child(root, "Item");
+      return {changed, stack: after?.type === "compound" && !isAir(after) ? stackFor(after, json, blocks) : undefined};
+    }
     const id = child(entry(stack), "id")!.value as string;
     const read = (components: Record<string, NbtTag>) => {
       const result = componentStackSpec(id, nbt.compound(components), json, () => undefined);
@@ -120,8 +129,7 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
 
     const after = child(root, "Item");
     if (after?.type !== "compound") return {changed};
-    // Java reads a stack of air as no item.
-    if (["minecraft:air", "air"].includes(child(after, "id")?.value as string)) return {changed};
+    if (isAir(after)) return {changed};
     if (fresh) return {changed, stack: stackFor(nbt.compound(Object.fromEntries(after.value)), json, blocks)};
     const origin = nbtOrigin(after) as ItemStack | undefined;
     // A stack read from elsewhere has no name and lore in its NBT.

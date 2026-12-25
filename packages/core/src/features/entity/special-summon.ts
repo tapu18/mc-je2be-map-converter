@@ -13,7 +13,7 @@ import type { Position } from "../../runtime/context.ts";
 import { bedrockEffect } from "../effect/ids.ts";
 import { updateEntityField, type EntityField, type EntityFieldUpdate } from "../entity_nbt/fields.ts";
 import { componentStackSpec, lossWarnings, type Losses, type StackSpec } from "../item/components.ts";
-import { frameLooks, frameStructureId, isFrameType, type FrameSpec } from "./frame.ts";
+import { frameLooks, isFrameType, type FrameSpec } from "./frame.ts";
 import { paintingSize, paintingStructures, type PaintingFacing } from "./painting.ts";
 
 export interface CloudEffect { type: string; amplifier: number; duration: number; showParticles: boolean }
@@ -67,8 +67,8 @@ function motionOf(tag: NbtTag | undefined): Position | undefined {
   return values.every(value => value !== undefined) ? values.map(value => Math.abs(value) > 10 ? 0 : value) as Position : undefined;
 }
 
-/** The dropped stack. Components that Bedrock cannot hold are left out: maps use the item as a projectile or a marker. */
-function itemStack(tag: NbtTag | undefined, json: boolean, blocks: (id: string) => readonly string[] | undefined, warnings: string[]): StackSpec | string | undefined {
+/** The stack of a dropped item or a frame. Components that Bedrock cannot hold are left out: maps use the item as a projectile or a marker. */
+export function itemStack(tag: NbtTag | undefined, json: boolean, blocks: (id: string) => readonly string[] | undefined, warnings: string[]): StackSpec | string | undefined {
   const id = tag?.type === "compound" ? tag.value.get("id") : undefined;
   if (tag?.type !== "compound" || id?.type !== "string") return;
   const java = namespaced(id.value), count = numeric(tag.value.get("count") ?? tag.value.get("Count")) ?? 1;
@@ -211,7 +211,7 @@ export function prepareSpecialSummon(ir: CommandIR | undefined, type: string, so
     if (stack && (stack.enchantments || stack.book || stack.customData || stack.compared)) {
       warnings.push(approximated("Item", "条件とデータの読み取りには使えるが、プレイヤーが額縁から取り出したアイテムには、エンチャント・本の中身と、1 個しか重ねられないアイテムの custom_data などが残らない"));
     }
-    return done({kind: "frame", frame: {facing, glow, ...(stack && {shown: {stack: {...stack, amount: 1}, turned, structure: frameStructureId(glow, facing, turned, tag!)}})}}, false);
+    return done({kind: "frame", frame: {facing, glow, turned, ...(stack && {shown: {stack: {...stack, amount: 1}, item: tag!}})}}, false);
   }
   if (type === fireball && value.has("Motion")) warnings.push(approximated("Motion", "Java の火の玉は飛ぶ間に加速するが、BE では最初の速さのまま飛ぶ"));
   return done({kind: "projectile"});
