@@ -1,0 +1,307 @@
+{
+  "description": "動いているピストンの blockState・progress・extending・facing の条件（#1420）。6方向の押し出しと引き戻し、スライムで横に付いたブロック、向きのあるブロックを毎 tick 数え、位置の印で鉄ブロックを追う。反復のコマンドブロックからも数える",
+  "setup": [
+    "scoreboard objectives add m dummy",
+    "scoreboard objectives add at dummy",
+    "setblock 8 -50 10 piston[facing=down]",
+    "setblock 8 -51 10 iron_block",
+    "setblock 8 -52 10 gold_block",
+    "setblock 8 -50 26 sticky_piston[facing=down]",
+    "setblock 8 -51 26 iron_block",
+    "setblock 17 -50 10 piston[facing=up]",
+    "setblock 17 -49 10 iron_block",
+    "setblock 17 -48 10 gold_block",
+    "setblock 17 -50 26 sticky_piston[facing=up]",
+    "setblock 17 -49 26 iron_block",
+    "setblock 26 -50 10 piston[facing=north]",
+    "setblock 26 -50 9 iron_block",
+    "setblock 26 -50 8 gold_block",
+    "setblock 26 -50 26 sticky_piston[facing=north]",
+    "setblock 26 -50 25 iron_block",
+    "setblock 35 -50 10 piston[facing=south]",
+    "setblock 35 -50 11 iron_block",
+    "setblock 35 -50 12 gold_block",
+    "setblock 35 -50 26 sticky_piston[facing=south]",
+    "setblock 35 -50 27 iron_block",
+    "setblock 44 -50 10 piston[facing=west]",
+    "setblock 43 -50 10 iron_block",
+    "setblock 42 -50 10 gold_block",
+    "setblock 44 -50 26 sticky_piston[facing=west]",
+    "setblock 43 -50 26 iron_block",
+    "setblock 53 -50 10 piston[facing=east]",
+    "setblock 54 -50 10 iron_block",
+    "setblock 55 -50 10 gold_block",
+    "setblock 53 -50 26 sticky_piston[facing=east]",
+    "setblock 54 -50 26 iron_block",
+    "setblock 12 -50 42 sticky_piston[facing=east]",
+    "setblock 13 -50 42 slime_block",
+    "setblock 13 -50 43 gold_block",
+    "setblock 26 -50 42 sticky_piston[facing=east]",
+    "setblock 27 -50 42 oak_log[axis=x]",
+    "setblock 40 -50 42 sticky_piston[facing=east]",
+    "setblock 41 -50 42 iron_block",
+    "summon marker 41.5 -49.5 42.5 {Tags:[\"iron\"]}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:tick": [
+        "execute if block 8 -52 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:0b} run scoreboard players add down_iron m 1",
+        "execute if block 8 -52 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:0b} run scoreboard players add down_iron_half m 1",
+        "execute if block 8 -52 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:0b} run scoreboard players add down_iron_as_gold m 1",
+        "execute if block 8 -53 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:0b} run scoreboard players add down_gold m 1",
+        "execute if block 8 -53 10 moving_piston unless block 8 -53 10 moving_piston{blockState:\"minecraft:iron_block\"} run scoreboard players add down_gold_not_iron m 1",
+        "execute if block 8 -52 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:1b} run scoreboard players add down_wrong_facing m 1",
+        "execute if block 8 -52 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:0b} run scoreboard players add down_wrong_extending m 1",
+        "execute if block 8 -52 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:0b} run scoreboard players add down_out m 1",
+        "execute if block 8 -51 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:0b} run scoreboard players add down_back m 1",
+        "execute if block 8 -52 10 moving_piston unless data block 8 -52 10 {block_state:{Name:\"minecraft:iron_block\"}} if data block 8 -52 10 {extending:1b,progress:0.0f,facing:0b} run scoreboard players add down_data m 1",
+        "execute if block 8 -51 26 moving_piston if data block 8 -51 26 {blockState:\"minecraft:iron_block\",extending:0b,source:0b} run scoreboard players add down_data_iron m 1",
+        "execute if block 17 -48 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:1b} run scoreboard players add up_iron m 1",
+        "execute if block 17 -48 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:1b} run scoreboard players add up_iron_half m 1",
+        "execute if block 17 -48 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:1b} run scoreboard players add up_iron_as_gold m 1",
+        "execute if block 17 -47 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:1b} run scoreboard players add up_gold m 1",
+        "execute if block 17 -47 10 moving_piston unless block 17 -47 10 moving_piston{blockState:\"minecraft:iron_block\"} run scoreboard players add up_gold_not_iron m 1",
+        "execute if block 17 -48 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:2b} run scoreboard players add up_wrong_facing m 1",
+        "execute if block 17 -48 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:1b} run scoreboard players add up_wrong_extending m 1",
+        "execute if block 17 -48 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:1b} run scoreboard players add up_out m 1",
+        "execute if block 17 -49 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:1b} run scoreboard players add up_back m 1",
+        "execute if block 17 -48 10 moving_piston unless data block 17 -48 10 {block_state:{Name:\"minecraft:iron_block\"}} if data block 17 -48 10 {extending:1b,progress:0.0f,facing:1b} run scoreboard players add up_data m 1",
+        "execute if block 17 -49 26 moving_piston if data block 17 -49 26 {blockState:\"minecraft:iron_block\",extending:0b,source:0b} run scoreboard players add up_data_iron m 1",
+        "execute if block 26 -50 8 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:2b} run scoreboard players add north_iron m 1",
+        "execute if block 26 -50 8 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:2b} run scoreboard players add north_iron_half m 1",
+        "execute if block 26 -50 8 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:2b} run scoreboard players add north_iron_as_gold m 1",
+        "execute if block 26 -50 7 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:2b} run scoreboard players add north_gold m 1",
+        "execute if block 26 -50 7 moving_piston unless block 26 -50 7 moving_piston{blockState:\"minecraft:iron_block\"} run scoreboard players add north_gold_not_iron m 1",
+        "execute if block 26 -50 8 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:3b} run scoreboard players add north_wrong_facing m 1",
+        "execute if block 26 -50 8 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:2b} run scoreboard players add north_wrong_extending m 1",
+        "execute if block 26 -50 24 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:2b} run scoreboard players add north_out m 1",
+        "execute if block 26 -50 25 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:2b} run scoreboard players add north_back m 1",
+        "execute if block 26 -50 8 moving_piston unless data block 26 -50 8 {block_state:{Name:\"minecraft:iron_block\"}} if data block 26 -50 8 {extending:1b,progress:0.0f,facing:2b} run scoreboard players add north_data m 1",
+        "execute if block 26 -50 25 moving_piston if data block 26 -50 25 {blockState:\"minecraft:iron_block\",extending:0b,source:0b} run scoreboard players add north_data_iron m 1",
+        "execute if block 35 -50 12 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:3b} run scoreboard players add south_iron m 1",
+        "execute if block 35 -50 12 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:3b} run scoreboard players add south_iron_half m 1",
+        "execute if block 35 -50 12 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:3b} run scoreboard players add south_iron_as_gold m 1",
+        "execute if block 35 -50 13 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:3b} run scoreboard players add south_gold m 1",
+        "execute if block 35 -50 13 moving_piston unless block 35 -50 13 moving_piston{blockState:\"minecraft:iron_block\"} run scoreboard players add south_gold_not_iron m 1",
+        "execute if block 35 -50 12 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:4b} run scoreboard players add south_wrong_facing m 1",
+        "execute if block 35 -50 12 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:3b} run scoreboard players add south_wrong_extending m 1",
+        "execute if block 35 -50 28 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:3b} run scoreboard players add south_out m 1",
+        "execute if block 35 -50 27 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:3b} run scoreboard players add south_back m 1",
+        "execute if block 35 -50 12 moving_piston unless data block 35 -50 12 {block_state:{Name:\"minecraft:iron_block\"}} if data block 35 -50 12 {extending:1b,progress:0.0f,facing:3b} run scoreboard players add south_data m 1",
+        "execute if block 35 -50 27 moving_piston if data block 35 -50 27 {blockState:\"minecraft:iron_block\",extending:0b,source:0b} run scoreboard players add south_data_iron m 1",
+        "execute if block 42 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:4b} run scoreboard players add west_iron m 1",
+        "execute if block 42 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:4b} run scoreboard players add west_iron_half m 1",
+        "execute if block 42 -50 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:4b} run scoreboard players add west_iron_as_gold m 1",
+        "execute if block 41 -50 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:4b} run scoreboard players add west_gold m 1",
+        "execute if block 41 -50 10 moving_piston unless block 41 -50 10 moving_piston{blockState:\"minecraft:iron_block\"} run scoreboard players add west_gold_not_iron m 1",
+        "execute if block 42 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add west_wrong_facing m 1",
+        "execute if block 42 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:4b} run scoreboard players add west_wrong_extending m 1",
+        "execute if block 42 -50 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:4b} run scoreboard players add west_out m 1",
+        "execute if block 43 -50 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:4b} run scoreboard players add west_back m 1",
+        "execute if block 42 -50 10 moving_piston unless data block 42 -50 10 {block_state:{Name:\"minecraft:iron_block\"}} if data block 42 -50 10 {extending:1b,progress:0.0f,facing:4b} run scoreboard players add west_data m 1",
+        "execute if block 43 -50 26 moving_piston if data block 43 -50 26 {blockState:\"minecraft:iron_block\",extending:0b,source:0b} run scoreboard players add west_data_iron m 1",
+        "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add east_iron m 1",
+        "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:5b} run scoreboard players add east_iron_half m 1",
+        "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add east_iron_as_gold m 1",
+        "execute if block 56 -50 10 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add east_gold m 1",
+        "execute if block 56 -50 10 moving_piston unless block 56 -50 10 moving_piston{blockState:\"minecraft:iron_block\"} run scoreboard players add east_gold_not_iron m 1",
+        "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:0b} run scoreboard players add east_wrong_facing m 1",
+        "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:5b} run scoreboard players add east_wrong_extending m 1",
+        "execute if block 55 -50 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add east_out m 1",
+        "execute if block 54 -50 26 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:5b} run scoreboard players add east_back m 1",
+        "execute if block 55 -50 10 moving_piston unless data block 55 -50 10 {block_state:{Name:\"minecraft:iron_block\"}} if data block 55 -50 10 {extending:1b,progress:0.0f,facing:5b} run scoreboard players add east_data m 1",
+        "execute if block 54 -50 26 moving_piston if data block 54 -50 26 {blockState:\"minecraft:iron_block\",extending:0b,source:0b} run scoreboard players add east_data_iron m 1",
+        "execute if block 55 -50 10 moving_piston{facing:5} run scoreboard players add int_facing m 1",
+        "execute if block 14 -50 43 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add side_out m 1",
+        "execute if block 13 -50 43 moving_piston{blockState:\"minecraft:gold_block\",progress:0.0f,extending:0b,facing:5b} run scoreboard players add side_back m 1",
+        "execute if block 28 -50 42 moving_piston{blockState:{id:\"minecraft:oak_log\"},progress:0.0f} run scoreboard players add log_out m 1",
+        "execute if block 27 -50 42 moving_piston{blockState:{id:\"minecraft:oak_log\"},progress:0.0f} run scoreboard players add log_back m 1",
+        "execute as @e[type=marker,tag=iron,tag=!moving] at @s unless block ~ ~ ~ iron_block run function t:start",
+        "execute as @e[type=marker,tag=iron,tag=moving] at @s if block ~ ~ ~ iron_block run tag @s remove moving"
+      ],
+      "t:start": [
+        "function t:chase",
+        "tag @s add moving"
+      ],
+      "t:chase": [
+        "scoreboard players set #found m 0",
+        "execute if score #found m matches 0 if block ~1 ~ ~ moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players set #found m 1",
+        "execute if score #found m matches 0 if block ~-1 ~ ~ moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:0b,facing:5b} run scoreboard players set #found m 2",
+        "execute if score #found m matches 0 run scoreboard players add lost m 1",
+        "execute if score #found m matches 1 run scoreboard players add chased_out m 1",
+        "execute if score #found m matches 2 run scoreboard players add chased_back m 1",
+        "execute if score #found m matches 1 run tp @s ~1 ~ ~",
+        "execute if score #found m matches 2 run tp @s ~-1 ~ ~"
+      ],
+      "t:on": [
+        "setblock 8 -49 10 redstone_block",
+        "setblock 8 -49 26 redstone_block",
+        "setblock 17 -51 10 redstone_block",
+        "setblock 17 -51 26 redstone_block",
+        "setblock 26 -50 11 redstone_block",
+        "setblock 26 -50 27 redstone_block",
+        "setblock 35 -50 9 redstone_block",
+        "setblock 35 -50 25 redstone_block",
+        "setblock 45 -50 10 redstone_block",
+        "setblock 45 -50 26 redstone_block",
+        "setblock 52 -50 10 redstone_block",
+        "setblock 52 -50 26 redstone_block",
+        "setblock 11 -50 42 redstone_block",
+        "setblock 25 -50 42 redstone_block",
+        "setblock 39 -50 42 redstone_block"
+      ],
+      "t:off": [
+        "setblock 8 -49 10 air",
+        "setblock 8 -49 26 air",
+        "setblock 17 -51 10 air",
+        "setblock 17 -51 26 air",
+        "setblock 26 -50 11 air",
+        "setblock 26 -50 27 air",
+        "setblock 35 -50 9 air",
+        "setblock 35 -50 25 air",
+        "setblock 45 -50 10 air",
+        "setblock 45 -50 26 air",
+        "setblock 52 -50 10 air",
+        "setblock 52 -50 26 air",
+        "setblock 11 -50 42 air",
+        "setblock 25 -50 42 air",
+        "setblock 39 -50 42 air"
+      ],
+      "t:out": [
+        "execute as @e[type=marker,tag=iron] store result score out at run data get entity @s Pos[0]"
+      ],
+      "t:back": [
+        "execute as @e[type=marker,tag=iron] store result score back at run data get entity @s Pos[0]"
+      ]
+    },
+    "functionTags": {
+      "minecraft:tick": {
+        "values": [
+          "t:tick"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            56
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function t:on",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            4,
+            -58,
+            56
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function t:out",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            6,
+            -58,
+            56
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function t:off",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            8,
+            -58,
+            56
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function t:back",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            20,
+            -58,
+            56
+          ],
+          "kind": "repeat",
+          "facing": "south",
+          "command": "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.0f,extending:1b,facing:5b} run scoreboard players add cb_block m 1"
+        },
+        {
+          "pos": [
+            22,
+            -58,
+            56
+          ],
+          "kind": "repeat",
+          "facing": "south",
+          "command": "execute if block 55 -50 10 moving_piston{blockState:\"minecraft:iron_block\",progress:0.5f,extending:1b,facing:5b} run scoreboard players add cb_half m 1"
+        },
+        {
+          "pos": [
+            24,
+            -58,
+            56
+          ],
+          "kind": "repeat",
+          "facing": "south",
+          "command": "execute if block 55 -50 10 moving_piston if data block 55 -50 10 {blockState:\"minecraft:iron_block\",progress:0.0f} run scoreboard players add cb_data m 1"
+        }
+      ]
+    },
+    {
+      "ticks": 1
+    }
+  ],
+  "play": [
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 2 -58 55 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 4 -58 55 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 6 -58 55 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    },
+    {
+      "run": "setblock 8 -58 55 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "observe": {
+    "scores": [
+      "m",
+      "at"
+    ]
+  },
+  "requiredObservations": [
+    "scores.m",
+    "scores.at"
+  ]
+}

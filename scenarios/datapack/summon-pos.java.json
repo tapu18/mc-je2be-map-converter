@@ -1,0 +1,79 @@
+{
+  "java": "26.3",
+  "state": {
+    "storage": {
+      "probe:summon_pos": {
+        "marker": [
+          8.5,
+          -50,
+          8.5
+        ],
+        "text_at_pos": {
+          "insertion": "0000054e-0000-0000-0000-000000000002",
+          "text": "Nbt",
+          "hover_event": {
+            "name": "Nbt",
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              1358,
+              0,
+              0,
+              2
+            ]
+          }
+        },
+        "marker_relative": [
+          12.5,
+          -49,
+          8.5
+        ],
+        "interaction": [
+          14.5,
+          -50,
+          8.5
+        ],
+        "item_display": [
+          18.5,
+          -50,
+          8.5
+        ],
+        "block_display": [
+          20.5,
+          -50,
+          8.5
+        ],
+        "armor_stand": [
+          22.5,
+          -50,
+          8.5
+        ],
+        "text_without_pos": {
+          "insertion": "0000054e-0000-0000-0000-000000000001",
+          "text": "Origin",
+          "hover_event": {
+            "name": "Origin",
+            "action": "show_entity",
+            "id": "minecraft:armor_stand",
+            "uuid": [
+              1358,
+              0,
+              0,
+              1
+            ]
+          }
+        },
+        "marker_ints": [
+          10.5,
+          -50,
+          8.5
+        ],
+        "text_display": [
+          16.5,
+          -50,
+          8.5
+        ]
+      }
+    }
+  }
+}

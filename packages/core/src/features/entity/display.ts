@@ -4,13 +4,14 @@ import type { CommandIR } from "../../command/parser.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { resolvePosition } from "../../runtime/context.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
-import type { ExecutionContext } from "../../runtime/context.ts";
+import type { ExecutionContext, Position } from "../../runtime/context.ts";
 import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { decodeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
 import { anyTextSource, resolveComponent, runtimeTextSource, UnresolvableText, type TextSource } from "../text/resolve.ts";
 
 import { displayFields, isDisplayType } from "./display-schema.ts";
+import { displayPassenger } from "./passenger.ts";
 const vector = (values: number[]) => nbt.list("float", values.map(n => nbt.float(Math.fround(n))));
 const number = (tag: NbtTag | undefined, fallback: number) => typeof tag?.value === "bigint" ? Number(tag.value)
   : tag && typeof tag.value === "number" && Number.isFinite(tag.value) ? tag.value : fallback;
@@ -176,11 +177,11 @@ export function displayValueRejection(key: string, tag: NbtTag, textFormat: Text
   }
 }
 
-export function displayWarnings(type: string, initial: NbtCompound = nbt.compound({})): string[] {
+export function displayWarnings(type: string, initial: NbtCompound = nbt.compound({}), textFormat?: TextFormat): string[] {
   const warnings = ["display: typed NBT retained; interpolation, lighting, shadows, culling and Java text layout are not reproduced"];
   if (type.endsWith(":text_display")) warnings.push("display: TextPrimitive approximates static text, background, depth, rotation and uniform scale; opacity, alignment, line wrapping, quaternion rotations, nonuniform scale and directional billboards differ; shape capacity can prevent rendering");
-  for (const key of initial.value.keys()) if (!["Tags", "Rotation", "UUID", "Pos", "width", "height", ...displayFields].includes(key)) warnings.push(`summon NBT 未対応キー: ${key}`);
-  return warnings;
+  for (const key of initial.value.keys()) if (!["Tags", "Rotation", "UUID", "Pos", "width", "height", "Passengers", ...displayFields].includes(key)) warnings.push(`summon NBT 未対応キー: ${key}`);
+  return [...warnings, ...displayPassenger(initial, textFormat).warnings];
 }
 export function displaySummonInput(ir: CommandIR) {
   const kind = ir.command?.nodes[0]?.value;
@@ -193,21 +194,25 @@ export const displayRuntime = {
   assess(value: CapabilityInput): CapabilityResult {
     const entry = value.status === "parsed" ? displaySummonInput(value.ir) : undefined;
     if (!entry) return {status:"unsupported",reason:"not a display summon",warnings:[],requiredContext:[]};
+    const textFormat = value.status === "parsed" ? irTextFormat(value.ir) : undefined;
     try {
-      prepareDisplay(entry.type, entry.initial, value.status === "parsed" ? irTextFormat(value.ir) : undefined, {source: anyTextSource});
-      return {status:"runtime",reason:"display summon",warnings:displayWarnings(entry.type, entry.initial),requiredContext:[]};
+      prepareDisplay(entry.type, entry.initial, textFormat, {source: anyTextSource});
+      return {status:"runtime",reason:"display summon",warnings:displayWarnings(entry.type, entry.initial, textFormat),requiredContext:[]};
     } catch (error) { return {status:"unsupported",reason:String(error),warnings:[String(error)],requiredContext:[]}; }
   },
   execute(state: RuntimeState, ir: CommandIR, context: ExecutionContext) {
     const entry = displaySummonInput(ir)!;
     const pos = ir.command!.nodes.find(n => n.value?.kind === "coordinates");
     let initial = entry.initial, textFormat = irTextFormat(ir);
+    const {passenger} = displayPassenger(initial, textFormat);
     const text = entry.type.endsWith(":text_display") ? initial.value.get("text") : undefined;
     if (text) {
-      // Java resolves the text while the new entity still stands at the origin of the dimension.
+      // Java resolves the text before it moves the new entity to the command's position: at its `Pos`, or else the origin (#1358).
       let resolved: NbtTag | undefined;
       try {
-        resolved = displayText(text, textFormat, runtimeTextSource(state, {position: [0, 0, 0], dimension: context.dimension}));
+        const own = initial.value.get("Pos");
+        const position = (own && numbers(own, 3) || [0, 0, 0]) as Position;
+        resolved = displayText(text, textFormat, runtimeTextSource(state, {position, dimension: context.dimension}));
       } catch (error) {
         return {success: false as const, error: error instanceof Error ? error.message : String(error)};
       }
@@ -215,6 +220,6 @@ export const displayRuntime = {
       textFormat = "snbt";
     }
     return state.host?.summonDisplay?.(context.dimension, pos ? resolvePosition(pos, ir.source, context, state.host) : context.position,
-      entry.type, initial, textFormat) ?? {success:false as const,error:"display summon host is unavailable"};
+      entry.type, initial, textFormat, passenger) ?? {success:false as const,error:"display summon host is unavailable"};
   },
 };

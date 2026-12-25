@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type ArgumentValue, type CommandIR,
 } from "@je2be/core";
 import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
@@ -158,7 +158,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
   return true;
 }
 
-function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader, { text, indent }: FunctionLine, site: LineSite): CommandIR | undefined {
+function parseLine({ parser, grammar, nativeContext, collection: { diagnostics } }: PackReader, { text, indent }: FunctionLine, site: LineSite): CommandIR | undefined {
   const parsed = parser.parse(text);
   if (!parsed.ok) {
     diagnostics.push({...site, reason: "command parse failed", error: `${parsed.error.message}（${parsed.error.position + 1}文字目）`});
@@ -170,20 +170,21 @@ function parseLine({ parser, grammar, collection: { diagnostics } }: PackReader,
     diagnostics.push({...site, reason: "command parse failed", error: `行末の空白はコマンドとして読めない（${(parsed.nodes.at(-1)?.end ?? 0) + 1}文字目）`});
     return;
   }
-  const normalized = normalizeCommandIR(toCommandIR(text, parsed.nodes), grammar.version);
+  const normalized = normalizeCommandIR(toCommandIR(text, parsed.nodes), grammar.version, nativeContext?.blockDefaults);
   if (normalized.ok) return normalized.ir;
   const { reason, start, end } = normalized;
   diagnostics.push({...site, reason, start: indent + start, end: indent + end});
 }
 
 /** Resolve what the runtime needs from the mappings. Returns the sign or container the line places, if any. */
-function prepareLine({ rewrite, nativeContext, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
+function prepareLine({ grammar, rewrite, nativeContext, collection: { diagnostics } }: PackReader, ir: CommandIR, site: LineSite): PreparedPlacement {
   if (nativeContext) for (const error of prepareClickText(ir, nativeContext)) diagnostics.push({...site, reason: "click event unsupported", error});
   const placement = nativeContext && prepareBlockPlacement(ir, nativeContext);
   if (rewrite) {
     prepareBlockPredicates(ir, rewrite.mappings);
     prepareItemBlocks(ir, rewrite.mappings);
-    if (nativeContext) prepareFallingBlocks(ir, nativeContext);
+    prepareMovingBlocks(ir, rewrite.mappings, grammar.version);
+    if (nativeContext) prepareFallingBlocks(ir, nativeContext, grammar.version);
   }
   if (placement && "placement" in placement) for (const error of placement.warnings) {
     diagnostics.push({...site, reason: placement.kind === "sign" ? "sign text approximated" : isItemLoss(error) ? approximationReason("item", error) : "container NBT approximated", error});

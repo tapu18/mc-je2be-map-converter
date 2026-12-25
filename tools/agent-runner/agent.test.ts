@@ -37,6 +37,7 @@ it('includes the actionable retry reasons and failed check names', () => {
   expect(first).toContain('許諾台帳（docs/world-permissions.md）に登録した作品だけを使って');
   expect(first).toContain('/repo/worlds（git管理外）');
   expect(first).toContain('台帳の「運用」の範囲');
+  expect(first).toContain('依存しない汎用の形で直して');
   const sampleMapLines = first.split('。').filter(sentence => sentence.includes('sample-map'));
   expect(sampleMapLines).toHaveLength(1);
   expect(sampleMapLines[0]).toContain('Issue の本文が使うと明示したときだけ');

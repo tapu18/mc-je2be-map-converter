@@ -164,27 +164,37 @@ it("extends, ends and restores the ages of items and mobs on BDS", async () => {
 const awayObserver = `
 import {ItemStack, system, world} from "@minecraft/server";
 import {session} from "./main.js";
-const ages = JSON.parse(${JSON.stringify(JSON.stringify(Array.from({length: 10}, (_, i) => ir(`execute as @e[tag=cow${i}] run data modify entity @s Age set value -5000`)), (_, value) => value instanceof Map ? {map: [...value]} : value))}, (_, value) => Array.isArray(value?.map) ? new Map(value.map) : value);
+const writes = JSON.parse(${JSON.stringify(JSON.stringify(Array.from({length: 10}, (_, i) => [`cow${i}] run data modify entity @s Age set value -5000`, `drop${i}] run data modify entity @s PickupDelay set value 10000s`]).flat().map(line => ir(`execute as @e[tag=${line}`)), (_, value) => value instanceof Map ? {map: [...value]} : value))}, (_, value) => Array.isArray(value?.map) ? new Map(value.map) : value);
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
 const out = (kind, row) => console.warn("AWAY_TEST " + JSON.stringify({kind, ...row}));
 const dim = () => world.getDimension("overworld");
-const property = entity => ({"minecraft:item": "je2be:item_age", "minecraft:cow": "je2be:mob_age"})[entity.typeId];
-let phase = "", reverted = 0, loads;
+// Each counter with an older value of it.
+const counters = {"minecraft:item": {"je2be:item_age": "[0,0,false]", "je2be:pickup_delay": 10000}, "minecraft:cow": {"je2be:mob_age": "[-5000,null]"}};
+const values = entity => JSON.stringify(Object.keys(counters[entity.typeId]).map(id => entity.getDynamicProperty(id) ?? null));
+let phase = "", reverted = 0, loads, strays;
+// The last known pickup delays and their ticks. What the runtime saves is compared with the ticks that passed (#1372).
+const delays = new Map();
 // Subscribed after the runtime, so both see what it wrote.
 world.beforeEvents.entityRemove.subscribe(({removedEntity: entity}) => {
-  if (!phase || !property(entity)) return;
+  if (!phase || !counters[entity.typeId]) return;
   entity.setDynamicProperty("test:left", phase);
-  world.setDynamicProperty("test:expected:" + entity.id, entity.getDynamicProperty(property(entity)));
-  if (reverted++ % 2) entity.setDynamicProperty(property(entity), entity.typeId === "minecraft:cow" ? "[-5000,null]" : "[0,0,false]");
+  world.setDynamicProperty("test:expected:" + entity.id, values(entity));
+  const known = delays.get(entity.id);
+  if (known) {
+    const stray = entity.getDynamicProperty("je2be:pickup_delay") - (known.value - (system.currentTick - known.tick));
+    strays[stray] = (strays[stray] ?? 0) + 1;
+  }
+  if (reverted++ % 2) for (const [id, old] of Object.entries(counters[entity.typeId])) entity.setDynamicProperty(id, old);
 });
 world.afterEvents.entityLoad.subscribe(({entity}) => {
-  if (!loads || !entity.isValid || !property(entity)) return;
-  const expected = world.getDynamicProperty("test:expected:" + entity.id), actual = entity.getDynamicProperty(property(entity));
+  if (!loads || !entity.isValid || !counters[entity.typeId]) return;
+  const expected = world.getDynamicProperty("test:expected:" + entity.id), actual = values(entity);
   if (expected === undefined) return;
   world.setDynamicProperty("test:expected:" + entity.id, undefined);
   loads[entity.typeId]++;
   if (entity.getDynamicProperty("test:left") !== loads.phase) loads.lost++;
-  if (actual !== expected) loads.wrong.push([entity.typeId, expected, actual ?? null]);
+  if (actual !== expected) loads.wrong.push([entity.typeId, expected, actual]);
+  if (entity.typeId === "minecraft:item") delays.set(entity.id, {value: entity.getDynamicProperty("je2be:pickup_delay"), tick: system.currentTick});
 });
 const areas = Array.from({length: 3}, (_, site) => ({from: 1008 + site * 320, name: "away" + site}));
 const add = () => { for (const {from, name} of areas) dim().runCommand("tickingarea add " + from + " 0 1008 " + (from + 144) + " 0 1152 " + name); };
@@ -192,11 +202,12 @@ const ids = prefix => world.getDynamicPropertyIds().filter(id => id.startsWith(p
 const spots = areas.flatMap(({from}, site) => Array.from({length: 100}, (_, i) => ({site, x: from + i % 10 * 16 + 0.5, y: -59.5, z: 1008.5 + Math.floor(i / 10) * 16})));
 async function leave(name) {
   phase = name;
+  strays = {};
   for (const area of areas) dim().runCommand("tickingarea remove " + area.name);
   for (let i = 0; i < 200 && spots.some(at => dim().isChunkLoaded(at)); i++) await wait(1);
   await wait(5);
   phase = "";
-  out("left " + name, {copies: ids("je2be:left:")});
+  out("left " + name, {copies: ids("je2be:left:"), strays});
 }
 async function back(name) {
   loads = {phase: name, "minecraft:item": 0, "minecraft:cow": 0, lost: 0, wrong: []};
@@ -211,14 +222,17 @@ const steps = {
     add();
     for (let i = 0; i < 400 && !spots.every(at => dim().isChunkLoaded(at)); i++) await wait(1);
     for (const [i, at] of spots.entries()) {
-      dim().spawnItem(new ItemStack("minecraft:apple"), at).clearVelocity();
+      const item = dim().spawnItem(new ItemStack("minecraft:apple"), at);
+      item.clearVelocity();
+      item.addTag("drop" + i % 10);
       if (at.site > 0) continue;
       const cow = dim().spawnEntity("minecraft:cow", {...at, x: at.x + 4}, {initialPersistence: true});
       cow.addTag("cow" + i % 10);
       cow.addEffect("slowness", 20000000, {amplifier: 255, showParticles: false}); // One that walks out of the area does not return with it.
     }
     await wait(2);
-    out("ages", {results: ages.map(age => { const {core} = session.execute(age); return core?.success ? core.result : core?.error ?? "not executed"; })});
+    out("writes", {results: writes.map(write => { const {core} = session.execute(write); return core?.success ? core.result : core?.error ?? "not executed"; })});
+    for (const {id} of dim().getEntities({type: "minecraft:item"})) delays.set(id, {value: 10000, tick: system.currentTick});
     await wait(97); // Between two periodic saves.
     await leave("first");
     await wait(100);
@@ -241,7 +255,7 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
   (async () => { while (!session) await wait(1); await steps[message](); out("done", {}); })().catch(error => out("error", {error: String(error) + error.stack}));
 });`;
 
-it("keeps the ages of entities whose chunk unloads, also over a restart", async () => {
+it("keeps the ages and pickup delays of entities whose chunk unloads, also over a restart", async () => {
   const {dir, pack} = runtimePack("entity-away-", awayObserver);
   let bds: BedrockServer | undefined;
   try {
@@ -258,10 +272,14 @@ it("keeps the ages of entities whose chunk unloads, also over a restart", async 
     const row = (kind: string) => rows.find(row => row.kind === kind);
     expect(row("error")).toBeUndefined();
     for (const name of ["first", "second"]) {
-      expect(row(`left ${name}`)).toMatchObject({copies: 400});
+      expect(row(`left ${name}`)).toMatchObject({copies: 700});
+      // The runtime may have counted the current tick or not.
+      const {strays} = row(`left ${name}`)!;
+      expect(Object.values<number>(strays).reduce((sum, count) => sum + count, 0)).toBe(300);
+      for (const stray of Object.keys(strays)) expect(Math.abs(Number(stray)), stray).toBeLessThanOrEqual(1);
       expect(row(`back ${name}`)).toMatchObject({"minecraft:item": 300, "minecraft:cow": 100, wrong: [], copies: 0});
     }
-    expect(row("ages")!.results).toEqual(Array(10).fill(10));
+    expect(row("writes")!.results).toEqual(Array(10).fill([10, 30]).flat());
     expect(row("ended")).toMatchObject({copies: 0});
   } finally {
     await bds?.stop();

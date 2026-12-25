@@ -1,4 +1,4 @@
-import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, entityTarget, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, selectRuntimeEntities, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable } from "@je2be/core/host";
+import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, entityTarget, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, selectRuntimeEntities, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable, type ScoreChanges, type ScoreWatch } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { BlockReads } from "./block-reads.ts";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
@@ -71,7 +71,7 @@ export function orderQueuedChains(queue: readonly { run: () => void; order?: Cha
  * entity summoned or killed, an item command, a native delegate…) makes the next writable sync read BE again (#770).
  */
 const scoreBlindHost: ReadonlySet<string> = new Set([
-  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "readFallingBlock", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock",
   "writeBlock", "readBlockNbt", "editBlockNbt", "placeContainer", "blockNbtStore", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule", "keepGameRule", "shuffle", "diagnostic", "unsupportedLine", "spectate", "readEntityAttributes", "writeEntityAttribute", "readExperience", "writeExperience",
 ]);
@@ -154,10 +154,12 @@ const REWRITE_DEPTH = 16;
 export class RuntimeSession {
   readonly state: RuntimeState;
   private readonly blockReads = new BlockReads();
+  private readonly queuedScoreEvents: [holder: string, criteria: readonly EventCriterion[]][] = [];
   private consistent = true;
   private unknownNative = false;
   private restricted = false;
-  private pendingScores: Scores | undefined;
+  /** The changes not projected yet because a custom command cannot write to BE. */
+  private pendingScores: ScoreWatch | undefined;
   /** `objective\0holder` keys whose BE target (an unloaded entity) was unavailable. */
   private readonly deferred = new Set<string>();
   /** Inside runTick: BE changes only through this session until the tick ends (#770). */
@@ -174,7 +176,7 @@ export class RuntimeSession {
   /** Player names online at the last writable sync; undefined before the first one. */
   private online: Set<string> | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
-  private pendingNative: { before: Scores; run: () => CommandResult; source: string }[] = [];
+  private pendingNative: { changes: ScoreChanges | undefined; after: Scores; run: () => CommandResult; source: string }[] = [];
   /** Inside `executeWritable`: what projects the scores changed so far before a native command. */
   private writing: {
     flush: () => Projection; beforeNative: Parameters<typeof executeCommand>[4]; timeExpired: () => boolean;
@@ -350,15 +352,13 @@ export class RuntimeSession {
     if (!this.consistent) throw Error("inconsistent session");
     try {
       if (this.pendingScores) {
-        let before = this.pendingScores;
-        const flush = (after: Scores) => {
-          const projection = project(before, after, this.deferred);
+        const flush = (changes: ScoreChanges | undefined, after: Scores) => {
+          const projection = changes ? project(changes, after, this.deferred) : {ok: true as const};
           if (!projection.ok) throw Error(`score projection failed for ${projection.target}: ${projection.error.message}`);
-          before = after;
         };
         for (const pending of this.pendingNative) {
           this.observed = false;
-          flush(pending.before);
+          flush(pending.changes, pending.after);
           const result = pending.run();
           if (!("status" in result) && !result.success) {
             const place = `deferred ${pending.source}: ${result.error}`;
@@ -368,7 +368,8 @@ export class RuntimeSession {
         this.pendingNative = [];
         // The commands of a restricted chain ran late, and so do their rewards: before the chains of this tick (#1239).
         this.queuedChains.unshift(...this.events.take().map(({id, context}) => ({run: () => { this.rewriteHost.runFunction(id, context); }})));
-        flush(snapshot(this.state));
+        flush(this.pendingScores.take(), this.state.scores);
+        this.pendingScores.stop();
         this.pendingScores = undefined;
       }
       if (writable && this.observed) return;
@@ -417,7 +418,7 @@ export class RuntimeSession {
     if (!this.consistent) return {success: false, error: "inconsistent session"};
     if (this.unknownNative) return {status: "unknown"};
     this.beginRestricted();
-    this.pendingNative.push({before: snapshot(this.state), source, run: () => this.runTracked(context, native)});
+    this.pendingNative.push({changes: this.pendingScores!.take(), after: snapshot(this.state.scores), source, run: () => this.runTracked(context, native)});
     return {status: "unknown"};
   }
 
@@ -457,7 +458,7 @@ export class RuntimeSession {
     // Between callbacks in one tick, core commands read the unprojected scores.
     if (this.pendingScores) return;
     this.syncScores(false);
-    this.pendingScores = snapshot(this.state);
+    this.pendingScores = this.state.scores.watch();
   }
 
   /** Apply a game event through the same deferred projection used by restricted commands. */
@@ -468,6 +469,19 @@ export class RuntimeSession {
       this.beginRestricted();
       this.state.scores.change(holder, objective, 1);
     }
+  }
+
+  /**
+   * Keep an event that Bedrock reports before the tick's command blocks but Java counts after them: the next tick tag is
+   * the first to see it (#1425).
+   */
+  queueScoreEvent(holder: string, criteria: readonly EventCriterion[]): void { this.queuedScoreEvents.push([holder, criteria]); }
+
+  /** Apply the queued events. Call after the chains of the tick's command blocks and before the tick tag. */
+  recordQueuedScoreEvents(): void {
+    if (!this.queuedScoreEvents.length) return;
+    for (const [holder, criteria] of this.queuedScoreEvents.splice(0)) this.recordScoreEvent(holder, criteria);
+    this.syncScores();
   }
 
   /** Count one tick of play and sneaking while the player is present. */
@@ -521,31 +535,29 @@ export class RuntimeSession {
   }
   private executeWritable(ir: CommandIR, context?: ExecutionContext, limits?: ExecutionLimits) {
     const scores = this.state.scores;
-    let before = snapshot(this.state);
-    let revision = scores.revision;
+    const watch = scores.watch();
     let projection: Projection = {ok: true};
     const flush = () => {
       if (!projection.ok) return projection;
-      // Unchanged through the scoreboard's methods since `before`: nothing to project (#770).
-      if (scores.revision === revision) return projection;
-      revision = scores.revision;
-      const after = snapshot(this.state);
-      projection = project(before, after, this.deferred);
-      if (projection.ok) before = after;
-      else this.consistent = false;
+      // Without a change through the scoreboard's methods there is nothing to project (#770).
+      const changes = watch.take();
+      if (changes) projection = project(changes, scores, this.deferred);
+      if (!projection.ok) this.consistent = false;
       return projection;
     };
     const outer = this.writing;
     const expired = this.timeExpired ?? limits?.timeExpired ?? tickDeadline(Date.now());
     const writing: NonNullable<RuntimeSession["writing"]> = this.writing = {
       flush, timeExpired: () => writing.overrun !== undefined || expired(),
-      beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command) || blockConditionSource(request.source)) || flush().ok ? undefined
+      beforeNative: request => request.kind === "native" && (scoreBlindTerminal(request.command, request.context) || blockConditionSource(request.source)) || flush().ok ? undefined
         : {success: false, error: "score projection failed before native command"},
     };
     let core: ReturnType<typeof executeCommand>;
-    try { core = executeCommand(this.state, ir, limits?.budget, context, writing.beforeNative, false, writing.timeExpired); }
-    finally { this.writing = outer; }
-    projection = flush();
+    try {
+      try { core = executeCommand(this.state, ir, limits?.budget, context, writing.beforeNative, false, writing.timeExpired); }
+      finally { this.writing = outer; }
+      projection = flush();
+    } finally { watch.stop(); }
     if ("status" in core) this.unknownNative = true;
     core = writing.overrun ?? core;
     return { status: "executed" as const, core, projection };

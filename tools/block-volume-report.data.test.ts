@@ -3,6 +3,7 @@ import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import { CommandParser, MappingLookup, RuntimeState, type CommandTreeNode, type RewriteContext } from "@je2be/core";
 import { collectWarnings, compileRuntimeChain, loadBlockDefaults, renderMarkdownReport, type ConvertReport } from "@je2be/converter";
+import { BlockTags } from "../packages/converter/src/block-tags.ts";
 import { reportNativeDelegation, resolveNativeDelegation } from "../packages/converter/src/datapack-checks.ts";
 import type { DatapackCollection } from "../packages/converter/src/datapack-collection.ts";
 import { paths } from "../packages/bridge/src/paths.ts";
@@ -23,7 +24,7 @@ it("reports each function line as needing action, with the reason", () => {
   const path = (index: number) => `data/p/function/a.mcfunction:${index + 1}`;
   const collection = {diagnostics: [], pendingNative: [{pack: "p", context: {...ctx, sourceVersion: "26.3"},
     sites: lines.map((line, index) => ({path: path(index), start: 0, end: line.length, line}))}]} as unknown as DatapackCollection;
-  const nativeLines = reportNativeDelegation(resolveNativeDelegation(collection, undefined), collection);
+  const nativeLines = reportNativeDelegation(resolveNativeDelegation(collection, new BlockTags(() => ({error: ""})), undefined), collection);
   expect(nativeLines).toEqual({delegated: 2, undelegated: rejected.length});
   const report = {...empty, datapacks: {...empty.datapacks, nativeLines, diagnostics: collection.diagnostics}};
   const warnings = collectWarnings(report).filter(warning => warning.area === "datapack");

@@ -38,6 +38,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `observe`：比べる対象。スコアは目的変数ごと、ブロックは範囲、エンティティは指定のタグのどれかを持つものを「種類 タグ一覧」ごとに数える。
 - `bedrock`：BE で実行する内容を変える場合（変換器ができるまでの手書きの対応）。省略すると同じものを実行する。
 - `play`：変換を通すシナリオ（#61）。書くと、Java で `setup` と `actions` まで行ったワールドを保存して変換器（`convertWorld`：コマンドブロックのコマンドの書き換え＋Chunker＋エンティティとスコアの初期化パック）に通し、BE はその変換後のワールドから `play` を行う。Java は同じセッションのまま `play` を続ける。BE の操作を変えたいときは `bedrock` ではなく変換器を直す（`bedrock` とは併用できない）。例は `scenarios/convert/`
+- `play` で動かすインパルスのコマンドブロックは、互いに1マス以上空けて置く（#1472）。ボタンで操作する検証用マップ（`packages/bridge/src/playtest.ts`）では、押された状態のボタンを `setblock` で置く。付いたブロックの隣のインパルスは、Java では動かず、BE では同じ tick に動く（[#1437 の実測](findings/05-コマンドの意味の違い/1437-set-button-power.md)）。BE ではその順も決まらない（[#722 の実測](findings/05-コマンドの意味の違い/722-impulse-order.md)）。隣り合う配置は `toPlaytest` が失敗にし、`npm run check` でわかる
 - `play` は `datapack` と併用できる（#375）。データパックは変換後の BE のランタイムで動く。BE ではワールドを開いた時点から tick 関数が動き、実時間で待つので、tick 関数とコマンドブロックの状態が1回で落ち着くように書く。BE の観測はスコアとブロックだけで、`observe.storage` は使えない。例は `convert/gimmick-vault`
 - `chainRoute`（`native` か `runtime`）を `play` と一緒に書くと、変換器が全コマンドブロックのチェーンをその方式に振り分けたことを変換レポートで確かめ、違えば BE を起動せずに失敗する（#377）。静的な書き換え（BE コマンドのまま）の照合であることを固定するときに使う。例は `convert/execute-conditions`
 - `bedrockRewrite`：Tier3 の BE 側の実装で照合する（#1152）。`play` 専用。Java は元の仕掛けのまま動かし、変換に渡すワールドだけを書き直す。`script`（シナリオのディレクトリからの相対パス）と `functions`（置き換えるか追加する関数）を書く。一緒に直す関数の Java の行は `javaFunctions`、コマンドブロック（オーバーワールド）は `commands: [{pos, command}]` に書く。正解は元の仕掛けの記録なので、足しても記録し直さない。例は `tier3/bedrock-rewrite`。
@@ -101,9 +102,12 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 
 ```sh
 npx vitest run --config vitest.servers.config.ts packages/bridge/src/scenario   # 全シナリオを実行
-JE2BE_RECORD=1 npm run scenarios:record                                          # 正解データを記録し直す（Java だけ）
+npm run scenarios:record                                                         # 全シナリオの正解データを記録し直す（Java だけ）
+JE2BE_SCENARIO_IDS='["scores/arithmetic"]' npm run scenarios:record              # 名前で選んだシナリオだけを記録し直す（Java だけ）
 ```
 
+- `JE2BE_SCENARIO_IDS` は、`scenarios/` からの相対パス（拡張子なし）の JSON 配列。複数を並べられ、存在しない名前があれば失敗する。
+- `scenarios:record` は Java のテストだけを選ぶ `-t java` を持つので、`-- -t …` を足さない（`-t` が2つになり、Vitest が引数の解析で落ちる。#1415）。正規表現で選ぶときは、下の「旧版 Java の記録と照合」のように Vitest を直接呼ぶ。
 - `JE2BE_SCENARIOS_DIR=<ディレクトリ>` を付けると、`scenarios/` の代わりにそのディレクトリのシナリオを読み、正解データもそこに書く。利用者の作品の断片をリポジトリに置かずに照合するために使う（[Tier3 の skill](../.claude/skills/tier3-rewrite/SKILL.md)）。
 - 正解データがないシナリオは、手元では実行時に記録される。CI では失敗になるので、記録してからコミットする。
 - Java版サーバーのバージョンを上げたら記録し直し、差分を確かめてからコミットする。
@@ -128,7 +132,13 @@ JE2BE_RECORD=1 npm run scenarios:record                                         
 ### 旧版 Java の記録と照合
 
 `npm run setup:grammars -- 1.20.6 1.21.4 1.21.11 26.2` で固定サーバーを用意する。
-`JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npm run scenarios:record -- -t 'scenario (datapack|scores)/.*java'` のように版を指定すると、`<名前>.java.1.20.6.json` に記録する。`JE2BE_RECORD` を省くとその版の記録と照合する。既定版の記録と BE の比較は従来の `.java.json` を使う。版別実行では Java のテストだけを選ぶ。
+次のように版を指定すると、`<名前>.java.1.20.6.json` に記録する。
+
+```sh
+JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/bridge/src/scenario -t 'scenario (datapack|scores)/.*java'
+```
+
+1つのシナリオだけなら `JE2BE_JAVA_VERSION=1.20.6 JE2BE_SCENARIO_IDS='["scores/arithmetic"]' npm run scenarios:record` を使う。Vitest を直接呼ぶとき、`JE2BE_RECORD` を省くとその版の記録と照合する。既定版の記録と BE の比較は従来の `.java.json` を使う。版別実行では Java のテストだけを選ぶ。
 
 `execute-zero-observations.java*.json` は通常のシナリオ形式ではなく、#220 の保存 NBT とコマンド応答の実測記録である。`JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/bridge/src/execute-zero.servers.test.ts` で版別に記録し、`JE2BE_RECORD` を外して照合する。既定版は `JE2BE_JAVA_VERSION` も省く。旧版には上記 `setup:grammars` が必要。
 

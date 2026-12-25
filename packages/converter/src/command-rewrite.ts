@@ -61,7 +61,7 @@ import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { blocksJsonFor, overriddenGrammarVersion, type GrammarOverrides } from "./world-grammar.ts";
 import { BEDROCK_DIMENSIONS, decompress, JavaWorld, REGION_NAME } from "./java-world.ts";
 import type { BlockTags } from "./block-tags.ts";
-import { compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredRepeatOrder, deferredReward, deferredSuccess, deferredTrigger, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
+import { chainStops, compileRuntimeChain, deferredBedrock, deferredMacro, deferredNbt, deferredReads, deferredRepeatOrder, deferredReward, deferredSuccess, deferredTrigger, groupCommandChains, sharedStateReason, type ChainDecision } from "./command-chains.ts";
 import { executorDiagnostics, type FunctionSites } from "./executor-lines.ts";
 import type { TaggedEntity } from "./stoppable-tags.ts";
 import type { Diagnostic } from "./datapacks.ts";
@@ -411,6 +411,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
   const ctx = grammar?.ctx;
   if (ctx && runtime?.placeTemplate) ctx.placeTemplate = runtime.placeTemplate;
   if (ctx && runtime?.recipes) ctx.recipes = runtime.recipes;
+  if (ctx && runtime?.blockTags) ctx.blockTags = runtime.blockTags;
   const unavailable: RewriteResult = {
     status: "unsupported",
     issues: [{ severity: "unsupported", message: `DataVersion ${dataVersion ?? "不明"} の文法がない。${missingGrammarGuidance({ dataVersion })}` }],
@@ -490,7 +491,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     const entry: CommandBlockRewrite = { dimension: block.dimension, pos: block.pos, java: block.command, status: r.status, issues: r.status === "invalid" ? [] : [...r.issues] };
     if (ctx) {
       const parsed = ctx.parser.parse(source);
-      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion) : undefined;
+      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), ctx.sourceVersion ?? fixedJavaVersion, ctx.blockDefaults) : undefined;
       if (normalized?.ok) {
         for (const message of prepareClickText(normalized.ir, ctx)) entry.issues.push({severity: "warning", message});
         for (const message of assessEntityNbt({status: "parsed", ir: normalized.ir}).warnings) entry.issues.push({severity: "warning", message});
@@ -506,7 +507,7 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     const version = ctx.sourceVersion ?? fixedJavaVersion;
     const commands = blocks.flatMap(({command}) => {
       const source = command.trim(), parsed = ctx.parser.parse(source);
-      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), version) : undefined;
+      const normalized = parsed.ok ? normalizeCommandIR(toCommandIR(source, parsed.nodes), version, ctx.blockDefaults) : undefined;
       if (!normalized?.ok) return [];
       setIrTextFormat(normalized.ir, textFormat);
       prepareClickText(normalized.ir, ctx);
@@ -559,7 +560,8 @@ export function prepareWorldCommands(javaDir: string, res: RewriteResources, map
     } else {
       const result = pulsed ?? turned ?? compileRuntimeChain(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions);
       if ("reason" in result) {
-        chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at });
+        chains.push({ head, blocks: sites, status: "unsupported", reason: result.reason, at: result.at,
+          stops: chainStops(group.blocks, grammar.ctx, grammar.version, textFormat, functions, datapackNative, lecterns, blockTags, omittedFunctions) });
         continue;
       }
       const at = { dimension: needsRuntime.dimension, pos: needsRuntime.pos };
