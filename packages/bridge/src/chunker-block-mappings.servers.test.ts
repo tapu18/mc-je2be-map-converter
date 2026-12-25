@@ -30,7 +30,7 @@ it("uses Chunker's primary states for placement and exact block conditions", asy
       [condition("if", `${x} -59 10`, slab), 1],
       [condition("unless", `${x} -59 10`, slab), 0],
     ] as const),
-    // BE 1.26.70 added `locked`; Chunker's 1.26.60 output lacks it, so BDS has to fill it in (#850).
+    // BE 1.26.70 added `locked`. Chunker writes it in the 1.26.70 format (#1393); BDS filled it in for the 1.26.60 format (#850).
     ...[12, 14].flatMap(x => [true, false].map(locked => [condition("if", `${x} -59 2`, repeater(locked)), Number(locked === (x === 12))] as const)),
   ];
   const unsupported = [

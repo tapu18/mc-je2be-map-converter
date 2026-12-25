@@ -1,7 +1,7 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
 import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState } from "@je2be/core/host";
 import { writeItemStack } from "./dropped-item.ts";
-import { emptyFrame, frameItem, isFrame } from "./frames.ts";
+import { fillFrame, frameItem, isFrame } from "./frames.ts";
 import { stackEditor } from "./stack-edit.ts";
 
 /** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
@@ -412,30 +412,31 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     return success(1);
   }
 
-  /** Java keeps the entity and changes its stack. Bedrock needs a new entity (dropped-item.ts, #1353). */
-  function writeDropped(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, {textFormat, blocks, edit}: ItemNbtWrite) {
-    const stack = entity.getComponent("minecraft:item")?.itemStack ?? unsupported("the dropped item has no stack");
+  /** Java changes the stack in place. Bedrock needs a new entity for a dropped item (dropped-item.ts, #1353) and a structure for a frame (#1417). */
+  function writeItem(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, {textFormat, blocks, edit}: ItemNbtWrite) {
+    const frame = isFrame(entity);
+    const stack = frame ? frameItem(entity) : entity.getComponent("minecraft:item")?.itemStack ?? unsupported("the dropped item has no stack");
     const fresh = !edit && !merge && value !== undefined && path.length === 2 && key(path[1]) === "components";
-    const result = editItem(stack, root => edit ? edit(root) : update(root, path, value, merge), {json: textFormat === "json", blocks, fresh});
+    const result = editItem(stack, root => {
+      const changed = edit ? edit(root) : update(root, path, value, merge), item = child(root, "Item");
+      // A frame takes any count, and then holds one item.
+      if (frame && item?.type === "compound" && integer(child(item, "count")) !== 1) item.value.delete("count");
+      return changed;
+    }, {json: textFormat === "json", blocks, fresh});
     if ("error" in result) return fail(result.error);
     if (!result.changed) return fail("nothing changed");
-    writeItemStack(entity, result.stack, scores);
+    if (frame) fillFrame(entity, result.stack, path.length === 1 && !edit && !merge ? value : undefined);
+    else writeItemStack(entity, result.stack, scores);
     return success(merge ? 1 : result.changed);
   }
 
   function write(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, options: ItemNbtWrite = {}) {
-    if (key(path[0]) === "Item" && entity.typeId === "minecraft:item") return writeDropped(entity, path, value, merge, options);
+    if (key(path[0]) === "Item" && (entity.typeId === "minecraft:item" || isFrame(entity))) return writeItem(entity, path, value, merge, options);
     checkComponentPath(path);
     const source = key(path[0]);
     const field = source === legacyInventory ? "Inventory" : source;
     if (source === legacyInventory) path = [keyPart("Inventory"), ...path.slice(1)];
-    if (field === "Item") {
-      if (isFrame(entity)) {
-        if (path.length !== 1 || value !== undefined) return unsupported("Bedrock cannot put an item into a frame");
-        return emptyFrame(entity) ? success(1) : fail("nothing changed");
-      }
-      return unsupported("Item is writable on dropped items only");
-    }
+    if (field === "Item") return unsupported("Item is writable on dropped items and item frames only");
     if (field === "equipment") return writeEquipment(entity, path, value, merge);
     const legacySlots = legacyEquipmentSlots.get(field ?? "");
     if (legacySlots) {

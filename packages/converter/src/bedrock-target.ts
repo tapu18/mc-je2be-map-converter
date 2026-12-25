@@ -7,5 +7,5 @@ export const SCRIPT_API_VERSION = "2.11.0";
 export const SCRIPT_UI_VERSION = "2.0.0";
 /** 生成するパックの min_engine_version。固定した BDS の系列（機能版）と揃える。 */
 export const MIN_ENGINE_VERSION = [1, 26, 70] as const;
-/** Chunker の出力形式の既定値。固定した Chunker 1.21.0 は 1.26.60 形式までしか書けず、BDS 1.26.70 が読み込み時に更新する（#850）。 */
-export const DEFAULT_CHUNKER_FORMAT = "BEDROCK_R26_60";
+/** Chunker の出力形式の既定値。固定した Chunker 1.22.1 が書ける最新の形式で、固定した BDS の系列と同じ（#1393）。 */
+export const DEFAULT_CHUNKER_FORMAT = "BEDROCK_R26_70";
