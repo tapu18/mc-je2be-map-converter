@@ -93,7 +93,7 @@ JSONL の `command` 行は文法の形ごとに集計する。次の表は `scor
 | コーパスの基準 | 行数 | 方式 | 根拠・制約 |
 | --- | ---: | --- | --- |
 | `dummy` | 409 | native / rewrite / runtime | BE の基準をそのまま使える。表示名の変換・コマンド実行文脈は文法形の判定を参照。 |
-| `deathCount`、`custom:deaths` | 2、1 | runtime | プレイヤーの `entityDie`。 |
+| `deathCount`、`custom:deaths` | 2、1 | runtime | プレイヤーの `entityDie`。`kill`・`damage` による死亡は命令の直後に数える（#1485）。 |
 | `minecraft.custom:minecraft.leave_game`、`custom:leave_game` | 4、2 | runtime | `playerLeave`。サーバー停止時の通知と保存の順序は未確認。 |
 | `minecraft.used:minecraft.carrot_on_a_stick`、`minecraft.used:minecraft.warped_fungus_on_a_stick` | 各3 | runtime | `itemUse`。非騎乗での空中使用を比較。騎乗時の消費・操作差は未確認。 |
 | `mined:oak_log`、`mined:iron_ore`、`mined:wheat`、`mined:red_mushroom`、`mined:brown_mushroom` | 各1 | runtime | `playerBreakBlock`。Java でカウントされるモードを選び、Java で測った表に従って、ブロックに合う道具を要求する。ほかのブロックにも同じ方式で対応する（#1425、[範囲](compatibility/commands.md#スコアの評価基準)）。 |
