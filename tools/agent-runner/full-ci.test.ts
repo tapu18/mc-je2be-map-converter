@@ -2,10 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { validateConfig } from './config.ts';
 import { createFullCi, fullIntervalMs, fullRunsPerDay } from './full-ci.ts';
 import type { GitHub } from './github.ts';
+import { activeClaims } from './policy.ts';
 import type { State } from './state.ts';
 
 type Run = { databaseId: number; attempt: number; headSha: string; event: string; status: string; conclusion: string | null; createdAt: string };
-type Item = { number: number; title: string; body: string; state: string; author: { login: string }; closedAt: string | null; labels: string[];
+type Item = { number: number; title: string; body: string; state: string; author: { login: string }; createdAt: string; closedAt: string | null; labels: string[]; milestone: { title: string } | null;
   comments: { body: string; author: { login: string }; viewerDidAuthor: boolean }[] };
 const config = validateConfig({ repo: 'owner/repo', milestone: ['段階1', '横断'] });
 const good = 'a'.repeat(40), bad = 'b'.repeat(40), later = 'c'.repeat(40);
@@ -31,9 +32,12 @@ function setup(runs: Run[], logs: Record<number, string>) {
       if (args[0] === 'run') return { jobs: [{ databaseId: 1, name: 'check', conclusion: 'success', url: '' },
         { databaseId: Number(args[2]), name: 'servers / mixed-1', conclusion: 'failure', url: `https://github.com/owner/repo/actions/runs/${args[2]}/job/9` },
         { databaseId: 2, name: 'servers / result', conclusion: 'failure', url: '' }] };
+      const view = (item: Item) => ({ ...item, labels: item.labels.map(name => ({ name })) });
+      if (args[1] === 'view') return view(issues.find(({ number }) => number === Number(args[2]))!);
       const search = value(args, '--search');
       const term = search.startsWith('"') ? search.split('"')[1]! : search.split(' ')[0]!;
-      return issues.filter(item => item.title.includes(term) && (value(args, '--state') === 'all' || item.state === 'OPEN'));
+      const text = (item: Item) => search.endsWith('in:title') ? item.title : [item.title, item.body, ...item.comments.map(({ body }) => body)].join('\n');
+      return issues.filter(item => text(item).includes(term) && (value(args, '--state') === 'all' || item.state === 'OPEN')).map(view);
     },
     jobLog: async (id: number) => world.logs[id] ?? '',
     git: async (args: string[]) => {
@@ -44,6 +48,7 @@ function setup(runs: Run[], logs: Record<number, string>) {
       if (args[1] !== 'create') return '';
       const number = 100 + issues.length;
       issues.push({ number, title: value(args, '--title'), body: value(args, '--body'), state: 'OPEN', author: { login: 'runner' }, closedAt: null, comments: [],
+        createdAt: new Date().toISOString(), milestone: { title: '段階1' },
         labels: args.filter((_, index) => args[index - 1] === '--label') });
       expect(value(args, '--milestone')).toBe('段階1');
       return `https://github.com/owner/repo/issues/${number}\n`;
@@ -53,10 +58,17 @@ function setup(runs: Run[], logs: Record<number, string>) {
       return '';
     },
     isTrusted: async ({ author }: { author: { login: string } | null }) => author?.login !== 'stranger',
+    claimsOf: async ({ comments }: Item) => activeClaims(comments),
+    hasMarker: async ({ comments }: Item, marker: string) => comments.some(({ body, author }) => body.includes(marker) && author.login !== 'stranger'),
   } as unknown as GitHub;
   const fullCi = createFullCi({ config, log: message => { messages.push(message); } }, github, { state, save: async () => {} });
   return Object.assign(world, { fullCi });
 }
+
+/** An issue somebody other than the runner filed before the runs. */
+const filedBy = (login: string, number: number, title: string, rest: Partial<Item> = {}): Item => ({ number, title, body: '', state: 'OPEN',
+  author: { login }, createdAt: '2026-12-23T00:00:00Z', closedAt: null, labels: [], milestone: null, comments: [], ...rest });
+const mark = (test: string) => `<!-- agent-runner-failed-test: ${test} -->`;
 
 // Just after the runs above, so that the recovery tests never start a new run.
 beforeEach(() => { vi.useFakeTimers({ now: Date.parse('2026-12-24T04:30:00Z'), toFake: ['Date'] }); });
@@ -123,16 +135,15 @@ describe('scheduled full runs (#1343)', () => {
 
   it('adopts a worker-filed issue naming the run and ignores issues from strangers', async () => {
     const w = setup([run(52)], { 52: fail(A) });
-    const filed = (number: number, title: string, login: string, body = ''): Item => ({ number, title, body, state: 'OPEN', author: { login }, closedAt: null, labels: [], comments: [] });
-    w.issues.push(filed(7, '定期 run 52 で a.servers.test.ts が落ちる', 'collaborator'));
+    w.issues.push(filedBy('collaborator', 7, '定期 run 52 で a.servers.test.ts が落ちる'));
     await w.fullCi.refresh();
     expect(w.issues).toHaveLength(1);
     expect(w.issues[0]!.comments[0]!.body).toContain(A);
-    expect(w.calls).toContainEqual(['issue', 'edit', '7', '--add-label', 'priority:high']);
+    expect(w.calls).toContainEqual(['issue', 'edit', '7', '--add-label', 'priority:high', '--add-label', 'status:ready', '--milestone', '段階1']);
     // The adopted issue also covers the next run through the comment.
     w.runs.unshift(run(53));
     w.logs[53] = fail(A);
-    w.issues.push(filed(8, 'agent-runner full CI run 1', 'stranger', w.issues[0]!.comments[0]!.body));
+    w.issues.push(filedBy('stranger', 8, 'agent-runner full CI run 1', { body: w.issues[0]!.comments[0]!.body }));
     w.issues[0]!.title = 'agent-runner full CI run 52';
     await w.fullCi.refresh();
     expect(w.issues.map(({ comments }) => comments.length)).toEqual([2, 0]);
@@ -145,6 +156,90 @@ describe('scheduled full runs (#1343)', () => {
     w.offline = true;
     await expect(w.fullCi.refresh()).resolves.toBeUndefined();
     expect(w.messages.at(-1)).toContain('自動マージは続けます');
+  });
+});
+
+describe('failures that a worker filed from a PR first (#1493)', () => {
+  const edits = (w: ReturnType<typeof setup>) => w.calls.filter(call => call[1] === 'edit');
+
+  it.each([
+    ['the test', mark(A)],
+    ['the test with a copied retry note', mark(`${A} (initial run, 1st retry)`)],
+    ['its file', mark('poc/a/a.servers.test.ts')],
+  ])('uses an open issue that marks %s and files only the rest', async (_, body) => {
+    const w = setup([run(52)], { 52: fail(A, B), 53: fail(A) });
+    w.issues.push(filedBy('collaborator', 7, 'a が main で落ちる', { body: `本文\n\n${body}\n` }));
+    await w.fullCi.refresh();
+    expect(edits(w)).toEqual([['issue', 'edit', '7', '--add-label', 'priority:high', '--add-label', 'status:ready', '--milestone', '段階1']]);
+    expect(w.issues.map(({ title }) => title)).toEqual(['a が main で落ちる', `agent-runner full CI run 52: ${B}`]);
+    expect(w.issues[0]!.comments).toHaveLength(1);
+    expect(w.issues[0]!.comments[0]!.body).toContain('/actions/runs/52');
+    expect(w.issues[0]!.comments[0]!.body).not.toContain(B);
+    // Later runs only add a comment: PM may have changed the labels since.
+    w.runs.unshift(run(53));
+    await w.fullCi.refresh();
+    expect([w.issues.length, w.issues[0]!.comments.length, edits(w).length]).toEqual([2, 2, 1]);
+  });
+
+  it('reads marks in collaborator comments but not those of other people', async () => {
+    const w = setup([run(52)], { 52: fail(A, B) });
+    const comment = (login: string, body: string) => ({ body, author: { login }, viewerDidAuthor: false });
+    w.issues.push(filedBy('collaborator', 7, 'a', { comments: [comment('collaborator', mark(A))] }),
+      filedBy('collaborator', 8, 'b', { comments: [comment('stranger', mark(B))] }), filedBy('stranger', 9, 'b', { body: mark(B) }));
+    await w.fullCi.refresh();
+    expect(w.issues.map(({ title }) => title)).toEqual(['a', 'b', 'b', `agent-runner full CI run 52: ${B}`]);
+    expect(w.issues.map(({ comments }) => comments.length)).toEqual([2, 1, 0, 0]);
+    expect(edits(w).map(call => call[2])).toEqual(['7']);
+  });
+
+  it('files an issue when the marks name another test or are only quoted in a sentence', async () => {
+    const w = setup([run(52)], { 52: fail(A) });
+    w.issues.push(filedBy('collaborator', 7, 'x', { body: `${mark(B)}\n${mark(`${A} too`)}\n例: \`${mark(A)}\`` }));
+    await w.fullCi.refresh();
+    expect(w.issues).toHaveLength(2);
+    expect(edits(w)).toEqual([]);
+  });
+
+  it.each<[string, Partial<Item>]>([
+    ['has a state', { labels: ['status:in-review'] }],
+    ['waits for the owner', { labels: ['needs-approval'] }],
+    ['is claimed', { comments: [{ body: 'claim: someone', author: { login: 'collaborator' }, viewerDidAuthor: false }] }],
+  ])('raises the priority but keeps the state of an issue that %s', async (_, rest) => {
+    const w = setup([run(52)], { 52: fail(A) });
+    w.issues.push(filedBy('collaborator', 7, 'a', { body: mark(A), milestone: { title: '横断' }, ...rest }));
+    await w.fullCi.refresh();
+    expect(w.issues).toHaveLength(1);
+    expect(edits(w)).toEqual([['issue', 'edit', '7', '--add-label', 'priority:high']]);
+  });
+
+  it('prefers the recovery issue that already tracks the test', async () => {
+    const w = setup([run(52)], { 52: fail(A), 53: fail(A) });
+    await w.fullCi.refresh();
+    w.issues.push(filedBy('collaborator', 7, 'a', { body: mark(A) }));
+    w.runs.unshift(run(53));
+    await w.fullCi.refresh();
+    expect(w.issues.map(({ comments }) => comments.length)).toEqual([1, 0]);
+    expect(edits(w)).toEqual([]);
+  });
+
+  it('tells open issues about the same test once when the recovery issue closes, without closing them', async () => {
+    const w = setup([run(52)], { 52: fail(A, B) });
+    await w.fullCi.refresh();
+    w.issues.push(filedBy('collaborator', 7, 'a', { body: mark(A) }), filedBy('collaborator', 8, 'b', { body: mark('packages/bridge/src/b.servers.test.ts') }),
+      filedBy('collaborator', 9, 'other', { body: mark('poc/c/c.servers.test.ts > works') }), filedBy('stranger', 10, 'a', { body: mark(A) }),
+      filedBy('collaborator', 11, 'closed', { body: mark(A), state: 'CLOSED', closedAt: '2026-12-24T01:00:00Z' }),
+      filedBy('collaborator', 12, 'a again', { body: mark(A), createdAt: '2026-12-24T06:00:00Z' }));
+    await w.fullCi.refresh();
+    expect(w.issues.every(({ comments }) => !comments.length)).toBe(true); // Still open.
+    Object.assign(w.issues[0]!, { state: 'CLOSED', closedAt: '2026-12-24T05:00:00Z' });
+    await w.fullCi.refresh();
+    await w.fullCi.refresh();
+    w.state.fullClosed = []; // Lost after the comments were written.
+    await w.fullCi.refresh();
+    expect(w.issues.map(({ number, comments }) => [number, comments.length])).toEqual([[100, 0], [7, 1], [8, 1], [9, 0], [10, 0], [11, 0], [12, 0]]);
+    expect(w.issues[1]!.comments[0]!.body).toContain('同じテストの復旧 Issue #100 が閉じました');
+    expect(w.issues[1]!.state).toBe('OPEN');
+    expect(w.state.fullClosed).toEqual([100]);
   });
 });
 
