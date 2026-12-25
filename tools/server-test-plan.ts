@@ -93,7 +93,8 @@ export function balance(items: Item[], table: DurationTable): Item[][] {
   }
   return [...ordered.filter(isSolo).map(({ item }) => [item]), ...bins.map((bin) => bin.items)];
 }
-type Quarantine = { files: Record<string, number>; scenarios: Record<string, number> };
+/** scenarios と playtests は同じ ID でも別々に隔離する（#1441） */
+type Quarantine = { files: Record<string, number>; scenarios: Record<string, number>; playtests?: Record<string, number> };
 /** skipJava は scenarios のうち Java の照合を省く ID（JE2BE_SCENARIO_SKIP_JAVA）。BE の照合は scenarios の全件 */
 export type ServerJob = { name: string; group: string; files: string[]; scenarios: string[]; skipJava: string[]; playtests: string[]; quarantine: boolean };
 
@@ -232,9 +233,11 @@ export function planServerTests(
   if (scenarioFiles?.length !== 1) throw new Error("Expected one scenario suite");
   if (groups.playtest?.length && !playtests.length) throw new Error("Expected playtest scenario IDs");
   const files = Object.entries(groups).filter(([group]) => group !== "scenarios");
+  const isolatedPlaytests = quarantine.playtests ?? {};
   for (const [entries, known] of [
     [quarantine.files, files.flatMap(([, paths]) => paths)],
     [quarantine.scenarios, scenarios],
+    [isolatedPlaytests, playtests],
   ] as const) {
     for (const [id, issue] of Object.entries(entries)) {
       if (!known.includes(id) || !Number.isSafeInteger(issue) || issue < 1) {
@@ -272,8 +275,8 @@ export function planServerTests(
   };
   const build = (isolated: boolean, table: DurationTable): ServerJob[] => {
     const candidates: Item[] = files.flatMap(([group, paths]) => paths
-      .filter((path) => Object.hasOwn(quarantine.files, path) === isolated)
-      .flatMap((path) => group === "playtest" ? playtests.map((id) => ({ group, path, id })) : [{ group, path }]));
+      .flatMap((path): Item[] => group === "playtest" ? playtests.map((id) => ({ group, path, id })) : [{ group, path }]))
+      .filter(({ path, id }) => (Object.hasOwn(quarantine.files, path) || (id !== undefined && Object.hasOwn(isolatedPlaytests, id))) === isolated);
     candidates.push(...scenarios.filter((id) => Object.hasOwn(quarantine.scenarios, id) === isolated)
       .map((id) => ({ group: "scenarios", path: scenarioFiles[0]!, id, skipJava: javaRuns !== undefined && !javaRuns.has(id) })));
     const smokeItems = isolated ? [] : candidates.filter(smokeItem);
@@ -315,6 +318,8 @@ export type Trigger = {
   event: string | undefined;
   /** schedule のときの cron（github.event.schedule） */
   cron?: string | undefined;
+  /** workflow_dispatch の入力 periodic。cron の遅れを補う管理プログラムの起動（#1445） */
+  periodic?: string | undefined;
   /** PR の差分。取得できなければ undefined */
   diff?: string[] | undefined;
   /** PR に ci:full ラベルがある */
@@ -323,13 +328,17 @@ export type Trigger = {
   sinceFull?: string[] | undefined;
 };
 
+/** 3 時間ごとの定期の全件か。cron の実行と、管理プログラムが同じ範囲で起動した実行（#1445） */
+export const isPeriodic = ({ event, cron, periodic }: Pick<Trigger, "event" | "cron" | "periodic">): boolean =>
+  (event === "schedule" && cron !== nightlyCron) || (event === "workflow_dispatch" && periodic === "true");
+
 /** トリガーごとの選択（#1343）。planServerTests の changed と measurementChanges に渡す。undefined は全件、空は何も選ばない */
-export function selectChanges({ event, cron, diff, full = false, sinceFull }: Trigger): { changed: string[] | undefined; measurementChanges: string[] | undefined } {
+export function selectChanges({ event, cron, periodic, diff, full = false, sinceFull }: Trigger): { changed: string[] | undefined; measurementChanges: string[] | undefined } {
   const none: string[] = [];
   if (event === "pull_request") return { changed: full ? undefined : diff, measurementChanges: diff };
   // main への push は check だけ。実機テストは定期の全件が流す
   if (event === "push") return { changed: none, measurementChanges: none };
-  if (event === "schedule" && cron !== nightlyCron) {
+  if (isPeriodic({ event, cron, periodic })) {
     return { changed: sinceFull?.every(inertBaseChange) ? none : undefined, measurementChanges: none };
   }
   return { changed: undefined, measurementChanges: undefined };
@@ -344,14 +353,16 @@ async function githubApi(path: string, env: NodeJS.ProcessEnv): Promise<unknown>
 }
 
 /**
- * 直前に完了した main の定期・夜間の実行が成功していれば、その head の SHA。
+ * 直前に完了した main の全件（定期・夜間と、手動・管理プログラムの起動）が成功していれば、その head の SHA。
  * 変更がなくて実機テストを省いた実行の成功も、さらに前の成功と同じ内容なので認める。
  * 直前の実行が失敗していれば、変更がなくても流し直すため undefined。取り消された実行は飛ばす。
  */
 export async function lastFullRunHead(env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
   try {
-    const { workflow_runs: runs } = await githubApi("actions/workflows/ci.yml/runs?event=schedule&branch=main&status=completed&per_page=20", env) as
-      { workflow_runs: { id: number; head_sha: string; conclusion: string | null }[] };
+    const pages = await Promise.all(["schedule", "workflow_dispatch"].map((event) =>
+      githubApi(`actions/workflows/ci.yml/runs?event=${event}&branch=main&status=completed&per_page=20`, env))) as
+      { workflow_runs: { id: number; head_sha: string; conclusion: string | null }[] }[];
+    const runs = pages.flatMap((page) => page.workflow_runs);
     const latest = runs.filter(({ conclusion }) => conclusion !== "cancelled").sort((a, b) => b.id - a.id)[0];
     return latest?.conclusion === "success" ? latest.head_sha : undefined;
   } catch (error) {
@@ -448,8 +459,9 @@ if (import.meta.main) {
   const pullRequest = event === "pull_request";
   const diff = pullRequest ? changedPaths(base) : undefined;
   const full = pullRequest && await hasFullLabel(process.env.PR_NUMBER);
-  const lastFull = event === "schedule" && cron !== nightlyCron ? await lastFullRunHead() : undefined;
-  const { changed, measurementChanges } = selectChanges({ event, cron, diff, full, sinceFull: lastFull ? changedPaths(lastFull) : undefined });
+  const periodic = process.env.PERIODIC;
+  const lastFull = isPeriodic({ event, cron, periodic }) ? await lastFullRunHead() : undefined;
+  const { changed, measurementChanges } = selectChanges({ event, cron, periodic, diff, full, sinceFull: lastFull ? changedPaths(lastFull) : undefined });
   const quarantine = JSON.parse(readFileSync(new URL("./server-test-quarantine.json", import.meta.url), "utf8")) as Quarantine;
   const includeQuarantine = includesQuarantine(event, process.env.INCLUDE_QUARANTINE, cron);
   const groups = assign();
