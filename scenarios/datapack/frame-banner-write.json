@@ -1,0 +1,111 @@
+{
+  "description": "額縁に柄つきの旗を入れ、色と柄を含む Item の読み取りを Java と照合する。色だけ・柄だけの変更、写し、落下アイテム、容器、再起動の後を含む（#1468）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "setblock 2 -60 2 barrel",
+    "setblock 4 -57 4 stone",
+    "setblock 8 -56 5 stone",
+    "setblock 12 -57 4 stone",
+    "setblock 16 -57 4 stone",
+    "setblock 20 -57 4 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon glow_item_frame 4.5 -55.5 4.5 {Tags:[\"fr\",\"a\"],Facing:1b}",
+        "summon item_frame 8.5 -55.5 4.5 {Tags:[\"fr\",\"b\"],Facing:2b,ItemRotation:3b,Item:{id:\"minecraft:light_gray_banner\",count:1,components:{\"minecraft:banner_patterns\":[{color:\"red\",pattern:\"minecraft:cross\"}]}}}",
+        "summon item_frame 12.5 -55.5 4.5 {Tags:[\"fr\",\"c\"],Facing:1b,Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item_frame 16.5 -55.5 4.5 {Tags:[\"fr\",\"d\"],Facing:1b,Item:{id:\"minecraft:light_blue_banner\",count:1}}",
+        "summon item_frame 20.5 -55.5 4.5 {Tags:[\"fr\",\"e\"],Facing:1b}",
+        "summon item 24.5 -56 4.5 {Tags:[\"fr\",\"f\"],NoGravity:1b,Motion:[0d,0d,0d],PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:apple\",count:3}}",
+        "execute store success score #a.set t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:white_banner\",count:1,components:{\"minecraft:banner_patterns\":[{color:\"lime\",pattern:\"minecraft:rhombus\"},{color:\"orange\",pattern:\"minecraft:stripe_bottom\"},{color:\"brown\",pattern:\"minecraft:stripe_center\"},{color:\"black\",pattern:\"minecraft:stripe_middle\"},{color:\"orange\",pattern:\"minecraft:border\"},{color:\"brown\",pattern:\"minecraft:creeper\"}],\"minecraft:tooltip_display\":{hidden_components:[\"minecraft:banner_patterns\"]}}}",
+        "execute store success score #a.same t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:white_banner\",count:1,components:{\"minecraft:banner_patterns\":[{color:\"lime\",pattern:\"minecraft:rhombus\"},{color:\"orange\",pattern:\"minecraft:stripe_bottom\"},{color:\"brown\",pattern:\"minecraft:stripe_center\"},{color:\"black\",pattern:\"minecraft:stripe_middle\"},{color:\"orange\",pattern:\"minecraft:border\"},{color:\"brown\",pattern:\"minecraft:creeper\"}],\"minecraft:tooltip_display\":{hidden_components:[\"minecraft:banner_patterns\"]}}}",
+        "data modify storage t:o a.one set from entity @e[tag=a,limit=1] Item",
+        "execute store success score #a.nbt t if entity @e[type=glow_item_frame,nbt={Item:{id:\"minecraft:white_banner\"}}]",
+        "execute store success score #a.other t if entity @e[type=glow_item_frame,nbt={Item:{id:\"minecraft:black_banner\"}}]",
+        "execute store success score #a.data t if data entity @e[tag=a,limit=1] {Item:{id:\"minecraft:white_banner\"}}",
+        "execute store success score #a.id t run data get entity @e[tag=a,limit=1] Item.id",
+        "execute store success score #a.uuid t run data modify entity @e[tag=a,limit=1] Item.components.\"minecraft:custom_data\".n set value 4",
+        "data modify storage t:o a.two set from entity @e[tag=a,limit=1] Item",
+        "data modify storage t:o b.one set from entity @e[tag=b,limit=1] Item",
+        "execute store success score #b.pattern t run data modify entity @e[tag=b,limit=1] Item set value {id:\"minecraft:light_gray_banner\",count:1,components:{\"minecraft:banner_patterns\":[{color:\"blue\",pattern:\"minecraft:cross\"}]}}",
+        "data modify storage t:o b.two set from entity @e[tag=b,limit=1] Item",
+        "execute store success score #b.color t run data modify entity @e[tag=b,limit=1] Item set value {id:\"minecraft:green_banner\",count:1,components:{\"minecraft:banner_patterns\":[{color:\"blue\",pattern:\"minecraft:cross\"}]}}",
+        "data modify storage t:o b.three set from entity @e[tag=b,limit=1] Item",
+        "execute store success score #b.plain t run data modify entity @e[tag=b,limit=1] Item set value {id:\"minecraft:green_banner\",count:1}",
+        "data modify storage t:o b.four set from entity @e[tag=b,limit=1] Item",
+        "execute store success score #c.short t run data modify entity @e[tag=c,limit=1] Item set value {id:\"minecraft:cyan_banner\",count:1,components:{banner_patterns:[{pattern:\"globe\",color:\"pink\"}]}}",
+        "data modify storage t:o c.one set from entity @e[tag=c,limit=1] Item",
+        "execute store success score #d.id t run data modify entity @e[tag=d,limit=1] Item.id set value \"minecraft:purple_banner\"",
+        "data modify storage t:o d.one set from entity @e[tag=d,limit=1] Item",
+        "execute store success score #e.copy t run data modify entity @e[tag=e,limit=1] Item set from entity @e[tag=a,limit=1] Item",
+        "data modify storage t:o e.one set from entity @e[tag=e,limit=1] Item",
+        "execute store success score #e.off t run data modify entity @e[tag=e,limit=1] Item.id set value \"minecraft:air\"",
+        "execute store success score #e.gone t run data get entity @e[tag=e,limit=1] Item",
+        "execute store success score #e.again t run data modify entity @e[tag=e,limit=1] Item set from entity @e[tag=a,limit=1] Item",
+        "execute store success score #f.set t run data modify entity @e[tag=f,limit=1] Item set value {id:\"minecraft:white_banner\",count:1,components:{\"minecraft:banner_patterns\":[{color:\"lime\",pattern:\"minecraft:rhombus\"},{color:\"orange\",pattern:\"minecraft:stripe_bottom\"},{color:\"brown\",pattern:\"minecraft:stripe_center\"},{color:\"black\",pattern:\"minecraft:stripe_middle\"},{color:\"orange\",pattern:\"minecraft:border\"},{color:\"brown\",pattern:\"minecraft:creeper\"}],\"minecraft:tooltip_display\":{hidden_components:[\"minecraft:banner_patterns\"]}}}",
+        "data modify storage t:o f.one set from entity @e[tag=f,limit=1] Item",
+        "execute store success score #f.nbt t if entity @e[type=item,nbt={Item:{id:\"minecraft:white_banner\"}}]",
+        "data modify block 2 -60 2 Items append value {Slot:4b,id:\"minecraft:white_banner\",count:1,components:{\"minecraft:banner_patterns\":[{color:\"lime\",pattern:\"minecraft:rhombus\"},{color:\"orange\",pattern:\"minecraft:stripe_bottom\"},{color:\"brown\",pattern:\"minecraft:stripe_center\"},{color:\"black\",pattern:\"minecraft:stripe_middle\"},{color:\"orange\",pattern:\"minecraft:border\"},{color:\"brown\",pattern:\"minecraft:creeper\"}],\"minecraft:tooltip_display\":{hidden_components:[\"minecraft:banner_patterns\"]}}}",
+        "data modify storage t:o box set from block 2 -60 2 Items"
+      ],
+      "t:read": [
+        "data modify storage t:o r.a set from entity @e[tag=a,limit=1] Item",
+        "data modify storage t:o r.b set from entity @e[tag=b,limit=1] Item",
+        "data modify storage t:o r.c set from entity @e[tag=c,limit=1] Item",
+        "data modify storage t:o r.d set from entity @e[tag=d,limit=1] Item",
+        "data modify storage t:o r.e set from entity @e[tag=e,limit=1] Item",
+        "data modify storage t:o r.f set from entity @e[tag=f,limit=1] Item",
+        "execute store result score #r.items t if entity @e[type=item]"
+      ],
+      "t:after": [
+        "data modify storage t:o s.a set from entity @e[tag=a,limit=1] Item",
+        "data modify storage t:o s.b set from entity @e[tag=b,limit=1] Item",
+        "data modify storage t:o s.c set from entity @e[tag=c,limit=1] Item",
+        "data modify storage t:o s.d set from entity @e[tag=d,limit=1] Item",
+        "data modify storage t:o s.e set from entity @e[tag=e,limit=1] Item",
+        "data modify storage t:o s.f set from entity @e[tag=f,limit=1] Item",
+        "execute store result score #s.items t if entity @e[type=item]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "schedule function t:read 1t"
+    },
+    {
+      "ticks": 3
+    },
+    {
+      "restart": true
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "schedule function t:after 1t"
+    },
+    {
+      "ticks": 3
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ],
+    "entityTags": [
+      "fr"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

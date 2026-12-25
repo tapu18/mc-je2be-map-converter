@@ -1,5 +1,6 @@
 import { EnchantmentTypes, ItemStack, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult, type RuntimeState } from "@je2be/core/host";
+import { bannerData, nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult, type RuntimeState } from "@je2be/core/host";
+import { bannerStack } from "./banners.ts";
 import { writeItemStack } from "./dropped-item.ts";
 import { fillFrame, frameItem, isFrame } from "./frames.ts";
 import { currentEntity } from "./replaced-entities.ts";
@@ -93,7 +94,7 @@ export function clearSlots(player: Entity): Slot[] {
 
 /** A new stack for a spec, or `base` with the spec's components applied over its own. */
 export function buildStack(spec: StackSpec, mapped: (id: string) => string, base?: ItemStack): ItemStack {
-  const stack = base && !spec.book ? base : new ItemStack(mapped(spec.book ? "minecraft:writable_book" : spec.id));
+  const stack = base && !spec.book ? base : bannerData(spec.id) !== undefined ? bannerStack(spec.id) : new ItemStack(mapped(spec.book ? "minecraft:writable_book" : spec.id));
   if (spec.enchantments?.length) {
     const component = stack.getComponent("minecraft:enchantable");
     if (!component) return unsupported("item is not enchantable in Bedrock");

@@ -4,6 +4,7 @@ import type { CommandIR } from "../../command/parser.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { glintsByDefault } from "../../runtime/item-predicate.ts";
 import { equalNbt } from "../../runtime/nbt-mutation.ts";
+import { bannerData, bannerPatterns, bannerTooltip, patternsKey, tooltipKey } from "./banner.ts";
 import { BOOK_PAGES, TITLE_BYTES, cutTitle, splitPage } from "./book.ts";
 import { bedrockEnchantments } from "./enchantments.ts";
 import { NAME_BYTES, cutName, parseText, styledText } from "./name.ts";
@@ -42,7 +43,7 @@ const effectPrefix = "アイテムの効果: ";
 /** Whether a warning of `stackSpec` is about what the item does, not how it looks. */
 export const losesItemEffect = (warning: string): boolean => warning.startsWith(effectPrefix);
 /** What Bedrock does not reproduce of one stack. */
-export interface Losses {looks: string[]; effects: string[]}
+export interface Losses {looks: string[]; effects: string[]; /** A frame shows the stack from a structure, which also has the patterns of a banner (#1468). */ framed?: boolean}
 const looksPrefix = "アイテムの見た目: ";
 /** Whether a warning is one of `lossWarnings`. */
 export const isItemLoss = (warning: string): boolean => warning.startsWith(looksPrefix) || losesItemEffect(warning);
@@ -271,6 +272,16 @@ function applyComponent(spec: StackSpec, {key, value, bedrockBlocks}: ItemCompon
       if (read.book.title !== read.title) spec.name ??= cutName(read.title);
       for (const note of read.looks) look(note);
       if (read.clicks) losses.effects.push(`${key}（ページのクリック操作）`);
+      return true;
+    }
+  }
+  if (bannerData(spec.id) !== undefined && (key === patternsKey || key === tooltipKey)) {
+    // Conditions do not test them, but reads of the whole stack list them (#1468).
+    const kept = key === patternsKey ? bannerPatterns(value) : bannerTooltip(value);
+    if (!kept) return false;
+    compare(kept);
+    if (key === patternsKey) {
+      if (!losses.framed) look("の柄は、コマンドに値を直接書いて額縁に入れた旗だけに出る");
       return true;
     }
   }

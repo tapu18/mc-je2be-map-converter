@@ -12,6 +12,7 @@ import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { Position } from "../../runtime/context.ts";
 import { bedrockEffect } from "../effect/ids.ts";
 import { updateEntityField, type EntityField, type EntityFieldUpdate } from "../entity_nbt/fields.ts";
+import { bannerData } from "../item/banner.ts";
 import { componentStackSpec, lossWarnings, type Losses, type StackSpec } from "../item/components.ts";
 import { frameLooks, isFrameType, type FrameSpec } from "./frame.ts";
 import { paintingSize, paintingStructures, type PaintingFacing } from "./painting.ts";
@@ -68,7 +69,7 @@ function motionOf(tag: NbtTag | undefined): Position | undefined {
 }
 
 /** The stack of a dropped item or a frame. Components that Bedrock cannot hold are left out: maps use the item as a projectile or a marker. */
-export function itemStack(tag: NbtTag | undefined, json: boolean, blocks: (id: string) => readonly string[] | undefined, warnings: string[]): StackSpec | string | undefined {
+export function itemStack(tag: NbtTag | undefined, json: boolean, blocks: (id: string) => readonly string[] | undefined, warnings: string[], framed = false): StackSpec | string | undefined {
   const id = tag?.type === "compound" ? tag.value.get("id") : undefined;
   if (tag?.type !== "compound" || id?.type !== "string") return;
   const java = namespaced(id.value), count = numeric(tag.value.get("count") ?? tag.value.get("Count")) ?? 1;
@@ -79,7 +80,7 @@ export function itemStack(tag: NbtTag | undefined, json: boolean, blocks: (id: s
     if (typeof componentStackSpec(java, nbt.compound({[name]: value}), json, blocks) === "string") warnings.push(omitted(`Item.components.${name}`, "このコンポーネントを省いて召喚する"));
     else kept.value.set(name, value);
   }
-  const losses: Losses = {looks: [], effects: []};
+  const losses: Losses = {looks: [], effects: [], framed};
   const stack = componentStackSpec(java, kept, json, blocks, losses);
   if (typeof stack === "string") return stack;
   for (const loss of lossWarnings(losses)) warnings.push(approximated("Item", loss));
@@ -205,7 +206,7 @@ export function prepareSpecialSummon(ir: CommandIR | undefined, type: string, so
     for (const [key, look] of Object.entries(frameLooks)) if (numeric(take(key))) warnings.push(omitted(key, look));
     if (take("ItemDropChance")) warnings.push(omitted("ItemDropChance", "アイテムを落とす確率は変えない"));
     const node = ir?.command?.nodes.find(node => node.value?.kind === "nbt")?.value, blocks = node?.kind === "nbt" ? node.bedrockBlocks : undefined;
-    const stack = itemStack(tag, ir !== undefined && irTextFormat(ir) === "json", id => blocks?.[id], warnings);
+    const stack = itemStack(tag, ir !== undefined && irTextFormat(ir) === "json", id => blocks?.[id], warnings, true);
     if (typeof stack === "string") return {error: stack};
     // Conditions read the entity's stack. The block's own item, which players take out, holds only what the structure can.
     if (stack && (stack.enchantments || stack.book || stack.customData || stack.compared)) {
@@ -224,7 +225,7 @@ export function summonItemRejection(ir: CommandIR, mappings: MappingLookup | und
   const stack = node.value.value.get("Item"), id = stack?.type === "compound" ? stack.value.get("id") : undefined;
   if (id?.type !== "string") return;
   const java = namespaced(id.value);
-  if (!mappings.scriptItem(java === "minecraft:written_book" ? "minecraft:writable_book" : java)) return `Script API で一意に扱える BE のアイテム ID がない: ${java}`;
+  if (bannerData(java) === undefined && !mappings.scriptItem(java === "minecraft:written_book" ? "minecraft:writable_book" : java)) return `Script API で一意に扱える BE のアイテム ID がない: ${java}`;
 }
 
 // ---- Structure files ----

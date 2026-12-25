@@ -1,0 +1,581 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#b.plain": 1,
+        "#a.set": 1,
+        "#d.id": 1,
+        "#f.set": 1,
+        "#a.same": 0,
+        "#a.nbt": 1,
+        "#a.id": 1,
+        "#e.gone": 0,
+        "#b.pattern": 1,
+        "#b.color": 1,
+        "#s.items": 1,
+        "#a.uuid": 1,
+        "#e.copy": 1,
+        "#f.nbt": 1,
+        "#r.items": 1,
+        "#e.again": 1,
+        "#c.short": 1,
+        "#e.off": 1,
+        "#a.other": 0,
+        "#a.data": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "a": {
+          "one": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          },
+          "two": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:custom_data": {
+                "n": 4
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          }
+        },
+        "b": {
+          "four": {
+            "count": 1,
+            "id": "minecraft:green_banner"
+          },
+          "one": {
+            "components": {
+              "minecraft:banner_patterns": [
+                {
+                  "color": "red",
+                  "pattern": "minecraft:cross"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:light_gray_banner"
+          },
+          "two": {
+            "components": {
+              "minecraft:banner_patterns": [
+                {
+                  "color": "blue",
+                  "pattern": "minecraft:cross"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:light_gray_banner"
+          },
+          "three": {
+            "components": {
+              "minecraft:banner_patterns": [
+                {
+                  "color": "blue",
+                  "pattern": "minecraft:cross"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:green_banner"
+          }
+        },
+        "r": {
+          "a": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:custom_data": {
+                "n": 4
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          },
+          "b": {
+            "count": 1,
+            "id": "minecraft:green_banner"
+          },
+          "c": {
+            "components": {
+              "minecraft:banner_patterns": [
+                {
+                  "color": "pink",
+                  "pattern": "minecraft:globe"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:cyan_banner"
+          },
+          "d": {
+            "count": 1,
+            "id": "minecraft:purple_banner"
+          },
+          "e": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:custom_data": {
+                "n": 4
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          },
+          "f": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          }
+        },
+        "c": {
+          "one": {
+            "components": {
+              "minecraft:banner_patterns": [
+                {
+                  "color": "pink",
+                  "pattern": "minecraft:globe"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:cyan_banner"
+          }
+        },
+        "s": {
+          "a": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:custom_data": {
+                "n": 4
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          },
+          "b": {
+            "count": 1,
+            "id": "minecraft:green_banner"
+          },
+          "c": {
+            "components": {
+              "minecraft:banner_patterns": [
+                {
+                  "color": "pink",
+                  "pattern": "minecraft:globe"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:cyan_banner"
+          },
+          "d": {
+            "count": 1,
+            "id": "minecraft:purple_banner"
+          },
+          "e": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:custom_data": {
+                "n": 4
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          },
+          "f": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          }
+        },
+        "d": {
+          "one": {
+            "count": 1,
+            "id": "minecraft:purple_banner"
+          }
+        },
+        "e": {
+          "one": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:custom_data": {
+                "n": 4
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          }
+        },
+        "f": {
+          "one": {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "id": "minecraft:white_banner"
+          }
+        },
+        "box": [
+          {
+            "components": {
+              "minecraft:tooltip_display": {
+                "hidden_components": [
+                  "minecraft:banner_patterns"
+                ]
+              },
+              "minecraft:banner_patterns": [
+                {
+                  "color": "lime",
+                  "pattern": "minecraft:rhombus"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:stripe_bottom"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:stripe_center"
+                },
+                {
+                  "color": "black",
+                  "pattern": "minecraft:stripe_middle"
+                },
+                {
+                  "color": "orange",
+                  "pattern": "minecraft:border"
+                },
+                {
+                  "color": "brown",
+                  "pattern": "minecraft:creeper"
+                }
+              ]
+            },
+            "count": 1,
+            "Slot": 4,
+            "id": "minecraft:white_banner"
+          }
+        ]
+      }
+    },
+    "entities": {
+      "minecraft:glow_item_frame a,fr": 1,
+      "minecraft:item_frame b,fr": 1,
+      "minecraft:item_frame c,fr": 1,
+      "minecraft:item_frame d,fr": 1,
+      "minecraft:item_frame e,fr": 1,
+      "minecraft:item f,fr": 1
+    }
+  }
+}
