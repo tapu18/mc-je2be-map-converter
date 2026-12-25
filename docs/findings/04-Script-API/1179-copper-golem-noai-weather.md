@@ -23,11 +23,11 @@ Java 26.3、BDS 1.26.70.3（Beta APIs 無効）、安定版 `@minecraft/server` 
 | 項目 | 結果 |
 | --- | --- |
 | 同じ tick の読み直し | 書いた直後の `weather_state` が Java と同じ値になる。`minecraft:oxidation_level` は次の tick まで古い値を返すので、ランタイムが 2 tick の間は書いた値を持つ |
-| 止める・戻す | 関数の `@s` で止めた個体は、200 tick の間 0.05 ブロック以内にとどまった。`NoAI` を `false` にすると、600 tick 以内に止めた位置から離れた。`minecraft:movement` の速さは 0 から元の 0.2 に戻った |
+| 止める・戻す | 関数の `@s` で止めた個体は、200 tick の間 0.05 ブロック以内にとどまった。`NoAI` を `false` にすると、600 tick 以内に止めた位置から離れた（600 tick 以上立ち止まる個体もある。[#1391](1391-copper-golem-idle-and-early-statue.md)）。`minecraft:movement` の速さは 0 から元の 0.2 に戻った |
 | 召喚の `NoAI:1b` | 200 tick の間、召喚した位置から動かなかった |
 | 保存個体の `NoAI:1b` | 変換で警告が出ず、BE でも止まっていた |
 | 再起動 | 止めた個体は再起動の後も 600 tick 動かず、`NoAI` は `1b`、`weather_state` は書いた値のまま読めた。止めていない個体は歩いた |
-| `oxidized` から戻す | 8 体を `oxidized` にして 1 tick 後に `weathered` へ戻すと、1,600 tick の間 1 体も像にならなかった。同じ tick に `oxidized` から `exposed` へ戻した 8 体も同じ。戻さなかった 8 体は全部が像になった |
+| `oxidized` から戻す | 8 体を `oxidized` にして 1 tick 後に `weathered` へ戻すと、1,600 tick の間 1 体も像にならなかった。同じ tick に `oxidized` から `exposed` へ戻した 8 体も同じ。戻さなかった 8 体は全部が像になった。後の測定では、1 tick 後に戻した 363 体のうち 1 体が、戻すのと入れ違いに像になった（[#1391](1391-copper-golem-idle-and-early-statue.md)） |
 
 `oxidized` から戻すとき、ランタイムはイベント `minecraft:restart_oxidation_timer` を起こす。このイベントは、像になる行動の成分グループを外し、酸化のタイマーを付け直す。イベントの名前は BDS に同梱のバニラのビヘイビアーパック（`vanilla_1.21.110` の `copper_golem`）で見つけ、効果は上の 16 体で確かめた。蝋を塗った個体には、どちらのイベントも起こさない（Java でも蝋を塗った個体は像にならないため。蝋を塗った個体での実測はない）。
 

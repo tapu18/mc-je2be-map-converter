@@ -72,7 +72,7 @@ describe("types that Bedrock's summon refuses (#964)", () => {
     const fall = (source: string, version = "26.3") => {
       const normalized = normalizeCommandIR(parse(source), version);
       if (!normalized.ok) throw Error(normalized.reason);
-      prepareFallingBlocks(normalized.ir, {mappings, blockDefaults: id => id === "minecraft:oak_log" ? {axis: "y"} : undefined});
+      prepareFallingBlocks(normalized.ir, {mappings, blockDefaults: id => id === "minecraft:oak_log" ? {axis: "y"} : undefined}, version);
       const summonEntity = vi.fn(() => ({success: true, result: 1} as const));
       const outcome = executeCommand(new RuntimeState({entities: () => [], readBlock: () => undefined, summonEntity}), normalized.ir);
       return outcome.success ? ((summonEntity.mock.calls as unknown[][])[0]?.[2] as SummonInitial).special : outcome;
@@ -86,6 +86,18 @@ describe("types that Bedrock's summon refuses (#964)", () => {
       ["Time:1", "26.3", {id: "minecraft:sand", states: {}}],
     ])("reads %s of Java %s", (nbt, version, block) => {
       expect(fall(`summon falling_block ~ ~ ~ {${nbt}}`, version)).toMatchObject({kind: "falling", fall: {block}});
+    });
+    it.each([
+      ['{id:"oak_log"}', "26.3", {id: "minecraft:oak_log"}],
+      // 26.3 saves the states only when one is not the default, and then all of them (#1423).
+      ['{id:"oak_log",properties:{axis:"y"}}', "26.3", {id: "minecraft:oak_log"}],
+      ['{id:"oak_log",properties:{axis:"x"}}', "26.3", {id: "minecraft:oak_log", properties: {axis: "x"}}],
+      ['{Name:"minecraft:oak_log"}', "1.20.4", {id: "minecraft:oak_log", properties: {axis: "y"}}],
+      ['{Name:"minecraft:gravel"}', "1.20.4", {id: "minecraft:gravel"}],
+      ['{Name:"minecraft:gravel"}', "26.3", {id: "minecraft:sand"}],
+    ])("keeps what Java saves for %s of Java %s", (block, version, java) => {
+      const summoned = fall(`summon falling_block ~ ~ ~ {BlockState:${block}}`, version);
+      expect(summoned && "fall" in summoned && summoned.fall.java).toEqual(java);
     });
     it("takes the damage and knows a dripstone that never stands", () => {
       expect(fall('summon falling_block ~ ~ ~ {BlockState:{id:"pointed_dripstone",properties:{vertical_direction:"down"}},HurtEntities:1b,FallHurtAmount:2f}'))

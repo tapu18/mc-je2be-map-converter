@@ -4,14 +4,15 @@ import { system, world, type Entity } from "@minecraft/server";
 // back with the value written before (#1267, poc/entity-age). The world keeps a copy until the entity returns.
 
 const prefix = "je2be:left:";
-let copies: Map<string, string> | undefined;
+type Saved = string | number;
+let copies: Map<string, Saved> | undefined;
 /** Read once, because every lookup of an entity without a counter asks for its copy. */
-function kept(): Map<string, string> {
+function kept(): Map<string, Saved> {
   if (copies) return copies;
-  const found = new Map<string, string>();
+  const found = new Map<string, Saved>();
   for (const key of world.getDynamicPropertyIds()) {
     const value = key.startsWith(prefix) ? world.getDynamicProperty(key) : undefined;
-    if (typeof value === "string") found.set(key, value);
+    if (typeof value === "string" || typeof value === "number") found.set(key, value);
   }
   return copies = found;
 }
@@ -28,7 +29,7 @@ function sweep(): void {
 }
 
 /** Save a value from `beforeEvents.entityRemove`. */
-export function saveLeaving(entity: Entity, property: string, value: string): void {
+export function saveLeaving(entity: Entity, property: string, value: Saved): void {
   entity.setDynamicProperty(property, value);
   const key = keyOf(entity.id, property), {dimension, location: {x, z}} = entity;
   kept().set(key, value);
@@ -38,14 +39,16 @@ export function saveLeaving(entity: Entity, property: string, value: string): vo
   leaving.set(key, () => dimension.isChunkLoaded({x, y: 0, z}));
 }
 
-/** The saved value of an entity. A copy from its last unloading comes first and moves back to the entity. */
-export function savedProperty(entity: Entity, property: string): string | undefined {
+/** The saved value of an entity, if it has the given type. A copy from its last unloading comes first and moves back to the entity. */
+export function savedProperty(entity: Entity, property: string, type?: "string"): string | undefined;
+export function savedProperty(entity: Entity, property: string, type: "number"): number | undefined;
+export function savedProperty(entity: Entity, property: string, type: "string" | "number" = "string"): Saved | undefined {
   const key = keyOf(entity.id, property), copy = kept().get(key);
-  if (copy !== undefined) {
+  if (copy !== undefined && typeof copy === type) {
     entity.setDynamicProperty(property, copy);
     forget(key);
     return copy;
   }
   const saved = entity.getDynamicProperty(property);
-  return typeof saved === "string" ? saved : undefined;
+  return typeof saved === type ? saved as Saved : undefined;
 }

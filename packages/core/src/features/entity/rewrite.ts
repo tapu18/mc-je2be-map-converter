@@ -6,6 +6,7 @@ import { isMarkerSummon, markerSummonWarnings } from "./marker.ts";
 import { interactionLimitations, interactionSummonFields } from "./interaction.ts";
 // kill・tag・teleport（tp）・summon の書き換え（#346・#449）。意味の照合は scenarios/convert/。
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
+import { irTextFormat } from "../../command/ir-codec.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { isSpecialSummon } from "./special-summon.ts";
 import { boatApproximation, boatWarning, noBedrockSummon, runtimeSummonReason, summonBoat, summonInitial } from "./summon.ts";
@@ -54,7 +55,7 @@ export function rewriteSummon(nodes: ParsedNode[], ed: EntityEditor, ir: Command
   const entity = arg(nodes, "entity");
   const initial = arg(nodes, "nbt")?.value;
   if (entity?.value?.kind === "resource" && isDisplayType(entity.value.id)) {
-    for (const warning of displayWarnings(entity.value.id, initial?.kind === "nbt" && initial.value.type === "compound" ? initial.value : undefined)) ed.unsupported(warning);
+    for (const warning of displayWarnings(entity.value.id, initial?.kind === "nbt" && initial.value.type === "compound" ? initial.value : undefined, irTextFormat(ir))) ed.unsupported(warning);
     return ed.unsupported("display summon uses runtime initialization");
   }
   if (entity?.value?.kind === "resource" && entity.value.id === "minecraft:interaction") {

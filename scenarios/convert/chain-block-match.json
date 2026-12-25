@@ -1,0 +1,169 @@
+{
+  "description": "#1411: チェーンのブロック条件のうち Block.matches で判定するもの（レバー・ボタン・感圧板・リピーター・空気・ランプ）が、同じ tick の setblock・fill・clone の直後の状態を読む。小数座標とローカル座標の切り下げ、条件付きブロックも含む",
+  "setup": [
+    "scoreboard objectives add m dummy",
+    "setblock 20 -59 20 minecraft:stone",
+    "setblock 45 -59 45 minecraft:stone",
+    "setblock 24 -58 20 minecraft:cobweb"
+  ],
+  "datapack": {
+    "functions": {
+      "match:check": [
+        "setblock 20 -58 20 minecraft:lever[face=floor,facing=north,powered=true]",
+        "execute if block 20 -58 20 minecraft:lever[powered=true] run scoreboard players set lever_on_if m 1",
+        "execute unless block 20 -58 20 minecraft:lever[powered=true] run scoreboard players set lever_on_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:lever[powered=false] run scoreboard players set lever_on_unless m 1",
+        "execute if block 20 -58 20 minecraft:lever[powered=false] run scoreboard players set lever_on_wrong m 1",
+        "setblock 20 -58 20 minecraft:lever[face=floor,facing=north,powered=false]",
+        "execute if block 20 -58 20 minecraft:lever[powered=false] run scoreboard players set lever_off_if m 1",
+        "execute unless block 20 -58 20 minecraft:lever[powered=false] run scoreboard players set lever_off_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:lever[powered=true] run scoreboard players set lever_off_unless m 1",
+        "execute if block 20 -58 20 minecraft:lever[powered=true] run scoreboard players set lever_off_wrong m 1",
+        "setblock 20 -58 20 minecraft:polished_blackstone_button[face=floor,facing=north,powered=true]",
+        "execute if block 20 -58 20 minecraft:polished_blackstone_button[powered=true] run scoreboard players set button_if m 1",
+        "execute unless block 20 -58 20 minecraft:polished_blackstone_button[powered=true] run scoreboard players set button_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:stone_button[powered=true] run scoreboard players set button_unless m 1",
+        "execute if block 20 -58 20 minecraft:stone_button[powered=true] run scoreboard players set button_wrong m 1",
+        "setblock 20 -58 20 minecraft:oak_pressure_plate[powered=true]",
+        "execute if block 20 -58 20 minecraft:oak_pressure_plate[powered=true] run scoreboard players set plate_if m 1",
+        "execute unless block 20 -58 20 minecraft:oak_pressure_plate[powered=true] run scoreboard players set plate_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:oak_pressure_plate[powered=false] run scoreboard players set plate_unless m 1",
+        "execute if block 20 -58 20 minecraft:oak_pressure_plate[powered=false] run scoreboard players set plate_wrong m 1",
+        "setblock 20 -58 20 minecraft:repeater[powered=true]",
+        "execute if block 20 -58 20 minecraft:repeater[powered=true] run scoreboard players set repeater_if m 1",
+        "execute unless block 20 -58 20 minecraft:repeater[powered=true] run scoreboard players set repeater_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:repeater[powered=false] run scoreboard players set repeater_unless m 1",
+        "execute if block 20 -58 20 minecraft:repeater[powered=false] run scoreboard players set repeater_wrong m 1",
+        "setblock 20 -58 20 minecraft:air",
+        "execute if block 20 -58 20 minecraft:air run scoreboard players set air_if m 1",
+        "execute unless block 20 -58 20 minecraft:air run scoreboard players set air_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:repeater run scoreboard players set air_unless m 1",
+        "execute if block 20 -58 20 minecraft:repeater run scoreboard players set air_wrong m 1",
+        "fill 20 -58 20 20 -58 20 minecraft:redstone_lamp[lit=true]",
+        "execute if block 20 -58 20 minecraft:redstone_lamp[lit=true] run scoreboard players set lamp_if m 1",
+        "execute unless block 20 -58 20 minecraft:redstone_lamp[lit=true] run scoreboard players set lamp_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:redstone_lamp[lit=false] run scoreboard players set lamp_unless m 1",
+        "execute if block 20 -58 20 minecraft:redstone_lamp[lit=false] run scoreboard players set lamp_wrong m 1",
+        "clone 24 -58 20 24 -58 20 20 -58 20",
+        "execute if block 20 -58 20 minecraft:cobweb run scoreboard players set clone_if m 1",
+        "execute unless block 20 -58 20 minecraft:cobweb run scoreboard players set clone_wrong m 1",
+        "execute unless block 20 -58 20 minecraft:redstone_lamp run scoreboard players set clone_unless m 1",
+        "execute if block 20 -58 20 minecraft:redstone_lamp run scoreboard players set clone_wrong m 1",
+        "execute positioned 20.9 -57.1 20.9 run function match:relative"
+      ],
+      "match:relative": [
+        "execute if block ~ ~ ~ minecraft:cobweb run scoreboard players set relative m 1",
+        "execute unless block ~ ~-1 ~ minecraft:cobweb run scoreboard players set relative_unless m 1",
+        "execute rotated 0 0 if block ^ ^ ^-0.5 minecraft:cobweb run scoreboard players set local m 1",
+        "execute rotated 180 0 if block ^ ^ ^-0.5 minecraft:cobweb run scoreboard players set local_wrong m 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "command": "function match:check",
+          "alwaysActive": false
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 45 -58 45 minecraft:stone_button[face=floor,facing=north,powered=true]"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 45 -58 45 minecraft:stone_button[powered=true] run scoreboard players set chain m 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "setblock 45 -58 45 minecraft:air",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 45 -58 45 minecraft:air run scoreboard players set chain_wrong m 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set chain_wrong m 2",
+          "conditional": true
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute if block 45 -58 45 minecraft:air run scoreboard players set chain_air m 1"
+        },
+        {
+          "pos": [
+            2,
+            -58,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "scoreboard players set chain_conditional m 1",
+          "conditional": true
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 2 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "chainRoute": "runtime",
+  "observe": {
+    "scores": [
+      "m"
+    ]
+  },
+  "requiredObservations": [
+    "scores.m"
+  ]
+}

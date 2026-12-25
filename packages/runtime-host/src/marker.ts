@@ -2,12 +2,8 @@ import { world, type Entity } from "@minecraft/server";
 import { nbt, entityUuid, type EntityInitialState, type NbtCompound } from "@je2be/core/host";
 import { javaUuidProperty, setEntityName, writeCustomData } from "./entity-nbt.ts";
 
-/** Summon a marker: the initial NBT can give the position, and its Java UUID must be unused in every dimension. */
+/** Summon a marker, whose Java UUID must be unused in every dimension. As in Java, `Pos` in the NBT does not move it (#1358). */
 export function spawnMarker(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid?: string, name?: EntityInitialState["name"]): Entity {
-  const pos = initial.value.get("Pos");
-  if (pos?.type === "list" && pos.value.length === 3 && pos.value.every(v => typeof v.value === "number" && Number.isFinite(v.value))) {
-    position = {x: Number(pos.value[0]!.value), y: Number(pos.value[1]!.value), z: Number(pos.value[2]!.value)};
-  }
   uuid ??= entityUuid(initial) ?? "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
     const r = Math.floor(Math.random() * 16);
     return (c === "x" ? r : (r & 3) | 8).toString(16);

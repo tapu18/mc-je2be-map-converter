@@ -24,8 +24,8 @@ const pickupDelays = new Map<string, number>();
 export function pickupDelay(entity: Entity): number | undefined {
   const tracked = pickupDelays.get(entity.id);
   if (tracked !== undefined) return tracked;
-  const saved = entity.getDynamicProperty(pickupProperty);
-  if (typeof saved !== "number") return;
+  const saved = savedProperty(entity, pickupProperty, "number");
+  if (saved === undefined) return;
   pickupDelays.set(entity.id, saved);
   return saved;
 }
@@ -124,6 +124,7 @@ function respawn(item: Entity, life: Life, stack: ItemStack, scores: RuntimeStat
     throw error;
   }
   lives.delete(item.id);
+  pickupDelays.delete(item.id);
   markReplaced(item.id, copy);
   item.remove();
 }
@@ -174,8 +175,9 @@ export function trackDroppedItems(): void {
   });
   // Raised for unloading and for stopping the server.
   world.beforeEvents.entityRemove.subscribe(({removedEntity}) => {
-    const life = lives.get(removedEntity.id);
+    const life = lives.get(removedEntity.id), delay = pickupDelays.get(removedEntity.id);
     if (life) saveLeaving(removedEntity, ageProperty, encoded(life));
+    if (delay !== undefined) saveLeaving(removedEntity, pickupProperty, delay);
   });
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {
     pickupDelays.delete(removedEntityId);

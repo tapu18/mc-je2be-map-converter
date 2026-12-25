@@ -57,8 +57,12 @@
 1. **重複を確かめる。** 起票の前に `gh issue list --state all --search "<語>"` と `gh pr list --state open --search "<語>"` で、既存の追跡 Issue と並行する PR を探す。既にあれば新規に起票せず、その Issue に実行 URL と観測した事実をコメントする。
 2. **`status:*` を付けない。** 状態は PM が分類する。次の段階であることが明確な残作業に限り、`status:blocked` を付け、本文に `Depends on: #423`（現段階の締め）を書いてよい。次の段階の Issue に `status:ready` は付けない。依存が1つだけだと、その依存が閉じた時点で自動で `status:ready` になる（#1050）。
 3. **マイルストーンを必ず付ける。** バグ・CI の揺れ・構成・テスト基盤は `横断: テスト・構成・配布`、現段階の締めを妨げるものだけ現段階、拡張は次の段階（`段階2 静的処理の拡大` など）。
-4. **完了条件はヘッドレスで確かめられる形にする。** `npm run check` や実サーバーテストで機械的に確かめられる条件に限る。実クライアントでの描画・プレイ確認など人にしかできない確認は、既存の `owner-task` の Issue（#901 など）か別の `owner-task` の Issue に分ける（#1053）。
-5. **上流のゲートへの接続を引き継ぐ。** 調査 Issue から現段階の必須の実装 Issue を切って調査 Issue を閉じるときは、調査 Issue に依存していた上流の Issue（#901・#423 など）の `Depends on:` へ新しい Issue をつなぐ必要があることを、調査 Issue と新しい Issue にコメントする。付け替えは PM が行う。
+4. **完了条件はヘッドレスで確かめられる形にする。** `npm run check` や実サーバーテストで機械的に確かめられる条件に限る。実クライアントでの描画・プレイ確認など人にしかできない確認は、既存の `owner-task` の Issue（#421・#48 など）か別の `owner-task` の Issue に分ける（#1053）。
+5. **上流のゲートへの接続を引き継ぐ。** 調査 Issue から現段階の必須の実装 Issue を切って調査 Issue を閉じるときは、調査 Issue に依存していた上流の Issue（#48・#423 など）の `Depends on:` へ新しい Issue をつなぐ必要があることを、調査 Issue と新しい Issue にコメントする。付け替えは PM が行う。
+6. **許諾作品から見つけた作業は、汎用の形で書く**（所有者の判断、#1373。[設計原則](design.md#3-設計原則) 9）。
+   - 完了条件の主は、自作シナリオの結果が Java の記録と一致することにする。「許諾作品の変換レポートで警告が消える」は、手元の確認として添える（例：#1414）
+   - 作品の名前・座標・関数名・タグ名に依存する直し方にしない。製品のコードとテストに作品の固有名を書かない
+   - 作品に固有で、汎用の形にできない残りだけを Tier3 に回す
 
 #### 担当外の CI の揺れ
 
@@ -73,7 +77,7 @@ PR の CI が、担当 Issue の変更と無関係な既存テストの揺れで
 1. `gh pr create` で PR を出す。本文に `Closes #<番号>` を書く（テンプレートあり）。
 2. **管理プログラムが起動した worker は、CI の完了を待たない**（#1345）。ローカルで確かめられる完了条件（`npm run check`、関連する実機テスト）を満たしたら push して PR を ready にし、進捗を Issue に書いて終了する。以下の CI の確認とマージは管理プログラムが行い、CI が失敗すれば失敗したジョブ名と URL を添えて worker を起動し直す（[agent-runner.md](agent-runner.md#ci-の待ちとマージ)）。
    - 完了条件の「CI が通る」は、管理プログラムのマージの条件が確かめるものとして扱う。
-   - CI の結果を見ないと満たせない完了条件（CI 上の実測など）がある Issue だけ、PR を draft のままにし、理由と CI の完了後に確かめる手順を Issue に書いて終了する。CI の完了後に再び起動される。
+   - CI の結果を見ないと満たせない完了条件（CI 上の実測など）がある Issue だけ、PR を draft のままにし、理由と CI の完了後に確かめる手順を Issue に書いて終了する。CI の完了後に再び起動される。作業ブランチの手動実行（`gh workflow run <workflow> --ref <ブランチ>`）の結果が要る場合も同じで、head を push してから実行し、完了を待たずに終了する（#1394）。
 3. 管理プログラムを使わない場合は、CI の `check` と、実機テストの選択・結果を集約する `servers / result` が通るのを待つ。待つときは `tools/wait-pr-ci.sh <PR番号>` を使う（push 直後に実行が未登録のことがあるため、#28）。失敗したら直す。
    - head に対する `pull_request` の CI と、空でない成功済みチェックが必要。手動の `workflow_dispatch` の成功はマージの条件にならない。CI が登録されない場合は Actions を確認し、担当 worker または所有者が必要に応じて PR を閉じて開き直してから、再び待つ。管理プログラムは、15分以上未登録の ready PR の CI を2回まで起こし直し、それでも登録されなければ Issue と PM 巡回で報告する（[agent-runner.md](agent-runner.md#ci-の待ちとマージ)）。
 4. マージの条件：
@@ -260,17 +264,38 @@ worker が失敗を見つけたら、まず `gh issue list --search "<run ID> in
 
 ## サーバー・API の版上げ
 
-`Version canary` は毎週月曜に公式 BDS Linux 配布 API、Mojang の Java 安定版マニフェスト、npm の `@minecraft/*` beta、Chunker の最新リリース、GeyserMC/mappings の既定ブランチの最新 revision、候補の Java 版に対応する Fabric と Carpet の配布を照合する。Actions の `workflow_dispatch` でも起動できる。使い捨て checkout で候補版に差し替え、型・Node テスト、実サーバー、Java 正解データの再記録、互換性台帳の再生成を順に試す。main の固定版は更新しない。検証パックには BDS と同じ安定版系列の beta API を選び、npm の beta タグも記録する。変換済みワールドは製品が固定している安定版 API で候補 BDS に読み込ませ、npm の最新安定版も記録する。配布元が期待した形式を返さない場合は失敗として扱う。
+`Version canary` は毎週月曜に公式 BDS Linux 配布 API、Mojang の Java 安定版マニフェスト、npm の `@minecraft/*` beta、Chunker の最新リリース、GeyserMC/mappings の既定ブランチの最新 revision、候補の Java 版に対応する Fabric と Carpet の配布を照合する。Actions の `workflow_dispatch` でも起動できる。候補は BDS（`@minecraft/*` を含む）・Chunker・Java（Carpet を含む）の 3 つの軸に分け、軸ごとに使い捨て checkout でその軸だけを候補版に差し替え、ほかは固定版で試す（#1286）。1 つの軸が止まっても、ほかの軸の結果を読めるようにするため。main の固定版は更新しない。検証パックには BDS と同じ安定版系列の beta API を選び、npm の beta タグも記録する。変換済みワールドは製品が固定している安定版 API で候補 BDS に読み込ませ、npm の最新安定版も記録する。配布元が期待した形式を返さない場合は失敗として扱う。
 
-Actions の `version-canary` artifact の `versions.json` に固定版・候補版・npm の beta タグと、`geyser`（固定 revision と最新 revision、使っている `blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` の SHA-256 の変化 `files.*.changed`・`usedFilesChanged`、候補版との系列のずれ `seriesMismatches`）、`carpet`（候補の Java 版への対応 `status`。`available` なら候補版に取り込み、`waiting` なら固定版を残して未対応のもの `missing` と Carpet の最新リリース `latestRelease` を記録する）、`outcomes.txt` に各段階の結果がある。`api-*.log` は API と型、`setup.log` と `mappings.log` は配布物と ID 対応、`servers.log` は文法・保存形式・実サーバーの失敗を調べる入口。`record.log` と `scenarios.diff` は Java の再記録結果、`ledger/compatibility-diff.json` は ID と文法の台帳差分を示す。失敗箇所はログから個別に判断し、差分を自動的に正解とはしない。配布マップは CI に持ち込まず、台帳の頻度は未計数となる。検出に失敗した場合は Actions の検出ステップのログを見る。
+検出のジョブが軸ごとの扱い（`status`）を決める。
 
-canary 関連の変更を含む PR では、候補検出、API の導入と `npm run check`、サーバーと対応表の準備、代表実機テストを最大 20 分で行う。代表テストは `bridge.servers.test.ts`（Java と BDS、beta API）と `bundle.servers.test.ts`（安定版 API でのランタイムバンドルの読み込みとスコア命令）を実行する。候補版に対する固定対応表の不一致は準備段階で記録され、代表テストは対応表なしで実行できる。`outcomes.txt` では再記録と台帳生成が `skipped` になる。同じ PR への追送は古い canary を取り消す。定期・手動実行はそれぞれ別のグループでフル検証を行う。
+| `status` | 意味 | 動かすもの |
+| --- | --- | --- |
+| `candidate` | 固定版と違う候補がある | 下の全段階 |
+| `unchanged` | 固定版が最新 | なし（`servers=unchanged`） |
+| `waiting` | 候補の Java の系列に固定中の Geyser の対応表がない（Java の軸だけ） | なし（`servers=waiting`）。対応表の準備で実機テストの大半が止まり、結果を読めないため。解消の追跡は版上げの Issue で行う |
+
+動かす軸は `version-canary-axis.yml` が 1 つずつ順に処理する。実機テストは PR の CI と同じ `tools/server-test-plan.ts` で分割し（隔離中のものは除く）、同時に 8 ジョブまで動かす。Chunker の軸では、結果が変わらない計測専用の PoC を省く。シナリオの Java の照合はどの軸でも省く。Java が固定版の軸では結果が変わらず、Java の軸では正解データの版が必ずずれるためで、Java の軸は再記録の差分で見る。Java の再記録と台帳の再生成は Java の軸だけで行う。
+
+Actions の `version-canary` artifact に全部の軸の結果をまとめる。
+
+| ファイル | 内容 |
+| --- | --- |
+| `axes/<軸>/outcomes.txt` | 各段階の結果。`detect`（検出）、`api`（API の導入と `npm run check`）、`setup`（配布物と対応表）、`servers`（実機テスト）、`record`（Java の再記録）、`ledger`（台帳）。`cancelled` は時間の上限などで打ち切られ、結果がないことを示す。`setup` が失敗した軸の `servers` は `skipped` |
+| `axes/<軸>/versions.json` | その軸で動かした構成（`candidate`）と、`status`・`reasons` |
+| `axes/<軸>/failures.txt`・`servers.txt` | 落ちたテストの一覧と、分割した実機ジョブごとの結果 |
+| `detected.json` | 全部の軸の候補。npm の beta タグ、`geyser`（固定 revision と最新 revision、使っている `blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` の SHA-256 の変化 `files.*.changed`・`usedFilesChanged`、候補版との系列のずれ `seriesMismatches`）、`carpet`（候補の Java 版への対応 `status`。`available` なら候補版に取り込み、`waiting` なら固定版を残して未対応のもの `missing` と Carpet の最新リリース `latestRelease` を記録する） |
+
+ログは `version-canary-part-<軸>-*` の artifact に分かれる。`-prepare` の `api-*.log` は API と型、`setup.log` と `mappings.log` は配布物と ID 対応、`-<実機ジョブ名>` のログは文法・保存形式・実サーバーの失敗を調べる入口。`-record` の `record.log` と `scenarios.diff` は Java の再記録結果、`ledger/compatibility-diff.json` は ID と文法の台帳差分を示す。失敗はその軸の候補の版によるものか、既知の揺れかをログから個別に判断し、差分を自動的に正解とはしない。Chunker の軸の `api` は、`measured.chunkerSha256` の照合（下の手順 1）で失敗する。上書き表の計測し直しが必要なことを示す。軸どうしを組み合わせたときの失敗は canary では見つからず、版上げの PR の CI で確かめる。配布マップは CI に持ち込まず、台帳の頻度は未計数となる。検出に失敗した場合は Actions の検出ステップのログを見る。
+
+定期実行が失敗するか打ち切られると、`report` ジョブが候補の版と各軸の結果を載せた Issue（題は `Version canary: 候補の検証が失敗（<候補の組>）`）を 1 件作る。同じ候補の組では、閉じた後も作り直さない。検出そのものの失敗は、同じ題の Issue が開いていないときに作る。手動実行と PR では Issue を作らず、同じ内容を summary に出す。
+
+canary 関連の変更を含む PR では、候補のある軸ごとに API の導入と `npm run check`、サーバーと対応表の準備、代表実機テストを行い、候補版による失敗では PR を止めない。代表テストは `bridge.servers.test.ts`（Java と BDS、beta API）と `bundle.servers.test.ts`（安定版 API でのランタイムバンドルの読み込みとスコア命令）を実行する。`outcomes.txt` では再記録と台帳生成が `skipped` になる。同じ PR への追送は古い canary を取り消す。定期・手動実行はそれぞれ別のグループでフル検証を行う。
 
 版を正式に上げる際は別の作業ブランチで次を行う。
 
 1. artifact の候補と公式配布元を確認し、`tools/servers.json` の URL・ハッシュ・Java DataVersion と `packages/*/package.json` の `@minecraft/*` を更新する。BE は BDS と API を同時に上げ、必要なら各パックの manifest の API 版も合わせる。`npm install` で lockfile を更新する。
    変換器が出力に書く版（Script API 2種、`min_engine_version`、Chunker の形式）は `packages/converter/src/bedrock-target.ts` で上げる。`npm run check` の `tools/version-series.test.ts` が、これらと検証パックの `min_engine_version`、`chunker-block-mappings.ts` の `measured` を固定版と照合する。Chunker の形式は、BDS の系列か、固定した Chunker が出力できる最新の形式（`tools/servers.json` の `chunker.latestBedrockFormat`）の古い方にする。Chunker のリリースが BDS より遅れている間は、古い形式の地形を新しい BDS が正しく読むことを実サーバーテストで確かめる（#850、#995）。Chunker を上げるときは `latestBedrockFormat` も更新する。`measured` がずれたときは値だけを合わせず、#111 の手順でブロック状態を計測し直し、`chunker-block-overrides.json` と一緒に更新する（ずれたままでは上書き表が黙って使われない）。
-   Java を上げるときは `tools/servers.json` の `carpet`（擬似プレイヤー検証用）も同じ版に上げる。候補は artifact の `candidate.carpet` にある。`java.version` とずれると `tools/version-series.test.ts` が失敗する。`carpet.status` が `waiting` なら Java の版上げの PR はマージせず、Issue に Carpet の対応待ちと書いて `status:blocked` にする。修正版には専用の Carpet が出ないことがある（`26.1.1`・`26.1.2` 用のリリースはない。2026-12-14 に GitHub のリリース一覧で確認）。その場合の扱いは PM が決める。
+   Java を上げるときは `tools/servers.json` の `carpet`（擬似プレイヤー検証用）も同じ版に上げる。候補は artifact の `detected.json` の `candidate.carpet` にある。`java.version` とずれると `tools/version-series.test.ts` が失敗する。`carpet.status` が `waiting` なら Java の版上げの PR はマージせず、Issue に Carpet の対応待ちと書いて `status:blocked` にする。修正版には専用の Carpet が出ないことがある（`26.1.1`・`26.1.2` 用のリリースはない。2026-12-14 に GitHub のリリース一覧で確認）。その場合の扱いは PM が決める。
 2. `npm ci && npm run setup:servers && npm run setup:mappings && npm run docs:compatibility && npm run build:pack && npm run check && npm run test:servers` を実行する。`docs:compatibility` が書き換えた[要素ごとの表](compatibility/README.md)も確かめて同じ PR に入れる。新しい版に必要な JRE や対応表があれば、出典・版を確認して更新する。
 3. `npm run scenarios:record` で Java の正解を再記録し、差分の意味を実機で確認する。`docs/compatibility-ledger.md` の手順で台帳を再生成し、差分と根拠を確認して反映する。配布マップを使う場合は同文書の非公開入力の扱いに従う。
 4. API、ID、文法、保存形式の失敗をそれぞれ調査して修正し、実測と根拠を記録する。CI と関連する実機テストが通ることを確認して PR にする。
@@ -287,7 +312,7 @@ ID とブロック状態の対応表は GeyserMC/mappings の固定 revision か
 
 手順:
 
-1. 新しい revision を選ぶ。GeyserMC/mappings の既定ブランチで、上げる版の「Update mappings for Minecraft BE/JE …」を含む最新のコミットを選ぶ。canary の artifact の `geyser.latest` が候補で、`files.*.changed` が使っているファイルの変化を示す。使っているファイルが変わらないコミット（例：`6e7d6c5` は `map_decorations.json` の追加だけ）のために revision を上げる必要はない。
+1. 新しい revision を選ぶ。GeyserMC/mappings の既定ブランチで、上げる版の「Update mappings for Minecraft BE/JE …」を含む最新のコミットを選ぶ。canary の artifact の `detected.json` の `geyser.latest` が候補で、`files.*.changed` が使っているファイルの変化を示す。使っているファイルが変わらないコミット（例：`6e7d6c5` は `map_decorations.json` の追加だけ）のために revision を上げる必要はない。
 2. `geyser-source.ts` の `revision`・`javaVersion`・`bedrockVersion` と `sha256` を同時に更新する。`blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` は artifact の `latestSha256`、または `curl -sL https://raw.githubusercontent.com/GeyserMC/mappings/<revision>/<file> | sha256sum` の値を使う。JE を上げたときは `java-blocks.json` に、新しい Java サーバーで生成した `servers/reports-<版>/reports/blocks.json` の SHA-256 を入れる。`javaVersion`・`bedrockVersion` は、その revision が対応したと Geyser のコミットが示す版を書く（表の中には版がない）。
 3. `npm run setup:mappings` で `servers/mappings/` を作り直し、`NOTICE.txt` の revision と `LICENSE.geyser.txt` を確認する。`LICENSE` が変わったら許諾の条件（MIT のままか、著作権表示）を読み、条件が変わったなら権利の判断として所有者に回す。`NOTICE.txt` の著作権の年は `geyser.ts` に書いてあるので、`LICENSE` に合わせて直す。`THIRD_PARTY_NOTICES.md` の revision と著作権表示も直す（revision は `tools/third-party-notices.test.ts` が照合する）。
 4. `npm run check` と `npm run test:servers` を通す。状態の名前が変わったブロックは、`mappings.servers.test.ts` と台帳の差分で確かめる。

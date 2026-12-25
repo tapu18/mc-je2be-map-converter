@@ -18,7 +18,7 @@ type Listing = {readonly tags: readonly string[]; readonly entities: readonly Li
  * makes the next selection enumerate again. Block writes are not here: they can drop items.
  */
 export const rosterBlindHost: ReadonlySet<string> = new Set([
-  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
+  "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "readFallingBlock", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock", "readBlockNbt", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule",
   "shuffle", "diagnostic", "unsupportedLine", "readEntityAttributes", "readExperience",
 ]);

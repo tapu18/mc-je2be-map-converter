@@ -433,7 +433,7 @@ it("keeps functions with unsupported selector NBT and warns at the source line",
     expect(result.nativeCommands).toEqual([["say", "say"]]);
     expect(result.report.diagnostics).toEqual([{
       pack: "one", path: "data/demo/function/a.mcfunction:2", reason: "entity NBT selector unsupported", command,
-      error: "unsupported entity NBT: nbt= cannot read Brain. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround, fall_distance, FallDistance, player SleepTimer and armor stand NoGravity",
+      error: "unsupported entity NBT: nbt= cannot read Brain. Supported fields are Item, SelectedItem, player Inventory, equipment and XpLevel, dropped item PickupDelay, Age, OnGround, fall_distance, FallDistance, player SleepTimer, armor stand NoGravity, marker and interaction data, falling block BlockState and the id of active_effects",
     }]);
     expect(classifyReason("datapack", result.report.diagnostics[0]!.reason)).toMatchObject({code: "DP_ENTITY_NBT_SELECTOR"});
   } finally { rmSync(world, {recursive: true, force: true}); }
@@ -1324,13 +1324,13 @@ it("reports what a write of a dropped item's stack does not keep, and targets th
 });
 
 it("reports the frame selectors and the frame keys that Bedrock cannot reproduce (#1222)", () => {
-  const lines = ["execute as @e[type=item_frame,tag=a] run say", "execute as @e[type=!item_frame,tag=a] run say", "execute as @e[tag=a] run say",
+  const lines = ["execute as @e[type=item_frame,tag=!a] run say", "execute as @e[type=item_frame,tag=a] run say", "execute as @e[type=!item_frame] run say", "execute as @e[tag=a] run say",
     "summon item_frame ~ ~ ~ {Tags:[a],Fixed:1b,Invisible:1b,Invulnerable:1b}", "summon item_frame ~ ~ ~ {Tags:[a]}"];
   const world = packWorld([["one", 42, "function", { "a.mcfunction": `${lines.join("\n")}\n` }]]);
   try {
     const { report } = collectDatapacks(world, { mappings, blocksJson: "" });
     const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
-    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_FRAME_SELECTOR", "caution"], ...Array<unknown>(3).fill([lines[3], "DP_SUMMON_NBT", "caution"])]);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[0], "DP_FRAME_SELECTOR", "caution"], ...Array<unknown>(3).fill([lines[4], "DP_SUMMON_NBT", "caution"])]);
     for (const key of ["Fixed", "Invisible", "Invulnerable"]) expect(warnings.some(w => w.detail?.includes(`${key} (`)), key).toBe(true);
     expect(classifyReason("chain", report.diagnostics[0]!.error!)).toMatchObject({ code: "CHAIN_FRAME_SELECTOR" });
   } finally { rmSync(world, { recursive: true, force: true }); }

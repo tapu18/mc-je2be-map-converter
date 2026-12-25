@@ -88,14 +88,13 @@ export function writeDisplay(entity: Entity, value: NbtCompound): void {
 
 export const randomUuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c => {const r = Math.floor(Math.random()*16); return (c === "x" ? r : (r & 3) | 8).toString(16);});
 
+/** Summon a display. As in Java, `Pos` in the NBT does not move it (#1358). */
 export function spawnDisplay(dimension: string, position: {x:number; y:number; z:number}, type: string, initial: NbtCompound, textFormat?: TextFormat, uuid?: string): Entity {
   if (!isDisplayType(type)) throw Error("invalid display type");
   const normalized = prepareDisplay(type, initial, textFormat);
   const encoded = encodeDisplay(normalized);
   uuid ??= entityUuid(initial) ?? randomUuid();
   for (const dim of ["overworld","nether","the_end"]) if (world.getDimension(dim).getEntities().some(e => e.getDynamicProperty(javaUuidProperty) === uuid)) throw Error("an entity with this Java UUID already exists");
-  const pos = initial.value.get("Pos");
-  if (pos?.type === "list" && pos.value.length === 3 && pos.value.every(t => typeof t.value === "number" && Number.isFinite(t.value))) position = {x:Number(pos.value[0]!.value), y:Number(pos.value[1]!.value), z:Number(pos.value[2]!.value)};
   const tags = initial.value.get("Tags");
   const rotation = initial.value.get("Rotation");
   return placeDisplay(dimension, position, type.replace("minecraft:","je2be:"), encoded, uuid,

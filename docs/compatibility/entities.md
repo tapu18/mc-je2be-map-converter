@@ -19,6 +19,13 @@
 
 保存済みの額縁と絵画は、地形変換器がブロックなどに変える（[額縁と絵画](../findings/03-地形変換器-Chunker-1-21-0-Java-26-3-BE-1-26-60-形式/637-額縁と絵画.md)）。
 
+保存済みの額縁のうち、タグ・名前・スコアのどれかを持つものには、初回読み込み時に選択用のエンティティを付ける（[実測](../findings/04-Script-API/1416-saved-frames.md)）。できることは[召喚した額縁](#ランタイムが別の方法で召喚する種類)と同じ。
+
+- タグ・名前・スコア・UUID・向き・中のアイテムのデータを引き継ぐ。UUID は `data get … UUID` で読めるが、コマンドの対象には使えない。
+- `tag=` のない `type=item_frame`・`type=glow_item_frame` のセレクタが関数・看板・コマンドブロックにあれば、すべての保存済みの額縁に付ける。
+- タグ・名前・スコアのない額縁を、`type=` を書かないセレクタ（`@e[distance=..3]` など）や種別タグ（`type=#…`）だけで選ぶ作品では、その額縁は選ばれない。警告は出ない。
+- 1 ブロックに複数の額縁か、レバーなどと同じブロックにある額縁は、選べるが見えないことがある。
+
 ## ランタイムが別の方法で召喚する種類
 
 `summon` のときだけの扱い。根拠は実測（[落下アイテムなど](../findings/05-コマンドの意味の違い/964-summon-types.md)、[落下ブロックと火の玉](../findings/05-コマンドの意味の違い/1212-falling-block-fireball.md)、[額縁](../findings/04-Script-API/1222-summoned-frames.md)）。
@@ -31,7 +38,7 @@
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
 | `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
 | `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
-| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと `data remove … Item` | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。`Item` の書き換えは失敗する。保存済みの額縁とプレイヤーが置いた額縁は選べない（警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
+| `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと `data remove … Item` | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。`Item` の書き換えは失敗する。プレイヤーが置いた額縁は選べない（`tag=` のない `type=` のセレクタに警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
 ## 召喚と保存エンティティの初期状態
 
@@ -50,11 +57,12 @@
 | `Age`、`IsBaby` | ○ | 幼体・成体を合わせる。`Age` は幼体を持つ種類、`IsBaby` はゾンビの仲間とピグリン・ゾグリンだけ反映し、ほかの種類では Java と同じく無視する。オタマジャクシと行商人の `Age` は省く（警告あり） |
 | `equipment` | △ | 手・頭・胴・脚・足の ID・個数・耐久値だけ。`body`・`saddle` と、耐久値以外のコンポーネントは省く |
 | `Invulnerable`、`DeathLootTable`、`Marker`、`Silent`、`active_effects`、`Small`、`ShowArms`、`NoBasePlate`、`CustomNameVisible`、`Pose` | × | 省いて召喚・再配置する（警告あり） |
-| 上記以外（`Passengers` など） | × | 省いて召喚・再配置する（警告あり） |
+| `Passengers` | △ | [表示エンティティに乗せた mob 1 体](#表示エンティティの乗客)だけ。ほかの組は乗客を省く（警告あり） |
+| 上記以外 | × | 省いて召喚・再配置する（警告あり） |
 
 <!-- /generated -->
 
-キーごとの理由は[初期状態の対応台帳](../entity-initial-state.md)にある。乗り物に乗ったエンティティは、保存済みのものも再配置しない（警告 `ENTITY_PASSENGER`）。
+キーごとの理由は[初期状態の対応台帳](../entity-initial-state.md)にある。乗り物に乗ったエンティティは、[表示エンティティに乗せた mob 1 体](#表示エンティティの乗客)を除き、保存済みのものも再配置しない（警告 `ENTITY_PASSENGER`）。
 
 ## `data` と NBT の条件
 
@@ -75,7 +83,7 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `OnGround` | ○ | × | × | ○ | 物理的に接地しているかを返す |
 | `Invisible` | ○ | ○ | ○ | × | 防具立てだけ |
 | `NoGravity` | ○ | ○ | ○ | ○ | 防具立て・落下アイテム・落下ブロック・三叉槍・シュルカーの弾だけ |
-| `data` | ○ | ○ | ○ | × | `marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える |
+| `data` | ○ | ○ | ○ | ○ | `marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える。`nbt=` は空の `data` を、Java 26.3 と同じくないものとして比べる |
 | `interaction` | ○ | ○ | ○ | ○ | `interaction` だけ |
 | `attack` | ○ | ○ | ○ | ○ | `interaction` だけ |
 | `width` | ○ | ○ | ○ | ○ | `interaction` だけ。変換時にわかる大きさに限る |
@@ -89,12 +97,13 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `EnderItems` | ○ | × | × | × | プレイヤーだけ。BDS で中身を読めるかは未確認 |
 | `Item` | ○ | ○ | ○ | ○ | 落下アイテムと、召喚した額縁だけ。額縁は読み取りと `Item` 全体の削除（空にする）だけ。落下アイテムは `id`・`count`・`components` も書ける（[範囲と差](#落下アイテムの中身)） |
 | `Health` | ○ | ○ | ○ | × | 体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可 |
-| `active_effects` | × | × | × | × | `effect` コマンドは使える |
+| `active_effects` | × | × | × | ○ | `nbt=` は `id` だけを比べる。BE にない効果は不可。`effect` コマンドは使える |
+| `BlockState` | × | × | × | ○ | 落下ブロックだけ。[読める個体](#落下ブロックの-blockstate)に限る |
 | `fall_distance` | ○ | × | × | ○ | BE で 1 tick ごとの落下距離を積算する |
 | `FallDistance` | ○ | × | × | ○ | Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める |
 | `SleepTimer` | ○ | × | × | ○ | プレイヤーだけ。BE の就寝状態から tick を数える |
 | `XpLevel` | × | × | × | ○ | セレクタの `level=` は使える |
-| `Passengers` | × | × | × | × |  |
+| `Passengers` | × | × | × | × | `execute if\|unless data entity` で有無だけを調べられる（`Passengers`・`Passengers[]`・`Passengers[N]`）。乗客の中身（`Passengers[0].id` など）は不可 |
 | `Glowing` | × | × | × | × |  |
 | `Invulnerable` | ○ | ○ | ○ | × | mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可 |
 | `Silent` | × | × | × | × |  |
@@ -127,6 +136,18 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 
 `execute store … entity` は書き込み、`execute if data entity` と `function … with entity` は読み取りの列に従う。ブロックの NBT は[容器の `Items`](commands.md#容器の中身) だけ扱える。
 
+`execute if|unless data entity <対象> {…}` のように根のフィルタで比べる条件は、書いたキーが全部読めるときだけ判定する。1つでも読めなければ、変換レポートに理由を出し、その行は失敗する。アイテムのキーは次のとおり（[実測](../findings/52-落下アイテムと接地の-NBT-セレクタ-482/1424-root-item-filter.md)）。
+
+| 根のフィルタのキー | 範囲 |
+| --- | --- |
+| `SelectedItem` | プレイヤー。ほかの種類は不一致 |
+| `Item` | 落下アイテムと、選べる額縁。ほかの種類は不一致（Java では雪玉なども `Item` を持つが、BE では読めない） |
+| `Inventory`・`equipment` | プレイヤーだけ。ほかの種類では行が失敗する。`equipment` は、対象の種類がわからなければ警告になる |
+| `EnderItems`・`HandItems`・`ArmorItems` | 未対応 |
+
+- 比べられる中身は `nbt=` セレクタと同じ（[セレクタ](commands.md#セレクタ)）。`{…}.Item.count` のように、フィルタの後にパスを続けられる。
+- 1.20.4 以前のパックの `Count` は `count` に直す。旧形式の `tag` を含むフィルタは未対応（[#1427](https://github.com/tapu18/silkport/issues/1427)）。
+
 | 対象 | Java との差 | 根拠 |
 | --- | --- | --- |
 | `Motion` と位置の同時変更 | 同じ tick に位置と速度を変えると、BE では速度が効き始めるのが遅れることがある | [実測](../findings/36-仮想-NBT-の書き込みと-execute-store-380/01-仮想-NBT-の書き込みと-execute-store-380.md) |
@@ -135,6 +156,19 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | `NoGravity`（防具立て） | 防具立ての定義を上書きして再現する。同じ定義を上書きする別のパックとの併用は未確認 | [実測](../findings/37-名前-タグ-火-接地とフラグの仮想-NBT-381/02-防具立ての-NoGravity-の切り替え-513.md) |
 | 落下アイテムの `Item` | 書き換えると新しい個体に置き換わる（[範囲と差](#落下アイテムの中身)） | [実測](../findings/38-エンティティの装備-インベントリ-アイテムの-NBT-382/1353-dropped-item-stack.md) |
 | `nbt=` の数値の型 | Java と同じく型を区別する（`3` と `3b` は一致しない） | [実測](../findings/52-落下アイテムと接地の-NBT-セレクタ-482/01-落下アイテムと接地の-NBT-セレクタ-482.md) |
+
+### 落下ブロックの `BlockState`
+
+`nbt={BlockState:…}` は、種類がわかる個体だけを比べる（[実測](../findings/52-落下アイテムと接地の-NBT-セレクタ-482/1423-marker-falling-block-effects.md)）。わからない個体が候補に残ると、その行は失敗する。
+
+| 落ちた理由 | 判定 |
+| --- | --- |
+| `summon falling_block` | ○ 種類と状態 |
+| ランタイムが動かす `setblock`・`fill`・`clone`・構造物の配置で置かれたか、支えを失った。プレイヤーの設置・破壊、爆発で支えを失った | ○ 種類だけ。上に積まれたブロックも含む |
+| 上と同じだが、状態を持つブロック（金床・怪しげな砂など） | △ 種類が違えば「一致しない」とわかる。同じ種類との比較は失敗する |
+| ピストン、BE のコマンドのまま動くチェーン、再起動の前に置かれて再起動の後に落ちた | × 失敗する |
+
+26.2 以前のパックの `{BlockState:{Name:…,Properties:{…}}}` は、書いた種類と状態の部分一致として判定する。`Name` のない条件は未対応にする。
 
 ## 落下アイテムの中身
 
@@ -164,5 +198,16 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 
 - `item_display`・`block_display` の変形の変更と、補間の動きは描かない。変形を変えると、変形なしで生成したモデルがあればそれを使う。モデルは変換時に決まる `item`・`block_state` の値から作るため、実行時に決まる値のモデルは出ないことがある。
 - 26.2 以前のパックで、`block_state` の `Name` だけを指すパス、`Name` のない `merge`、`storage` から入れる値、全体の読み出しは、値が変換時に決まらないため理由を付けて未対応にする。
-- `block_state` は書かれたプロパティだけを保持する。Java が補う既定のプロパティは読めない。
+- 26.2 以前のパックの `execute if|unless data entity <対象> {block_state:{Name:…,Properties:{…}}}` は、書いた種類と状態の部分一致として判定する（[実測](../findings/40-表示エンティティの変形-表示設定-仮想-NBT-383/1419-block-state-conditions.md)）。`Properties` を省けば種類だけを比べる。`Name` のない条件、`Name`・`Properties` 以外の要素を含む条件、条件以外（`data get` など）の同じフィルタは未対応。マクロ行では `Properties` に状態を1つ以上書いた条件だけを変換する。
+- 26.2 以前のパックの `summon` と `data modify … block_state set value` で省いた状態は、ブロックの既定値で補う。`merge`・マクロ行・26.3 の書き方では書かれた状態だけを保持し、Java が補う既定の状態は読めない。
 - `text` に入れたセレクタの結果には、チームの飾りとプレイヤーのクリック・ホバーの情報が付かない。
+
+### 表示エンティティの乗客
+
+`text_display`・`item_display`・`block_display` に乗せた mob 1 体は、`summon` の `Passengers` でも保存済みの組でも、乗せたまま置く（[実測](../findings/04-Script-API/1426-display-passenger.md)）。台の `tp` に付いて動き、`execute on passengers`・`on vehicle` と `Passengers` の有無の条件が Java と一致する。次の点は再現しない。
+
+- 乗客が2体以上、乗客の乗客、BE が席に乗せない種類（`enderman`・`warden`・`creaking`・魚の仲間など）、mob でない乗客は、乗客を省く（警告あり）。構造物テンプレートの中の組も乗客を省く。
+- 乗客の NBT は、[召喚の初期状態](#召喚と保存エンティティの初期状態) と同じ範囲で反映する。
+- 乗客のいる台を別のディメンションへ `tp` すると失敗する。
+- ゾンビなど一部の種類は、座る高さが Java と 0.2 ブロックほど違う。
+- 台を `tp` した同じ tick に BE のコマンドのまま動く行は、乗客を元の位置で見る。

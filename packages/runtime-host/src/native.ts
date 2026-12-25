@@ -128,10 +128,24 @@ export function executeNative(context: ExecutionContext, native: NativeCommand):
 }
 
 /**
- * Java terminals that can neither read nor change scoreboard values (#648): block writes, and particles shown to the
- * default or named viewers. Their BE delegate is a translation of the same line. Delegating one needs no score
- * projection first; the next projection writes the same final values, and nothing reads BE scores between two
- * projections in the same synchronous callback.
+ * Java terminals that can neither read nor change scoreboard values (#648): block writes, particles shown to the
+ * default or named viewers, and `tag` and `tp` that name no entity but `@s` (#1365). Their BE delegate is a translation of
+ * the same line. Delegating one needs no score projection first; the next projection writes the same final values, and
+ * nothing reads BE scores between two projections in the same synchronous callback. A `tp` must stay in the dimension:
+ * BE loses an entity sent to an unloaded chunk of another one at once, and then its scores cannot be written. Within the
+ * dimension it takes them until the callback ends (score-blind-tp.servers.test.ts).
  */
-export const scoreBlindTerminal = (command: NonNullable<CommandIR["command"]>): boolean => ["setblock", "fill", "clone"].includes(command.name)
-  || command.name === "particle" && !command.nodes.some(node => node.value?.kind === "selector");
+export function scoreBlindTerminal(command: NonNullable<CommandIR["command"]>, context: ExecutionContext): boolean {
+  const {name, nodes} = command;
+  if (["setblock", "fill", "clone"].includes(name)) return true;
+  if (name === "particle") return !nodes.some(node => node.value?.kind === "selector");
+  const teleport = name === "tp" || name === "teleport";
+  if (!teleport && name !== "tag") return false;
+  if (nodes.some(({value}) => value?.kind === "name" || value?.kind === "selector" && (value.selector.variable !== "s" || value.selector.arguments.length > 0))) return false;
+  return !teleport || staysInDimension(context);
+}
+function staysInDimension({executor, dimension}: ExecutionContext): boolean {
+  if (executor === undefined) return false;
+  const current = attempt(() => currentEntity(executor)?.dimension.id);
+  return current.ok && current.value === `minecraft:${bedrockDimension(dimension)}`;
+}
