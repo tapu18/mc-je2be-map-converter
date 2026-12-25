@@ -1,6 +1,6 @@
 // 変換したワールド 1 本の tick の内訳を測る（#1443、docs/smoke-corpus.md「tick の内訳」）。
 //
-//   npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 200] [--modes plain,lines,calls,capacity]
+//   npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity]
 //   npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out …
 //
 // 変換は 1 回だけ行い、計測の種類ごとに BDS を起動し直す。plain と lines はプレイヤーなし・ありを交互に --runs 回ずつ、
@@ -63,6 +63,9 @@ export function markdown(runs: readonly ProfileRun[]): string {
       out.push("", `## 呼び出しの回数（プレイヤー${label(player)}、1 tick の平均）`, "", "| ホスト操作 | 回 | ms | 同じ tick で繰り返し | ms | うち間に変更なし | ms |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: |",
         ...Object.entries(profile.host).sort(([, a], [, b]) => b.ms - a.ms).map(([name, h]) => `| ${name}${h.changing ? "（変更）" : ""} | ${per(h.calls)} | ${per(h.ms)} | ${per(h.repeated)} | ${per(h.repeatedMs)} | ${per(h.unchanged)} | ${per(h.unchangedMs)} |`),
         "", "| 委譲したコマンド | 回 | ms |", "| --- | ---: | ---: |", ...Object.entries(profile.forms ?? {}).sort(([, a], [, b]) => b[0] - a[0]).map(([name, [ms, count]]) => `| ${name} | ${per(count)} | ${per(ms)} |`),
+        "", `コアが実行したコマンド：1 tick あたり ${per(profile.instructions ?? 0)}`,
+        "", "| \`readEntityField\` のキー | 回 | ms |", "| --- | ---: | ---: |", ...Object.entries(profile.fields ?? {}).sort(([, a], [, b]) => b[0] - a[0]).map(([name, [ms, count]]) => `| ${name} | ${per(count)} | ${per(ms)} |`),
+        "", "| 操作 1 回（計測窓の後） | µs |", "| --- | ---: |", ...Object.entries(profile.singles ?? {}).map(([name, us]) => `| ${name} | ${us.toFixed(1)} |`),
         "", "| Script API | 回 | ms | 繰り返し | ms | marker | ms | ホスト操作の外 | ms |", "| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |",
         ...Object.entries(profile.api).sort(([, a], [, b]) => b.ms - a.ms).filter(([, a]) => a.calls >= stats.runTick.ticks / 10).map(([name, a]) => `| ${name} | ${per(a.calls)} | ${per(a.ms)} | ${per(a.repeated)} | ${per(a.repeatedMs)} | ${per(a.marker)} | ${per(a.markerMs)} | ${per(a.core)} | ${per(a.coreMs)} |`),
         "", `計時できなかった API：${profile.fixed?.length ? profile.fixed.join("、") : "なし"}`,
@@ -82,7 +85,7 @@ export function markdown(runs: readonly ProfileRun[]): string {
 
 async function main() {
   const { values } = parseArgs({ options: { input: { type: "string" }, converted: { type: "string" }, out: { type: "string" },
-    runs: { type: "string", default: "3" }, ticks: { type: "string", default: "200" }, modes: { type: "string", default: modes.join(",") } } });
+    runs: { type: "string", default: "3" }, ticks: { type: "string", default: "100" }, modes: { type: "string", default: modes.join(",") } } });
   const rounds = Number(values.runs), ticks = Number(values.ticks), chosen = values.modes.split(",") as ProfileMode[];
   if (!values.out || !values.input === !values.converted || !(rounds >= 1) || !(ticks >= 1) || chosen.some(mode => !modes.includes(mode))) {
     throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity から選びます");

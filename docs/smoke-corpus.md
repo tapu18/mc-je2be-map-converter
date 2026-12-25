@@ -37,6 +37,26 @@ npm run smoke:corpus -- --input worlds --player --out /tmp/smoke-2 --previous /t
 
 集計の「—」は観測できなかった項目を示す。BDS が停止した、パックが起動しなかった、またはタイムアウトした区間で件数が 0 の場合、失敗が存在しないという判定はできない。リピート CB は、未ロードのチャンクや保存されなかった実行を判定できない。保存された DB でも WAL から SST に移った記録は参照できない。完走した観測で証拠がなければ 0、完走できず証拠も得られなければ「—」になる。
 
+## tick の内訳（#1443）
+
+1 本のワールドが 1 tick に何へ時間を使うかは、`npm run profile:tick` で測る。性能の変更の前後を比べるときも、これを使う。
+
+```sh
+npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity]
+npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out <新しいディレクトリ>
+```
+
+変換は 1 回だけ行い、計測の種類とプレイヤーなし・ありごとに BDS を起動し直す。計測中は実サーバーテストと同じロックを持つ。出力の `report.json` と `report.md` は作品の関数名を含むため、リポジトリに入れない。
+
+| 種類 | 測るもの | 回数 |
+| --- | --- | --- |
+| `plain` | `runTick` の時間だけ。前後の比較にはこの値を使う | `--runs` |
+| `lines` | 関数と部分（解釈、ホスト操作の種類、スコアの射影など）ごとの排他時間。足すと `runTick` になる。許諾作品 1 本目で中央値が 6〜15 ms 増える | `--runs` |
+| `calls` | ホスト操作と Script API の回数、同じ tick の中の繰り返し、委譲したコマンドの形、marker の費用、操作 1 回の費用。遅くなるので、`runTick` の時間は使わない | 1 |
+| `capacity` | ランタイムを止め、コールバックが一定時間を使うときの tick の間隔 | 1 |
+
+結果の例は[許諾作品 1 本目の実測](findings/08-性能/1443-permitted-work-1-breakdown.md)。
+
 ## 失敗の理由の分類
 
 表の正本は `packages/runtime-host/src/probe/failure-reasons.ts`（#1283）。プローブがワールドの中で理由を分類名に置き換え、分類名と件数だけを出す。理由の原文、ID、座標、関数名は出さない。表にない理由は `other` に数え、`report.md` の「失敗の理由の分類」に全体に占める割合を出す。`other` が多ければ表に足す。

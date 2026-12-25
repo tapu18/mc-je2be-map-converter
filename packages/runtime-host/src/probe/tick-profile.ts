@@ -54,7 +54,8 @@ const enumerations = 20;
 function calls(): TickProfiler {
   const host: Record<string, HostCalls> = {}, api: Record<string, ApiCalls> = {}, queries: Record<string, number> = {};
   const inThisTick = new Set<string>(), sinceChange = new Set<string>(), apiInThisTick = new Set<string>();
-  const fixed: string[] = [];
+  const fixed: string[] = [], fields: Record<string, [ms: number, calls: number]> = {};
+  let instructions = 0;
   let inTick = false, inHost = false, inApi = false, watched = false;
 
   const forms: Record<string, [ms: number, calls: number]> = {};
@@ -134,6 +135,8 @@ function calls(): TickProfiler {
         finally {
           const ms = Date.now() - start, entry = host[label] ??= {ms: 0, calls: 0, repeated: 0, repeatedMs: 0, unchanged: 0, unchangedMs: 0, changing};
           entry.ms += ms; entry.calls++;
+          if (name === "executionCharged") instructions += args[0] as number;
+          if (name === "readEntityField") { const field = fields[String(args[1])] ??= [0, 0]; field[0] += ms; field[1]++; }
           if (native) { const form = forms[commandForm(String(args[2]))] ??= [0, 0]; form[0] += ms; form[1]++; }
           if (repeated) { entry.repeated++; entry.repeatedMs += ms; }
           if (changing) sinceChange.clear();
@@ -165,13 +168,36 @@ function calls(): TickProfiler {
     return sums.map(sum => sum / (3 * enumerations));
   }
 
+  /** Mean µs of single operations, to compare a delegated command with the calls that could replace it. */
+  function singles(): Record<string, number> {
+    const overworld = world.getDimension("overworld"), marker = overworld.getEntities({type: "je2be:marker"})[0];
+    const none = "je2be_probe_none", prefix = "execute in overworld positioned 0.0 0.0 0.0 rotated 0.0 0.0 anchored feet run ";
+    const operations: Record<string, () => unknown> = {
+      "execute … run tag @e[tag=(none)] add": () => overworld.runCommand(`${prefix}tag @e[tag=${none}] add ${none}2`),
+      "tag @e[tag=(none)] add": () => overworld.runCommand(`tag @e[tag=${none}] add ${none}2`),
+      "execute … run tag @e[tag=!(none)] remove (none)": () => overworld.runCommand(`${prefix}tag @e[tag=!${none}] remove ${none}`),
+      "execute … run kill @e[tag=(none)]": () => overworld.runCommand(`${prefix}kill @e[tag=${none}]`),
+      "getEntities({tags}) → 0": () => overworld.getEntities({tags: [none]}),
+      "getEntities({tags, excludeTags}) → 0": () => overworld.getEntities({tags: [none], excludeTags: [none]}),
+      "addTag + removeTag": () => { marker?.addTag(none); marker?.removeTag(none); },
+      "Date.now()": () => Date.now(),
+    };
+    const result: Record<string, number> = {};
+    for (const [name, run] of Object.entries(operations)) {
+      const start = Date.now();
+      for (let n = 0; n < 500; n++) run();
+      result[name] = (Date.now() - start) * 1000 / 500;
+    }
+    return result;
+  }
+
   return {
     start() { watch(); inTick = true; },
     end() { inTick = false; inThisTick.clear(); sinceChange.clear(); apiInThisTick.clear(); },
     async finish() {
       session!.halt();
       await system.waitTicks(5);
-      const entities = entityCounts();
+      const entities = entityCounts(), single = singles();
       const asked = Object.entries(queries).map(([key, count]) => {
         const at = key.indexOf(" ");
         return {dimension: key.slice(0, at), query: JSON.parse(key.slice(at + 1)) as server.EntityQueryOptions, count};
@@ -181,7 +207,7 @@ function calls(): TickProfiler {
       for (const id of ["overworld", "nether", "the_end"]) for (const marker of world.getDimension(id).getEntities({type: "je2be:marker"})) marker.remove();
       await system.waitTicks(5);
       const withoutMarkers = enumerate(asked);
-      return {host, forms, api, fixed, entities, enumerations: asked.map(({query, count}, i) => ({
+      return {host, forms, fields, instructions, singles: single, api, fixed, entities, enumerations: asked.map(({query, count}, i) => ({
         kind: query.type === "minecraft:player" ? "players" : query.type ? "type" : query.tags ? "tags" : "all", count, withMarkers: withMarkers[i]!, withoutMarkers: withoutMarkers[i]!,
       }))};
     },

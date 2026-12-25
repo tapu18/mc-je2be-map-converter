@@ -49,6 +49,12 @@ export interface TickProfile {
   host?: Record<string, HostCalls>;
   /** Delegated commands by name and target selector. */
   forms?: TickLines;
+  /** `readEntityField` by key. */
+  fields?: TickLines;
+  /** Commands the core ran in the window. */
+  instructions?: number;
+  /** Mean µs of single operations, measured after the window. */
+  singles?: Record<string, number>;
   api?: Record<string, ApiCalls>;
   /** Script API members that could not be watched. */
   fixed?: string[];
