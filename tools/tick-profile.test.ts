@@ -30,3 +30,17 @@ it("reports the range of the rounds, repeated reads, markers and the tick rate",
   expect(text).toContain("| tags | 1 | 2.00 | 4.00 | 2.00 |");
   expect(text).toContain("| 60 | 80.0 | 79 | 90 | 12.5 |");
 });
+
+it("reports the lines that read the same as shares of the ticks without recording (#1518)", () => {
+  const text = markdown([run("unchanged", 1, { unchanged: {
+    ticks: 10, lines: 100, probeMs: 500, outside: [10, 0, 0], strict: { "same none": [80, 300, 100, 0], changed: [20, 50, 0, 50] }, loose: {}, kept: {}, touchedBy: {},
+    subtree: [200, 200, 100], changedBy: {}, diverged: {}, commands: {}, functions: {}, reads: { score: 30 }, checks: { "location / entity": 0.5 },
+    timed: { ticks: 10, median: 40, outside: 20, strict: { "same none": [80, 300], changed: [20, 80] }, loose: {}, kept: { "same none": [40, 100] }, tree: [200, 200, 100] },
+  } })]);
+  expect(text).toContain("- 計測自身を除いた runTick：51.0 ms。計測自身：50.0 ms");
+  expect(text).toContain("runTick の中央値 40.0 ms、平均 40.0 ms（各 10 tick）。");
+  expect(text).toContain("| 厳しい | same none | 8.0 | 30.00 | 75.0 |");
+  expect(text).toContain("| 厳しい | 呼び出した先まで全部 same none | | 20.00 | 50.0 |");
+  expect(text).toContain("| 書き込みなし | same none | 4.0 | 10.00 | 25.0 |");
+  expect(text).toContain("| score | 3.0 |");
+});
