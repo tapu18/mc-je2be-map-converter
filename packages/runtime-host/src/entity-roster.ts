@@ -1,21 +1,23 @@
 import type { EntityHint, RuntimeEntity } from "@je2be/core/host";
 import { javaEntityType } from "@je2be/core/host";
-import { world, type Entity, type EntityQueryOptions } from "@minecraft/server";
+import type { Entity, EntityQueryOptions } from "@minecraft/server";
 import { NATIVE_FAILED } from "./diagnostics.ts";
+import { dimensionOf } from "./dimension.ts";
 import { isDying } from "./entity-state.ts";
 import { orderId } from "./replaced-entities.ts";
 import { dimensions, runtimeEntity } from "./runtime-entity.ts";
 import { sortBySpawnOrder } from "./spawn-order.ts";
 
-// `@e` の列挙（#736、#1281）と、同じ tick の中での使い回し（#1321）。
+// `@e` の列挙（#736、#1281）と `@s` などの ID での解決の、同じ tick の中での使い回し（#1321、#1507）。
 
 /** An entity never changes its type. It is read when a selection first asks for one. */
 type Listed = {readonly entity: Entity; readonly id: string; readonly dimension: string; type?: string};
 type Listing = {readonly tags: readonly string[]; readonly entities: readonly Listed[]};
 
 /**
- * Host operations that cannot add, remove, move or tag an entity. Any other one, or one that this list does not know,
- * makes the next selection enumerate again. Block writes are not here: they can drop items.
+ * Host operations that cannot add, remove, move, turn or tag an entity, nor change the game mode or level of a player.
+ * Any other one, or one that this list does not know, makes the next selection or lookup ask Bedrock again. Block writes
+ * are not here: they can drop items.
  */
 export const rosterBlindHost: ReadonlySet<string> = new Set([
   "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "readFallingBlock", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
@@ -36,16 +38,18 @@ function changedTag(command: string): string | undefined {
 /**
  * The loaded entities in Java's order. Inside a tick the world changes only through the session, so a listing is kept
  * until something that may change it runs. Only which entities there are is kept: each selection gets new wrappers, which
- * read positions, tags and the rest again.
+ * read positions, tags and the rest again. An entity looked up by its ID is kept with what has been read of it (#1507),
+ * so it is also forgotten when its own tags change.
  */
 export class EntityRoster {
   private kept: Map<string, Listing> | undefined;
+  private readonly found = new Map<string, RuntimeEntity>();
   /** Depth of `changing`. */
   private changes = 0;
 
   /** Start keeping listings, until `end`. */
-  begin(): void { this.kept = new Map(); }
-  end(): void { this.kept = undefined; }
+  begin(): void { this.kept = new Map(); this.found.clear(); }
+  end(): void { this.kept = undefined; this.found.clear(); }
 
   /**
    * Run something that can change the world at any point. Nothing is kept meanwhile: a Bedrock implementation (#1152) or
@@ -53,6 +57,7 @@ export class EntityRoster {
    */
   changing<T>(run: () => T): T {
     this.kept?.clear();
+    this.found.clear();
     this.changes++;
     try { return run(); } finally { this.changes--; }
   }
@@ -69,7 +74,10 @@ export class EntityRoster {
       unchanged = result.success === false && result.error === NATIVE_FAILED;
       return result;
     } finally {
-      if (!unchanged) for (const [key, {tags}] of this.kept) if (tags.includes(tag)) this.kept.delete(key);
+      if (!unchanged) {
+        this.found.clear();
+        for (const [key, {tags}] of this.kept) if (tags.includes(tag)) this.kept.delete(key);
+      }
     }
   }
 
@@ -84,6 +92,14 @@ export class EntityRoster {
       out.push(runtimeEntity(listed.entity, listed.dimension, undefined, listed.id));
     }
     return out;
+  }
+
+  /** The entity with this ID, from `find` unless it is kept. An absent one is looked up again. */
+  byId(id: string, find: () => RuntimeEntity | undefined): RuntimeEntity | undefined {
+    if (!this.kept || this.changes) return find();
+    let entity = this.found.get(id);
+    if (!entity && (entity = find())) this.found.set(id, entity);
+    return entity;
   }
 
   private listing(tags: readonly string[], playersOnly: boolean): Listing {
@@ -102,7 +118,7 @@ function enumerate(dimension: string, tags: readonly string[], playersOnly: bool
   const query: EntityQueryOptions = {};
   if (tags.length) query.tags = [...tags];
   if (playersOnly) query.type = "minecraft:player";
-  const source = world.getDimension(dimension);
+  const source = dimensionOf(dimension);
   const loaded: Listed[] = [];
   for (const entity of source.getEntities(query)) {
     // BE answers a player query with the players of every dimension (#1281).

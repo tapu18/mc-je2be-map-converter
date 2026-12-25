@@ -1,10 +1,11 @@
-import { world, type Block, type Container, type ItemStack } from "@minecraft/server";
+import type { Block, Container, ItemStack } from "@minecraft/server";
 import {
   child, copyNbt, equalNbt, nbt, nbtOrigin,
   type BlockNbtRead, type ContainerPlacement, type ExecutionHost, type ExecutionResult, type ItemBlocks, type NbtCompound, type NbtTag, type Position, type TextFormat,
 } from "@je2be/core/host";
 import { stackEditor } from "./stack-edit.ts";
 import { containerLock, isComparableLock, setContainerLock } from "./container-locks.ts";
+import { dimensionOf } from "./dimension.ts";
 import { bedrockDimension } from "./native.ts";
 import { editLoadBlock, loadBlockRoot, loadBlockType } from "./load-blocks.ts";
 import { awaitsLoot, forgetSavedLoot } from "./saved-loot.ts";
@@ -15,7 +16,7 @@ import { bookshelfItems, bookshelfType, writtenBookContent } from "./bookshelf.t
 const fail = (error: string) => ({success: false as const, error});
 const saved = {success: true, result: 1} as const;
 const unsupported = (reason: string): never => { throw Error("unsupported block NBT: " + reason); };
-const at = (dimension: string, [x, y, z]: Position) => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+const at = (dimension: string, [x, y, z]: Position) => dimensionOf(bedrockDimension(dimension)).getBlock({x, y, z});
 
 /** Java keeps these blocks' single item under another key (`RecordItem`, `Book`). */
 const withoutItems = new Set(["minecraft:jukebox", "minecraft:lectern"]);
@@ -173,7 +174,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     }
     const states = Object.entries(placement.states).map(([key, value]) => `${JSON.stringify(key)}=${JSON.stringify(value)}`);
     const command = `setblock ${position.join(" ")} ${placement.id}${states.length ? ` [${states.join(",")}]` : ""} ${placement.mode}`;
-    if (world.getDimension(bedrockDimension(dimension)).runCommand(command).successCount === 0) return fail("could not set the block");
+    if (dimensionOf(bedrockDimension(dimension)).runCommand(command).successCount === 0) return fail("could not set the block");
     forgetSavedLoot(dimension, block.location);
     return edit(dimension, position, fill, format, placement.bedrockBlocks);
   }

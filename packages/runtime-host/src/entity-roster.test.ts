@@ -103,3 +103,30 @@ it("lists what a running command has done so far to a selection nested in it", (
   });
   expect(roster.select()).toHaveLength(5);
 });
+
+it("keeps an entity looked up by its ID until something may have changed it", () => {
+  const found = vi.fn(() => roster.select()[0]), lookups = (run: () => unknown) => { found.mockClear(); run(); return found.mock.calls.length; };
+  const look = () => roster.byId("x", found);
+  expect(lookups(() => { look(); look(); })).toBe(2);
+  roster.begin();
+  expect(lookups(() => { expect(look()).toBe(look()); roster.byId("y", found); })).toBe(2);
+  for (const command of ["gamerule commandblockoutput", "execute as @a at @s run playsound random.click @s"]) {
+    expect(lookups(() => { roster.native(command, () => done); look(); }), command).toBe(0);
+  }
+  // What it has read includes the tags, whichever tag changed.
+  expect(lookups(() => { roster.native("tag @s add z", () => failed); look(); })).toBe(0);
+  for (const command of ["tag @s add z", "tp @s 0 0 0", "gamemode creative @a", "xp 1L @a", "kill @s"]) {
+    expect(lookups(() => { roster.native(command, () => done); look(); }), command).toBe(1);
+  }
+  expect(lookups(() => { roster.changing(() => { look(); look(); }); look(); look(); })).toBe(3);
+  roster.end();
+  expect(lookups(() => { look(); look(); })).toBe(2);
+  roster.begin();
+  expect(lookups(look)).toBe(1);
+});
+
+it("looks an absent entity up again", () => {
+  roster.begin();
+  expect(roster.byId("x", () => undefined)).toBeUndefined();
+  expect(roster.byId("x", () => roster.select()[0])).toBeDefined();
+});
