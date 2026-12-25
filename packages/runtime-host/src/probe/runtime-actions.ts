@@ -7,6 +7,11 @@ import { report } from "./snapshot.ts";
 declare const PROBE_CONFIG: ProbeConfigs["runtime-actions"];
 const config = PROBE_CONFIG;
 const {steps} = config;
+/**
+ * An action compares results with Java, not speed. Several large fills in one action take over the 1,000 ms of a tick on
+ * a CI runner (#1364). Half of BDS's 10,000 ms hang threshold, as for `#minecraft:load`.
+ */
+const actionTimeBudgetMs = 5000;
 
 const call = (id: string): CommandIR => {
   const source = "function " + id;
@@ -61,7 +66,8 @@ const probe = system.runInterval(() => {
         return;
       } else {
         const warned = session.unsupportedLines.size;
-        const result = session.execute(call(current.run));
+        const started = Date.now();
+        const result = session.execute(call(current.run), undefined, undefined, {timeExpired: () => Date.now() - started >= actionTimeBudgetMs});
         if (result.status !== "executed" || !result.projection.ok || "status" in result.core
           || (!result.core.success && result.core.error.endsWith("budget exceeded"))) {
           throw Error(current.run + ": " + JSON.stringify(result));
@@ -69,7 +75,7 @@ const probe = system.runInterval(() => {
         // An unsupported command fails like any other; its effect must show up as a recorded difference.
         // The product session fails such lines inside the action function and records them (#679).
         if (session.unsupportedLines.size > warned || !result.core.success && result.core.error.startsWith("unsupported")) unsupported.push(current.run);
-        console.warn("[je2be-scenario] " + current.run + " " + JSON.stringify(result.core));
+        console.warn("[je2be-scenario] " + current.run + " " + JSON.stringify(result.core) + ` ${Date.now() - started} ms`);
       }
       step++;
     }
