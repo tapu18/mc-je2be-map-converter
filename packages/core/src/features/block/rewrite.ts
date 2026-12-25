@@ -1,6 +1,7 @@
 // Block arguments and placement commands (#387, #179). Server evidence: block-placement.servers.test.ts.
 import { lecternJavaVersion, lecternPlacement } from "../lectern/placement.ts";
 import { testsLostFacing } from "./remembered.ts";
+import { alsoMatched } from "./shared-ids.ts";
 import type { ArgumentValue } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { BedrockBlockState } from "../../mappings/mappings.ts";
@@ -57,6 +58,21 @@ export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed
   }
   if (m.status !== "mapped") return ed.unsupported(`ブロックの条件を BE に対応させられない（${v.id}、${m.status}）`), undefined;
   return m.target.id + beStates(m.target.states);
+}
+
+/**
+ * The block of an `if|unless block` step. Bedrock's condition also holds for other blocks that once shared the ID, such as
+ * granite for stone (#1500). `if` excludes them with further conditions at `position`. One command cannot say "not stone,
+ * or granite", so `unless` is left to the runtime.
+ */
+export function rewriteBlockCondition(kind: "if" | "unless", position: string, v: Value<"block">, ctx: RewriteContext, ed: BlockEditor): string | undefined {
+  const text = rewriteBlockPredicate(v, ctx, ed);
+  if (text === undefined) return;
+  const target = ctx.mappings.blockPredicate(v.id);
+  const others = target.status === "mapped" ? alsoMatched(target.target.id) : [];
+  if (!others.length) return text;
+  if (kind === "unless") return ed.unsupported(`BE の execute unless block ${v.id} は、別のブロック（${others.map(id => id.replace("minecraft:", "")).join("、")}）でも成立しない。ランタイムで判定する`), undefined;
+  return text + others.map(id => ` unless block ${position} ${id}`).join("");
 }
 
 /** The blocks of a tag, as the source world's Java loads it. */
