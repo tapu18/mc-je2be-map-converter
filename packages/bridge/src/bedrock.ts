@@ -3,6 +3,7 @@ import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } fr
 import { join } from "node:path";
 import { SCRIPT_API_VERSION } from "@je2be/converter";
 import { nbt, readBedrockLevelDat, writeBedrockLevelDat } from "@je2be/core";
+import { installPackProbe } from "./pack-probe.ts";
 import { paths } from "./paths.ts";
 import { ServerProcess } from "./process.ts";
 import { DirLock, freeUdpPort } from "./resources.ts";
@@ -20,7 +21,16 @@ export interface BedrockStartOptions {
   bridgeReadyTimeoutMs?: number;
   /** チャンクを読み込ませておく範囲（x, z の最小・最大）。既定は 0..63 */
   tickingArea?: [number, number, number, number] | false;
+  /**
+   * 変換したワールド（world）のランタイムで、使い回した値を取り直した値と比べる（#1517）。
+   * 不一致があれば stop と restart が失敗する。既定は環境変数によらず無効で、対象のスイートが verifyReuse() を渡す
+   */
+  verifyReuse?: boolean;
 }
+
+/** 使い回しの検証モードで流す指定か（定期の全件。docs/runtime-architecture.md「使い回しの検証モード」） */
+export const verifyReuse = (): boolean => process.env.JE2BE_VERIFY_REUSE === "1";
+const REUSE = { mismatch: "JE2BE_REUSE_MISMATCH ", counts: "JE2BE_REUSE_COUNTS ", request: "je2be:reuse" };
 
 export interface BedrockResponse<T = unknown> {
   id: number;
@@ -114,6 +124,7 @@ export class BedrockServer {
     const lock = new DirLock(paths.bedrockServer);
     lock.acquire();
     try {
+      opts = { ...opts };
       BedrockServer.prepareWorld(await BedrockServer.baseWorld(opts, lock), opts);
       return await BedrockServer.spawn(opts, lock);
     } catch (e) {
@@ -174,6 +185,10 @@ export class BedrockServer {
     const existing = existsSync(refsPath) ? (JSON.parse(readFileSync(refsPath, "utf8")) as { pack_id: string; version: number[] }[]) : [];
     const merged = [...existing.filter((e) => !refs.some((r) => r.pack_id === e.pack_id)), ...refs];
     writeFileSync(refsPath, JSON.stringify(merged, null, 2));
+
+    const initPack = join(packsDir, "je2be_init");
+    if (opts.verifyReuse && existsSync(join(initPack, "scripts", "main.js"))) installPackProbe(initPack, "reuse-check", REUSE);
+    else opts.verifyReuse = false;
   }
 
   /** 準備済みのワールドでサーバーを起動し、検証パックと読み込み範囲が使えるまで待つ。 */
@@ -285,8 +300,10 @@ export class BedrockServer {
   }
 
   async stop(): Promise<void> {
+    const problem = await this.reuseProblem();
     await this.shutdown();
     this.lock.release();
+    if (problem) throw new Error(problem);
   }
 
   /**
@@ -298,13 +315,34 @@ export class BedrockServer {
     if (opts.kill) {
       this.proc.kill();
       await this.proc.exited;
-    } else await this.shutdown();
+    } else {
+      const problem = await this.reuseProblem();
+      await this.shutdown();
+      if (problem) {
+        this.lock.release();
+        throw new Error(problem);
+      }
+    }
     try {
       return await BedrockServer.spawn(this.opts, this.lock);
     } catch (e) {
       this.lock.release();
       throw e;
     }
+  }
+
+  /** 検証モードの結果を読む。比べた回数を記録し、不一致か、回数を読めなかった理由を返す。 */
+  private async reuseProblem(): Promise<string | undefined> {
+    if (!this.opts.verifyReuse) return undefined;
+    this.proc.write(`scriptevent ${REUSE.request} counts`);
+    try {
+      const line = await this.proc.waitFor((l) => l.includes(REUSE.counts), 30_000, "reuse counts");
+      console.log(line.slice(line.indexOf(REUSE.counts)));
+    } catch (error) {
+      return `使い回しの検証の結果を読めない: ${error}`;
+    }
+    const found = this.proc.lines.filter((l) => l.includes(REUSE.mismatch)).map((l) => l.slice(l.indexOf(REUSE.mismatch) + REUSE.mismatch.length));
+    return found.length ? `使い回した値が取り直した値と違う（#1517）\n${found.join("\n")}` : undefined;
   }
 
   private async shutdown(): Promise<void> {
