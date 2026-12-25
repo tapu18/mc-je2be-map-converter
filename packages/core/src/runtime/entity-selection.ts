@@ -205,7 +205,7 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
       let matches = true;
       for (const {value, negated} of nbtFilters) {
         if (value.kind !== "nbt" || value.value.type !== "compound") return unsupportedSelection;
-        const match = matchesEntityNbt(host, entity, value.value);
+        const match = matchesEntityNbt(host, entity, value.value, value.looseLists);
         if (typeof match === "string") {
           const error = match.startsWith("unsupported entity NBT:") ? match : `unsupported entity NBT: ${match}`;
           return {success: false, error};

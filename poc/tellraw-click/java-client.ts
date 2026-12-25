@@ -114,6 +114,19 @@ export class ClickClient {
     this.send("player_action", varInt(0), blockPosition(pos), Buffer.from([1]), varInt(++this.sequence));
   }
 
+  /** Use the main-hand item in the air. */
+  useItem() {
+    if (this.error) throw this.error;
+    this.send("use_item", varInt(0), varInt(++this.sequence), Buffer.alloc(8));
+  }
+
+  /** Leave the death screen. */
+  respawn() {
+    if (this.error) throw this.error;
+    this.send("client_command", varInt(0));
+    this.send("player_loaded");
+  }
+
   private sequence = 0;
 
   private id(direction: Direction, name: string) {

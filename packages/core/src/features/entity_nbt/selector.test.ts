@@ -3,6 +3,7 @@ import type { EntitySelector } from "../../command/arguments.ts";
 import { parseSnbt } from "../../command/snbt.ts";
 import type { NbtCompound } from "../../nbt/nbt.ts";
 import type { ExecutionHost, RuntimeEntity } from "../../runtime/context.ts";
+import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "./selector.ts";
 
 const snbt = (text: string) => parseSnbt(text) as NbtCompound;
@@ -71,4 +72,15 @@ describe("marker data, falling blocks and effects in nbt= (#1423)", () => {
     expect(test("{a:1b}", "{data:{a:1}}")).toBe(false);
     expect(test("{}", "{data:{}}")).toBe(false);
   });
+});
+
+it("compares the number of Inventory stacks as the Java version of the condition does (#1480)", () => {
+  const inventory = snbt('{Inventory:[{Slot:3b,id:"minecraft:apple",count:1}]}');
+  const carrying = {readEntityItemNbt: (_id, path) => ({ok: true, values: getNbtPath(inventory, path)})} as Partial<ExecutionHost> as ExecutionHost;
+  const test = (text: string, looseLists?: true) => matchesEntityNbt(carrying, entity("minecraft:player"), snbt(text), looseLists);
+  const longer = '{Inventory:[{Slot:3b},{id:"minecraft:apple"}]}';
+  expect(test(longer)).toBe(false);
+  expect(test(longer, true)).toBe(true);
+  expect(test('{Inventory:[{Slot:3b},{id:"minecraft:stick"}]}', true)).toBe(false);
+  expect(test("{Inventory:[{Slot:3b}]}")).toBe(true);
 });

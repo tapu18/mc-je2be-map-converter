@@ -251,7 +251,7 @@ const conditions = new Map<string, Compile>([
       if (!block.nbt) return true;
       const data = host.readBlockNbt?.(context.dimension, at, true) ?? matches[0]?.nbt;
       if (data && "success" in data) return data;
-      return !!data && matchesNbt(data, block.nbt);
+      return !!data && matchesNbt(data, block.nbt, block.looseLists);
     }, true));
   }],
   ["dimension", step => {
