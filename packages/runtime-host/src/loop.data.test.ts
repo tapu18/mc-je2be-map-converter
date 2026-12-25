@@ -44,7 +44,7 @@ import { RuntimeSession, type SessionOptions } from "./host.ts";
 import { runFunctionTag, runLoad, startTicking, type Scheduler } from "./loop.ts";
 import { commitState, restoreState } from "./persistence.ts";
 import { probeHooks } from "./probe-hooks.ts";
-import { loadExecutionBudget, loadTimeBudgetMs, tickTimeBudgetMs } from "./tick-budget.ts";
+import { loadTimeBudgetMs, tickTimeBudgetMs } from "./tick-budget.ts";
 
 const parser = new CommandParser(JSON.parse(readFileSync(paths.commandsReport, "utf8")) as CommandTreeNode, {textFormat: "snbt"});
 const parse = (source: string) => {
@@ -303,16 +303,25 @@ it("writes only the clock on idle ticks of a world with a datapack function (#87
 const manyInLoad = (count: number) => [{"test:load": ["function #test:many", "scoreboard players set #loaded clock 1"], "test:noop": [],
   "test:tick": ["scoreboard players add #tick clock 1"]}, undefined, {"test:many": Array<string>(count).fill("test:noop")}] as const;
 
-it("lets load fan out past the per-tick branch limit, up to its own (#873)", () => {
-  expect(loadExecutionBudget.branches).toBeGreaterThan(defaultExecutionBudget.branches);
+it("lets load fan out up to the branch limit (#873, #1364)", () => {
+  const {branches} = defaultExecutionBudget;
   // The tag `#minecraft:load` spends one branch on its function.
-  const {tick, score, running, warnings} = start(...manyInLoad(loadExecutionBudget.branches - 1));
+  const {tick, score, running, warnings} = start(...manyInLoad(branches - 1));
   tick(2);
   expect(running()).toBe(true);
   expect([score("#loaded"), score("#tick")]).toEqual([1, 2]);
   expect(warnings).toEqual([]);
-  expect(() => start(...manyInLoad(loadExecutionBudget.branches))).toThrow(
-    `branch budget exceeded at test:load line 1 (function #test:many): ${loadExecutionBudget.branches + 1} branches`);
+  expect(() => start(...manyInLoad(branches))).toThrow(
+    `branch budget exceeded at test:load line 1 (function #test:many): ${branches + 1} branches`);
+});
+
+it("lets a tick fan out far past the old limit of 250, up to the branch limit (#1364)", () => {
+  const {tick, score, running, warnings} = start({"test:tick": ["function #test:many", "scoreboard players add #tick clock 1"], "test:noop": []}, undefined,
+    {"test:many": Array<string>(defaultExecutionBudget.branches - 1).fill("test:noop")}, () => 0);
+  tick(2);
+  expect(running()).toBe(true);
+  expect(score("#tick")).toBe(2);
+  expect(warnings).toEqual([]);
 });
 
 it("stops load at its own deadline below the watchdog's hang threshold (#873)", () => {

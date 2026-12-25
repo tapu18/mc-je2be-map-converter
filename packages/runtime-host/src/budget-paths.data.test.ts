@@ -34,13 +34,14 @@ vi.mock("@minecraft/server", () => ({
   },
 }));
 import type { Player } from "@minecraft/server";
-import { defaultExecutionBudget, RuntimeState } from "../../core/src/runtime/command.ts";
+import { defaultExecutionBudget, functionCall, RuntimeState } from "../../core/src/runtime/command.ts";
 import { dispatchAdvancement } from "./advancement-triggers.ts";
 import { ClickForms } from "./click-forms.ts";
 import { executeChain, loadChains } from "./command-chains.ts";
 import { RuntimeSession } from "./host.ts";
 import { runChain, runFunction } from "./launcher.ts";
 import { startTicking, type Scheduler } from "./loop.ts";
+import { registerRewrite } from "./rewrites.ts";
 import { runSignClick } from "./sign-clicks.ts";
 import { tickTimeBudgetMs } from "./tick-budget.ts";
 
@@ -60,7 +61,7 @@ const entity = {id: "p", type: "minecraft:player", name: "Probe", tags: [], posi
 const {instructions, branches} = defaultExecutionBudget;
 /** A function that stops halfway through each limit, after it wrote a score. */
 const overruns = [
-  ["branch", `#test:many`, /branch budget exceeded at test:over line 2 \(function #test:many\): 251 branches/],
+  ["branch", `#test:many`, /branch budget exceeded at test:over line 2 \(function #test:many\): 10001 branches/],
   ["instruction", `#test:wides`, /instruction budget exceeded at test:wide line \d+ /],
   ["depth", `test:loop`, /depth budget exceeded at test:loop line 1 /],
 ] as const;
@@ -199,6 +200,63 @@ it.each(overruns)("stops the tick without a commit when an advancement reward ex
   expect([score("#partial"), score("#done")]).toEqual([1, undefined]);
   expect(commit).not.toHaveBeenCalled();
   expect(running()).toBe(false);
+});
+
+/** `test:native` is a Bedrock implementation that calls `test:over` and goes on whatever it returned. */
+function nested(callee: string) {
+  const world = setup(callee);
+  registerRewrite("nested", ["test:native"], {functions: {"test:native": ({runFunction, scores}) => {
+    runFunction("test:over");
+    scores.set("#returned", "n", 1);
+    return 1;
+  }}});
+  world.state.bedrockFunctions.add("test:native");
+  world.state.functions.set("test:native", []);
+  world.state.functions.set("test:outer", ["function test:native", "scoreboard players set #next n 1"].map(parse));
+  return world;
+}
+
+it.each(overruns)("stops the tick without a commit when a function inside a Bedrock implementation exceeds the %s budget (#1364)", (_, callee, detail) => {
+  const {state, session, commit, stopped, ticking, score} = nested(callee);
+  state.functionTags.set("minecraft:tick", ["test:outer"]);
+  const {tick, running} = ticking();
+  tick();
+  expect(stopped).toEqual([expect.stringMatching(detail)]);
+  expect([score("#partial"), score("#done"), score("#next")]).toEqual([1, undefined, undefined]);
+  expect(commit).not.toHaveBeenCalled();
+  expect(running()).toBe(false);
+  expect(session.isConsistent).toBe(false);
+});
+
+it.each(overruns)("stops the tick without a commit when a queued launch of a Bedrock implementation exceeds the %s budget (#1364)", (_, callee, detail) => {
+  const {session, commit, stopped, ticking} = nested(callee);
+  const {tick, running} = ticking();
+  session.queueChain(() => { session.executeQueued(functionCall("test:native"), launch); });
+  tick();
+  expect(stopped).toEqual([expect.stringMatching(detail)]);
+  expect(commit).not.toHaveBeenCalled();
+  expect(running()).toBe(false);
+});
+
+it("commits a tick whose Bedrock implementation calls a function within the budgets (#1364)", () => {
+  const {state, commit, stopped, ticking, score} = nested("test:noop");
+  state.functionTags.set("minecraft:tick", ["test:outer"]);
+  const {tick, running} = ticking();
+  tick();
+  expect(stopped).toEqual([]);
+  expect([score("#done"), score("#returned"), score("#next")]).toEqual([1, 1, 1]);
+  expect(commit).toHaveBeenCalledOnce();
+  expect(running()).toBe(true);
+});
+
+it("gives a command run without limits outside a tick a deadline of its own (#1364)", () => {
+  let now = 0;
+  const clock = vi.spyOn(Date, "now").mockImplementation(() => now += tickTimeBudgetMs / 10);
+  try {
+    const failure = {success: false, error: "time budget exceeded"};
+    expect(setup("#test:many").session.execute(functionCall("test:over"), launch)).toMatchObject({status: "executed", core: failure});
+    expect(setup("#test:many").session.executeRestricted(functionCall("test:over"), launch)).toMatchObject(failure);
+  } finally { clock.mockRestore(); }
 });
 
 it("does not commit when work after the tick functions halts the session without throwing", () => {

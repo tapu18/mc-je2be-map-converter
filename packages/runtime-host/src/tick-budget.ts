@@ -1,4 +1,4 @@
-import { defaultExecutionBudget, describeBudget, type CommandResult, type ExecutionBudget } from "@je2be/core/host";
+import { describeBudget, type CommandResult } from "@je2be/core/host";
 
 // Leave a margin below BDS's normal 10,000 ms watchdog hang threshold, including cold function decoding (#682).
 export const tickTimeBudgetMs = 1000;
@@ -7,13 +7,7 @@ export function tickDeadline(start: number, now: () => number = Date.now): () =>
   return () => now() - start >= tickTimeBudgetMs;
 }
 
-/**
- * `#minecraft:load` runs once, before the first tick, so the 50 ms tick that sized the default 250 branches does not
- * bound it (#873). 10,000 is the default from before #682.
- */
-export const loadExecutionBudget: ExecutionBudget = {...defaultExecutionBudget, branches: 10000};
-
-/** Half of BDS's 10,000 ms hang threshold. The rest is for the first state commit, which runs in the same script turn. */
+/** `#minecraft:load` runs once, before the first tick, so it may take longer than one (#873). Half of BDS's 10,000 ms hang threshold. The rest is for the first state commit, which runs in the same script turn. */
 export const loadTimeBudgetMs = 5000;
 
 export function loadDeadline(start: number, now: () => number = Date.now): () => boolean {
