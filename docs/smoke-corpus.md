@@ -42,7 +42,7 @@ npm run smoke:corpus -- --input worlds --player --out /tmp/smoke-2 --previous /t
 1 本のワールドが 1 tick に何へ時間を使うかは、`npm run profile:tick` で測る。性能の変更の前後を比べるときも、これを使う。
 
 ```sh
-npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity]
+npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity,unchanged]
 npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out <新しいディレクトリ>
 ```
 
@@ -54,6 +54,7 @@ npm run profile:tick -- --converted <変換済みワールドのディレクト�
 | `lines` | 関数と部分（解釈、ホスト操作の種類、スコアの射影など）ごとの排他時間。足すと `runTick` になる。許諾作品 1 本目で中央値が 6〜15 ms 増える | `--runs` |
 | `calls` | ホスト操作と Script API の回数、同じ tick の中の繰り返し、委譲したコマンドの形、marker の費用、操作 1 回の費用。遅くなるので、`runTick` の時間は使わない | 1 |
 | `capacity` | ランタイムを止め、コールバックが一定時間を使うときの tick の間隔 | 1 |
+| `unchanged` | 前の tick と同じ状態を読んだ行の数と時間（#1518）。`--modes` に書いたときだけ流す。前半の tick で行ごとに読んだ値・結果・書き込みを記録し、後半は行の時間だけを測って、前半の区分で分ける。区分の意味は [`poc/unchanged-lines`](../poc/unchanged-lines/README.md) | `--runs` |
 
 結果の例は[許諾作品 1 本目の実測](findings/08-性能/1443-permitted-work-1-breakdown.md)。
 
