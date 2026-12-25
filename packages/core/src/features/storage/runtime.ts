@@ -44,14 +44,17 @@ export class StorageState {
   takeTouched(): ReadonlySet<string> { const touched = this.#touched; this.#touched = new Set(); return touched; }
 }
 
-/** The result of `data get` for one selected tag: a floored numeric value, or the size of a compound, list, array or string. */
+/**
+ * The result of `data get` for one selected tag: a floored numeric value, or the size of a compound, list, array or string.
+ * Java clamps the result to the int range (datapack/data-get-int-range).
+ */
 export function dataGetResult(tag: NbtTag, scale?: number): ExecutionResult {
   if (scale !== undefined && typeof tag.value !== "number" && typeof tag.value !== "bigint") return fail("scaled data must be numeric");
   let n: number;
   if (typeof tag.value === "number" || typeof tag.value === "bigint") n = Number(tag.value);
   else if (tag.type === "compound") n = tag.value.size;
   else n = tag.value.length;
-  return {success: true, result: Math.floor(n * (scale ?? 1))};
+  return {success: true, result: Math.max(-2147483648, Math.min(2147483647, Math.floor(n * (scale ?? 1)))) || 0};
 }
 
 type Failure = Extract<ExecutionResult, {success: false}>;
