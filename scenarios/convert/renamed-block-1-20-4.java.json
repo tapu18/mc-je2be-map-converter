@@ -3,6 +3,8 @@
   "state": {
     "scores": {
       "t": {
+        "#any": 1,
+        "#macro": 1,
         "#found": 1
       }
     },
@@ -10,7 +12,17 @@
       "10,-58,10": "minecraft:chain[axis=x,waterlogged=false]",
       "12,-58,10": "minecraft:chain[axis=y,waterlogged=false]",
       "14,-58,10": "minecraft:chain[axis=z,waterlogged=false]",
-      "16,-58,10": "minecraft:chain[axis=x,waterlogged=false]"
+      "16,-58,10": "minecraft:chain[axis=x,waterlogged=false]",
+      "18,-58,10": "minecraft:chain[axis=y,waterlogged=false]",
+      "19,-58,10": "minecraft:chain[axis=y,waterlogged=false]",
+      "10,-58,14": "minecraft:chain[axis=x,waterlogged=false]",
+      "11,-58,14": "minecraft:chain[axis=x,waterlogged=false]",
+      "14,-58,14": "minecraft:chain[axis=z,waterlogged=false]",
+      "16,-58,14": "minecraft:chain[axis=y,waterlogged=false]",
+      "17,-58,14": "minecraft:chain[axis=y,waterlogged=false]",
+      "20,-58,14": "minecraft:chain[axis=x,waterlogged=false]",
+      "21,-58,14": "minecraft:air",
+      "22,-58,14": "minecraft:chain[axis=y,waterlogged=false]"
     }
   }
 }

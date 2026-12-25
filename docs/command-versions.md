@@ -146,7 +146,8 @@ node tools/parse-corpus.ts /tmp/commands.jsonl --java
 
 ブロック `minecraft:chain` は 1.21.9 で `minecraft:iron_chain` に改名された（1.20.4〜26.3 の各版でデータ生成した `blocks.json` で確認。
 状態は両方とも `axis`・`waterlogged`）。1.20.4 にあって 26.3 にないブロックはこれだけ。変換器は旧版のコマンドのブロック引数を
-新しい名前に直して読む（`normalize-1-21-9.ts`、#1379）。
+新しい名前に直して読む（`normalize-1-21-9.ts`、#1379）。省いた状態の既定値は、ワールドの版の `blocks.json` にある元の名前の行を
+新しい名前でも引いて補う（`block-defaults.ts`、#1499）。
 アイテムの `minecraft:chain` も同じ版で `minecraft:iron_chain` に改名された（1.20.4〜26.3 の各版でデータ生成した `registries.json` で確認）。
 アイテムの引数（`give`・`clear`・`if items` など）は同じ境界で、ブロックタグの JSON はワールドの版のレジストリで解決した後に、
 新しい名前へ直す（`block-tags.ts`、#1401）。NBT の中のアイテム ID は直していない。
