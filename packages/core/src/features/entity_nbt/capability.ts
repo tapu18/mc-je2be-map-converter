@@ -10,7 +10,8 @@ import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import { blockPathRejection } from "../block_nbt/capability.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { isListEditable } from "./fields.ts";
-import { equipmentTargetRejection, itemPathKey, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
+import { selfTypeAfter } from "../../runtime/self-type.ts";
+import { equipmentTargetRejection, isSettledItemKey, itemPathKey, itemType, targetEntityType, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
 import { legacyEquipmentSlots, legacyFallDistance } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
@@ -25,10 +26,14 @@ export type EntityNbtForm =
 const modifications = ["set", "merge", "insert", "prepend", "append"];
 const text = (ir: CommandIR, node?: ParsedNode) => node ? ir.source.slice(node.start, node.end) : "";
 
-/** Why a compound cannot be merged into an entity's root. */
-export function rootMergeRejection(value: NbtCompound): string | undefined {
-  const keys = [...value.value.keys()];
-  if (keys.length > 1 && keys.some(key => itemPathKey([{kind: "key", key}]))) {
+/** The Java type of a target, as far as this level of the line says. */
+const typeOf = (ir: CommandIR, target: ParsedNode): string | undefined =>
+  targetEntityType(target.value, ir.context.reduce<string | undefined>((self, step) => selfTypeAfter(step, self), undefined));
+
+/** Why a compound cannot be merged into the root of an entity of `type`. Only a dropped item takes its stack with other fields (#1497). */
+export function rootMergeRejection(value: NbtCompound, type?: string): string | undefined {
+  const keys = [...value.value.keys()].filter(key => !isSettledItemKey(type, key));
+  if (type !== itemType && keys.length > 1 && keys.some(key => itemPathKey([{kind: "key", key}]))) {
     if (!(keys.length === 2 && keys.includes("pose") && keys.includes("equipment"))) return "mixed-field item merges cannot be applied atomically";
   }
   for (const key of keys) {
@@ -49,6 +54,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   const readable = (kind: EntityNbtRead["kind"], target: ParsedNode | undefined, path: ParsedNode | undefined): EntityNbtForm => {
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     const nbtPath = path?.value?.kind === "nbtPath" ? path.value.path : undefined;
+    if (!path && typeOf(ir, target) === itemType) return {status: "runtime", read: {kind, target}};
     const reason = unsupportedEntityPath(nbtPath, text(ir, path)) ?? equipmentTargetRejection(nbtPath, target.value);
     return reason ? unsupported(reason) : {status: "runtime", read: {kind, target, ...(path ? {path} : {})}};
   };
@@ -57,7 +63,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
     const target = nodes[2];
     if (!target || !entityTarget(target.value)) return unsupported(`entity selector ${text(ir, target)} is not supported`);
     if (op === "merge" && nodes[3]?.value?.kind === "nbt" && nodes[3].value.value.type === "compound") {
-      const reason = rootMergeRejection(nodes[3].value.value);
+      const reason = rootMergeRejection(nodes[3].value.value, typeOf(ir, target));
       return reason ? unsupported(reason) : {status: "runtime", write: "merge", target};
     }
     if (op === "remove" && nodes[3]?.value?.kind === "nbtPath") {
@@ -73,7 +79,7 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
         // `data modify entity @s {…} merge value {…}` merges into the root when the filter matches.
         if (operation !== "merge") return unsupported(`data modify ... ${operation} cannot replace an entity's whole NBT`);
         const reason = unsupportedEntityCondition(path)
-          ?? (literal?.kind === "nbt" && literal.value.type === "compound" ? rootMergeRejection(literal.value) : undefined);
+          ?? (literal?.kind === "nbt" && literal.value.type === "compound" ? rootMergeRejection(literal.value, typeOf(ir, target)) : undefined);
         if (reason) return unsupported(reason);
       } else {
         const from = nodes.some((node, index) => index > 3 && node.kind === "literal" && node.name === "from");
@@ -176,7 +182,7 @@ export function entityNbtNeedsWritablePhase(ir: CommandIR): boolean {
     return key === "equipment" || (key !== undefined && legacyEquipmentSlots.has(key));
   };
   const form = entityNbtForm(ir);
-  if (form?.status === "runtime" && ("write" in form || writingRead(form.read.path))) return true;
+  if (form?.status === "runtime" && ("write" in form || !form.read.path || writingRead(form.read.path))) return true;
   return ir.context.some(step => (step.kind === "if" || step.kind === "unless")
     && step.nodes[0]?.name === "data" && step.nodes[1]?.name === "entity" && writingRead(step.nodes[3]));
 }

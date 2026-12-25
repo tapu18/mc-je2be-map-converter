@@ -414,11 +414,11 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       const result = attempt(() => writeExperience(id, level, points));
       return result.ok ? {success: true, result: 1} : {success: false, error: result.error.message};
     },
-    readEntityItemNbt: (id, path) => {
+    readEntityItemNbt: (id, path, whole) => {
       const result = attempt(() => {
         const entity = currentEntity(id);
         if (!entity?.isValid) throw Error("entity is unavailable");
-        return items.read(entity, path);
+        return items.read(entity, path, whole);
       });
       return result.ok ? {ok: true, values: result.value} : {ok: false, error: result.error.message};
     },

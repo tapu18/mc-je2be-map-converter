@@ -86,7 +86,7 @@ function executeWrite(state: RuntimeState, ir: CommandIR, context: ExecutionCont
     if (value.type !== "compound") return fail("merge values must be compounds");
     mergeNbt(merged, value);
   }
-  const reason = rootMergeRejection(merged);
+  const reason = rootMergeRejection(merged, entity.type);
   return reason ? fail(`unsupported entity NBT: ${reason}`) : mergeRoot(merged);
 }
 
@@ -106,6 +106,8 @@ export const entityNbtRuntime = {
     if (!value.values.length) return fail("no elements match the path");
     const nodes = ir.command!.nodes;
     if (read.kind === "get") {
+      // Java shows the whole NBT and returns 1.
+      if (!read.path) return {success: true, result: 1};
       const scale = nodes[4]?.value?.kind === "number" ? nodes[4].value.value : undefined;
       return value.values.length === 1 ? dataGetResult(value.values[0]!, scale) : fail("expected one value");
     }

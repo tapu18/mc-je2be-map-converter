@@ -18,6 +18,10 @@ const FRAME_ITEM_TYPE_REMEDY = "写す種類の ID がコマンドかデータ�
 const ITEM_WRITE = /^Item: a new dropped item takes the place of the old one/;
 const ITEM_WRITE_MESSAGE = "落下アイテムの中身の書き換えは、同じ位置に新しい個体を出して置き換える。位置・速度・タグ・スコア・UUID・PickupDelay・Age などは引き継ぐが、BE 固有の拾得遅延は最初からになり、乗せている・乗っているエンティティとの関係と、ランタイムが数える前からあったアイテムの経過時間は引き継がない";
 const ITEM_WRITE_REMEDY = "書き換えた直後に拾わせる場面があれば、拾えるまでの時間を確かめる";
+/** wholeItemReadWarnings の文（#1497） */
+const WHOLE_ITEM = /^whole NBT of a dropped item: /;
+const WHOLE_ITEM_MESSAGE = "落下アイテムの NBT 全体の読み取りは、BE で読めるキー（位置・速度・向き・UUID・タグ・名前・火・接地・重力なし・所有者・中身と、わかっている PickupDelay・Age）だけを返す。Health・Air・Invulnerable などのキーと、薬の種類・本の中身・色など BE から読めないアイテムのコンポーネントは入らず、写した先に移らない";
+const WHOLE_ITEM_REMEDY = "写すのが名前・説明・エンチャント・個数・耐久値・custom_data のアイテムなら不要。薬や本などを写す場合は、NBT を写す代わりに元のエンティティを tp で動かす";
 /** selectorNameWarnings の文（#1210） */
 const SELECTOR_NAME_TARGET = /^name=: the runtime cannot read the Java name of /;
 const SELECTOR_NAME_TARGET_MESSAGE = "セレクタの name= が、村人の職業・ボートの木材・落下中のブロック・落ちているポーションなど、データで変わる Java の名前と一致し得る。これらの名前は読めず、CustomName のないそのエンティティが候補にあると命令が失敗する";
@@ -185,6 +189,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_ENTITY_EQUIPMENT_TARGET", pattern: EQUIPMENT_TARGET, message: `チェーンの ${EQUIPMENT_TARGET_MESSAGE}`, remedy: EQUIPMENT_TARGET_REMEDY },
     { code: "CHAIN_FRAME_ITEM_TYPE", pattern: FRAME_ITEM_TYPE, message: `チェーンが、${FRAME_ITEM_TYPE_MESSAGE}`, remedy: FRAME_ITEM_TYPE_REMEDY },
     { code: "CHAIN_DROPPED_ITEM_REPLACED", pattern: ITEM_WRITE, message: `チェーンの${ITEM_WRITE_MESSAGE}`, remedy: ITEM_WRITE_REMEDY },
+    { code: "CHAIN_DROPPED_ITEM_NBT", pattern: WHOLE_ITEM, message: `チェーンの${WHOLE_ITEM_MESSAGE}`, remedy: WHOLE_ITEM_REMEDY },
     { code: "CHAIN_SELECTOR_NAME_TARGET", pattern: SELECTOR_NAME_TARGET, message: `チェーンの${SELECTOR_NAME_TARGET_MESSAGE}`, remedy: SELECTOR_NAME_TARGET_REMEDY },
     { code: "CHAIN_FRAME_SELECTOR", pattern: FRAME_SELECTOR, message: `チェーンの${FRAME_SELECTOR_MESSAGE}`, remedy: FRAME_SELECTOR_REMEDY },
     { code: "CHAIN_BLOCK_TAG", pattern: BLOCK_TAG, message: "チェーンの execute if|unless block のブロックタグ（#…）が Java で定義されていないか、変換時に読み取れない", remedy: BLOCK_TAG_REMEDY },
@@ -249,6 +254,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_ENTITY_EQUIPMENT_TARGET", pattern: /^entity equipment target unchecked$/, message: `関数の行の ${EQUIPMENT_TARGET_MESSAGE}`, remedy: EQUIPMENT_TARGET_REMEDY },
     { code: "DP_FRAME_ITEM_TYPE", pattern: /^frame item type limited$/, message: `関数の行が、${FRAME_ITEM_TYPE_MESSAGE}`, remedy: FRAME_ITEM_TYPE_REMEDY },
     { code: "DP_DROPPED_ITEM_REPLACED", pattern: /^dropped item replaced$/, message: `関数の行の${ITEM_WRITE_MESSAGE}`, remedy: ITEM_WRITE_REMEDY },
+    { code: "DP_DROPPED_ITEM_NBT", pattern: /^dropped item NBT partial$/, message: `関数の行の${WHOLE_ITEM_MESSAGE}`, remedy: WHOLE_ITEM_REMEDY },
     { code: "DP_SELECTOR_NAME_TARGET", pattern: /^selector name unchecked$/, message: `関数の行の${SELECTOR_NAME_TARGET_MESSAGE}`, remedy: SELECTOR_NAME_TARGET_REMEDY },
     { code: "DP_FRAME_SELECTOR", pattern: /^selector frame unchecked$/, message: `関数の行の${FRAME_SELECTOR_MESSAGE}`, remedy: FRAME_SELECTOR_REMEDY },
     { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },

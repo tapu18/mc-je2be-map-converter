@@ -2,7 +2,7 @@ import type { ArgumentValue, NbtPathNode, TextFormat } from "../../command/argum
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { dimensionId, type EntityTransform, type ExecutionHost, type Position, type Rotation, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
-import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
+import { copyNbt, equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath, matchesNbt } from "../../runtime/nbt-path.ts";
 import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
@@ -119,6 +119,14 @@ export function equipmentTargetRejection(path: readonly NbtPathNode[] | undefine
   return problem && "rejection" in problem ? problem.rejection : undefined;
 }
 
+/** The only type whose whole NBT the runtime puts together (#1497). */
+export const itemType = "minecraft:item";
+/** What the whole NBT of a dropped item holds here. Java also saves keys that the host cannot read, and those are left out. */
+const wholeItemKeys = ["Pos", "Motion", "Rotation", "UUID", "Tags", "CustomName", "Fire", "OnGround", "NoGravity", "Owner", "Thrower", "PickupDelay", "Age"] as const;
+/** Java loads these from a root merge but keeps the UUID of the entity and finds the ground again in the next tick. */
+const settledItemKeys: ReadonlySet<string> = new Set(["UUID", "OnGround"]);
+export const isSettledItemKey = (type: string | undefined, key: string): boolean => type === itemType && settledItemKeys.has(key);
+
 export type VirtualRead = {ok: true; value: NbtTag} | {ok: false; error: string};
 
 /** Why a path is outside the virtual layer, or undefined when it can be read. `text` is the path as written. */
@@ -234,6 +242,19 @@ export function writeVirtualEntity(
   if (entity.type === "minecraft:player") return fail("player NBT cannot be modified");
   const display = displayEditor(host, entity, textFormat);
   const mannequinMerge = merge && entity.type === mannequinJavaType;
+  let changed = 0, stack: EntityWrite | undefined;
+  if (merge && entity.type === itemType) {
+    const rest: EntityWrite[] = [];
+    for (const write of writes) {
+      const [first] = write.path, key = first?.kind === "key" ? first.key : "";
+      if (key === "Item") stack = write;
+      else if (isSettledItemKey(entity.type, key)) {
+        const current = rootValue(host, entity, key as VirtualKey);
+        if (!current.ok || !write.value || !equalNbt(current.value, write.value)) changed++;
+      } else rest.push(write);
+    }
+    writes = rest;
+  }
   if (!mannequinMerge && writes.some(({path}) => itemPathKey(path))) {
     const entry = writes[0];
     if (writes.length !== 1 || !entry) return fail("unsupported entity NBT: mixed-field item merges cannot be applied atomically");
@@ -245,7 +266,6 @@ export function writeVirtualEntity(
   }
   const transform: EntityTransform = {};
   const fields: EntityFieldUpdate = {};
-  let changed = 0;
   for (const write of writes) {
     const {path, value, edit} = write;
     const reason = unsupportedEntityWrite(path, value === undefined && !edit);
@@ -311,6 +331,17 @@ export function writeVirtualEntity(
       transform.motion = numbers.map(n => Math.abs(n) <= 10 ? n : 0) as Position;
     } else transform.position = numbers as Position;
   }
+  if (stack) {
+    // First, because the host can still refuse the stack. A new entity takes the place of the item and gets the other fields.
+    const outcome = host?.writeEntityItemNbt?.(entity.id, stack.path, stack.value, true, {textFormat, blocks: stack.blocks})
+      ?? fail("unsupported entity NBT: host cannot update item fields");
+    if (outcome.success) {
+      changed++;
+      // Java removes an item of air, whatever its other fields are.
+      const id = stack.value?.type === "compound" ? stack.value.value.get("id") : undefined;
+      if (id?.type === "string" && ["air", "minecraft:air"].includes(id.value)) return {success: true, result: 1};
+    } else if (outcome.error !== "nothing changed") return outcome;
+  }
   if (!changed) return fail("nothing changed");
   try {
     const next = display.finish(textSource);
@@ -362,8 +393,25 @@ export function unsupportedEntityCondition(path: readonly NbtPathNode[]): string
 
 type VirtualMatches = {ok: true; values: NbtTag[]} | Extract<VirtualRead, {ok: false}>;
 
-/** Read the matches for a supported path. Only ordinary absence produces an empty list. */
+/** The readable part of a dropped item's whole NBT (#1497). A key that the host cannot read is left out. */
+function wholeItem(host: ExecutionHost | undefined, entity: RuntimeEntity, textFormat: TextFormat | undefined): VirtualMatches {
+  const items = host?.readEntityItemNbt?.(entity.id, [{kind: "key", key: "Item"}], {textFormat});
+  if (!items) return {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
+  // A copy without its stack would pass for another item.
+  if (!items.ok) return items;
+  const root = nbt.compound({});
+  for (const key of wholeItemKeys) {
+    const value = rootValue(host, entity, key, textFormat);
+    if (value.ok) root.value.set(key, value.value);
+  }
+  const [item] = items.values;
+  if (item) root.value.set("Item", item);
+  return {ok: true, values: [root]};
+}
+
+/** Read the matches for a supported path, or the whole NBT for an empty one. Only ordinary absence produces an empty list. */
 export function matchVirtualEntityPath(host: ExecutionHost | undefined, entity: RuntimeEntity, path: readonly NbtPathNode[], textFormat?: TextFormat): VirtualMatches {
+  if (!path.length) return entity.type === itemType ? wholeItem(host, entity, textFormat) : {ok: false, error: `unsupported entity NBT: ${unsupportedEntityPath(undefined)}`};
   if (itemPathKey(path)) return host?.readEntityItemNbt?.(entity.id, path)
     ?? {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
   if (isPassengerPath(path)) return matchPassengers(host, entity, path);
