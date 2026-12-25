@@ -1,5 +1,6 @@
 import { expect, it } from "vitest";
 import { bedrockTriggerInput, triggerInputIR, CommandParser, defaultExecutionContext, deserializeCommandIR, executeCommand, normalizeCommandIR, prepareClickText, MappingLookup, RuntimeState, serializeCommandIR, toCommandIR } from "@je2be/core";
+import { clickCaption } from "@je2be/core/host";
 import { loadRewriteContext } from "@je2be/converter";
 import { paths } from "../../bridge/src/paths.ts";
 import { commitState, restoreState } from "./persistence.ts";
@@ -24,6 +25,16 @@ it("compiles inherited and overridden click commands and reports non-executable 
   ]);
   const roundtrip = deserializeCommandIR(serializeCommandIR({grammarVersion:"26.3",textFormat:"snbt",ir}));
   expect(roundtrip).toMatchObject({ok:true,document:{ir}});
+});
+it("names a menu line by its text before the first choice (#1392)", () => {
+  const go = "click_event:{action:'run_command',command:'/trigger t'}";
+  expect([
+    `["",{text:'* Cellar '},{text:' ('},{text:'Hint 1',${go}},{text:') '},{text:'Hint 2',${go}}]`,
+    `{text:'Tower: ',extra:['[',{text:'Go',${go}},' tail']}`,
+    `[{text:'Go',${go}},' inherits']`,
+    `{text:'',${go},extra:['Go']}`,
+    `[{text:'(',color:red},{text:'Go',${go}},') tail']`,
+  ].map(text => clickCaption(parse(`tellraw @a ${text}`)))).toEqual(["* Cellar", "Tower", "", "", ""]);
 });
 it("compiles legacy JSON clickEvent/value with its source grammar", () => {
   const parser = new CommandParser(ctx.parser.root,{textFormat:"json",version:"1.20.4"});
