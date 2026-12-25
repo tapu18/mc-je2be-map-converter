@@ -57,6 +57,38 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
   });
 });
 
+describe("collectPlacedEntities: 表示エンティティの乗客 (#1426)", () => {
+  const uuid = (n: number) => ({ type: "intArray", value: Int32Array.from([0, 0, 0, n]) }) as NbtTag;
+  const riders = (...passengers: NbtCompound[]) => ({ Passengers: nbt.list("compound", passengers) });
+  const villager = (n: number, extra: Record<string, NbtTag> = {}) => base("minecraft:villager", { UUID: uuid(n), Tags: nbt.list("string", [nbt.string("r")]), ...extra });
+  const passengerIssues = (entities: NbtCompound[], legacy = 3700) => collectPlacedEntities(world(entities), false, legacy, []);
+
+  it("mob 1 体を、台の直後に台の UUID 付きで再配置する", () => {
+    const { entities, report } = passengerIssues([base("minecraft:text_display", { UUID: uuid(1), ...riders(villager(2)) }), base("minecraft:pig", { UUID: uuid(3) })]);
+    expect(entities.map(({ type, uuid, vehicle, tags }) => [type, uuid?.at(-1), vehicle?.at(-1), tags])).toEqual([
+      ["je2be:text_display", "1", undefined, []], ["minecraft:villager_v2", "2", "1", ["r"]], ["minecraft:pig", "3", undefined, []],
+    ]);
+    expect(report.skipped).toEqual([]);
+    expect(report.fields.map(({ field }) => field)).not.toContain("Passengers");
+  });
+
+  it("ほかの組み合わせは、乗客ごとに理由を付けてスキップする", () => {
+    const display = (n: number, ...passengers: NbtCompound[]) => base("minecraft:text_display", { UUID: uuid(n), ...riders(...passengers) });
+    for (const [entity, placed, skipped] of [
+      [display(1, villager(2), villager(3)), 1, 2],
+      [display(1, villager(2, riders(villager(3)))), 1, 2],
+      [display(1, base("minecraft:item_display", { UUID: uuid(2) })), 1, 1],
+      [base("minecraft:pig", { UUID: uuid(1), ...riders(villager(2)) }), 1, 1],
+      [base("minecraft:text_display", { UUID: uuid(1), text: nbt.string('{"score":{"name":"@p","objective":"o"}}'), ...riders(villager(2)) }), 0, 2],
+    ] as const) {
+      const { entities, report } = passengerIssues([entity]);
+      expect([entities.length, report.skipped.length]).toEqual([placed, skipped]);
+      const codes = report.skipped.map(({ reason }) => classifyReason("entity", reason)?.code);
+      expect(codes.filter((code) => code === "ENTITY_PASSENGER")).toHaveLength(placed ? skipped : skipped - 1);
+    }
+  });
+});
+
 describe("collectPlacedEntities: 種類の変換 (#636)", () => {
   it("コマンドと同じ対応表で BE の ID にし、召喚できない・対応のない種類は理由付きでスキップする", () => {
     const ids = ["evoker", "zombified_piglin", "tropical_fish", "wind_charge", "end_crystal", "villager", "zombie_villager", "pig", "marker", "interaction",

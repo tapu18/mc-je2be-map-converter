@@ -41,7 +41,7 @@ const formNotes: Record<string, string> = {
   "execute (if|unless) dimension <dimension>": "カスタムディメンションは BE にないため、`if` は常に不成立",
   "execute (if|unless) predicate <predicate>": "条件の JSON をコマンドに直接書く形は未対応。データパックの ID で指定する",
   "fill <from> <to> <block> (destroy|hollow|keep|outline)": "`hollow` と `outline` は 32,768 ブロックまでで、変更数を読むと 1 になる。`destroy` と `keep` は 32,768 ブロックを超えるとランタイムが分割して実行する",
-  "fill <from> <to> <block> replace <filter>": "条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ",
+  "fill <from> <to> <block> replace <filter>": "条件が複数の BE の ID に分かれるブロック（`light`、ハーフブロックなど）とブロックタグ（`#<タグ>`）は、ランタイムが ID ごとに `fill` を実行する。`execute store result` と `return run` が読む変更数は Java と同じ",
   "forceload add <from> …": "1 回 100 チャンク未満、全体で 10 領域まで",
   "random (roll|value) <range>": "値の並びは Java と違う。`roll` は英語の文を全員のチャットに出す。`value` は実行者への表示を出さない",
   "random reset *": "何もせず成功し、結果は常に 0（Java は消した乱数列の数）",
@@ -72,7 +72,7 @@ function commandBlocks(context: RewriteContext): Record<string, string> {
       `- **どの形も受け付けない**（実行すると失敗する）：${forms.filter(one => one.state === "no").map(name).join("、")}`,
     ].join("\n"),
     "command-forms": forms.filter(one => one.state !== "no").map(one => `### ${one.name}\n\n${formTable(one.rows, used)}`).join("\n\n"),
-    "score-criteria": `対応する評価基準：\`dummy\`、\`trigger\`、${list(Object.values(eventCriteria))}`,
+    "score-criteria": `対応する評価基準：\`dummy\`、\`trigger\`、${list(Object.values(eventCriteria))}、\`minecraft.mined:minecraft.<ブロック>\`（下の表のブロックを除く）`,
     "execute-forms": formTable(executeForms(context), used),
   };
   const unknown = Object.keys(formNotes).filter(form => !used.has(form));
@@ -85,7 +85,7 @@ function selectorTable(context: RewriteContext): string {
     ["条件なし", ""], ["`type`", "type=pig"], ["`type`（タグ）", "type=#minecraft:skeletons"], ["`name`", "name=a"], ["`tag`", "tag=a"], ["`scores`", "scores={a=1..}"],
     ["`distance`", "distance=..5"], ["`x`・`y`・`z`", "x=1,y=2,z=3"], ["`dx`・`dy`・`dz`", "dx=1,dy=1,dz=1"], ["`x_rotation`・`y_rotation`", "x_rotation=..0"],
     ["`level`", "level=1.."], ["`gamemode`", "gamemode=survival"], ["`limit`・`sort`", "limit=1,sort=nearest"], ["`advancements`", "advancements={minecraft:story/root=true}"],
-    ["`predicate`", "predicate=a:b"], ["`team`", "team=a"], ["`nbt`（`OnGround`）", "nbt={OnGround:1b}"], ["`nbt`（`fall_distance`・`FallDistance`）", "nbt={fall_distance:0d,FallDistance:0f}"], ["`nbt`（`SleepTimer`）", "nbt={SleepTimer:0s}", "a"], ["`nbt`（`SelectedItem`・`Item`）", 'nbt={SelectedItem:{components:{"minecraft:item_name":"a"}}}'],
+    ["`predicate`", "predicate=a:b"], ["`team`", "team=a"], ["`nbt`（`OnGround`）", "nbt={OnGround:1b}"], ["`nbt`（`fall_distance`・`FallDistance`）", "nbt={fall_distance:0d,FallDistance:0f}"], ["`nbt`（`SleepTimer`）", "nbt={SleepTimer:0s}", "a"], ["`nbt`（`data`・`BlockState`・`active_effects`）", 'nbt={data:{a:1b},BlockState:"minecraft:sand",active_effects:[{id:"minecraft:speed"}]}'], ["`nbt`（`SelectedItem`・`Item`）", 'nbt={SelectedItem:{components:{"minecraft:item_name":"a"}}}'],
     ["`nbt`（プレイヤーの `Inventory`・`equipment`）", "nbt={Inventory:[{}]}", "a"], ["`nbt`（`Tags`）", 'nbt={Tags:["a"]}'],
   ];
   const ok = (line: string) => {
@@ -97,6 +97,7 @@ function selectorTable(context: RewriteContext): string {
     "`team`": "所属を移していないため、誰もチームに入っていない扱いになる。`team=a` は常に不一致、`team=!a` は全員に一致する",
     "`name`": "ほかの BE コマンドでは、プレイヤー以外の名前の比べ方が異なる（警告 `CMD_SELECTOR_NAME`・`DP_SELECTOR_NAME`）。村人の職業などデータで変わる種類の名前は読めない（警告 `CHAIN_SELECTOR_NAME_TARGET`・`DP_SELECTOR_NAME_TARGET`）",
     "`dx`・`dy`・`dz`": "BE コマンドで選ぶときは、箱の面に接するだけのエンティティも選ぶことがある（警告 `CMD_SELECTOR_VOLUME_TOUCH`・`DP_SELECTOR_VOLUME_TOUCH`）",
+    "`nbt`（`data`・`BlockState`・`active_effects`）": "`marker` と `interaction` の `data`、[落下ブロックの種類](entities.md#落下ブロックの-blockstate)、効果の `id` だけ",
     "`nbt`（`SelectedItem`・`Item`）": "`id`・`count` と `custom_data`・`custom_model_data`・`damage`・`enchantment_glint_override`・`item_name` を比べる",
     "`nbt`（プレイヤーの `Inventory`・`equipment`）": "`@a`・`@p`・`@r`・`@s`・`type=player` だけ。`Inventory` では `Slot` も比べられる。アイテムのキーとコンポーネントは `SelectedItem`・`Item` と同じ",
     "`predicate`": "対応する条件は[データパック](datapacks.md#predicate)",
@@ -161,12 +162,13 @@ const nbtKeys: Record<string, [value: string, note?: string]> = {
   Dimension: ['"minecraft:overworld"', "プレイヤーだけ（Java と同じ）"],
   CustomName: ['"a"', "書けるのは固定の文字だけ。翻訳・スコア・セレクタを含む名前は書けない"], Tags: ['["a"]', "読み返す順序は Java でも一定しない"],
   Fire: ["20s"], OnGround: ["1b", "物理的に接地しているかを返す"], Invisible: ["1b", "防具立てだけ"], NoGravity: ["1b", "防具立て・落下アイテム・落下ブロック・三叉槍・シュルカーの弾だけ"],
-  data: ["{}", "`marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える"], interaction: ["{}", "`interaction` だけ"], attack: ["{}", "`interaction` だけ"], width: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"],
+  data: ["{}", "`marker` と `interaction`。後者は保存個体・召喚・マクロ引数で使え、空のときはキーが消える。`nbt=` は空の `data` を、Java 26.3 と同じくないものとして比べる"], interaction: ["{}", "`interaction` だけ"], attack: ["{}", "`interaction` だけ"], width: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"],
   height: ["1f", "`interaction` だけ。変換時にわかる大きさに限る"], response: ["1b", "`interaction` だけ。反応音は未確認"],
   equipment: ["{}", "装備枠を Script API で扱える種類（プレイヤー）と、防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけ。後者は1つのスロットを `{id:…}` で絞ってから `id`・`count` を読む形と、成分のない値の書き込みだけで、ほかの形は種類がわかれば変換時に要対応、わからなければ警告になる。読めるコンポーネントは `damage`・`enchantment_glint_override`・`item_name`・`custom_data`・`custom_model_data` で、書けるのは `damage`・`custom_data`・`custom_model_data` だけ。ほかのコンポーネントを指すパスや条件は、`Inventory`・`SelectedItem`・`Item` でも変換時に要対応になる。`mannequin` は `data merge entity` で主手のみ変更できる"], HandItems: ["[{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
   ArmorItems: ["[{},{},{},{}]", "旧版（1.21.4 以前）の名前。旧版のワールド・パックでは読める"],
-  Inventory: ["[]", "プレイヤー（書き込み不可）・村人・ピグリンだけ"], SelectedItem: ["{}", "プレイヤーだけ"], EnderItems: ["[]", "プレイヤーだけ。BDS で中身を読めるかは未確認"], Item: ["{}", "落下アイテムと、召喚した額縁だけ。`Item` 全体と `id`・`count`・`components` を書ける（範囲と差：[落下アイテム](#落下アイテムの中身)、[額縁](#額縁の中身)）"],
-  Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ["[]", "`effect` コマンドは使える"], fall_distance: ["0d", "BE で 1 tick ごとの落下距離を積算する"], FallDistance: ["0f", "Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める"], SleepTimer: ["0s", "プレイヤーだけ。BE の就寝状態から tick を数える"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]"],
+  Inventory: ["[]", "プレイヤー（書き込み不可）・村人・ピグリンだけ"], SelectedItem: ["{}", "プレイヤーだけ"], EnderItems: ["[]", "プレイヤーだけ。BDS で中身を読めるかは未確認"], Item: ["{}", "落下アイテムと、召喚した額縁・エンティティを付けた保存済みの額縁だけ。`Item` 全体と `id`・`count`・`components` を書ける（範囲と差：[落下アイテム](#落下アイテムの中身)、[額縁](#額縁の中身)）"],
+  Health: ["1f", "体力を持つ個体だけ。BE の最大体力までに収める。防具立てと落下アイテムは不可"], active_effects: ['[{id:"minecraft:speed"}]', "`nbt=` は `id` だけを比べる。BE にない効果は不可。`effect` コマンドは使える"],
+  BlockState: ['"minecraft:sand"', "落下ブロックだけ。[読める個体](#落下ブロックの-blockstate)に限る"], fall_distance: ["0d", "BE で 1 tick ごとの落下距離を積算する"], FallDistance: ["0f", "Java 1.21.5 以降と同じく存在しない（読むと失敗し、`unless data` が成功する）。旧版（1.21.4 以前）のワールド・パックでは float の落下距離として読める"], SleepTimer: ["0s", "プレイヤーだけ。BE の就寝状態から tick を数える"], XpLevel: ["1", "セレクタの `level=` は使える"], Passengers: ["[]", "`execute if|unless data entity` で有無だけを調べられる（`Passengers`・`Passengers[]`・`Passengers[N]`）。乗客の中身（`Passengers[0].id` など）は不可"],
   Glowing: ["1b"], Invulnerable: ["1b", "mob だけ。防具立て・トロッコ・ボートなど、BE が被ダメージのイベントを出さない種類は不可"], Silent: ["1b"], NoAI: ["1b", "歩くモブの一部（召喚・再配置の初期状態と同じ種類）だけ。移動の速さを 0 にしてその場に止め、消すか 0 にすると元の速さに戻す。BE では止めた個体も向きを変える。種類は `type=` と、その種類だけが持つタグから判断し、確かめられない行には警告を出す。銅ゴーレムは、納品を始めた後に止めると BE は納品を終える"], weather_state: ['"exposed"', "`copper_golem` だけに効く（Java と同じ）。`oxidized` にすると像になり、ほかの段階に戻すと止まる。像になるまでの時間は個体ごとに違う"], PersistenceRequired: ["1b", "召喚・再配置のときだけ反映する"], CanPickUpLoot: ["1b"], DeathLootTable: ['"a:b"'], Fixed: ["1b"], FromBucket: ["1b"],
   IsImmuneToZombification: ["1b"], CanBreakDoors: ["1b"], Sitting: ["1b"], Small: ["1b"], ShowArms: ["1b"], Pose: ["{}", "防具立ての関節の角度"], pose: ['"standing"', "`mannequin` の `standing` と `crouching`。ほかの姿勢は立位に近似する"], Age: ["0", "落下アイテムと、幼体のある mob だけ。幼体と成体を切り替えられない種類（`skeleton_horse`・`zombie_horse`・`wandering_trader`）と、書く前から幼体だった個体の読み出しは不可"], Marker: ["1b"], Offers: ["{}"], Owner: ["[I;0,0,0,0]", "投射物・落下アイテム・オオカミ・ネコ・オウムだけ。飼い慣らした後の変更と解除は不可"], Thrower: ["[I;0,0,0,0]", "落下アイテムだけ。`execute on origin` に反映する"],
   PickupDelay: ["0", "落下アイテムだけ。読めるのは書いた後。BE 固有の拾得遅延が残っている間は、短くしても拾えない"],
@@ -211,7 +213,7 @@ function initialTable(): string {
   const modes = Object.keys(initialModes) as (keyof typeof initialModes)[];
   return table(["NBT のキー", "判定", "扱い"], [["`Tags`、`Rotation`", "○", "そのまま反映する"], ...modes.map(mode => [
     Object.entries(initialEntityKeys).filter(([, value]) => value === mode).map(([key]) => code(key)).join("、"), ...initialModes[mode],
-  ]), ["上記以外（`Passengers` など）", "×", "省いて召喚・再配置する（警告あり）"]]);
+  ]), ["`Passengers`", "△", "[表示エンティティに乗せた mob 1 体](#表示エンティティの乗客)だけ。ほかの組は乗客を省く（警告あり）"], ["上記以外", "×", "省いて召喚・再配置する（警告あり）"]]);
 }
 
 // --- items and text ---

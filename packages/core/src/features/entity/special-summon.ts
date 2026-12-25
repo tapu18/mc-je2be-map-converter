@@ -2,6 +2,7 @@
 // dropped items with `spawnItem`, paintings and a few others from a structure file with one entity, and fireballs with a
 // summonable copy of their definition (#1212, poc/summon-falling).
 import { irTextFormat } from "../../command/ir-codec.ts";
+import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import type { RewriteIRContext } from "../../command/rewrite-ir.ts";
 import type { BedrockBlockState } from "../../mappings/mappings.ts";
@@ -21,9 +22,16 @@ export interface CloudState {
   age: number; duration: number; wait: number; radius: number; radiusPerTick: number; radiusOnUse: number; durationOnUse: number; reapply: number;
   effects: CloudEffect[];
 }
+/**
+ * The `BlockState` that Java saves for a falling block: the ID alone, or with every state. 26.3 leaves out the states when
+ * they are the defaults, and earlier versions never do.
+ */
+export interface FallingJavaBlock { id: string; properties?: Record<string, string>; /** The block has states that the pack does not know. */ partial?: true }
 /** What Java does when a falling block lands. */
 export interface FallState {
   block: BedrockBlockState;
+  /** What `nbt={BlockState:…}` compares (#1423). */
+  java?: FallingJavaBlock;
   /** Java's damage per block of the fall, its limit and its type. Absent when the block hurts nobody. */
   hurt?: {amount: number; max: number; type: string};
   /** The block never stands where it lands. */
@@ -109,15 +117,19 @@ function fallingJavaBlock(source: NbtTag | undefined): {id: string; states: Reco
   return {id: java, states: Object.fromEntries([...(properties?.type === "compound" ? properties.value : [])].flatMap(([key, value]) => value.type === "string" ? [[key, value.value]] : []))};
 }
 
-/** Conversion only: attach the Bedrock state of the blocks that `summon falling_block` names. */
-export function prepareFallingBlocks(ir: CommandIR, ctx: Pick<RewriteIRContext, "mappings" | "blockDefaults">): void {
+/** Conversion only: attach the Bedrock state of the blocks that `summon falling_block` names, and what Java `version` saves for them. */
+export function prepareFallingBlocks(ir: CommandIR, ctx: Pick<RewriteIRContext, "mappings" | "blockDefaults">, version = "26.3"): void {
   const {name, nodes = [], run} = ir.command ?? {}, type = nodes[0]?.value;
   if (name === "summon" && type?.kind === "resource" && namespaced(type.id) === falling) for (const {value} of nodes) {
     if (value?.kind !== "nbt") continue;
-    const {id, states} = fallingJavaBlock(value.value), mapped = ctx.mappings.block(id, {...ctx.blockDefaults(id), ...states});
-    if (mapped.status === "mapped") value.fallingBlock = {id: mapped.target.id, states: mapped.target.states};
+    const {id, states} = fallingJavaBlock(value.value), defaults = ctx.blockDefaults(id), mapped = ctx.mappings.block(id, {...defaults, ...states});
+    if (mapped.status !== "mapped") continue;
+    value.fallingBlock = {id: mapped.target.id, states: mapped.target.states};
+    const properties = defaults && Object.fromEntries(Object.entries(defaults).map(([key, state]) => [key, states[key] ?? state]));
+    const saved = properties && (isEarlierJavaRelease(version, "26.3") || Object.entries(properties).some(([key, state]) => state !== defaults[key]));
+    value.fallingJava = {id, ...(saved && {properties})};
   }
-  if (run) prepareFallingBlocks(run, ctx);
+  if (run) prepareFallingBlocks(run, ctx, version);
 }
 
 const sand: BedrockBlockState = {id: "minecraft:sand", states: {}};
@@ -181,7 +193,8 @@ export function prepareSpecialSummon(ir: CommandIR | undefined, type: string, so
     const hurts = numeric(take("HurtEntities")), amount = numeric(take("FallHurtAmount")) ?? 0, max = numeric(take("FallHurtMax")) ?? 40;
     const dripstone = java.id === "minecraft:pointed_dripstone";
     const damage = dripstone ? "falling_stalactite" : /^minecraft:(?:chipped_|damaged_)?anvil$/.test(java.id) ? "falling_anvil" : "falling_block";
-    return done({kind: "falling", fall: {block, ...(hurts && amount > 0 && {hurt: {amount, max, type: damage}}),
+    const saved = java.id === sand.id ? {id: sand.id} : node?.kind === "nbt" ? node.fallingJava : undefined;
+    return done({kind: "falling", fall: {block, ...(saved && {java: saved}), ...(hurts && amount > 0 && {hurt: {amount, max, type: damage}}),
       ...(dripstone && java.states.vertical_direction === "down" && {breaks: true as const})}});
   }
   if (isFrameType(type)) {

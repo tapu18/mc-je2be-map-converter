@@ -22,11 +22,17 @@ const reported = new Set<string>();
 const columns = [[8, 8], [3, 3], [12, 3], [3, 12], [12, 12]] as const;
 const sides = [[0, 0], [1, 0], [-1, 0], [0, 1], [0, -1]] as const;
 
-/** An air block that touches only air, so that the copy wakes no observer, fluid or redstone. */
+/** Whether a loaded block is air that touches only air, so that a copy placed there wakes no observer, fluid or redstone. */
+export function isolatedAir(dimension: Dimension, {x, y, z}: Vector3): boolean {
+  const air = (x: number, y: number, z: number) => dimension.getBlock({x, y, z})?.isAir === true;
+  return air(x, y + 1, z) && air(x, y - 1, z) && sides.every(([dx, dz]) => air(x + dx, y, z + dz));
+}
+
+/** A place for the copy of the pot. */
 function emptySpot(pot: Block): Vector3 | undefined {
   const {dimension} = pot, {min, max} = dimension.heightRange;
   const air = (x: number, y: number, z: number) => dimension.getBlock({x, y, z})?.isAir === true;
-  const free = ({x, y, z}: Vector3) => air(x, y + 1, z) && air(x, y - 1, z) && sides.every(([dx, dz]) => air(x + dx, y, z + dz));
+  const free = (at: Vector3) => isolatedAir(dimension, at);
   const west = Math.floor(pot.x / 16) * 16, north = Math.floor(pot.z / 16) * 16;
   const key = `${dimension.id} ${west} ${north}`, last = spots.get(key);
   if (last && free(last)) return last;

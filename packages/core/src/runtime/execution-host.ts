@@ -4,6 +4,7 @@ import type { AttributeId, AttributeModifiers, AttributeRecord, EntityAttributes
 import type { ContainerPlacement } from "../features/block_nbt/placement.ts";
 import type { DamageRequest } from "../features/damage/command.ts";
 import type { EntityInitialState } from "../features/entity/initial-state.ts";
+import type { FallingJavaBlock } from "../features/entity/special-summon.ts";
 import type { SummonInitial } from "../features/entity/summon.ts";
 import type { EntityField, EntityFieldUpdate } from "../features/entity_nbt/fields.ts";
 import type { ItemOperation } from "../features/item/command.ts";
@@ -99,7 +100,8 @@ export interface ExecutionHost {
   broadcast?(message: string): void;
   summonEntity?(dimension: string, position: Position, initial: SummonInitial): SummonResult;
   summonInteraction?(dimension: string, position: Position, initial: NbtCompound): SummonResult;
-  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat): SummonResult;
+  /** `passenger` is the mob that rides the display (#1426). */
+  summonDisplay?(dimension: string, position: Position, type: string, initial: NbtCompound, textFormat?: TextFormat, passenger?: SummonInitial): SummonResult;
   /** `name` is the `CustomName` of `initial`, unless Bedrock cannot hold it. */
   summonMarker?(dimension: string, position: Position, initial: NbtCompound, name?: EntityInitialState["name"]): SummonResult;
   /** Kill one entity as Java would: BE's `kill @s`, except types whose BE kill drops items Java's does not (#709). */
@@ -137,6 +139,8 @@ export interface ExecutionHost {
   entityUuid?(id: string): readonly [number, number, number, number] | undefined;
   /** Undefined indicates an unavailable read. An empty result means the Java tag is absent. */
   readEntityField?(id: string, key: EntityField): {value?: NbtTag} | {error: string; writable?: true} | undefined;
+  /** The Java block of a falling block (#1423), or undefined for another type. An error when nothing tells which block it is. */
+  readFallingBlock?(id: string): FallingJavaBlock | {error: string} | undefined;
   /** The whole virtual NBT of a display entity (#890). Callers must not change it. */
   readDisplayNbt?(id: string): NbtCompound | undefined;
   writeEntityFields?(id: string, fields: EntityFieldUpdate): ExecutionResult;

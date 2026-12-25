@@ -3,6 +3,7 @@ import { GameMode, type Entity, type Player, type Vector3 } from "@minecraft/ser
 import { entityRotation } from "./entity-nbt.ts";
 import { heldRelation } from "./entity-state.ts";
 import { clickedPlayer } from "./interaction.ts";
+import { riderLocation, vehicleOf } from "./passengers.ts";
 
 // コアに渡すエンティティの見え方と、エンティティ間の関係の解決（#634 で host.ts から分割）。
 
@@ -29,7 +30,7 @@ export function relatedEntities(entity: Entity, relation: EntityRelation): reado
   switch (relation) {
     case "target": case "attacker": return clickRelation(entity, relation);
     case "passengers": return entity.getComponent("minecraft:rideable")?.getRiders() ?? [];
-    case "vehicle": return [entity.getComponent("minecraft:riding")?.entityRidingOn];
+    case "vehicle": return [vehicleOf(entity)];
     case "leasher": return [entity.getComponent("minecraft:leashable")?.leashHolder];
     case "origin": return [entity.getComponent("minecraft:projectile")?.owner ?? heldRelation(entity, "origin")];
     case "owner": return [entity.getComponent("minecraft:is_tamed")?.tamedToPlayer
@@ -84,7 +85,7 @@ class LazyEntity implements RuntimeEntity {
   get tags() { return this.#tags ??= this.#entity.getTags(); }
   get position(): Position {
     if (!this.#position) {
-      const {x, y, z} = this.#location ?? this.#entity.location;
+      const {x, y, z} = riderLocation(this.#entity, this.id) ?? this.#location ?? this.#entity.location;
       this.#position = [x, y, z];
     }
     return this.#position;
@@ -100,6 +101,13 @@ class LazyEntity implements RuntimeEntity {
   get boundingBox() {
     if (!this.#boundingBox) {
       const {center, extent} = this.#entity.getAABB();
+      const rider = riderLocation(this.#entity, this.id);
+      if (rider) {
+        const {x, y, z} = this.#entity.location;
+        center.x += rider.x - x;
+        center.y += rider.y - y;
+        center.z += rider.z - z;
+      }
       this.#boundingBox = {
         min: [center.x - extent.x, center.y - extent.y, center.z - extent.z],
         max: [center.x + extent.x, center.y + extent.y, center.z + extent.z],

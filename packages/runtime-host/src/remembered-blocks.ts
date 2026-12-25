@@ -122,7 +122,7 @@ const looksLike = (block: Block | undefined, permutation: BlockPermutation): boo
   !!block && block.matches(permutation.type.id, permutation.getAllStates());
 
 /** The positions in the box that hold one of the block types. Throws when a part is not loaded. */
-function find(dimension: string, box: Bounds, includeTypes?: string[]): Position[] {
+export function find(dimension: string, box: Bounds, includeTypes?: string[]): Position[] {
   const target = world.getDimension(dimension);
   return splitBox(box).flatMap(({from: [x, y, z], to: [x2, y2, z2]}) =>
     [...target.getBlocks(new BlockVolume({x, y, z}, {x: x2, y: y2, z: z2}), includeTypes ? {includeTypes} : {}).getBlockLocationIterator()].map(toPosition));

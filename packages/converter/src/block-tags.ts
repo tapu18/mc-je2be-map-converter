@@ -59,7 +59,8 @@ export class BlockTags {
     }))];
   }
 
-  private absence(id: string): string {
+  /** Why `members` has no answer. */
+  absence(id: string): string {
     if (this.loaded && "error" in this.loaded) return this.loaded.error;
     const missing = this.loaded?.missing.get(id);
     return missing ? `必須の参照先がなく、Java でも読み込まれない: ${missing.join(", ")}` : "変換元のワールドの Java にもない";
@@ -68,9 +69,10 @@ export class BlockTags {
   private ambiguity(id: string, states: Record<string, string>): string | undefined {
     const members = this.members(id);
     if (!members || !this.mappings) return;
-    const {ambiguous, unmapped} = this.mappings.blockTagProblems(members, states);
+    const {ambiguous, lost, unmapped} = this.mappings.blockTagProblems(members, states);
     const problems = [
       ...ambiguous.length ? [`タグの中と外の Java ブロックが同じになる BE のブロック: ${ambiguous.join(", ")}`] : [],
+      ...lost.length ? [`状態の違いが残らない BE のブロック: ${lost.map(({id, states}) => `${id}（${states.join("・")}）`).join(", ")}`] : [],
       ...unmapped.length ? [`対応表にない Java のブロック: ${unmapped.join(", ")}`] : [],
     ];
     if (problems.length) return `ambiguous block tag: #${id} (${problems.join(" / ")})`;

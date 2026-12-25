@@ -87,10 +87,12 @@ export type ItemMappingResult =
   | { status: "mapped"; target: ItemMapping; sharedBy: number; verification: "unverified" }
   | { status: "unknown-item" };
 
-/** ランタイムの逆引きで、同じ BE のブロックの候補に並び得る 2 行か。waterlogged と has_book は BE の状態の外から読む */
+/** ランタイムの逆引きが BE の状態の外から読む Java の状態。`extended` はピストンの部品から読む（#1421） */
+const readOutside = ["waterlogged", "has_book", "extended"];
+/** ランタイムの逆引きで、同じ BE のブロックの候補に並び得る 2 行か */
 const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id === b.bedrock.id
   && Object.entries(a.bedrock.states).every(([k, v]) => !Object.hasOwn(b.bedrock.states, k) || b.bedrock.states[k] === v)
-  && ["waterlogged", "has_book"].every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
+  && readOutside.every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
 
 /**
  * BE から読み戻すときに候補にしない Java の状態。ピストンの頭の `short` は BE に残らない。Java では伸縮の間も
@@ -235,6 +237,30 @@ export class MappingLookup {
     if (single.status === "mapped") return { status: "mapped", targets: [single.target] };
     if (single.status !== "inexact" || single.reason !== "multiple-ids") return single;
     const matches = this.rowsByJava.get(id)!.filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
+    const targets = this.disjointTargets(matches, new Set([id]));
+    return targets ? { status: "mapped", targets } : { status: "inexact", reason: "collapsed-states" };
+  }
+
+  /**
+   * ブロックタグの条件（`ids` のどれかで、指定した状態だけを比べる）に一致する状態だけを選ぶ、互いに重ならない BE の条件の一覧（#1422）。
+   * その状態を持たないブロックは Java と同じく一致しない。一致するブロックがなければ `targets` は空。
+   * `shared` は、タグの外の Java のブロックも同じ BE の状態になる BE の ID、`unmapped` は対応表にない Java の ID。
+   */
+  blockTagTargets(ids: readonly string[], states: Record<string, string> = {}):
+    { status: "mapped"; targets: BedrockBlockState[]; shared: string[]; unmapped: string[] } | { status: "inexact"; reason: "collapsed-states" } {
+    const members = new Set(ids);
+    if (ids.some(isAirId)) for (const id of airIds) members.add(id);
+    const matches = [...members].flatMap((id) => this.rowsByJava.get(id) ?? []).filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
+    const targets = this.disjointTargets(matches, members);
+    if (!targets) return { status: "inexact", reason: "collapsed-states" };
+    const exact = new Set(matches.map((r) => blockStateKey(r.bedrock)));
+    const shared = [...new Set(matches.map((r) => r.bedrock.id))].filter((bedrockId) =>
+      this.rowsByBedrock.get(bedrockId)!.some((r) => !members.has(r.java.id) && exact.has(blockStateKey(r.bedrock))));
+    return { status: "mapped", targets, shared, unmapped: ids.filter((id) => !this.properties.has(id)) };
+  }
+
+  /** `matches` の行だけを選ぶ BE の条件。`ids` の Java ブロックの、一致しない状態と見分けられなければ undefined */
+  private disjointTargets(matches: readonly BlockMapping[], ids: ReadonlySet<string>): BedrockBlockState[] | undefined {
     const wanted = new Set(matches);
     const exact = new Set(matches.map((r) => blockStateKey(r.bedrock)));
     const targets: BedrockBlockState[] = [];
@@ -242,7 +268,7 @@ export class MappingLookup {
       const rows = matches.filter((r) => r.bedrock.id === bedrockId).map((r) => r.bedrock);
       const common = Object.fromEntries(Object.entries(rows[0]!.states).filter(([k, v]) => rows.every((r) => r.states[k] === v)));
       const others = this.rowsByBedrock.get(bedrockId)!.filter((r) => !wanted.has(r));
-      if (others.some((r) => r.java.id === id && exact.has(blockStateKey(r.bedrock)))) return { status: "inexact", reason: "collapsed-states" };
+      if (others.some((r) => ids.has(r.java.id) && exact.has(blockStateKey(r.bedrock)))) return undefined;
       // 別の Java のブロックが同じ BE の状態になるものは、blockPredicate と同じく変換後の BE では見分けられないため問わない
       const separable = others.filter((r) => !exact.has(blockStateKey(r.bedrock)));
       const condition = [{}, common].find((states: BedrockBlockState["states"]) =>
@@ -250,7 +276,7 @@ export class MappingLookup {
       if (condition) targets.push({ id: bedrockId, states: condition });
       else targets.push(...new Map(rows.map((r) => [blockStateKey(r), r])).values());
     }
-    return { status: "mapped", targets };
+    return targets;
   }
 
   /**
@@ -258,8 +284,10 @@ export class MappingLookup {
    * `blockPredicate` の検査に加え、別の Java のブロックが同じ BE の状態になるものも除く。
    * 空気だけは例外で、`air`・`cave_air`・`void_air` を同じブロックとみなす（#1223）。
    * 逆引き（`blockReadMappings`）で読むと一致・不一致・曖昧が同じになる条件だけを返す。
+   * ピストンの台は、縮む間 Java では `moving_piston` になるため、いつも逆引きで読む（#1421）。
    */
   runtimeBlockPredicate(id: string, states: Record<string, string> = {}): BedrockBlockState | undefined {
+    if (this.properties.get(id)?.includes("extended")) return undefined;
     const mapped = this.blockPredicate(id, states);
     if (mapped.status !== "mapped") return undefined;
     const { target } = mapped;
@@ -274,20 +302,24 @@ export class MappingLookup {
 
   /**
    * タグの条件（どれかの Java ブロックで、指定した状態だけを比べる）を、BE のブロックの逆引きで判定できない組み合わせ（#1275）。
-   * `ambiguous` は、条件に一致する Java の状態と一致しない状態が同じ BE の状態になる BE の ID。`unmapped` は対応表にない Java の ID。
-   * 逆引きが BE の状態の外から読む waterlogged と has_book の違いは見分けられる。
+   * `ambiguous` は、タグの中と外の Java のブロックが同じ BE の状態になる BE の ID。`lost` は、タグの中のブロックどうしでも
+   * 条件の状態の違いが BE に残らない BE の ID と、その状態の名前（#1421）。`unmapped` は対応表にない Java の ID。
+   * 逆引きが BE の状態の外から読む状態（readOutside）の違いは見分けられる。
    */
-  blockTagProblems(ids: readonly string[], states: Record<string, string> = {}): { ambiguous: string[]; unmapped: string[] } {
+  blockTagProblems(ids: readonly string[], states: Record<string, string> = {}): { ambiguous: string[]; lost: { id: string; states: string[] }[]; unmapped: string[] } {
     const members = new Set(ids);
     if (ids.some(isAirId)) for (const id of airIds) members.add(id);
     const wanted = (r: BlockMapping) => members.has(r.java.id) && Object.entries(states).every(([k, v]) => r.java.states[k] === v);
-    const ambiguous: string[] = [];
+    const ambiguous: string[] = [], lost: { id: string; states: string[] }[] = [];
     for (const bedrockId of new Set(ids.flatMap((id) => (this.rowsByJava.get(id) ?? []).map((r) => r.bedrock.id)))) {
       const rows = this.rowsByBedrock.get(bedrockId)!;
       const matches = rows.filter(wanted), others = rows.filter((r) => !wanted(r));
-      if (matches.some((r) => others.some((other) => readAlike(r, other)))) ambiguous.push(bedrockId);
+      const alike = others.filter((other) => matches.some((r) => readAlike(r, other)));
+      if (alike.some((other) => !members.has(other.java.id))) ambiguous.push(bedrockId);
+      const names = Object.keys(states).filter((k) => alike.some((other) => members.has(other.java.id) && other.java.states[k] !== states[k]));
+      if (names.length) lost.push({ id: bedrockId, states: names });
     }
-    return { ambiguous, unmapped: ids.filter((id) => !this.properties.has(id)) };
+    return { ambiguous, lost, unmapped: ids.filter((id) => !this.properties.has(id)) };
   }
 
   /** 条件の状態のうち、BE で失われ、ランタイムの逆引きでも条件に一致するか決められないものの名前（#1341） */

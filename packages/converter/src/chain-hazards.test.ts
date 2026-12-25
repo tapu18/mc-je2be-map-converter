@@ -221,6 +221,7 @@ describe("bossbar・エンティティの Tags・ランタイムが扱うブロ�
     ['data modify entity @s Tags set value ["x"]', "execute as @e[tag=ready] run say hi", "tag ready"],
     ["data modify entity @s Tags append from entity @p Tags[0]", "execute as @e[tag=ready] run say hi", "tag ready"],
     ['setblock 1 2 3 minecraft:chest{lock:{items:"minecraft:stick"}}', "execute if data block 1 2 3 lock run say hi", "items"],
+    ['setblock 1 2 3 minecraft:chest{Items:[]}', 'execute if data entity @s {SelectedItem:{id:"minecraft:apple"}} run say hi', "items"],
     ['setblock 1 2 3 minecraft:structure_block{name:"demo:a",mode:"LOAD"}', "data get block 1 2 3 name", "items"],
     ["data merge block 1 2 3 {lock:{}}", 'execute if block 1 2 3 minecraft:chest{lock:{items:"minecraft:stick"}} run say hi', "items"],
   ])("%s と %s の共有を検出する", (write, read, state) => {
