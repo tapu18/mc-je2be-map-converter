@@ -72,9 +72,10 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 ```
 
 - 座標は x・z とも 0〜63 の範囲に置く。Java は `forceload`、BDS は ticking area でこの範囲だけを読み込む。範囲外への移動は、BDS の `Entity.tryTeleport` がチャンクの読み込み状態によって失敗し、実行ごとに結果が揺れる（#521、`docs/findings/04-Script-API/521-teleport-outside-loaded-area.md`）。
-  - 範囲外の座標そのものを確かめるシナリオは例外とし、理由を `description` に書く。エンティティを置く場合は `setup` の `forceload` でそのチャンクを読み込む。2026-12-13 の洗い出し（#728）で残した範囲外の座標は次の4件で、エンティティを置くのは `execute-extra` だけ。
+  - 範囲外の座標そのものを確かめるシナリオは例外とし、理由を `description` に書く。エンティティを置く場合は `setup` の `forceload` でそのチャンクを読み込む。2026-12-13 の洗い出し（#728）で残した範囲外の座標と、その後に足したものは次のとおりで、エンティティを置くのは `execute-extra` だけ。
     - `datapack/execute-extra`：`align` の負座標の切り下げを見るため marker を x=-2 に置く。チャンク [-1, 0] は `setup` の `forceload` で読み込み、変換後も復元される（#652）。`if loaded` は未読み込みの座標を読む。
     - `convert/forceload`：`forceload add` したチャンクへの `setblock` を確かめる（ブロックだけ）。
+    - `datapack/remembered-facing-sections`：BE が新しく生成するチャンク（x=1024〜1087、z=1024〜1055）の、何もない区画への書き込みを確かめる。`actions` の `forceload` で読み込む（#1501、ブロックだけ）。
     - `convert/deferred-block-reads`・`datapack/execute-conditions`：未読み込みの位置に対する条件の結果を確かめる（読み取りだけ）。
 - `datapack.predicates` は名前空間付き ID から predicate JSON への対応。指定した Java 版の predicate(s) ディレクトリへ配置する。例は `datapack/predicates`。
 - `datapack.lootTables` は名前空間付き ID からルートテーブル JSON への対応。指定した Java 版の loot_table(s) ディレクトリへ配置する。例は `datapack/loot`。

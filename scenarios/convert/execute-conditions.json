@@ -460,7 +460,7 @@
           ],
           "kind": "chain",
           "facing": "south",
-          "command": "execute unless block 20 -60 20 minecraft:stone run scoreboard players set unless_block_match r 1"
+          "command": "execute unless block 21 -60 20 minecraft:iron_block run scoreboard players set unless_block_match r 1"
         },
         {
           "pos": [

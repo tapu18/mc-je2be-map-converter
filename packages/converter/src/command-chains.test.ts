@@ -2,7 +2,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
-import { blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, readAdvancementDefinition, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandIR, type CommandTreeNode, type NbtTag } from "@je2be/core";
+import { alsoMatched, blockEntities, CommandParser, deserializeCommandIR, MappingLookup, nbt, nbtToPlain, readAdvancementDefinition, RuntimeState, serializeCommandIR, toCommandIR, writeNbt, type CommandBlockInfo, type CommandIR, type CommandTreeNode, type NbtTag } from "@je2be/core";
 import { expect, it } from "vitest";
 import { unconvertedOutcome } from "./chain-assessment.ts";
 import { chainStopLimit, chainStopNote, compileRuntimeChain, deferredBedrock, deferredReads, deferredNbt, deferredRepeatOrder, deferredSuccess, delegatedResult, sharedStatePrefix } from "./command-chains.ts";
@@ -757,7 +757,7 @@ it("compiles block reads after delegated writes, including nested functions, wit
   // Without one, BE still evaluates it: here two Java blocks share the Bedrock block.
   mappings = new MappingLookup({...tables, blocks: [...tables.blocks, {java: {id: "minecraft:other", states: {}}, bedrock: {id: "minecraft:stone", states: {}}}]});
   expect(delegated("execute if block 1 2 3 minecraft:stone run scoreboard players set #yes flag 1")).toEqual([
-    ["execute if block 1 2 3 minecraft:stone", "execute if block 1 2 3 minecraft:stone run gamerule commandblockoutput"]]);
+    ["execute if block 1 2 3 minecraft:stone", `execute if block 1 2 3 minecraft:stone${alsoMatched("minecraft:stone").map(id => ` unless block 1 2 3 ${id}`).join("")} run gamerule commandblockoutput`]]);
 });
 
 it("routes supported selector NBT to runtime and reports unsupported keys at the command block", () => {
