@@ -11,17 +11,19 @@ vi.mock("@minecraft/server", () => ({
 vi.mock("./host-api.ts", () => ({nativeCommand: (_: string, command: string) => ({ok: true, value: {status: "known", successCount: runBedrock(command)}})}));
 import { containerLockKey, type Block, type BlockValue, type Position } from "@je2be/core/host";
 import type { Vector3 } from "@minecraft/server";
-import { forgetFacing, rememberStructure, RememberedBlockRegistry, setRememberedBlocks, watchRemembered, withRememberedFacing, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
+import { forgetFacing, mixesSharedIds, rememberStructure, RememberedBlockRegistry, setRememberedBlocks, watchRemembered, withRememberedFacing, writeSelected, type RememberedWrite } from "./remembered-blocks.ts";
 
 const button = "minecraft:stone_button", blocks = fake.blocks as Map<string, State>;
 const air: State = {id: "minecraft:air", states: {}}, floor: State = {id: button, states: {facing_direction: 1}};
 const get = (at: string) => blocks.get(at) ?? air;
+/** Bedrock takes granite for stone (#1477). */
+const taken = (id: string, actual: string) => id === actual || id === "minecraft:stone" && actual === "minecraft:granite";
 const text = ({x, y, z}: Vector3) => `${x} ${y} ${z}`;
 /** `never`: no block was ever placed in the section. `wet`: it has held a waterlogged block. As BDS answers (#1477). */
 let section: "never" | "wet" | undefined;
 const blockAt = (at: Vector3) => ({
   typeId: get(text(at)).id,
-  matches: (id: string, states: Record<string, unknown> = {}) => get(text(at)).id === id && Object.entries(states).every(([key, value]) => get(text(at)).states[key] === value),
+  matches: (id: string, states: Record<string, unknown> = {}) => taken(id, get(text(at)).id) && Object.entries(states).every(([key, value]) => get(text(at)).states[key] === value),
   permutation: {type: {id: get(text(at)).id}, getAllStates: () => get(text(at)).states},
 });
 const dimension = {
@@ -29,7 +31,7 @@ const dimension = {
   getBlocks: ({from, to}: {from: Vector3; to: Vector3}, {includeTypes}: {includeTypes?: string[]}) => ({*getBlockLocationIterator() {
     if (section === "never") return;
     for (let x = from.x; x <= to.x; x++) for (let y = from.y; y <= to.y; y++) for (let z = from.z; z <= to.z; z++) {
-      if (!includeTypes || includeTypes.includes(get(`${x} ${y} ${z}`).id) || section === "wet" && includeTypes.includes(air.id)) yield {x, y, z};
+      if (!includeTypes || includeTypes.some(id => taken(id, get(`${x} ${y} ${z}`).id)) || section === "wet" && includeTypes.includes(air.id)) yield {x, y, z};
     }
   }}),
 };
@@ -92,6 +94,25 @@ it("moves the facing with a filtered clone that overlaps itself", () => {
   expect(writeSelected("overworld", clone, "")).toEqual({success: true, result: 2});
   expect(get("0 0 0")).toBe(air);
   expect([1, 2].map(facingAt)).toEqual(["south", "east"]);
+});
+
+it("copies only the filter's own type where Bedrock would copy others too, without any remembered facing (#1547)", () => {
+  setRememberedBlocks(undefined);
+  const stone: State = {id: "minecraft:stone", states: {}}, granite: State = {id: "minecraft:granite", states: {}};
+  const row = (...states: State[]) => states.forEach((state, x) => blocks.set(`${x} 0 0`, state));
+  const clone = (to: number, ...modes: string[]) => write("clone", [[0, 0, 0], [2, 0, 0], [to, 0, 0]], {shared: stone, modes: new Set(["filtered", ...modes])});
+  row(stone, stone, stone);
+  expect(mixesSharedIds("overworld", clone(5))).toBe(false);
+  row(stone, granite, stone);
+  expect(mixesSharedIds("overworld", clone(5))).toBe(true);
+  expect(mixesSharedIds("overworld", write("clone", [[0, 0, 0], [2, 0, 0], [5, 0, 0]]))).toBe(false);
+  // Granite at the destination is not stone already.
+  blocks.set("5 0 0", granite);
+  expect(writeSelected("overworld", clone(5), "")).toEqual({success: true, result: 2});
+  expect([5, 6, 7].map(x => get(`${x} 0 0`))).toEqual([stone, air, stone]);
+  expect(writeSelected("overworld", clone(1), "")).toMatchObject({success: false, error: expect.stringContaining("overlap")});
+  expect(writeSelected("overworld", clone(1, "move"), "")).toEqual({success: true, result: 2});
+  expect([0, 1, 2, 3].map(x => get(`${x} 0 0`))).toEqual([air, stone, air, stone]);
 });
 
 it("follows writes that Bedrock runs as a whole", () => {
