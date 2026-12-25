@@ -638,16 +638,16 @@
       "33,-40,24": "minecraft:tnt[unstable=false]",
       "34,-40,24": "minecraft:air",
       "35,-40,24": "minecraft:tnt[unstable=false]",
-      "2,-60,41": "minecraft:cobblestone_wall[east=low,north=low,south=low,up=false,waterlogged=true,west=low]",
+      "2,-60,41": "minecraft:cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=true,west=low]",
       "3,-60,41": "minecraft:glass",
-      "4,-60,41": "minecraft:granite_wall[east=low,north=low,south=low,up=false,waterlogged=false,west=low]",
+      "4,-60,41": "minecraft:granite_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=low]",
       "5,-60,41": "minecraft:glass",
-      "6,-60,41": "minecraft:cobblestone_wall[east=low,north=low,south=low,up=false,waterlogged=false,west=low]",
-      "33,-60,41": "minecraft:cobblestone_wall[east=low,north=low,south=low,up=false,waterlogged=true,west=low]",
+      "6,-60,41": "minecraft:cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=low]",
+      "33,-60,41": "minecraft:cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=true,west=low]",
       "34,-60,41": "minecraft:glass",
       "35,-60,41": "minecraft:glass",
       "36,-60,41": "minecraft:glass",
-      "37,-60,41": "minecraft:cobblestone_wall[east=low,north=low,south=low,up=false,waterlogged=false,west=low]"
+      "37,-60,41": "minecraft:cobblestone_wall[east=low,north=none,south=low,up=true,waterlogged=false,west=low]"
     }
   }
 }
