@@ -1,13 +1,22 @@
 import { CommandPermissionLevel, system, world, type Player } from "@minecraft/server";
-import { clickText, deserializeCommandIR, isNoResult, entityTarget, selectRuntimeEntities, dimensionId, type ClickChoice, type CommandIR, type ExecutionContext } from "@je2be/core/host";
+import { clickCaption, clickText, deserializeCommandIR, isNoResult, entityTarget, selectRuntimeEntities, dimensionId, type ClickChoice, type CommandIR, type ExecutionContext } from "@je2be/core/host";
 import type { RuntimeSession } from "./host.ts";
 import { budgetFailure, tickDeadline } from "./tick-budget.ts";
 
 export type FormPresenter = (player: Player, choices: readonly ClickChoice[]) => Promise<{canceled: boolean; selection?: number; cancelationReason?: string}>;
 
+/** The choices one player received in one tick, by tellraw line. */
+interface Menu { tick: number; lines: {caption: string; choices: readonly ClickChoice[]}[] }
+
+/** A single line keeps its labels. The buttons of several lines name their line, by its number when it has no text. */
+function menuChoices({lines}: Menu): readonly ClickChoice[] {
+  if (lines.length === 1) return lines[0]!.choices;
+  return lines.flatMap(({caption, choices}, i) => choices.map(choice => ({...choice, label: `${caption || i + 1}: ${choice.label}`})));
+}
+
 /** Each response is bound to one recipient and one immutable set of converted choices. */
 export class ClickForms {
-  private readonly pending = new Map<string, object>();
+  private readonly pending = new Map<string, Menu>();
   private readonly runtime: RuntimeSession;
   private readonly show: FormPresenter;
   constructor(runtime: RuntimeSession, show: FormPresenter = async () => ({canceled: true})) { this.runtime = runtime; this.show = show; }
@@ -25,16 +34,24 @@ export class ClickForms {
     for (const player of players) {
       const chat = plan.chat.replace(/^tellraw @s/, `tellraw ${JSON.stringify(player.name)}`);
       this.runtime.executeNativeNow(chat, {...(context.executor && {executor: context.executor}), position: context.position, rotation: context.rotation, dimension: context.dimension, anchor: context.anchor});
-      const token = {};
+      // The lines a tick shows are one menu (#1392); a later tick replaces it.
+      const shown = this.pending.get(player.id), tick = system.currentTick, line = {caption: clickCaption(ir), choices: plan.choices};
+      if (shown?.tick === tick) { if (plan.choices.length) shown.lines.push(line); continue; }
       this.pending.delete(player.id);
-      if (plan.choices.length) { this.pending.set(player.id, token); void this.open(player, plan.choices, token); }
+      if (!plan.choices.length) continue;
+      const menu: Menu = {tick, lines: [line]};
+      this.pending.set(player.id, menu);
+      void this.open(player, menu);
     }
     return {success: true as const, result: players.length};
   }
 
-  private async open(player: Player, choices: readonly ClickChoice[], token: object): Promise<void> {
-    const valid = () => player.isValid && this.runtime.isConsistent && this.pending.get(player.id) === token;
+  private async open(player: Player, menu: Menu): Promise<void> {
+    const valid = () => player.isValid && this.runtime.isConsistent && this.pending.get(player.id) === menu;
     try {
+      // The rest of this tick may add lines.
+      await system.waitTicks(1);
+      const choices = menuChoices(menu);
       for (let attempt = 0; attempt < 200 && valid(); attempt++) {
         const response = await this.show(player, choices);
         if (!valid()) return;
@@ -62,6 +79,6 @@ export class ClickForms {
         return;
       }
     } catch (error) { console.warn(`[je2be] click form: ${String(error)}`); }
-    finally { if (this.pending.get(player.id) === token) this.pending.delete(player.id); }
+    finally { if (this.pending.get(player.id) === menu) this.pending.delete(player.id); }
   }
 }

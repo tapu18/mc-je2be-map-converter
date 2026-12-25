@@ -50,7 +50,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         resetProfile();
         const start = Date.now();
         let coreError: string | undefined;
-        const timeExpired = config.mode === "extended" ? undefined : tickDeadline(start);
+        const timeExpired = config.mode === "extended" ? () => false : tickDeadline(start);
         try { runTick(session, timeExpired); } catch (error) { coreError = String(error); session.halt(); }
         const commitStart = Date.now();
         if (!coreError) commitState(properties, state);

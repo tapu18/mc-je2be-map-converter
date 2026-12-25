@@ -307,6 +307,13 @@ describe("server-test matrix", () => {
     expect(plan(undefined, true, isolated).map(({ name, playtests, quarantine }) => [name, playtests.length, quarantine])).toEqual([
       ["mixed-1", 0, false], ["quarantine-mixed-1", 11, true], ["quarantine-mixed-2", 10, true], ["quarantine-mixed-3", 10, true],
     ]);
+    // 同じ ID のシナリオは通常のジョブに残し、プレイテストの 1 件だけを隔離する（#1441）
+    const one = { files: {}, scenarios: {}, playtests: { "convert/3": 1437 } as Record<string, number> };
+    const planOne = (nightly: boolean, quarantine = one) => planServerTests(testGroups, ["convert/3"], undefined, nightly, quarantine, ids, estimates);
+    expect(planOne(false).flatMap(({ playtests }) => playtests).sort()).toEqual(ids.filter((id) => id !== "convert/3").sort());
+    expect(planOne(false).flatMap(({ scenarios }) => scenarios)).toEqual(["convert/3"]);
+    expect(planOne(true).filter(({ quarantine }) => quarantine)).toMatchObject([{ name: "quarantine-mixed-1", files: [playtest], scenarios: [], playtests: ["convert/3"] }]);
+    expect(() => planOne(false, { ...one, playtests: { "convert/3": 1437, "convert/none": 1 } })).toThrow(/Invalid quarantine entry: convert\/none/);
     expect(() => planServerTests(testGroups, ["scores/a"], undefined, false, empty)).toThrow(/playtest scenario IDs/);
   });
 

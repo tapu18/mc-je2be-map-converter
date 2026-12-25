@@ -50,7 +50,7 @@
       "seconds": 10
     },
     "packages/bridge/src/coupled-tick/coupled-tick.servers.test.ts": {
-      "seconds": 21
+      "seconds": 48
     },
     "packages/bridge/src/datapack-convert.servers.test.ts": {
       "seconds": 86
@@ -285,6 +285,9 @@
     },
     "packages/runtime-host/src/click-forms.servers.test.ts": {
       "seconds": 23
+    },
+    "packages/runtime-host/src/click-menu.servers.test.ts": {
+      "seconds": 40
     },
     "packages/runtime-host/src/command-events.servers.test.ts": {
       "seconds": 16
