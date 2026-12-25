@@ -16,7 +16,7 @@ describe("runtime scoreboard", () => {
     }
     expect(Object.fromEntries(scores.objectives.get("arithmetic")!)).toEqual(expected.state.scores.arithmetic);
   });
-  it("preserves values on division by zero and distinguishes missing scores", () => {
+  it("preserves values on division by zero and creates a missing target as 0", () => {
     const scores = new Scoreboard();
     scores.addObjective("a");
     scores.set("x", "a", 7);
@@ -24,6 +24,8 @@ describe("runtime scoreboard", () => {
     expect(scores.operation("x", "a", "/=", "zero", "a")).toBeUndefined();
     expect(scores.get("x", "a")).toBe(7);
     expect(scores.get("missing", "a")).toBeUndefined();
+    expect(scores.operation("missing", "a", "%=", "zero", "a")).toBeUndefined();
+    expect(scores.get("missing", "a")).toBe(0);
     expect(scores.reset("zero", "a")).toBe(1);
   });
 });

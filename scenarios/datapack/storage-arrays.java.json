@@ -1,0 +1,394 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#set_all_empty_string_s": 1,
+        "#append_many_r": 1,
+        "#append_list_s": 0,
+        "#append_byte_big_r": 1,
+        "#store_all_r": 4,
+        "#store_out_r": 4,
+        "#set_all_same_r": 0,
+        "#insert_long_r": 1,
+        "#append_long_big_s": 1,
+        "#remove_last_r": 1,
+        "#append_long_double_s": 1,
+        "#append_byte_float_s": 1,
+        "#get_index_s": 1,
+        "#set_same_r": 0,
+        "#remove_out_r": 0,
+        "#set_all_string_r": 0,
+        "#append_partly_r": 1,
+        "#remove_all_empty_r": 0,
+        "#set_all_same_byte_s": 1,
+        "#append_byte_wrap_s": 1,
+        "#insert_many_s": 1,
+        "#nested_append_r": 2,
+        "#set_first_r": 1,
+        "#if_all_empty_r": 0,
+        "#append_int_double_r": 1,
+        "#append_long_float_r": 1,
+        "#remove_all_r": 2,
+        "#set_filter_below_r": 0,
+        "#prepend_s": 1,
+        "#store_byte_s": 1,
+        "#store_first_s": 1,
+        "#type_emptied": 1,
+        "#append_int_wrap_s": 1,
+        "#set_long_s": 1,
+        "#store_double_r": 7,
+        "#insert_out_s": 0,
+        "#insert_out_r": 0,
+        "#store_double_s": 1,
+        "#set_all_r": 2,
+        "#set_long_r": 1,
+        "#set_last_r": 1,
+        "#nested_set_s": 1,
+        "#append_s": 1,
+        "#set_all_s": 1,
+        "#set_all_empty_r": 1,
+        "#append_byte_wrap_r": 1,
+        "#set_filter_r": 0,
+        "#nested_all_r": 2,
+        "#set_filter_s": 0,
+        "#set_below_empty_s": 0,
+        "#nested_append_s": 1,
+        "#set_all_partly_s": 1,
+        "#set_same_byte_s": 1,
+        "#append_below_s": 0,
+        "#set_all_empty_s": 1,
+        "#append_int_float_s": 1,
+        "#set_last_s": 1,
+        "#set_all_partly_r": 1,
+        "#nested_all_s": 1,
+        "#set_same_byte_r": 1,
+        "#append_list_r": 0,
+        "#store_all_s": 1,
+        "#set_all_empty_string_r": 1,
+        "#append_many_s": 1,
+        "#store_out_s": 1,
+        "#set_same_s": 0,
+        "#get_index_r": 5,
+        "#append_partly_s": 1,
+        "#type_filled": 1,
+        "#append_long_double_r": 1,
+        "#append_below_r": 0,
+        "#append_byte_float_r": 1,
+        "#append_int_float_r": 1,
+        "#remove_last_s": 1,
+        "#set_all_same_s": 0,
+        "#append_int_double_s": 1,
+        "#insert_many_r": 1,
+        "#set_first_s": 1,
+        "#if_all_empty_s": 0,
+        "#set_string_s": 0,
+        "#set_filter_below_s": 0,
+        "#store_byte_r": 300,
+        "#set_below_empty_r": 0,
+        "#remove_out_s": 0,
+        "#store_first_r": 2,
+        "#remove_all_empty_s": 0,
+        "#append_int_wrap_r": 1,
+        "#append_long_big_r": 1,
+        "#set_all_string_s": 0,
+        "#append_r": 1,
+        "#prepend_r": 1,
+        "#insert_long_s": 1,
+        "#nested_set_r": 3,
+        "#append_long_float_s": 1,
+        "#remove_all_s": 1,
+        "#set_out_s": 0,
+        "#remove_first_r": 1,
+        "#append_byte_double_r": 1,
+        "#append_string_s": 0,
+        "#append_from_array_r": 1,
+        "#x": 4,
+        "#if_all_r": 2,
+        "#set_below_r": 0,
+        "#if_all_s": 1,
+        "#remove_first_s": 1,
+        "#append_byte_double_s": 1,
+        "#append_empty_s": 1,
+        "#set_string_r": 0,
+        "#set_wrap_s": 1,
+        "#set_wrap_r": 1,
+        "#type_int": 1,
+        "#append_long_s": 1,
+        "#insert_negative_r": 1,
+        "#append_int_big_r": 1,
+        "#merge_element_r": 0,
+        "#set_all_same_byte_r": 2,
+        "#type_long": 1,
+        "#append_string_r": 0,
+        "#append_from_array_s": 1,
+        "#type_byte": 1,
+        "#set_below_s": 0,
+        "#append_byte_big_s": 1,
+        "#append_int_big_s": 1,
+        "#insert_negative_s": 1,
+        "#append_long_r": 1,
+        "#merge_element_s": 0,
+        "#append_empty_r": 1,
+        "#set_out_r": 0
+      }
+    },
+    "storage": {
+      "t:out": {
+        "append_from_array": [
+          1,
+          2,
+          7,
+          8
+        ],
+        "append_int_wrap": [
+          1,
+          2,
+          5
+        ],
+        "prepend": [
+          3,
+          1,
+          2
+        ],
+        "set_last": [
+          1,
+          9
+        ],
+        "if_all": [
+          1,
+          2
+        ],
+        "set_same_byte": [
+          1,
+          2
+        ],
+        "set_filter": [
+          1,
+          2
+        ],
+        "remove_last": [
+          1
+        ],
+        "append_long_big": [
+          "1",
+          "9223372036854775807"
+        ],
+        "set_below": [
+          1,
+          2
+        ],
+        "append_long": [
+          "1",
+          "3"
+        ],
+        "set_all": [
+          9,
+          9
+        ],
+        "store_double": [
+          1,
+          3
+        ],
+        "insert_long": [
+          1,
+          5,
+          2
+        ],
+        "append_byte_wrap": [
+          1,
+          44
+        ],
+        "nested_set": [
+          {
+            "u": [
+              9,
+              9
+            ]
+          },
+          {
+            "u": [
+              9
+            ]
+          }
+        ],
+        "remove_all": [],
+        "store_all": [
+          4,
+          4
+        ],
+        "if_all_empty": [],
+        "set_out": [
+          1,
+          2
+        ],
+        "append_byte_double": [
+          1,
+          -45
+        ],
+        "append_long_float": [
+          "1",
+          "-1"
+        ],
+        "set_below_empty": [],
+        "append_list": [
+          1,
+          2
+        ],
+        "append_below": [],
+        "store_out": [
+          1,
+          2
+        ],
+        "set_filter_below": [
+          1,
+          2
+        ],
+        "remove_all_empty": [],
+        "set_all_empty_string": [],
+        "set_first": [
+          9,
+          2
+        ],
+        "merge_element": [
+          1,
+          2
+        ],
+        "set_all_same_byte": [
+          1,
+          1
+        ],
+        "set_string": [
+          1,
+          2
+        ],
+        "set_all_string": [],
+        "store_byte": [
+          44,
+          2
+        ],
+        "append_int_big": [
+          1,
+          2,
+          2147483647
+        ],
+        "append_long_double": [
+          "1",
+          "-2"
+        ],
+        "nested_append": [
+          [
+            1,
+            9
+          ],
+          [
+            2,
+            3,
+            9
+          ]
+        ],
+        "insert_negative": [
+          1,
+          5,
+          2
+        ],
+        "insert_out": [
+          1,
+          2
+        ],
+        "set_all_empty": [
+          9
+        ],
+        "append_int_double": [
+          1,
+          2,
+          -2
+        ],
+        "append_byte_float": [
+          1,
+          44
+        ],
+        "nested_all": [
+          [],
+          [
+            3
+          ]
+        ],
+        "append_partly": [
+          1,
+          2,
+          7,
+          8
+        ],
+        "append_int_float": [
+          1,
+          2,
+          -2
+        ],
+        "append_string": [
+          1,
+          2
+        ],
+        "get_index": [
+          "1",
+          "5"
+        ],
+        "set_all_same": [
+          1,
+          1
+        ],
+        "store_first": [
+          2,
+          2
+        ],
+        "set_long": [
+          "1",
+          "9"
+        ],
+        "append_empty": [
+          3
+        ],
+        "set_wrap": [
+          44,
+          2
+        ],
+        "set_all_partly": [
+          1,
+          1
+        ],
+        "remove_first": [
+          2
+        ],
+        "remove_out": [
+          1,
+          2
+        ],
+        "append_byte_big": [
+          1,
+          -1
+        ],
+        "insert_many": [
+          1,
+          7,
+          8,
+          2
+        ],
+        "append_many": [
+          1,
+          2,
+          7,
+          8
+        ],
+        "set_same": [
+          1,
+          2
+        ],
+        "append": [
+          1,
+          2,
+          3
+        ]
+      }
+    }
+  }
+}

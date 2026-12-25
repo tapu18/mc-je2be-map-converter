@@ -1,0 +1,24 @@
+{
+  "java": "1.20.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#hang.stone": 0,
+        "#hang": 1,
+        "#saved.stone": 0,
+        "#set": 1,
+        "#merged": 1,
+        "#shown": 1,
+        "#saved": 1,
+        "#shown.stone": 0,
+        "#merged.stone": 0,
+        "#set.stone": 0
+      }
+    },
+    "blocks": {
+      "10,-60,10": "minecraft:chain[axis=x,waterlogged=false]",
+      "13,-60,10": "minecraft:chain[axis=y,waterlogged=false]",
+      "19,-60,10": "minecraft:chain[axis=x,waterlogged=false]"
+    }
+  }
+}

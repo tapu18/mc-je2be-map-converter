@@ -54,6 +54,7 @@ export { bannerData, bannerLook, bannerOfKey, bannerTablePath, bedrockBanner, pa
 export { componentStackSpec, matchesStoredComponent } from "./features/item/components.ts";
 export { javaEnchantmentId } from "./features/item/enchantments.ts";
 export type { StackSpec } from "./features/item/components.ts";
+export { endsAtLegacyCount, settleLegacyCount, writtenLegacyCount } from "./features/item/legacy-count.ts";
 export { itemComponentsProperty, joinLore, splitLore } from "./features/item/lore-data.ts";
 export { scatterStacks } from "./features/loot/scatter.ts";
 export { bedrockTriggerCommand, triggerInputIR } from "./features/score/trigger-input.ts";
