@@ -6,7 +6,7 @@ import { parseArgs } from "node:util";
 import { GRAMMAR_NOT_INSTALLED, uninstalledGrammarWarning, VERSION_OUT_OF_RANGE } from "@je2be/converter";
 import { nbt, readBedrockLevelDat, writeBedrockLevelDat } from "@je2be/core";
 import { defaultExecutionBudget } from "@je2be/core/host";
-import type { SmokeClick, SmokeItem, SmokeStats } from "../packages/bridge/src/probe-contract.ts";
+import type { SmokeClick, SmokeItem, SmokeStats, ProfileMode, TickProfile } from "../packages/bridge/src/probe-contract.ts";
 import { createSpawnedPlayerPack } from "../packages/bridge/src/simulated-player.ts";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { ServerProcess } from "../packages/bridge/src/process.ts";
@@ -124,9 +124,10 @@ function addSpawnedPlayer(world: string, dat: ReturnType<typeof readBedrockLevel
  * Starts BDS on a converted world and watches the init pack, `#minecraft:load` and `ticks` ticks. Moves the world into bdsDir and deletes it.
  * With `player`, a simulated player joins at the world spawn; after the window the probe reports its inventory and
  * right-clicks up to `player.clicks` interactions (#1300).
+ * `profile` takes one measurement of tools/tick-profile.ts instead of the stage timing (#1443).
  */
-export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number}): Promise<Observation> {
-  const marker = installProbe(world, ticks, player && {name: simulatedPlayerName, clicks: player.clicks});
+export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number}, profile?: ProfileMode): Promise<Observation & {profile?: TickProfile}> {
+  const marker = installProbe(world, ticks, player && {name: simulatedPlayerName, clicks: player.clicks}, profile);
   const dat = readBedrockLevelDat(readFileSync(join(world, "level.dat")));
   const allowCheats = dat.root.tag.value.get("cheatsEnabled")?.value === 1;
   if (player) addSpawnedPlayer(world, dat);
@@ -148,16 +149,18 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
     .concat(Object.entries(options).map(([key, value]) => `${key}=${value}`)).join("\n"));
   const installed = join(bdsDir, "worlds", "smoke");
   renameSync(world, installed);
-  const result: NonNullable<WorldResult["bedrock"]> = {
+  const result: Observation & {profile?: TickProfile} = {
     loaded: false, packStarted: false, loadCompleted: false, observationCompleted: false, ticks: null, contentErrors: 0,
     errors: byPhase(() => ({})), failedLines: byPhase(() => ({})), failureReasons: byPhase(() => ({})), tickTag: null, repeatObserved: null, stats: null, slowTicks: 0,
     ...(player && {player: {spawned: false, inventory: null, candidates: null, clicks: [], clicksCompleted: false}}),
   };
   const seen = result.player;
   let phase: Phase = "startup";
-  let end: number | undefined;
+  let end: number | undefined, profiled = "";
   const proc = new ServerProcess("./bedrock_server", [], {cwd: bdsDir, env: {LD_LIBRARY_PATH: "."}, keepLine: line => line.includes(marker) && !line.includes(marker + "line ") && !line.includes(marker + "reason ")});
   proc.onLine(line => {
+    // The profile follows the window.
+    if (profile && line.includes(marker + "profile ")) profiled += line.slice(line.indexOf(marker) + marker.length + "profile ".length);
     if (seen && line.includes(marker)) {
       // The clicks follow the window.
       const rest = line.slice(line.indexOf(marker) + marker.length).trim();
@@ -205,6 +208,9 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
     if (started && end !== undefined && player?.clicks && seen?.inventory) {
       await proc.waitFor(line => line.includes(marker + "click_done"), 30_000 + player.clicks * 10_000, "smoke clicks").catch(() => {});
     }
+    if (profile && end !== undefined) {
+      await proc.waitFor(line => line.includes(marker + "profile_done"), 180_000, "tick profile").then(() => { result.profile = JSON.parse(profiled) as TickProfile; }, () => {});
+    }
   } finally {
     proc.write("stop");
     const kill = setTimeout(() => proc.kill(), 30_000);
@@ -221,7 +227,7 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
   return result;
 }
 
-function convert(source: string, output: string): Pick<WorldResult, "conversion" | "warnings"> {
+export function convert(source: string, output: string): Pick<WorldResult, "conversion" | "warnings"> {
   try {
     execFileSync(process.execPath, [join(repoRoot, "packages/converter/src/cli.ts"), "convert", source, "--out", output], {
       stdio: ["ignore", "ignore", "pipe"], timeout: 660_000, maxBuffer: 8 * 1024 * 1024,

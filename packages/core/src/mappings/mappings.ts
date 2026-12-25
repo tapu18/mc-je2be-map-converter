@@ -10,6 +10,11 @@ export interface BedrockBlockState {
   states: Record<string, string | number | boolean>;
 }
 
+/** ランタイムが `Block.matches` で確かめる条件。`except` の状態に一致するものは除く */
+export interface BedrockBlockCheck extends BedrockBlockState {
+  except?: BedrockBlockState["states"];
+}
+
 export interface BlockMapping {
   java: JavaBlockState;
   bedrock: BedrockBlockState;
@@ -100,6 +105,16 @@ const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id ==
  */
 const neverRead = ({ id, states }: JavaBlockState): boolean => id === "minecraft:piston_head" && states.short === "true";
 
+/**
+ * 踏まれた木・石系の感圧板か。表は `powered=true` を `redstone_signal` 15 に対応させるが、BE で踏まれた感圧板の値は 1 になる。
+ * 読むときは 1〜15 のどれも踏まれた状態とみなす（poc/pressure-plate、#1512）。書く値は表の 15 のまま。
+ */
+const isPressedPlate = ({ java, bedrock }: BlockMapping): boolean =>
+  java.id.endsWith("_pressure_plate") && java.states.powered === "true" && bedrock.states.redstone_signal === 15;
+/** 読むときに同じ Java の状態とみなす BE の状態の行 */
+const readings = (row: BlockMapping): BlockMapping[] => !isPressedPlate(row) ? [row]
+  : Array.from({ length: 15 }, (_, i) => ({ java: row.java, bedrock: { id: row.bedrock.id, states: { ...row.bedrock.states, redstone_signal: i + 1 } } }));
+
 /** mapped は表に行があるという意味であり、挙動が等価という判定ではない。 */
 export class MappingLookup {
   private blocks = new Map<string, BlockMapping>();
@@ -129,8 +144,9 @@ export class MappingLookup {
       this.blocks.set(key, row);
       const match = predicate.get(key) ?? row;
       if (!neverRead(row.java)) {
-        this.rowsByJava.set(row.java.id, [...(this.rowsByJava.get(row.java.id) ?? []), match]);
-        this.rowsByBedrock.set(match.bedrock.id, [...(this.rowsByBedrock.get(match.bedrock.id) ?? []), match]);
+        const read = readings(match);
+        this.rowsByJava.set(row.java.id, [...(this.rowsByJava.get(row.java.id) ?? []), ...read]);
+        this.rowsByBedrock.set(match.bedrock.id, [...(this.rowsByBedrock.get(match.bedrock.id) ?? []), ...read]);
       }
       const props = Object.keys(row.java.states).sort();
       const previous = this.properties.get(row.java.id);
@@ -231,12 +247,14 @@ export class MappingLookup {
    * 1 つの BE の条件に書けないときも含め、Java の条件に一致する状態だけを選ぶ BE の条件の一覧（#1085）。
    * 同じブロックに二つの条件が一致することはない。対応先が複数の BE の ID に分かれるとき、ID だけ、または共通する状態だけを書く。
    * それが一致しない状態まで拾う ID では、一致する状態を一つずつ書く。見分けられない状態が残れば一つも返さない。
+   * 踏まれた感圧板は、BE の値が 1〜15 に分かれるため一つずつ書く（#1512）。
    */
   blockPredicateTargets(id: string, states: Record<string, string> = {}): BlockPredicateTargets {
     const single = this.blockPredicate(id, states);
     if (single.status === "mapped") return { status: "mapped", targets: [single.target] };
-    if (single.status !== "inexact" || single.reason !== "multiple-ids") return single;
+    if (single.status !== "inexact") return single;
     const matches = this.rowsByJava.get(id)!.filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
+    if (single.reason !== "multiple-ids" && !this.onlyPressedPlates(matches)) return single;
     const targets = this.disjointTargets(matches, new Set([id]));
     return targets ? { status: "mapped", targets } : { status: "inexact", reason: "collapsed-states" };
   }
@@ -257,6 +275,10 @@ export class MappingLookup {
     const shared = [...new Set(matches.map((r) => r.bedrock.id))].filter((bedrockId) =>
       this.rowsByBedrock.get(bedrockId)!.some((r) => !members.has(r.java.id) && exact.has(blockStateKey(r.bedrock))));
     return { status: "mapped", targets, shared, unmapped: ids.filter((id) => !this.properties.has(id)) };
+  }
+
+  private onlyPressedPlates(rows: readonly BlockMapping[]): boolean {
+    return rows.length > 0 && rows.every((r) => r.java.id.endsWith("_pressure_plate") && r.java.states.powered === "true");
   }
 
   /** `matches` の行だけを選ぶ BE の条件。`ids` の Java ブロックの、一致しない状態と見分けられなければ undefined */
@@ -286,9 +308,15 @@ export class MappingLookup {
    * 逆引き（`blockReadMappings`）で読むと一致・不一致・曖昧が同じになる条件だけを返す。
    * ピストンの台は、縮む間 Java では `moving_piston` になるため、いつも逆引きで読む（#1421）。
    */
-  runtimeBlockPredicate(id: string, states: Record<string, string> = {}): BedrockBlockState | undefined {
+  runtimeBlockPredicate(id: string, states: Record<string, string> = {}): BedrockBlockCheck | undefined {
     if (this.properties.get(id)?.includes("extended")) return undefined;
     const mapped = this.blockPredicate(id, states);
+    if (mapped.status === "inexact" && states.powered === "true") {
+      // 踏まれた感圧板は、踏まれていない状態以外のすべて（#1512）
+      const rows = this.rowsByJava.get(id)!, released = this.blockPredicate(id, { ...states, powered: "false" });
+      if (released.status === "mapped" && this.onlyPressedPlates(rows.filter((r) => r.java.states.powered === "true"))
+        && this.rowsByBedrock.get(released.target.id)!.every((r) => r.java.id === id)) return { id: released.target.id, states: {}, except: released.target.states };
+    }
     if (mapped.status !== "mapped") return undefined;
     const { target } = mapped;
     const wanted = (r: BlockMapping) => (r.java.id === id || isAirId(id) && isAirId(r.java.id)) && Object.entries(states).every(([k, v]) => r.java.states[k] === v);

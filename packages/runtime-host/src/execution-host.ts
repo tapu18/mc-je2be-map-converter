@@ -245,8 +245,10 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
       return result.ok ? result.value : undefined;
     },
     matchBlock: (dimension, [x, y, z], predicate) => {
-      const result = attempt(() => world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z})
-        ?.matches(predicate.id, predicate.states));
+      const result = attempt(() => {
+        const block = world.getDimension(bedrockDimension(dimension)).getBlock({x, y, z});
+        return block && block.matches(predicate.id, predicate.states) && !(predicate.except && block.matches(predicate.id, predicate.except));
+      });
       return result.ok ? result.value : undefined;
     },
     summonEntity: (dimension, position, initial) => {
