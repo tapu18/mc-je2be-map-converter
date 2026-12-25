@@ -1,0 +1,102 @@
+{
+  "description": "#1535 末尾がフィルタのパス（l[{…}]・z{…}・{…}）への set・merge・execute store・remove の成否・結果・状態を Java と照合",
+  "setup": [
+    "data merge storage probe:source {n:7,s:\"text\"}",
+    "data merge storage probe:root {b:1}"
+  ],
+  "datapack": {
+    "functions": {
+      "probe:filters": [
+        "data modify storage probe:out list_empty set value {l:[]}",
+        "execute store result storage probe:out result.list_empty int 1 store success storage probe:out success.list_empty int 1 run data modify storage probe:out list_empty.l[{a:1}] set value 5",
+        "data modify storage probe:out list_empty_compound set value {l:[]}",
+        "execute store result storage probe:out result.list_empty_compound int 1 store success storage probe:out success.list_empty_compound int 1 run data modify storage probe:out list_empty_compound.l[{a:1}] set value {a:2}",
+        "data modify storage probe:out list_empty_from set value {l:[]}",
+        "execute store result storage probe:out result.list_empty_from int 1 store success storage probe:out success.list_empty_from int 1 run data modify storage probe:out list_empty_from.l[{a:1}] set from storage probe:source s",
+        "data modify storage probe:out list_missing set value {b:1}",
+        "execute store result storage probe:out result.list_missing int 1 store success storage probe:out success.list_missing int 1 run data modify storage probe:out list_missing.l[{a:1}] set value 5",
+        "data modify storage probe:out list_nested set value {l:[[],[]]}",
+        "execute store result storage probe:out result.list_nested int 1 store success storage probe:out success.list_nested int 1 run data modify storage probe:out list_nested.l[][{a:1}] set value 5",
+        "data modify storage probe:out list_unmatched set value {l:[{b:1}]}",
+        "execute store result storage probe:out result.list_unmatched int 1 store success storage probe:out success.list_unmatched int 1 run data modify storage probe:out list_unmatched.l[{a:1}] set value 5",
+        "data modify storage probe:out list_matched set value {l:[{a:1,b:1},{b:2},{a:1}]}",
+        "execute store result storage probe:out result.list_matched int 1 store success storage probe:out success.list_matched int 1 run data modify storage probe:out list_matched.l[{a:1}] set value {a:1}",
+        "data modify storage probe:out list_empty_child set value {l:[]}",
+        "execute store result storage probe:out result.list_empty_child int 1 store success storage probe:out success.list_empty_child int 1 run data modify storage probe:out list_empty_child.l[{a:1}].x set value 2",
+        "data modify storage probe:out list_empty_merge set value {l:[]}",
+        "execute store result storage probe:out result.list_empty_merge int 1 store success storage probe:out success.list_empty_merge int 1 run data modify storage probe:out list_empty_merge.l[{a:1}] merge value {c:3}",
+        "data modify storage probe:out store_list_empty set value {l:[]}",
+        "execute store result storage probe:out store_list_empty.l[{a:1}] int 1 run data get storage probe:source n",
+        "data modify storage probe:out store_success_list_empty set value {l:[]}",
+        "execute store success storage probe:out store_success_list_empty.l[{a:1}] int 1 run data get storage probe:source n",
+        "data modify storage probe:out store_list_missing set value {b:1}",
+        "execute store result storage probe:out store_list_missing.l[{a:1}] int 1 run data get storage probe:source n",
+        "data modify storage probe:out store_list_unmatched set value {l:[{b:1}]}",
+        "execute store result storage probe:out store_list_unmatched.l[{a:1}] int 1 run data get storage probe:source n",
+        "data modify storage probe:out key_missing set value {b:1}",
+        "execute store result storage probe:out result.key_missing int 1 store success storage probe:out success.key_missing int 1 run data modify storage probe:out key_missing.z{a:1} set value {a:2}",
+        "data modify storage probe:out key_missing_empty set value {b:1}",
+        "execute store result storage probe:out result.key_missing_empty int 1 store success storage probe:out success.key_missing_empty int 1 run data modify storage probe:out key_missing_empty.z{} set value {a:2}",
+        "data modify storage probe:out key_missing_parent set value {b:1}",
+        "execute store result storage probe:out result.key_missing_parent int 1 store success storage probe:out success.key_missing_parent int 1 run data modify storage probe:out key_missing_parent.y.z{a:1} set value {a:2}",
+        "data modify storage probe:out key_unmatched set value {z:{a:3}}",
+        "execute store result storage probe:out result.key_unmatched int 1 store success storage probe:out success.key_unmatched int 1 run data modify storage probe:out key_unmatched.z{a:1} set value {a:2}",
+        "data modify storage probe:out key_other_type set value {z:3}",
+        "execute store result storage probe:out result.key_other_type int 1 store success storage probe:out success.key_other_type int 1 run data modify storage probe:out key_other_type.z{a:1} set value {a:2}",
+        "data modify storage probe:out key_matched set value {z:{a:1,b:1}}",
+        "execute store result storage probe:out result.key_matched int 1 store success storage probe:out success.key_matched int 1 run data modify storage probe:out key_matched.z{a:1} set value {a:2}",
+        "data modify storage probe:out key_same set value {z:{a:1}}",
+        "execute store result storage probe:out result.key_same int 1 store success storage probe:out success.key_same int 1 run data modify storage probe:out key_same.z{a:1} set value {a:1}",
+        "data modify storage probe:out key_child set value {b:1}",
+        "execute store result storage probe:out result.key_child int 1 store success storage probe:out success.key_child int 1 run data modify storage probe:out key_child.z{a:1}.x set value 2",
+        "data modify storage probe:out key_merge set value {b:1}",
+        "execute store result storage probe:out result.key_merge int 1 store success storage probe:out success.key_merge int 1 run data modify storage probe:out key_merge.z{a:1} merge value {c:3}",
+        "data modify storage probe:out key_append set value {b:1}",
+        "execute store result storage probe:out result.key_append int 1 store success storage probe:out success.key_append int 1 run data modify storage probe:out key_append.z{a:1} append value 1",
+        "data modify storage probe:out store_key_missing set value {b:1}",
+        "execute store result storage probe:out store_key_missing.z{a:1} int 1 run data get storage probe:source n",
+        "data modify storage probe:out store_key_missing_parent set value {b:1}",
+        "execute store result storage probe:out store_key_missing_parent.y.z{a:1} int 1 run data get storage probe:source n",
+        "data modify storage probe:out store_key_unmatched set value {z:{a:3}}",
+        "execute store result storage probe:out store_key_unmatched.z{a:1} int 1 run data get storage probe:source n",
+        "data modify storage probe:out store_key_matched set value {z:{a:1}}",
+        "execute store result storage probe:out store_key_matched.z{a:1} int 1 run data get storage probe:source n",
+        "data modify storage probe:out store_key_child set value {b:1}",
+        "execute store result storage probe:out store_key_child.z{a:1}.x int 1 run data get storage probe:source n",
+        "data modify storage probe:out remove_key set value {z:{a:1},b:1}",
+        "execute store result storage probe:out result.remove_key int 1 store success storage probe:out success.remove_key int 1 run data remove storage probe:out remove_key.z{a:1}",
+        "data modify storage probe:out remove_key_unmatched set value {z:{a:3}}",
+        "execute store result storage probe:out result.remove_key_unmatched int 1 store success storage probe:out success.remove_key_unmatched int 1 run data remove storage probe:out remove_key_unmatched.z{a:1}",
+        "data modify storage probe:out remove_key_missing set value {b:1}",
+        "execute store result storage probe:out result.remove_key_missing int 1 store success storage probe:out success.remove_key_missing int 1 run data remove storage probe:out remove_key_missing.z{a:1}",
+        "data modify storage probe:out remove_list set value {l:[{a:1},{b:1},{a:1,c:1}]}",
+        "execute store result storage probe:out result.remove_list int 1 store success storage probe:out success.remove_list int 1 run data remove storage probe:out remove_list.l[{a:1}]",
+        "data modify storage probe:out remove_list_unmatched set value {l:[{b:1}]}",
+        "execute store result storage probe:out result.remove_list_unmatched int 1 store success storage probe:out success.remove_list_unmatched int 1 run data remove storage probe:out remove_list_unmatched.l[{a:1}]",
+        "data modify storage probe:out remove_list_empty set value {l:[]}",
+        "execute store result storage probe:out result.remove_list_empty int 1 store success storage probe:out success.remove_list_empty int 1 run data remove storage probe:out remove_list_empty.l[{a:1}]",
+        "execute store result storage probe:out result.remove_root_empty int 1 store success storage probe:out success.remove_root_empty int 1 run data remove storage probe:root {}",
+        "execute store result storage probe:out result.remove_root_matched int 1 store success storage probe:out success.remove_root_matched int 1 run data remove storage probe:root {b:1}",
+        "execute store result storage probe:out result.remove_root_unmatched int 1 store success storage probe:out success.remove_root_unmatched int 1 run data remove storage probe:root {b:2}",
+        "execute store result storage probe:out result.root_set int 1 store success storage probe:out success.root_set int 1 run data modify storage probe:root {} set value {c:1}",
+        "execute store result storage probe:root {b:1} int 1 run data get storage probe:source n",
+        "execute store result storage probe:out result.root_merge int 1 store success storage probe:out success.root_merge int 1 run data modify storage probe:root {b:1} merge value {c:3}",
+        "execute store result storage probe:out result.root_child int 1 store success storage probe:out success.root_child int 1 run data modify storage probe:root {b:1}.d set value 4",
+        "execute store result storage probe:out result.root_child_unmatched int 1 store success storage probe:out success.root_child_unmatched int 1 run data modify storage probe:root {b:2}.e set value 5",
+        "execute store result storage probe:out result.remove_root_child int 1 store success storage probe:out success.remove_root_child int 1 run data remove storage probe:root {b:1}.c"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function probe:filters"
+    }
+  ],
+  "observe": {
+    "storage": [
+      "probe:out",
+      "probe:root"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

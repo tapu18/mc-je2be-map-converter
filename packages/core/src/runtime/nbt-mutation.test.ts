@@ -54,6 +54,24 @@ it("creates what a path needs, as Java does", () => {
   expect(ensureNbtPath(root, path("l[{q:1}]"), parseSnbt("{}"))).toEqual([parseSnbt("{q:1}")]);
   expect(root).toEqual(parseSnbt("{l:[{q:2},{q:1}]}"));
 });
+// Recorded on Java 26.3 (#1535, scenarios/datapack/storage-filter-paths.json).
+it("assigns and removes through a final filter as Java does", () => {
+  const set = (source: string, at: string, value: string) => {
+    const root = parseSnbt(source);
+    return [setNbtPath(root, path(at), parseSnbt(value)), root];
+  };
+  expect(set("{l:[]}", "l[{a:1}]", "5")).toEqual([1, parseSnbt("{l:[5]}")]);
+  expect(set("{b:1}", "l[{a:1}]", "5")).toEqual([1, parseSnbt("{b:1,l:[5]}")]);
+  expect(set("{b:1}", "z{a:1}", "{a:2}")).toEqual([0, parseSnbt("{b:1}")]);
+  expect(set("{b:1}", "y.z{a:1}", "{a:2}")).toEqual([0, parseSnbt("{b:1,y:{}}")]);
+  expect(set("{z:{a:1,b:1}}", "z{a:1}", "{a:2}")).toEqual([1, parseSnbt("{z:{a:2}}")]);
+  expect(set("{b:1}", "{}", "{a:2}")).toEqual([0, parseSnbt("{b:1}")]);
+  const root = parseSnbt("{b:1,z:{a:1}}");
+  expect(removeNbtPath(root, path("{}"))).toBe(0);
+  expect(removeNbtPath(root, path("{b:1}"))).toBe(0);
+  expect(removeNbtPath(root, path("z{a:1}"))).toBe(1);
+  expect(root).toEqual(parseSnbt("{b:1}"));
+});
 it("keeps the origin of an item through copies, but not in storage", () => {
   const item = parseSnbt('{id:"a",components:{x:1}}'), stack = {};
   setNbtOrigin(item, stack);
