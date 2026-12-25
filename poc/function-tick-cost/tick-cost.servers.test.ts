@@ -12,6 +12,7 @@ import { SCRIPT_API_VERSION } from "@je2be/converter";
 import { defaultExecutionBudget } from "../../packages/core/src/runtime/command.ts";
 import { tickTimeBudgetMs } from "../../packages/runtime-host/src/tick-budget.ts";
 import { collectDatapacks } from "../../packages/converter/src/datapacks.ts";
+import { mix, tickFunction } from "./mix.ts";
 import { fixedJavaDataVersion, javaGrammarSources, setupJavaGrammar } from "../../packages/converter/src/java-grammars.ts";
 
 type Sample = Record<string, number>;
@@ -32,14 +33,7 @@ it("measures converted synthetic tick functions and verifies effects and persist
   const grammar = await setupJavaGrammar(javaGrammarSources().find(g => g.version === servers.java.version)!);
   writeFileSync(join(java, "level.dat"), gzipSync(writeNbt({name: "", tag: nbt.compound({Data: nbt.compound({DataVersion: nbt.int(fixedJavaDataVersion), DataPacks: nbt.compound({Enabled: nbt.list("string", [nbt.string("vanilla"), nbt.string("file/bench")]), Disabled: nbt.list("string", [])})})})}, "java")));
   writeFileSync(join(folder, "pack.mcmeta"), JSON.stringify({pack: {min_format: [grammar.packFormat, grammar.packMinor ?? 0], max_format: [grammar.packFormat, grammar.packMinor ?? 0]}}));
-  const mix = [
-    "scoreboard players operation #value bench += #one bench",
-    "execute if score #gate bench matches 0 run scoreboard players set #gate bench 0",
-    "execute as @e[tag=bench] at @s if block ~ ~-1 ~ minecraft:stone run scoreboard players add @s bench 1",
-    "data modify storage bench:state value set value 1",
-    "setblock 20 -59 0 minecraft:gold_block",
-  ];
-  for (const lines of [50, 200, 800, 1600]) writeFileSync(join(folder, `data/bench/function/tick${lines}.mcfunction`), Array.from({length: lines}, (_, i) => i % 5 === 4 && Math.floor(i / 5) % 2 === 0 ? "setblock 20 -59 0 minecraft:iron_block" : mix[i % mix.length]).join("\n") + "\n");
+  for (const lines of [50, 200, 800, 1600]) writeFileSync(join(folder, `data/bench/function/tick${lines}.mcfunction`), tickFunction(lines));
   writeFileSync(join(folder, "data/minecraft/tags/function/tick.json"), JSON.stringify({values: ["bench:tick50"]}));
   const mappings = new MappingLookup(JSON.parse(readFileSync(paths.mappings, "utf8")));
   const converted = collectDatapacks(java, {mappings, blocksJson: paths.blocksReport});

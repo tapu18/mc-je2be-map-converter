@@ -8,7 +8,7 @@ import { entitiesShape, tickProfiler } from "./tick-profile.ts";
 declare const PROBE_CONFIG: ProbeConfigs["smoke-corpus"];
 const {marker, ticks, player: playerName, clicks = 0, profile} = PROBE_CONFIG;
 // A profile measures instead of the stage timing below (#1443).
-const profiler = profile && tickProfiler(profile);
+const profiler = profile && tickProfiler(profile, ticks);
 
 const send = (...fields: (string | number)[]) => console.warn(marker + fields.join(" "));
 type FailureCounts = Map<string, [events: number, lines: number]>;
