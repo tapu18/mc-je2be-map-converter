@@ -1,0 +1,307 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#insert_negative_ok": 0,
+        "#single": 0,
+        "#merge_mid_ok": 0,
+        "#append_fit": 3,
+        "#append_compound": 0,
+        "#merge_many_ok": 0,
+        "#append_mid": 0,
+        "#append_many": 0,
+        "#single_ok": 0,
+        "#append_last": 0,
+        "#merge_same": 0,
+        "#append_text_ok": 0,
+        "#merge_list": 0,
+        "#append_text": 0,
+        "#prepend_mid": 0,
+        "#append_fit_ok": 1,
+        "#insert_first_short_ok": 0,
+        "#insert_mid_ok": 0,
+        "#prepend_mid_ok": 0,
+        "#merge_created": 0,
+        "#insert_short_ok": 0,
+        "#merge_created_ok": 0,
+        "#merge_list_ok": 0,
+        "#insert_negative": 0,
+        "#append_last_ok": 0,
+        "#append_mid_ok": 0,
+        "#append_compound_ok": 0,
+        "#merge_mid": 0,
+        "#insert_short": 0,
+        "#merge_same_ok": 0,
+        "#append_created_ok": 0,
+        "#append_many_ok": 0,
+        "#merge_many": 0,
+        "#append_created": 0,
+        "#insert_mid": 0,
+        "#insert_first_short": 0
+      }
+    },
+    "storage": {
+      "t:c": {
+        "append_text": [
+          {
+            "a": [
+              1,
+              5
+            ]
+          },
+          {
+            "a": "s"
+          },
+          {
+            "a": [
+              1
+            ]
+          }
+        ],
+        "append_mid": [
+          {
+            "a": [
+              1,
+              5
+            ]
+          },
+          {
+            "a": 1
+          },
+          {
+            "a": [
+              1
+            ]
+          }
+        ],
+        "merge_created": [
+          {
+            "a": 1
+          },
+          {
+            "a": {}
+          }
+        ],
+        "append_compound": [
+          {
+            "a": [
+              1,
+              5
+            ]
+          },
+          {
+            "a": {}
+          },
+          {
+            "a": [
+              1
+            ]
+          }
+        ],
+        "prepend_mid": [
+          {
+            "a": [
+              5,
+              1
+            ]
+          },
+          {
+            "a": 1
+          },
+          {
+            "a": [
+              1
+            ]
+          }
+        ],
+        "insert_first_short": [
+          {
+            "a": [
+              1
+            ]
+          },
+          {
+            "a": [
+              1,
+              2
+            ]
+          }
+        ],
+        "append_fit": [
+          {
+            "a": [
+              1,
+              5
+            ]
+          },
+          {
+            "a": [
+              5
+            ]
+          },
+          {
+            "a": [
+              1,
+              5
+            ]
+          }
+        ],
+        "insert_short": [
+          {
+            "a": [
+              1,
+              2,
+              5
+            ]
+          },
+          {
+            "a": [
+              1
+            ]
+          },
+          {
+            "a": [
+              1,
+              2
+            ]
+          }
+        ],
+        "single": [
+          {
+            "a": 1
+          }
+        ],
+        "insert_negative": [
+          {
+            "a": [
+              5,
+              1,
+              2
+            ]
+          },
+          {
+            "a": []
+          },
+          {
+            "a": [
+              1,
+              2
+            ]
+          }
+        ],
+        "append_created": [
+          {
+            "a": 1
+          },
+          {
+            "a": []
+          }
+        ],
+        "append_last": [
+          {
+            "a": [
+              1,
+              5
+            ]
+          },
+          {
+            "a": [
+              1,
+              5
+            ]
+          },
+          {
+            "a": 1
+          }
+        ],
+        "append_many": [
+          {
+            "a": [
+              1,
+              7,
+              8
+            ]
+          },
+          {
+            "a": 1
+          },
+          {
+            "a": [
+              1
+            ]
+          }
+        ],
+        "merge_many": [
+          {
+            "a": {
+              "x": 1,
+              "y": 2
+            }
+          },
+          {
+            "a": 1
+          },
+          {
+            "a": {}
+          }
+        ],
+        "merge_list": [
+          {
+            "a": {
+              "x": 1
+            }
+          },
+          {
+            "a": []
+          },
+          {
+            "a": {}
+          }
+        ],
+        "insert_mid": [
+          {
+            "a": [
+              1,
+              5
+            ]
+          },
+          {
+            "a": 1
+          },
+          {
+            "a": [
+              1
+            ]
+          }
+        ],
+        "merge_same": [
+          {
+            "a": {
+              "x": 1
+            }
+          },
+          {
+            "a": 1
+          },
+          {
+            "a": {}
+          }
+        ],
+        "merge_mid": [
+          {
+            "a": {
+              "x": 1
+            }
+          },
+          {
+            "a": 1
+          },
+          {
+            "a": {}
+          }
+        ]
+      }
+    }
+  }
+}
