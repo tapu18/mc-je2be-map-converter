@@ -1,0 +1,136 @@
+{
+  "description": "床のボタンとレバーの向きを、何もない区画（16×16×16）に置いたときと、水入りブロックがある区画に空気だけを対象にした fill（keep・replace air）で置いたときに比べる（#1501）。Java が保存したチャンクは変換後にすべての区画を持つので、何もない区画は actions の forceload で BE が新しく生成する範囲外のチャンクで確かめる。支えの石は下の区画に置き、例ごとにチャンクを分ける",
+  "setup": [
+    "scoreboard objectives add f dummy",
+    "scoreboard objectives add n dummy",
+    "fill 4 16 36 7 16 36 stone",
+    "setblock 12 20 40 oak_fence[waterlogged=true]",
+    "setblock 5 17 36 stone_button[face=floor,facing=east]",
+    "fill 20 16 36 23 16 36 stone",
+    "setblock 28 20 40 oak_fence[waterlogged=true]",
+    "setblock 21 17 36 stone_button[face=floor,facing=east]"
+  ],
+  "datapack": {
+    "functions": {
+      "t:load": [
+        "forceload add 1024 1024 1087 1055"
+      ],
+      "t:empty": [
+        "fill 1028 15 1028 1031 15 1028 stone",
+        "fill 1044 15 1028 1047 15 1028 stone",
+        "fill 1060 15 1028 1063 15 1028 stone",
+        "fill 1076 15 1028 1079 15 1028 stone",
+        "fill 1028 15 1044 1031 15 1044 stone",
+        "fill 1044 15 1044 1047 15 1044 stone",
+        "execute store result score set n run setblock 1028 16 1028 stone_button[face=floor,facing=south]",
+        "execute store success score set0_north f if block 1028 16 1028 stone_button[face=floor,facing=north]",
+        "execute store success score set0_south f if block 1028 16 1028 stone_button[face=floor,facing=south]",
+        "execute store success score set0_west f if block 1028 16 1028 stone_button[face=floor,facing=west]",
+        "execute store success score set0_east f if block 1028 16 1028 stone_button[face=floor,facing=east]",
+        "execute store result score set_keep n run setblock 1044 16 1028 stone_button[face=floor,facing=west] keep",
+        "execute store success score set_keep0_north f if block 1044 16 1028 stone_button[face=floor,facing=north]",
+        "execute store success score set_keep0_south f if block 1044 16 1028 stone_button[face=floor,facing=south]",
+        "execute store success score set_keep0_west f if block 1044 16 1028 stone_button[face=floor,facing=west]",
+        "execute store success score set_keep0_east f if block 1044 16 1028 stone_button[face=floor,facing=east]",
+        "execute store result score lever n run setblock 1060 16 1028 lever[face=floor,facing=east]",
+        "execute store success score lever0_north f if block 1060 16 1028 lever[face=floor,facing=north]",
+        "execute store success score lever0_south f if block 1060 16 1028 lever[face=floor,facing=south]",
+        "execute store success score lever0_west f if block 1060 16 1028 lever[face=floor,facing=west]",
+        "execute store success score lever0_east f if block 1060 16 1028 lever[face=floor,facing=east]",
+        "execute store result score fill n run fill 1076 16 1028 1079 16 1028 stone_button[face=floor,facing=east]",
+        "execute store success score fill0_north f if block 1076 16 1028 stone_button[face=floor,facing=north]",
+        "execute store success score fill0_south f if block 1076 16 1028 stone_button[face=floor,facing=south]",
+        "execute store success score fill0_west f if block 1076 16 1028 stone_button[face=floor,facing=west]",
+        "execute store success score fill0_east f if block 1076 16 1028 stone_button[face=floor,facing=east]",
+        "execute store success score fill3_north f if block 1079 16 1028 stone_button[face=floor,facing=north]",
+        "execute store success score fill3_south f if block 1079 16 1028 stone_button[face=floor,facing=south]",
+        "execute store success score fill3_west f if block 1079 16 1028 stone_button[face=floor,facing=west]",
+        "execute store success score fill3_east f if block 1079 16 1028 stone_button[face=floor,facing=east]",
+        "execute store result score fill_keep n run fill 1028 16 1044 1031 16 1044 stone_button[face=floor,facing=south] keep",
+        "execute store success score fill_keep0_north f if block 1028 16 1044 stone_button[face=floor,facing=north]",
+        "execute store success score fill_keep0_south f if block 1028 16 1044 stone_button[face=floor,facing=south]",
+        "execute store success score fill_keep0_west f if block 1028 16 1044 stone_button[face=floor,facing=west]",
+        "execute store success score fill_keep0_east f if block 1028 16 1044 stone_button[face=floor,facing=east]",
+        "execute store success score fill_keep3_north f if block 1031 16 1044 stone_button[face=floor,facing=north]",
+        "execute store success score fill_keep3_south f if block 1031 16 1044 stone_button[face=floor,facing=south]",
+        "execute store success score fill_keep3_west f if block 1031 16 1044 stone_button[face=floor,facing=west]",
+        "execute store success score fill_keep3_east f if block 1031 16 1044 stone_button[face=floor,facing=east]",
+        "execute store result score fill_air n run fill 1044 16 1044 1047 16 1044 stone_button[face=floor,facing=west] replace air",
+        "execute store success score fill_air0_north f if block 1044 16 1044 stone_button[face=floor,facing=north]",
+        "execute store success score fill_air0_south f if block 1044 16 1044 stone_button[face=floor,facing=south]",
+        "execute store success score fill_air0_west f if block 1044 16 1044 stone_button[face=floor,facing=west]",
+        "execute store success score fill_air0_east f if block 1044 16 1044 stone_button[face=floor,facing=east]",
+        "execute store success score fill_air3_north f if block 1047 16 1044 stone_button[face=floor,facing=north]",
+        "execute store success score fill_air3_south f if block 1047 16 1044 stone_button[face=floor,facing=south]",
+        "execute store success score fill_air3_west f if block 1047 16 1044 stone_button[face=floor,facing=west]",
+        "execute store success score fill_air3_east f if block 1047 16 1044 stone_button[face=floor,facing=east]"
+      ],
+      "t:wet": [
+        "execute store result score wet_keep_same n run fill 5 17 36 5 17 36 stone_button[face=floor,facing=south] keep",
+        "execute store success score wet_keep_same1_north f if block 5 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_keep_same1_south f if block 5 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_keep_same1_west f if block 5 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_keep_same1_east f if block 5 17 36 stone_button[face=floor,facing=east]",
+        "execute store result score wet_keep_mixed n run fill 4 17 36 7 17 36 stone_button[face=floor,facing=south] keep",
+        "execute store success score wet_keep_mixed1_north f if block 5 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_keep_mixed1_south f if block 5 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_keep_mixed1_west f if block 5 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_keep_mixed1_east f if block 5 17 36 stone_button[face=floor,facing=east]",
+        "execute store success score wet_keep_mixed0_north f if block 4 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_keep_mixed0_south f if block 4 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_keep_mixed0_west f if block 4 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_keep_mixed0_east f if block 4 17 36 stone_button[face=floor,facing=east]",
+        "execute store success score wet_keep_mixed3_north f if block 7 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_keep_mixed3_south f if block 7 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_keep_mixed3_west f if block 7 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_keep_mixed3_east f if block 7 17 36 stone_button[face=floor,facing=east]",
+        "execute store result score wet_air_same n run fill 21 17 36 21 17 36 stone_button[face=floor,facing=south] replace air",
+        "execute store success score wet_air_same1_north f if block 21 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_air_same1_south f if block 21 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_air_same1_west f if block 21 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_air_same1_east f if block 21 17 36 stone_button[face=floor,facing=east]",
+        "execute store result score wet_air_mixed n run fill 20 17 36 23 17 36 stone_button[face=floor,facing=south] replace air",
+        "execute store success score wet_air_mixed1_north f if block 21 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_air_mixed1_south f if block 21 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_air_mixed1_west f if block 21 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_air_mixed1_east f if block 21 17 36 stone_button[face=floor,facing=east]",
+        "execute store success score wet_air_mixed0_north f if block 20 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_air_mixed0_south f if block 20 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_air_mixed0_west f if block 20 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_air_mixed0_east f if block 20 17 36 stone_button[face=floor,facing=east]",
+        "execute store success score wet_air_mixed3_north f if block 23 17 36 stone_button[face=floor,facing=north]",
+        "execute store success score wet_air_mixed3_south f if block 23 17 36 stone_button[face=floor,facing=south]",
+        "execute store success score wet_air_mixed3_west f if block 23 17 36 stone_button[face=floor,facing=west]",
+        "execute store success score wet_air_mixed3_east f if block 23 17 36 stone_button[face=floor,facing=east]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:load"
+    },
+    {
+      "ticks": 100
+    },
+    {
+      "run": "function t:empty"
+    },
+    {
+      "run": "function t:wet"
+    },
+    {
+      "ticks": 1
+    }
+  ],
+  "observe": {
+    "scores": [
+      "f",
+      "n"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.f",
+    "scores.n"
+  ]
+}
