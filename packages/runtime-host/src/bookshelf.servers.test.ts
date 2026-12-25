@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { gzipSync } from "node:zlib";
 import { expect, it } from "vitest";
 import { BedrockServer, JavaServer, rewriteResources } from "@je2be/bridge";
+import { layFloorSource } from "../../bridge/src/poc-kit.ts";
 import { parseSnbt, writeNbt, type MappingTables, type NbtCompound } from "@je2be/core";
 import { JavaWorld, fixedJavaVersion, javaGrammarSources, loadRewriteContext, setupJavaGrammar, writeInitPack } from "@je2be/converter";
 import { collectDatapacks } from "../../converter/src/datapacks.ts";
@@ -132,6 +133,7 @@ const script = `
 import { Direction, GameMode, system, world } from "@minecraft/server";
 import { spawnSimulatedPlayer } from "@minecraft/server-gametest";
 import { session } from "./main.js";
+${layFloorSource}
 const target = {x: 8, y: 80, z: 10};
 const dimension = () => world.getDimension("overworld");
 const state = () => dimension().getBlock(target).permutation.getState("books_stored");
@@ -172,7 +174,7 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id, message}) => {
     const dim = dimension();
     while (!session || !dim.isChunkLoaded(target)) await system.waitTicks(1);
     if (message === "prepare") {
-      dim.runCommand("fill 5 79 6 16 79 12 stone");
+      await layFloor(dim, "fill 5 79 6 16 79 12 stone");
       dim.runCommand('setblock ${shelf} chiseled_bookshelf ["direction"=2]');
     }
     const first = spawnSimulatedPlayer({dimension: dim, x: 8.5, y: 80, z: 8.5}, "ShelfOne", GameMode.Survival);
