@@ -41,5 +41,5 @@ else if (args[0] === 'pr') {
       if (mode === 'manual') expect(log).not.toContain('watch');
       if (mode === 'fallback') expect(log).toContain('head_sha=abc');
     } finally { await rm(root, { recursive: true, force: true }); }
-  }, 10_000,
+  },
 );
