@@ -53,6 +53,18 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     ] as const) expect(rejection(line), line).toContain(reason);
   });
 
+  it("accepts banners with patterns, and reports where these do not show (#1468)", () => {
+    const patterns = '"minecraft:banner_patterns":[{color:"lime",pattern:"minecraft:rhombus"}]';
+    const line = `data modify entity @e[type=glow_item_frame,limit=1] Item set value {id:"minecraft:white_banner",count:1,components:{${patterns},"minecraft:tooltip_display":{hidden_components:["minecraft:banner_patterns"]}}}`;
+    expect(rejection(line)).toBeUndefined();
+    expect(blockItemWarnings(parse(line))).toEqual(["アイテムの見た目: minecraft:tooltip_display は BE で再現しない"]);
+    expect(blockItemWarnings(parse(line.replace("glow_item_frame", "item")))).toEqual([expect.stringContaining("minecraft:banner_patterns の柄は")]);
+    expect(rejection(`data modify block 0 0 0 Items append value {Slot:0b,id:"minecraft:red_banner",components:{${patterns}}}`)).toBeUndefined();
+    for (const components of ['"minecraft:banner_patterns":[{color:"lime",pattern:"a:b"}]', '"minecraft:base_color":"lime"']) {
+      expect(rejection(line.replace(/components:.*$/, `components:{${components}}}`))).toContain("この値で再現できない");
+    }
+  });
+
   it("accepts the same writes for frames, and reports only types that come from elsewhere", () => {
     const frame = "@e[type=glow_item_frame,limit=1]";
     for (const [line, warnings] of [

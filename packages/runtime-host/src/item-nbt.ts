@@ -1,5 +1,6 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
 import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState } from "@je2be/core/host";
+import { bannerId } from "./banners.ts";
 import { writeItemStack } from "./dropped-item.ts";
 import { fillFrame, frameItem, isFrame } from "./frames.ts";
 import { stackEditor } from "./stack-edit.ts";
@@ -135,7 +136,8 @@ export function stackCodec(toBedrock: ReadonlyMap<string, string>) {
   const toJava = new Map(Array.from(toBedrock, ([java, bedrock]) => [bedrock, java]));
   const bedrockId = (id: string) => toBedrock.get(id.includes(":") ? id : "minecraft:" + id)
     ?? unsupported("no unambiguous Bedrock item mapping for " + id);
-  const javaId = (stack: ItemStack) => toJava.get(stack.typeId) ?? unsupported("no unambiguous Java item mapping for " + stack.typeId);
+  const knownId = (stack: ItemStack) => toJava.get(stack.typeId) ?? bannerId(stack);
+  const javaId = (stack: ItemStack) => knownId(stack) ?? unsupported("no unambiguous Java item mapping for " + stack.typeId);
 
   function stackNbt(stack: ItemStack, slot?: number, id = javaId(stack)): NbtCompound {
     const components = stackComponents(stack);
@@ -144,19 +146,19 @@ export function stackCodec(toBedrock: ReadonlyMap<string, string>) {
     setNbtOrigin(tag, stack);
     return tag;
   }
-  return {toJava, bedrockId, javaId, stackNbt};
+  return {toJava, bedrockId, knownId, javaId, stackNbt};
 }
 
 export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: RuntimeState["scores"]) {
   const {editItem} = stackEditor(toBedrock, "entity");
-  const {toJava, bedrockId, javaId, stackNbt} = stackCodec(toBedrock);
+  const {toJava, bedrockId, knownId, javaId, stackNbt} = stackCodec(toBedrock);
 
   /**
    * A path into one stack, optionally starting with a filter. A stack without an unambiguous Java ID is none of the
    * mapped IDs, so it fails only when the filter or the result needs its ID (#893).
    */
   function readStack(stack: ItemStack, path: readonly NbtPathNode[], slot?: number): NbtTag[] {
-    const id = toJava.get(stack.typeId), [first, second] = path;
+    const id = knownId(stack), [first, second] = path;
     const filter = first?.kind === "filter" ? first.filter : undefined, wanted = child(filter, "id");
     if (wanted?.type === "string" && wanted.value !== id) {
       if (id === undefined) bedrockId(wanted.value);
@@ -212,7 +214,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     return stack;
   }
 
-  const equippedItem = (stack: ItemStack): EquippedItem => ({id: toJava.get(stack.typeId) ?? null, count: stack.amount,
+  const equippedItem = (stack: ItemStack): EquippedItem => ({id: knownId(stack) ?? null, count: stack.amount,
     // A container range reads many stacks, and most differ by ID already.
     get components() { return predicateComponents(stack); }});
 

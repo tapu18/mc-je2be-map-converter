@@ -3,6 +3,7 @@ import { VANILLA_ITEM_KEYS } from "../../command/legacy-item-keys.ts";
 import { normalizeModelData } from "../../command/normalize-1-21-4.ts";
 import { nbtList } from "../../command/snbt.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
+import { legacyBannerTag, upgradeBannerTooltip } from "../item/banner.ts";
 import { parseText } from "../item/name.ts";
 
 /** The item NBT of Java 1.20.4 and earlier as the components that replaced it (#1012). */
@@ -73,8 +74,16 @@ function converted(key: string, tag: NbtTag, book: NbtCompound): [string, NbtTag
   }
 }
 
-export function legacyParts(tag: NbtCompound): LegacyParts {
+/** `id` is the item, where it is known: a banner's tag has parts of its own (#1468). */
+export function legacyParts(tag: NbtCompound, id?: string): LegacyParts {
   const data = nbt.compound({}), book = nbt.compound({}), components: [string, NbtTag][] = [], problems: string[] = [];
+  const banner = id === undefined ? undefined : legacyBannerTag(id, tag);
+  if (banner) {
+    const stack = upgradeBannerTooltip(nbt.compound({id: nbt.string(id!), components: nbt.compound(Object.fromEntries(banner.components))}));
+    const kept = stack.type === "compound" ? stack.value.get("components") : undefined;
+    if (kept?.type === "compound") components.push(...kept.value);
+    tag = banner.rest;
+  }
   for (const [key, value] of tag.value) {
     if (!VANILLA_ITEM_KEYS.has(key)) { data.value.set(key, value); continue; }
     try {

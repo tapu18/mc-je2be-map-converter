@@ -28,10 +28,10 @@ function keepEffects(from: ItemStack, to: ItemStack): void {
 }
 
 export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" | "entity") {
-  const {toJava, bedrockId, stackNbt} = stackCodec(itemIds);
+  const {knownId, bedrockId, stackNbt} = stackCodec(itemIds);
   const unsupported = (reason: string): never => { throw Error(`unsupported ${kind} NBT: ${reason}`); };
   // An item without a Java row keeps its Bedrock ID, so that the other slots stay readable and it can still be moved.
-  const entry = (stack: ItemStack, slot?: number) => stackNbt(stack, slot, toJava.get(stack.typeId) ?? stack.typeId);
+  const entry = (stack: ItemStack, slot?: number) => stackNbt(stack, slot, knownId(stack) ?? stack.typeId);
 
   /** The stack for one entry of an edited list, or undefined for an entry Java drops. */
   function stackFor(tag: NbtCompound, json: boolean, blocks?: ItemBlocks): ItemStack | undefined {

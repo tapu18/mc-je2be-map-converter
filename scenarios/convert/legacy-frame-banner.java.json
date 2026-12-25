@@ -1,0 +1,22 @@
+{
+  "java": "1.20.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#a.data": 1,
+        "#a.id": 22,
+        "#a.gone": 0,
+        "#a.off": 1,
+        "#a.nbt": 1,
+        "#a.same": 0,
+        "#a.count": 1,
+        "#b.nbt": 1,
+        "#a.red": 0,
+        "#b.copy": 1,
+        "#a.set": 1,
+        "#a.again": 1,
+        "#a.empty": 0
+      }
+    }
+  }
+}

@@ -49,6 +49,7 @@ export { golemWeathers, noAiRejection } from "./features/entity_nbt/fields.ts";
 export { canStopType } from "./features/entity/no-ai.ts";
 export type { EntityField, EntityFieldUpdate, GolemWeather } from "./features/entity_nbt/fields.ts";
 export type { ItemOperation, ItemPredicate, ItemTarget, LootStacks } from "./features/item/command.ts";
+export { bannerData, bannerLook, bannerOfKey, bannerTablePath, bedrockBanner, patternsKey } from "./features/item/banner.ts";
 export { componentStackSpec, matchesStoredComponent } from "./features/item/components.ts";
 export type { StackSpec } from "./features/item/components.ts";
 export { itemComponentsProperty, joinLore, splitLore } from "./features/item/lore-data.ts";
