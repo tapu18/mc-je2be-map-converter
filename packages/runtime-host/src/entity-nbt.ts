@@ -1,4 +1,5 @@
 import { fallDistance, sleepTimer } from "./entity-motion-nbt.ts";
+import { DecodedNbt } from "./decoded-nbt.ts";
 import { readDisplay, writeDisplay } from "./display.ts";
 import { mannequinPoseProperty, mannequinType, legacyFallDistance, isDisplayField, isDisplayType, noAiRejection, deserializeStorage, serializeStorage, nbt, type EntityField, type EntityFieldUpdate, type NbtTag, type NbtCompound, type EntityTransform, type Position, type RuntimeState } from "@je2be/core/host";
 import { applyStateFields, isStateField, readStateField, type FieldRead } from "./entity-state.ts";
@@ -337,6 +338,8 @@ const customDataUnavailable = "data is available for marker and interaction enti
 
 // Keep the existing marker keys so worlds saved before interaction data support still load.
 const customDataPrefix = (entity: Entity) => entity.typeId === "je2be:marker" ? "je2be:marker" : "je2be:interaction_data";
+const decodedData = new DecodedNbt();
+/** Callers must not change the returned value. The commit alone repeats after two writes, so the kept value goes by the whole text. */
 function readCustomData(entity: Entity): NbtCompound {
   const prefix = customDataPrefix(entity);
   const commit = entity.getDynamicProperty(`${prefix}_nbt`);
@@ -349,7 +352,7 @@ function readCustomData(entity: Entity): NbtCompound {
     if (typeof chunk !== "string") throw Error("missing entity data chunk");
     encoded += chunk;
   }
-  const data = deserializeStorage(encoded).value.get("data");
+  const data = decodedData.read(entity.id, encoded).value.get("data");
   if (data?.type !== "compound") throw Error("invalid entity data");
   return data;
 }

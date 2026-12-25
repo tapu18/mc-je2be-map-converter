@@ -1,5 +1,6 @@
 import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
 import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, entityUuid, savedOnGround, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { DecodedNbt } from "./decoded-nbt.ts";
 import { displayPitchProperty, entityRotation, javaUuidProperty } from "./entity-nbt.ts";
 import { holdOnGround } from "./on-ground.ts";
 
@@ -7,16 +8,12 @@ let modelIds = new Map<string, number>();
 const property = "je2be:display_nbt";
 const shapes = new Map<string, TextPrimitive>();
 // Animations write the same displays every few ticks, so the last decoded value of each is kept.
-const decoded = new Map<string, {encoded: string; value: NbtCompound}>();
+const decoded = new DecodedNbt();
 /** Callers must not change the returned value. */
 export function readDisplay(entity: Entity): NbtCompound {
   const encoded = entity.getDynamicProperty(property);
   if (typeof encoded !== "string") throw Error("display NBT is not initialized");
-  const known = decoded.get(entity.id);
-  if (known?.encoded === encoded) return known.value;
-  const value = deserializeStorage(encoded);
-  decoded.set(entity.id, {encoded, value});
-  return value;
+  return decoded.read(entity.id, encoded);
 }
 function encodeDisplay(value: NbtCompound): string {
   const encoded = serializeStorage(value);
@@ -76,7 +73,7 @@ export function writeDisplay(entity: Entity, value: NbtCompound): void {
   const previous = readDisplay(entity);
   const encoded = encodeDisplay(value);
   entity.setDynamicProperty(property, encoded);
-  decoded.set(entity.id, {encoded, value});
+  decoded.keep(entity.id, encoded, value);
   if (entity.typeId === "je2be:text_display") projectText(entity);
   else if (modelIds.size) {
     const source = entity.typeId === "je2be:item_display" ? "item" : "block_state";
@@ -134,7 +131,7 @@ export function placeDisplay(dimension: string, position: {x:number; y:number; z
 export function trackDisplays(models?: [string, number][]): void {
   modelIds = new Map(models);
   world.afterEvents.entityLoad.subscribe(({entity}) => {if (entity.typeId === "je2be:text_display") system.run(() => {try {projectText(entity);} catch (error) {console.warn("[je2be] display projection failed: " + error);}});});
-  world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {shapes.get(removedEntityId)?.remove(); shapes.delete(removedEntityId); decoded.delete(removedEntityId);});
+  world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {shapes.get(removedEntityId)?.remove(); shapes.delete(removedEntityId);});
   system.runInterval(() => {
     for (const [id, shape] of shapes) {
       const entity = world.getEntity(id);
