@@ -8,9 +8,9 @@ import type { Rule, WarningArea } from "./types.ts";
 const CLICK_TARGET = "execute on target で、対象が interaction だと確認できない。interaction なら最後に右クリックしたプレイヤーを選ぶが、モブの攻撃対象は安定版 Script API で読めず、モブが対象なら命令は失敗する";
 const CLICK_ATTACKER = "execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する";
 /** equipmentReadWarnings の文（#1180） */
-const EQUIPMENT_TARGET = /^(?:equipment|HandItems|ArmorItems): the runtime reads this path only when the target is /;
-const EQUIPMENT_TARGET_MESSAGE = "equipment（旧版の HandItems・ArmorItems を含む）の読み取りで、対象の種類を確認できない。BE ではプレイヤーの装備はすべて読めるが、モブは防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけが、スロットのアイテムの種類と個数を読める。ほかの形やほかのモブでは命令が失敗する";
-const EQUIPMENT_TARGET_REMEDY = "JSON レポートの詳細で読める対象を確認する。対象がプレイヤーなら、Java 側でセレクタに type=player を付けるか @a・@p で選ぶ。モブが対象なら、手持ちの成分を読む代わりにタグやスコアで状態を記録する";
+const EQUIPMENT_TARGET = /^(?:equipment|HandItems|ArmorItems): the runtime reads (?:this path only when the target is|a field of a slot only through a filter) /;
+const EQUIPMENT_TARGET_MESSAGE = "equipment（旧版の HandItems・ArmorItems を含む）の読み取りで、対象の種類か、スロットのアイテムの種類を確認できない。BE ではプレイヤーの装備はすべて読めるが、モブは防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけが、スロットのアイテムの種類と個数を読める。ほかの形やほかのモブでは命令が失敗する";
+const EQUIPMENT_TARGET_REMEDY = "JSON レポートの詳細で読める対象を確認する。対象がプレイヤーなら、Java 側でセレクタに type=player を付けるか @a・@p で選ぶ。モブが対象なら、手持ちの成分を読む代わりにタグやスコアで状態を記録する。HandItems[0].Count のように番号で読む行は、HandItems[{id:\"…\"}].Count のようにアイテムの種類で絞る";
 /** itemWriteWarnings の文（#1353、#1417） */
 const FRAME_ITEM_TYPE = /^Item: an item frame can show only the item types /;
 const FRAME_ITEM_TYPE_MESSAGE = "額縁かもしれない対象へ、アイテムをほかの場所から写している。BE の額縁に入れられるのは、コマンドとデータパックに ID が出てくる種類のアイテムだけで、ほかの種類を額縁へ写すと命令は失敗し、額縁は変わらない";
