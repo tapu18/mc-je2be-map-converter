@@ -60,6 +60,13 @@ export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed
   return m.target.id + beStates(m.target.states);
 }
 
+/** The other Bedrock types that a condition on this Java block also matches in `execute if block` and `clone … filtered`. */
+function othersMatched(v: Value<"block">, ctx: RewriteContext): readonly string[] {
+  const target = ctx.mappings.blockPredicate(v.id);
+  return target.status === "mapped" ? alsoMatched(target.target.id) : [];
+}
+const shortNames = (ids: readonly string[]): string => ids.map(id => id.replace("minecraft:", "")).join("、");
+
 /**
  * The block of an `if|unless block` step. Bedrock's condition also holds for other blocks that once shared the ID, such as
  * granite for stone (#1500). `if` excludes them with further conditions at `position`. One command cannot say "not stone,
@@ -68,10 +75,9 @@ export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed
 export function rewriteBlockCondition(kind: "if" | "unless", position: string, v: Value<"block">, ctx: RewriteContext, ed: BlockEditor): string | undefined {
   const text = rewriteBlockPredicate(v, ctx, ed);
   if (text === undefined) return;
-  const target = ctx.mappings.blockPredicate(v.id);
-  const others = target.status === "mapped" ? alsoMatched(target.target.id) : [];
+  const others = othersMatched(v, ctx);
   if (!others.length) return text;
-  if (kind === "unless") return ed.unsupported(`BE の execute unless block ${v.id} は、別のブロック（${others.map(id => id.replace("minecraft:", "")).join("、")}）でも成立しない。ランタイムで判定する`), undefined;
+  if (kind === "unless") return ed.unsupported(`BE の execute unless block ${v.id} は、別のブロック（${shortNames(others)}）でも成立しない。ランタイムで判定する`), undefined;
   return text + others.map(id => ` unless block ${position} ${id}`).join("");
 }
 
@@ -178,6 +184,9 @@ export function rewriteClone(nodes: ParsedNode[], ctx: RewriteContext, ed: Block
   if (filter?.value?.kind !== "block") return;
   const block = rewriteBlockPredicate(filter.value, ctx, ed);
   if (block === undefined) return;
+  // Bedrock copies granite for the filter stone (#1547). The runtime picks the blocks itself where both are in the source.
+  const others = ctx.delegated ? [] : othersMatched(filter.value, ctx);
+  if (others.length) return ed.unsupported(`BE の clone … filtered ${filter.value.id} は、別のブロック（${shortNames(others)}）も写す。ランタイムで選んで写す`);
   const mode = nodes[nodes.indexOf(filter) + 1];
   ed.replace(filter.start, mode?.end ?? filter.end, `${mode?.name ?? "normal"} ${block}`);
 }
