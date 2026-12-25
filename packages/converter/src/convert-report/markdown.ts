@@ -1,6 +1,8 @@
 // 変換レポートの Markdown の描画。
+import { chainStopNote, type ChainStop } from "../command-chains.ts";
 import type { ConvertReport } from "../convert.ts";
 import type { PartTarget } from "../tier3-rewrites.ts";
+import { classifyReason } from "./reason-rules.ts";
 import { describeScope } from "./scope.ts";
 import { isJapanese, reportSite, UNDECIDED } from "./text.ts";
 import type { ReportContext, ReportWarning, WarningArea, WarningSeverity } from "./types.ts";
@@ -55,6 +57,39 @@ function summaryMessage(group: readonly ReportWarning[]): string {
   return messages[0]![0] + (messages.length > 1 ? `（ほか ${messages.length - 1} 種類の理由）` : "");
 }
 
+/** 理由の文。日本語の詳細は添える。ランタイムの理由は日本語を含んでも英語の内部の文が前に付く。 */
+const explain = (message: string, detail: string | undefined): string =>
+  detail && isJapanese(detail) && !detail.startsWith("unsupported runtime command: ") && detail !== message ? `${message}（詳細: ${detail}）` : message;
+
+/** 止める行の表に、チェーン 1 本あたり出す理由の種類の上限 */
+export const MARKDOWN_STOP_REASONS = 3;
+const stopSite = (stop: ChainStop): string => stop.function ? `関数 ${stop.function} の ${stop.line} 行目` : reportSite(stop.at.dimension, stop.at.pos);
+
+/** 未対応のチェーンのうち、止める行が 2 行以上あるもの（#1385）。1 行だけなら詳細の表の理由がすべて。 */
+function renderChainStops(report: ConvertReport): string[] {
+  const chains = (report.commands?.chains ?? []).flatMap(({ head, stops }) => stops && stops.total > 1 ? [{ head, stops }] : []);
+  if (!chains.length) return [];
+  const lines = ["", "## 未対応のチェーンを止める行", ""];
+  lines.push(`未対応のチェーンを動かすには、次の行をすべて直す必要があります。${chainStopNote}。各行の場所と理由は JSON レポートの \`commands.chains[].stops\` にあります。`, "");
+  lines.push("| チェーンの先頭 | 止める行 | 理由（多い順） |", "| --- | --- | --- |");
+  for (const { head, stops } of chains.slice(0, MARKDOWN_ROWS_PER_CODE)) {
+    const listed = stops.lines.map(stop => {
+      const rule = classifyReason("chain", stop.reason);
+      const message = rule?.message ?? "分類していない理由";
+      const why = explain(message, stop.reason);
+      // 関数名などの値だけが違う理由は 1 種類に数える。個別の規則がない理由は、詳細で分ける。
+      return { stop, why, kind: rule && rule.code !== "CHAIN_UNSUPPORTED" ? message : why };
+    });
+    const reasons = [...groupBy(listed, ({ kind }) => kind).values()].sort((a, b) => b.length - a.length);
+    const shown = reasons.slice(0, MARKDOWN_STOP_REASONS).map(same => `${same[0]!.why}：${same.length} 行（${stopSite(same[0]!.stop)}${same.length > 1 ? " など" : ""}）`);
+    if (reasons.length > shown.length) shown.push(`ほか ${reasons.length - shown.length} 種類の理由`);
+    const total = `${stops.total} 行${stops.total > stops.lines.length ? `（理由の内訳は ${stops.lines.length} 行分）` : ""}`;
+    lines.push(`| ${cell(reportSite(head.dimension, head.pos))} | ${total} | ${shown.map(cell).join("<br>")} |`);
+  }
+  if (chains.length > MARKDOWN_ROWS_PER_CODE) lines.push(`| ほか ${chains.length - MARKDOWN_ROWS_PER_CODE} 本（全件は JSON レポートを参照） | — | — |`);
+  return lines;
+}
+
 export function renderMarkdownReport(report: ConvertReport, warnings: readonly ReportWarning[], ctx: ReportContext): string {
   const { processed, notChecked } = describeScope(report, ctx);
   const count = (s: WarningSeverity) => warnings.filter(w => w.severity === s).length;
@@ -95,6 +130,7 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
     lines.push("", "## プレイヤー向けの案内", "", "配布ページなどに次の案内を載せてください。", "");
     lines.push(`> BE 版では、Java 版の \`/trigger <名前> [add|set <値>]\` の代わりに、チャットで \`/je2be:trigger <名前> [add|set <値>]\` と入力します（対象: ${triggers.map(code).join("、")}）。`);
   }
+  lines.push(...renderChainStops(report));
   lines.push("", "## 詳細", "");
   if (!warnings.length) lines.push("警告はありません。");
   else lines.push(`同じ分野・重大度・コードの警告が ${MARKDOWN_ROWS_PER_CODE} 件を超える場合は、先頭の ${MARKDOWN_ROWS_PER_CODE} 件だけを示します。全件は JSON レポートの \`warnings\` にあります。`, "");
@@ -109,9 +145,7 @@ export function renderMarkdownReport(report: ConvertReport, warnings: readonly R
       lines.push("| どこが | 何が | なぜ | 対処 | コード |", "| --- | --- | --- | --- | --- |");
       for (const [c, same] of groupBy(group, w => w.code)) {
         for (const w of same.slice(0, MARKDOWN_ROWS_PER_CODE)) {
-          // ランタイムの理由は日本語を含んでも英語の内部の文が前に付く。
-          const why = w.detail && isJapanese(w.detail) && !w.detail.startsWith("unsupported runtime command: ") && w.detail !== w.message ? `${w.message}（詳細: ${w.detail}）` : w.message;
-          lines.push(`| ${cell(w.where)} | ${w.what ? code(w.what) : "—"} | ${cell(why)} | ${cell(w.remedy)} | ${w.code} |`);
+          lines.push(`| ${cell(w.where)} | ${w.what ? code(w.what) : "—"} | ${cell(explain(w.message, w.detail))} | ${cell(w.remedy)} | ${w.code} |`);
         }
         const omitted = same.length - MARKDOWN_ROWS_PER_CODE;
         if (omitted > 0) lines.push(`| ほか ${omitted} 件（全件は JSON レポートを参照） | — | — | — | ${c} |`);

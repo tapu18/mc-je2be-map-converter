@@ -55,6 +55,13 @@ it("rejects play steps it cannot turn into buttons", () => {
   expect(() => toPlaytest(base([{ run: "setblock 9 -60 9 minecraft:redstone_block" }]))).toThrow(/起動がない/);
 });
 
+it("rejects a button that also powers a neighbouring impulse through the block it is on", () => {
+  const at = (x: number) => ({ pos: [x, -60, 2] as [number, number, number], kind: "impulse" as const, facing: "south" as const, alwaysActive: false, command: "say a" });
+  const scenario = (x: number): Scenario => ({ ...base([{ run: "setblock 2 -60 1 minecraft:redstone_block" }]), actions: [{ commandBlocks: [at(2), at(x)] }] });
+  expect(() => toPlaytest(scenario(3))).toThrow(/別のインパルス（3 -60 2）/);
+  expect(() => toPlaytest(scenario(4))).not.toThrow();
+});
+
 it("writes pressed and released buttons for both editions", () => {
   const wall = { label: "x", pos: [0, 0, 0] as [number, number, number], facing: "north" as const };
   expect(javaButton(wall, true)).toBe("minecraft:stone_button[face=wall,facing=north,powered=true]");

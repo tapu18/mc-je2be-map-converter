@@ -26,10 +26,10 @@ import { registerSignClicks, setSignClickRegistry, SignClickRegistry } from "./s
 import { StartupQueue } from "./startup-queue.ts";
 
 let session: RuntimeSession | undefined, queue: StartupQueue;
-const recordScoreEvent = vi.fn(), halt = vi.fn(), execute = vi.fn(() => ({status: "executed", projection: {ok: true}, core: {success: true, result: 1}}));
+const recordScoreEvent = vi.fn(), queueScoreEvent = vi.fn(), halt = vi.fn(), execute = vi.fn(() => ({status: "executed", projection: {ok: true}, core: {success: true, result: 1}}));
 const fire = (name: string, event: unknown) => { for (const listener of fake.listeners.get(name) as Listener[]) listener(event); };
 const runLater = () => { for (const callback of fake.later.splice(0)) callback(); };
-const start = () => { session = {state: {}, recordScoreEvent, halt, execute, isConsistent: true} as unknown as RuntimeSession; queue.open(); };
+const start = () => { session = {state: {}, recordScoreEvent, queueScoreEvent, halt, execute, isConsistent: true} as unknown as RuntimeSession; queue.open(); };
 const events = () => vi.mocked(advancementGrants).mock.calls.map(([, event]) => event);
 const being = (id: string, typeId: string) => ({id, typeId, name: id, isValid: true, isSneaking: false, location: {x: 0, y: 0, z: 0}, dimension: {id: "minecraft:overworld"},
   getTags: () => [], getRotation: () => ({x: 0, y: 0}), getComponent: (_: string): unknown => undefined});
@@ -41,7 +41,7 @@ beforeEach(() => {
   fake.later.length = 0;
   vi.clearAllMocks();
   registerAdvancementTriggers(() => session, queue);
-  registerScoreCriteria(() => session, queue);
+  registerScoreCriteria(() => session, queue, [["minecraft:tuff_bricks", [["minecraft:tuff_bricks"]]]]);
   registerSignClicks(() => session, queue);
 });
 
@@ -91,6 +91,21 @@ it("keeps score events", () => {
   expect(recordScoreEvent).not.toHaveBeenCalled();
   start();
   expect(recordScoreEvent).toHaveBeenCalledExactlyOnceWith("Alice", ["minecraft.custom:minecraft.leave_game"]);
+});
+
+it("counts a block mined with the right tool in survival mode, also during the startup (#1425)", () => {
+  const mine = (id: string, tool: string | undefined, mode = "Survival") => fire("after.playerBreakBlock", {
+    player: {...being("Alice", "minecraft:player"), getGameMode: () => mode}, itemStackBeforeBreak: tool && {typeId: tool},
+    brokenBlockPermutation: {type: {id}, getAllStates: () => ({})}});
+  const pickaxe = "minecraft:wooden_pickaxe";
+  mine("minecraft:tuff_bricks", pickaxe);
+  expect(queueScoreEvent).not.toHaveBeenCalled();
+  start();
+  mine("minecraft:tuff_bricks", pickaxe, "Adventure");
+  mine("minecraft:tuff_bricks", pickaxe, "Creative");
+  mine("minecraft:tuff_bricks", undefined);
+  mine("minecraft:tuff", pickaxe);
+  expect(queueScoreEvent.mock.calls).toEqual([["Alice", ["minecraft.mined:minecraft.tuff_bricks"]], ["Alice", ["minecraft.mined:minecraft.tuff_bricks"]]]);
 });
 
 it("cancels a click on a converted sign and runs it when the session starts", () => {

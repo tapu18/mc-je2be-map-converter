@@ -33,6 +33,17 @@ describe("block_state {Name, Properties} from Java 1.20–26.2", () => {
       expect(prepared(normalized.ir).block_state, version).toEqual(expected);
     }
   });
+  it("adds the default states that the summon leaves out, when they are known (#1419)", () => {
+    const defaults = (name: string) => name === "minecraft:stone_button" ? {face: "wall", facing: "north", powered: "false"} : undefined;
+    for (const [snbt, expected] of [
+      ['{block_state:{Name:"stone_button",Properties:{facing:"east"}}}', {id: "minecraft:stone_button", properties: {face: "wall", facing: "east", powered: "false"}}],
+      ['{block_state:{Name:"minecraft:stone"}}', "minecraft:stone"],
+    ] as const) {
+      const normalized = normalizeCommandIR(summon("minecraft:block_display", snbt), "1.20.4", defaults);
+      if (!normalized.ok) throw Error(normalized.reason);
+      expect(prepared(normalized.ir).block_state).toEqual(expected);
+    }
+  });
   it("keeps 26.3 semantics: Name is ignored and id is read", () => {
     const ir = summon("minecraft:block_display", '{block_state:{Name:"minecraft:stone"}}');
     const normalized = normalizeCommandIR(ir, "26.3");

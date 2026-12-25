@@ -45,6 +45,11 @@ jobs:
         with:
           path: ~/.cache/je2be
           key: servers-${{ hashFiles('tools/servers.json') }}
+      - name: Geyser 対応表の原データをキャッシュ
+        uses: actions/cache@v6
+        with:
+          path: servers/geyser-source
+          key: geyser-source-${{ hashFiles('packages/converter/src/geyser-source.ts') }}
       - name: Set up servers and mappings
         id: setup
         continue-on-error: true
@@ -88,6 +93,11 @@ jobs:
         with:
           path: ~/.cache/je2be
           key: servers-${{ hashFiles('tools/servers.json') }}
+      - name: Geyser 対応表の原データをキャッシュ
+        uses: actions/cache@v6
+        with:
+          path: servers/geyser-source
+          key: geyser-source-${{ hashFiles('packages/converter/src/geyser-source.ts') }}
       - name: 版別 Java のアーカイブをキャッシュ
         if: matrix.group == 'grammar'
         uses: actions/cache@v6
@@ -153,6 +163,11 @@ jobs:
         with:
           path: ~/.cache/je2be
           key: servers-${{ hashFiles('tools/servers.json') }}
+      - name: Geyser 対応表の原データをキャッシュ
+        uses: actions/cache@v6
+        with:
+          path: servers/geyser-source
+          key: geyser-source-${{ hashFiles('packages/converter/src/geyser-source.ts') }}
       - run: npm run setup:servers
       - run: npm run setup:mappings -- --blocks "servers/reports-$(node -p "require('./tools/servers.json').java.version")/reports/blocks.json"
       - name: Re-record Java scenarios

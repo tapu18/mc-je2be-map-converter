@@ -28,6 +28,8 @@ beforeEach(() => {
   });
 });
 afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   vi.doUnmock("./geyser-source.ts");
   vi.resetModules();
@@ -72,4 +74,54 @@ it("generates the current mapping tables alongside legacy Geyser files and detec
   writeFileSync(join(source, "blocks.nbt"), "corrupt");
   await expect(fetchGeyserSources(cache)).rejects.toThrow(/blocks\.nbt: SHA-256 mismatch/);
   expect(fetcher).not.toHaveBeenCalled();
+});
+
+/** 最初の要求（blocks.nbt）だけ responses を順に返し、尽きたら正しい原データを返す。待ち時間は偽の時計で進める。 */
+async function fetchWith(responses: (() => Response)[]) {
+  vi.useFakeTimers();
+  const warn = vi.spyOn(console, "warn").mockImplementation(() => {});
+  const fetcher = vi.fn(async (url: string) => {
+    const next = responses.shift();
+    if (next) return next();
+    return new Response(new Uint8Array(Buffer.from(sources[basename(new URL(url).pathname) as keyof typeof sources])));
+  });
+  vi.stubGlobal("fetch", fetcher);
+  const { fetchGeyserSources } = await import("./geyser.ts");
+  const started = Date.now();
+  const result = fetchGeyserSources(directory).then(source => ({ source }), (error: Error) => ({ error }));
+  await vi.runAllTimersAsync();
+  return { result: await result, fetcher, warn, elapsed: Date.now() - started };
+}
+const status = (code: number, headers: Record<string, string> = {}) => () => new Response("", { status: code, headers });
+
+it("retries HTTP 429, 5xx and connection errors, then saves the verified file (#1462)", async () => {
+  const { result, fetcher, warn, elapsed } = await fetchWith([
+    status(503), status(429, { "retry-after": "20" }), () => { throw new TypeError("fetch failed"); },
+  ]);
+  if (!("source" in result)) throw result.error;
+  expect(readFileSync(join(result.source, "blocks.nbt"))).toEqual(sources["blocks.nbt"]);
+  expect(fetcher).toHaveBeenCalledTimes(3 + 5);
+  expect(warn).toHaveBeenCalledTimes(3);
+  expect(elapsed).toBe(2_000 + 20_000 + 8_000);
+});
+
+it("caps a long Retry-After", async () => {
+  const { result, elapsed } = await fetchWith([status(429, { "retry-after": "3600" })]);
+  expect(result).toHaveProperty("source");
+  expect(elapsed).toBe(60_000);
+});
+
+it("gives up after five attempts when the failure persists", async () => {
+  const { result, fetcher } = await fetchWith(Array.from({ length: 10 }, () => status(503)));
+  expect(result).toMatchObject({ error: { message: expect.stringMatching(/blocks\.nbt: HTTP 503$/) } });
+  expect(fetcher).toHaveBeenCalledTimes(5);
+});
+
+it.each([
+  ["HTTP 404", status(404), /blocks\.nbt: HTTP 404$/],
+  ["a hash mismatch", () => new Response("tampered"), /blocks\.nbt: SHA-256 mismatch/],
+])("does not retry %s", async (_name, response, message) => {
+  const { result, fetcher } = await fetchWith([response]);
+  expect(result).toMatchObject({ error: { message: expect.stringMatching(message) } });
+  expect(fetcher).toHaveBeenCalledTimes(1);
 });

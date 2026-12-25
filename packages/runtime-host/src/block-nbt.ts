@@ -9,6 +9,7 @@ import { containerLock, isComparableLock, setContainerLock } from "./container-l
 import { bedrockDimension } from "./native.ts";
 import { editLoadBlock, loadBlockRoot, loadBlockType } from "./load-blocks.ts";
 import { awaitsLoot, forgetSavedLoot } from "./saved-loot.ts";
+import { isMovingBlock, movingPistonRoot, UnreadableMovingBlock } from "./moving-pistons.ts";
 import { potItem, potType, UnreadablePot } from "./decorated-pot.ts";
 import { bookshelfItems, bookshelfType, writtenBookContent } from "./bookshelf.ts";
 
@@ -69,6 +70,11 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
     if (load) {
       if (position) for (const [axis, key] of ["x", "y", "z"].entries()) load.value.set(key, nbt.int(position[axis]!));
       return load;
+    }
+    if (isMovingBlock(block)) {
+      const root = movingPistonRoot(block);
+      if (position) for (const [axis, key] of ["x", "y", "z"].entries()) root.value.set(key, nbt.int(position[axis]!));
+      return root;
     }
     const shelf = block.typeId === bookshelfType;
     const books = shelf ? bookshelfItems(block) : undefined;
@@ -240,7 +246,7 @@ export function blockNbt(itemIds: ReadonlyMap<string, string>) {
   return {virtual, edit, place, read: (dimension: string, position: Position): BlockNbtRead => {
     const block = at(dimension, position);
     try { return block && virtual(block, position); } catch (error) {
-      if (error instanceof UnreadablePot) return fail(error.message);
+      if (error instanceof UnreadablePot || error instanceof UnreadableMovingBlock) return fail(error.message);
       throw error;
     }
   }};

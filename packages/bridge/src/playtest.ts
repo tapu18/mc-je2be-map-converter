@@ -79,6 +79,21 @@ function triggerButton(pos: Vec3, blocks: ScenarioCommandBlock[], label: string)
   return undefined;
 }
 
+/**
+ * setblock で置いた押下済みのボタンは、自分の隣のインパルスを同じ tick に動かす。BE では付いたブロックの隣も動かし
+ * （Java は動かさない。#1437）、その順も決まらない（#722）ので、
+ * 1つのボタンが複数のインパルスを動かす配置は比べられない（#1472）
+ */
+function rejectSharedPower(id: string, buttons: PlaytestButton[], blocks: ScenarioCommandBlock[]): void {
+  const directions = Object.values(OFFSETS);
+  for (const { label, pos, facing } of buttons) {
+    const attached = add(pos, OFFSETS[facing].map((v) => -v) as Vec3);
+    const powered = [pos, attached].flatMap((p) => directions.map((d) => add(p, d)));
+    const other = blocks.find((b) => b.kind === "impulse" && b.alwaysActive === false && !same(b.pos, attached) && powered.some((p) => same(p, b.pos)));
+    if (other) throw new Error(`${id}: ${label}のボタンが別のインパルス（${other.pos.join(" ")}）も動かす。コマンドブロックの間を空ける`);
+  }
+}
+
 export function toPlaytest(s: Scenario): Playtest {
   if (!s.id || !s.play) throw new Error(`${s.id ?? "?"}: 変換シナリオ（play あり）だけを作り替えられる`);
   const blocks = commandBlocks(s.actions);
@@ -124,6 +139,7 @@ export function toPlaytest(s: Scenario): Playtest {
     extra.push({ commandBlocks: prep });
     buttons.unshift({ label: "準備", pos: [PREP_X, y, 1], facing: "north" });
   }
+  rejectSharedPower(s.id, buttons, [...blocks, ...commandBlocks(extra)]);
   for (const b of buttons) extra.push({ run: `setblock ${b.pos.join(" ")} ${javaButton(b, false)}` });
   // 押した後は、元のシナリオがその起動の後に進める tick（最低 5 tick）だけ待つ
   const steps: PlaytestStep[] = buttons.map((button) => ({ button, ticks: Math.max(PRESS_TICKS, waits[triggers.indexOf(button)] ?? 0) }));
