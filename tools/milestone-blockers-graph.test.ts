@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { analyzeBlockers, formatReport } from './milestone-blockers-graph.ts';
+import { analyzeBlockers, formatReport, unattendedDependencies } from './milestone-blockers-graph.ts';
 import type { GraphIssue } from './milestone-blockers-graph.ts';
 
 const issue = (number: number, labels: string[], deps: number[] = [], milestone?: string): GraphIssue => ({
@@ -111,5 +111,27 @@ describe('milestone blockers', () => {
     ]);
     expect(report.leaves.map(r => r.issue.number)).toEqual([8, 5]);
     expect(formatReport(report)).toContain('| #2 | Blocked: 上流の修正 A \\| B を待つ | 1 |  | #1 | Issue 2 |');
+  });
+
+  it('warns about dependencies of claimed blocked issues that have neither a state label nor a claim', () => {
+    const open = [
+      issue(1, ['status:blocked'], [10, 11, 12, 13, 14, 90]),
+      issue(2, ['status:blocked'], [10, 15]),
+      issue(3, ['status:blocked'], [16]), // claim がない
+      issue(4, ['status:in-progress'], [16]), // 待っていない
+      issue(10, ['type:infra']),
+      issue(11, ['status:ready']),
+      issue(12, []), // claim がある
+      issue(13, ['needs-approval']),
+      issue(14, ['owner-task']),
+      issue(15, []),
+      issue(16, []),
+    ];
+    const unattended = unattendedDependencies(open, new Set([1, 2, 4, 12]));
+    expect(unattended.map(u => [u.issue.number, u.waiting])).toEqual([[10, [1, 2]], [15, [2]]]);
+    // 目標の依存ツリーの外でも出す
+    const text = formatReport(analyzeBlockers(open, [90], [11]), unattended);
+    expect(text).toContain('## 警告\n\n- 状態ラベルも claim もない依存先: #10（#1 #2 の worker が待っている。Issue 10）');
+    expect(formatReport(analyzeBlockers(open, [90], [11]), [])).not.toContain('## 警告');
   });
 });
