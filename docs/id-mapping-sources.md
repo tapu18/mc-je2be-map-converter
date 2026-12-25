@@ -173,6 +173,8 @@ JSON にはブロック35,723状態、アイテム1,658件、サウンド1,917�
 
 取得元は `packages/converter/src/geyser-source.ts` の固定コミットと SHA-256。
 `blocks.nbt`・`items.json`・`sounds.json`・`particles.json`・`LICENSE` を `servers/geyser-source/<revision>/` に取得する。
+HTTP 429・5xx・通信エラーは間隔を空けて4回まで再試行し、404 や SHA-256 の不一致はすぐ失敗にする。
+CI は `servers/geyser-source/` を `geyser-source.ts` のハッシュをキーにしてキャッシュする（#1462）。
 `--source-dir` は取得先の親ディレクトリを指定する。オフラインでは原データを直接置いた
 ディレクトリも指定でき、どちらの場合も固定 SHA-256 と照合する。
 JE の `blocks.json` も固定 SHA-256 と照合する。Geyser の配列位置と JE の数値状態 ID を
