@@ -1,5 +1,5 @@
 import { system, world, type Entity, type EntityDamageSource, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
-import { achieveAdvancements, itemComponentsProperty, type AdvancementEvent, type ExecutionResult, type ItemOperation, type RewardCall, type RuntimeState } from "@je2be/core/host";
+import { achieveAdvancements, itemComponentsProperty, type AdvancementEvent, type EventCriterion, type ExecutionResult, type ItemOperation, type RewardCall, type RuntimeState } from "@je2be/core/host";
 import { attackerOf, carried, credited, creditedPlayer, creditHit, damage, entity, inventoryOf, item, sameStack } from "./advancement-events.ts";
 import { hurtByCommand } from "./damage.ts";
 
@@ -9,12 +9,13 @@ import { hurtByCommand } from "./damage.ts";
 
 type Change = {player: string; slot: number; before: ItemStack | undefined; after: ItemStack | undefined; started: boolean};
 /** What commands of this tick have granted and Bedrock has not reported yet. Its events arrive in the same tick. */
-const granted = {tick: -1, hits: [] as string[], deaths: new Set<string>(), changes: [] as Change[]};
+const granted = {tick: -1, hits: [] as string[], deaths: new Set<string>(), counted: new Set<string>(), changes: [] as Change[]};
 function current(): typeof granted {
   if (granted.tick !== system.currentTick) {
     granted.tick = system.currentTick;
     granted.hits = [];
     granted.deaths.clear();
+    granted.counted.clear();
     granted.changes = [];
   }
   return granted;
@@ -29,6 +30,9 @@ export function achievedHit(id: string, source: EntityDamageSource): boolean {
   return at >= 0;
 }
 export const achievedDeath = (id: string): boolean => current().deaths.delete(id);
+export const DEATH_CRITERIA: readonly EventCriterion[] = ["deathCount", "minecraft.custom:minecraft.deaths"];
+/** Whether a command has counted this player's death for the score criteria. */
+export const countedDeath = (id: string): boolean => current().counted.delete(id);
 /** One command can write a slot more than once, so its events run from the stack before it to the stack after it. */
 export function achievedChange({player, slot, beforeItemStack, itemStack}: PlayerInventoryItemChangeAfterEvent): boolean {
   const {changes} = current(), at = changes.findIndex(change => change.player === player.id && change.slot === slot);
@@ -59,11 +63,15 @@ const isPlayer = (e: Entity | undefined): e is Player => e?.typeId === "minecraf
 /** Native commands whose effect on the inventory or whose kills Java grants at once. `enchant` is not measured. */
 const nativeItems = /(?:^|\srun )(?:give|clear|replaceitem)\s/m, nativeKill = /(?:^|\srun )kill(?:\s|$)/m;
 
-/** Watches the commands of one session. Nothing is read without an advancement that listens to the trigger. */
+/** Watches the commands of one session. Nothing is read without an advancement or a score criterion that listens. */
 export class CommandEvents {
   private readonly state: RuntimeState;
+  private readonly score: (holder: string, criteria: readonly EventCriterion[]) => void;
   private rewards: RewardCall[] = [];
-  constructor(state: RuntimeState) { this.state = state; }
+  constructor(state: RuntimeState, score: (holder: string, criteria: readonly EventCriterion[]) => void) {
+    this.state = state;
+    this.score = score;
+  }
 
   /** The rewards of what the commands did since the last call. */
   take(): readonly RewardCall[] {
@@ -75,7 +83,7 @@ export class CommandEvents {
 
   native<T>(command: string, run: () => T): T {
     if (nativeItems.test(command)) return this.inventories(() => world.getAllPlayers(), run);
-    return nativeKill.test(command) ? this.kills(run) : run();
+    return nativeKill.test(command) ? this.kills(() => world.getAllPlayers(), run) : run();
   }
   /** Java notices what `loot give` adds only when the player ticks, as the after events do. */
   items(operation: ItemOperation, run: () => ExecutionResult): ExecutionResult {
@@ -102,7 +110,22 @@ export class CommandEvents {
     return result;
   }
 
-  damage(run: () => ExecutionResult): ExecutionResult {
+  /** Java counts a player's death inside the command that kills, so the next line reads it (#1485). */
+  private counting<T>(targets: () => (Entity | undefined)[], run: () => T): T {
+    if (![...this.state.scores.eventCriteria.values()].some(criterion => DEATH_CRITERIA.includes(criterion))) return run();
+    const players = targets().filter(isPlayer).filter(alive);
+    const result = run();
+    for (const player of players) if (dead(player)) {
+      current().counted.add(player.id);
+      this.score(player.name, DEATH_CRITERIA);
+    }
+    return result;
+  }
+
+  damage(id: string, run: () => ExecutionResult): ExecutionResult {
+    return this.counting(() => [world.getEntity(id)], () => this.hits(run));
+  }
+  private hits(run: () => ExecutionResult): ExecutionResult {
     const {triggers} = this.state.advancements;
     if (!triggers.has("player_hurt_entity") && !triggers.has("player_killed_entity") && !triggers.has("entity_hurt_player")) return run();
     hit = undefined;
@@ -120,7 +143,8 @@ export class CommandEvents {
   }
 
   /** A `kill` names no attacker, so only entities that a player has hit recently count. */
-  kills<T>(run: () => T): T {
+  kills<T>(targets: () => (Entity | undefined)[], run: () => T): T { return this.counting(targets, () => this.credits(run)); }
+  private credits<T>(run: () => T): T {
     if (!this.state.advancements.triggers.has("player_killed_entity")) return run();
     const victims = credited().map(id => world.getEntity(id)).filter(e => e !== undefined).filter(alive);
     const result = run();
