@@ -7,10 +7,12 @@ import type { Vec3 } from "./java-dump.ts";
 
 const range = { from: [0, -50, 0] as Vec3, to: [15, -46, 4] as Vec3 };
 const reset = "fill 0 -50 0 15 -46 4 minecraft:air";
-const cloneSetup = [reset, "fill 1 -49 1 3 -49 1 minecraft:air", "setblock 1 -49 1 minecraft:stone",
+// The filter must not be one of the 12 types that Bedrock's clone also applies to other blocks (#1547): those go to the runtime.
+const filterBlock = "minecraft:gold_block";
+const cloneSetup = [reset, "fill 1 -49 1 3 -49 1 minecraft:air", `setblock 1 -49 1 ${filterBlock}`,
   "setblock 2 -49 1 minecraft:dirt", "fill 7 -49 1 9 -49 1 minecraft:glass"];
 const cases: { name: string; setup: string[]; command: string }[] = [];
-for (const mask of ["", "replace", "masked", "filtered minecraft:stone"]) {
+for (const mask of ["", "replace", "masked", `filtered ${filterBlock}`]) {
   for (const mode of mask ? ["", "normal", "force", "move"] : [""]) {
     cases.push({ name: `clone ${mask} ${mode}`, setup: cloneSetup,
       command: `clone 1 -49 1 3 -49 1 7 -49 1 ${mask} ${mode}`.trim() });
@@ -39,12 +41,12 @@ it("compares clone/fill/setblock modes with Java and probes all 121 grammar shap
   const shapes: { command: string; unsupported: boolean }[] = [];
   const values: Record<string, string> = {
     "minecraft:block_pos": "0 -49 0", "minecraft:block_state": "minecraft:stone",
-    "minecraft:block_predicate": "minecraft:stone", "minecraft:dimension": "minecraft:overworld",
+    "minecraft:block_predicate": filterBlock, "minecraft:dimension": "minecraft:overworld",
   };
   function walk(node: CommandTreeNode, parts: string[]): void {
     if (node.executable) {
       const command = parts.join(" ");
-      shapes.push({ command, unsupported: /\b(strict|from|to)\b/.test(command) || /replace minecraft:stone (destroy|hollow|outline)$/.test(command) });
+      shapes.push({ command, unsupported: /\b(strict|from|to)\b/.test(command) || /replace minecraft:gold_block (destroy|hollow|outline)$/.test(command) });
     }
     for (const [name, child] of Object.entries(node.children ?? {})) {
       const value = child.type === "literal" ? name
@@ -61,9 +63,11 @@ it("compares clone/fill/setblock modes with Java and probes all 121 grammar shap
     .filter(r => !r.ok)).toEqual([]);
 
   for (const source of ["clone ~ ~ ~ ~2 ~ ~ ~1 ~ ~ replace move", "clone 1 -49 1 3 -49 1 2 -49 1 masked move",
-    "clone 1 -49 1 3 -49 1 2 -49 1 filtered minecraft:stone move"]) {
+    `clone 1 -49 1 3 -49 1 2 -49 1 filtered ${filterBlock} move`]) {
     expect(rewriteCommand(source, ctx), source).toMatchObject({ status: "unsupported" });
   }
+  expect(rewriteCommand("clone 1 -49 1 3 -49 1 7 -49 1 filtered minecraft:stone", ctx))
+    .toMatchObject({ status: "unsupported", issues: [{ message: expect.stringContaining("別のブロック（granite") }] });
   for (const source of ["clone ~ ~ ~ ~2 ~ ~ 1 -49 1 replace move", "clone ^ ^ ^ ^2 ^ ^ ^1 ^ ^ replace move"]) {
     expect(rewriteCommand(source, ctx), source).toMatchObject({ issues: [{ severity: "warning", message: expect.stringContaining("重なる") }] });
   }
@@ -126,7 +130,7 @@ it("compares clone/fill/setblock modes with Java and probes all 121 grammar shap
       const observed = actual.result!.map(({ pos, type }) => ({ pos, type }));
       if (c.name === "overlap move") {
         expect(observed).not.toEqual(expected.get(c.name));
-        expect(observed.find(b => b.pos.join(",") === "1,-49,1")?.type).toBe("minecraft:stone");
+        expect(observed.find(b => b.pos.join(",") === "1,-49,1")?.type).toBe(filterBlock);
         expect(expected.get(c.name)!.find(b => b.pos.join(",") === "1,-49,1")?.type).toBe("minecraft:air");
       } else expect(observed, c.name).toEqual(expected.get(c.name));
     }
