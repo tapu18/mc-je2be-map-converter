@@ -1,6 +1,6 @@
 import type { ItemStack } from "@minecraft/server";
 import {
-  child, componentStackSpec, copyNbt, equalNbt, nbt, nbtOrigin, setNbtOrigin,
+  child, componentStackSpec, copyNbt, equalNbt, javaEnchantmentId, nbt, nbtOrigin, setNbtOrigin,
   type ItemBlocks, type NbtCompound, type NbtTag,
 } from "@je2be/core/host";
 import { buildStack } from "./item-command.ts";
@@ -11,6 +11,17 @@ import { itemLore, setItemLore, stackCodec, storedItemComponents, storeItemCompo
 const numeric = (tag: NbtTag | undefined): number | undefined =>
   tag && (typeof tag.value === "number" || typeof tag.value === "bigint") ? Math.trunc(Number(tag.value)) : undefined;
 const nameKey = "minecraft:custom_name", loreKey = "minecraft:lore", itemNameKey = "minecraft:item_name";
+
+const unbreakableKey = "minecraft:unbreakable";
+
+/** The Java components of what `keepEffects` keeps. */
+function stackEffects(stack: ItemStack, id: string): Map<string, NbtTag> {
+  const effects = new Map<string, NbtTag>(), enchantments = stack.getComponent("minecraft:enchantable")?.getEnchantments() ?? [];
+  if (enchantments.length) effects.set(id === "minecraft:enchanted_book" ? "minecraft:stored_enchantments" : "minecraft:enchantments",
+    nbt.compound(Object.fromEntries(enchantments.map(({type, level}) => [javaEnchantmentId(type.id), nbt.int(level)]))));
+  if (stack.getComponent("minecraft:durability")?.unbreakable) effects.set(unbreakableKey, nbt.compound({}));
+  return effects;
+}
 
 /** Java reads a stack of air as no item. */
 const isAir = (tag: NbtCompound) => ["minecraft:air", "air"].includes(child(tag, "id")?.value as string);
@@ -96,17 +107,8 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
     return stack;
   }
 
-  /**
-   * Edit one stack under the key `Item`. Unlike `entry`, the root also has the name and the lore, so that commands can change
-   * or remove them. The root of an empty frame has no item, and the result has no `stack` when the edit leaves none.
-   */
-  function editItem(stack: ItemStack | undefined, change: (root: NbtCompound) => number | string, {json, blocks, fresh}: {json: boolean; blocks?: ItemBlocks | undefined; /** The command wrote all the components. */ fresh: boolean}): {changed: number; stack?: ItemStack | undefined} | {error: string} {
-    if (!stack) {
-      const root = nbt.compound({}), changed = change(root);
-      if (typeof changed === "string") return {error: changed};
-      const after = child(root, "Item");
-      return {changed, stack: after?.type === "compound" && !isAir(after) ? stackFor(after, json, blocks) : undefined};
-    }
+  /** The NBT of a stack with its name, lore, enchantments and `unbreakable`, which `entry` leaves out. */
+  function fullStack(stack: ItemStack, json: boolean) {
     const id = child(entry(stack), "id")!.value as string;
     const read = (components: Record<string, NbtTag>) => {
       const result = componentStackSpec(id, nbt.compound(components), json, () => undefined);
@@ -122,7 +124,34 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
     const lore = lines.length ? nbt.list("string", stands) : undefined;
     if (name) components.value.set(nameKey, name);
     if (lore) components.value.set(loreKey, lore);
+    const effects = stackEffects(stack, id);
+    for (const [key, value] of effects) components.value.set(key, value);
     if (components.value.size) tag.value.set("components", components);
+    return {tag, name, lore, lines, stands, effects, read};
+  }
+
+  /** `fullStack` for a command that reads it. A translated line has no text to give, so the lore is left out. */
+  function wholeStack(stack: ItemStack, json: boolean): NbtCompound {
+    const {tag, lines} = fullStack(stack, json), components = child(tag, "components");
+    if (components?.type === "compound" && lines.some(line => typeof line !== "string")) {
+      components.value.delete(loreKey);
+      if (!components.value.size) tag.value.delete("components");
+    }
+    return tag;
+  }
+
+  /**
+   * Edit one stack under the key `Item`. Unlike `entry`, the root is a `fullStack`, so that commands can change or remove the
+   * name and the lore. The root of an empty frame has no item, and the result has no `stack` when the edit leaves none.
+   */
+  function editItem(stack: ItemStack | undefined, change: (root: NbtCompound) => number | string, {json, blocks, fresh}: {json: boolean; blocks?: ItemBlocks | undefined; /** The command wrote all the components. */ fresh: boolean}): {changed: number; stack?: ItemStack | undefined} | {error: string} {
+    if (!stack) {
+      const root = nbt.compound({}), changed = change(root);
+      if (typeof changed === "string") return {error: changed};
+      const after = child(root, "Item");
+      return {changed, stack: after?.type === "compound" && !isAir(after) ? stackFor(after, json, blocks) : undefined};
+    }
+    const {tag, name, lore, lines, stands, effects, read} = fullStack(stack, json);
     const root = nbt.compound({Item: copyNbt(tag)}), changed = change(root);
     if (typeof changed === "string") return {error: changed};
     if (!changed) return {changed};
@@ -140,8 +169,18 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
     const nextName = kept.value.get(nameKey), nextLore = kept.value.get(loreKey);
     kept.value.delete(nameKey);
     kept.value.delete(loreKey);
+    let base = stack;
+    for (const [key, before] of effects) {
+      const next = kept.value.get(key);
+      // The new stack is made from this one, which already has them.
+      if (next && equalNbt(next, before)) kept.value.delete(key);
+      else if (key !== unbreakableKey) {
+        base = stack.clone();
+        base.getComponent("minecraft:enchantable")?.removeAllEnchantments();
+      }
+    }
     const plain = nbt.compound({...Object.fromEntries(after.value), components: kept});
-    setNbtOrigin(plain, stack);
+    setNbtOrigin(plain, base);
     const next = stackFor(plain, json, blocks);
     if (!next) return {changed};
     if (nextName ? !name || !equalNbt(nextName, name) : name) {
@@ -159,5 +198,5 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
     return {changed, stack: next};
   }
 
-  return {entry, stackFor, editItem};
+  return {entry, stackFor, editItem, wholeStack};
 }

@@ -3,7 +3,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import {
-  blockItemWarnings, CommandParser, entityItemValueRejection, evaluatesInRuntime, functionHostProfile, itemCommandRejection, itemWriteFrameTypes, itemWriteReplaces, itemWriteWarnings, MappingLookup,
+  blockItemWarnings, CommandParser, entityItemValueRejection, evaluatesInRuntime, functionHostProfile, itemCommandRejection, itemWriteFrameTypes, itemWriteReplaces, itemWriteWarnings, wholeItemRead, wholeItemReadWarnings, MappingLookup,
   prepareItemBlocks, runtimeLineRejection, toCommandIR, type CommandTreeNode,
 } from "@je2be/core";
 import { paths } from "./paths.ts";
@@ -23,6 +23,29 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     return runtimeLineRejection(ir, functionHostProfile, {mappings})?.error ?? itemCommandRejection(ir, mappings) ?? entityItemValueRejection(ir, mappings);
   };
   const item = "@e[type=item,limit=1]";
+
+  it("accepts the whole NBT of a target that the line names as a dropped item (#1497)", () => {
+    for (const line of [`data get entity ${item}`, "execute if entity @s[type=item] run data modify storage a:b c set from entity @s",
+      "execute as @e[type=item] at @s run data modify storage a:b c set from entity @s", `data modify entity ${item} {} merge from entity ${item}`]) {
+      expect(rejection(line), line).toBeUndefined();
+      expect(wholeItemReadWarnings(parse(line)), line).toEqual([wholeItemRead]);
+    }
+    for (const line of ["data get entity @s", "data get entity @e[limit=1]", "data get entity @e[type=zombie,limit=1]", "data get entity @p",
+      "execute as @e[type=item] on origin run data get entity @s", "execute unless entity @s[type=item] run data get entity @s"]) {
+      expect(rejection(line), line).toContain("whole NBT is not supported");
+      expect(wholeItemReadWarnings(parse(line)), line).toEqual([]);
+    }
+    expect(wholeItemReadWarnings(parse(`data get entity ${item} Item`))).toEqual([]);
+  });
+
+  it("accepts a stack with other fields in a merge into a dropped item (#1497)", () => {
+    const value = '{Item:{id:"minecraft:stick",count:1},PickupDelay:0s,UUID:[I;1,2,3,4]}';
+    expect(rejection(`data merge entity ${item} ${value}`)).toBeUndefined();
+    expect(rejection(`data merge entity @e[type=item_frame,limit=1] ${value}`)).toContain("mixed-field");
+    const copy = (target: string) => itemWriteWarnings(parse(`data modify entity ${target} {} merge from storage a:b c`));
+    expect(copy(item)).toEqual([itemWriteReplaces]);
+    expect(copy("@s")).toEqual([]);
+  });
 
   it("accepts whole stacks, fields and parts of readable components", () => {
     for (const line of [

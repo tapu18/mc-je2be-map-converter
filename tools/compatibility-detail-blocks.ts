@@ -195,7 +195,7 @@ function nbtTable(context: RewriteContext): string {
   const display = [...displayKeys].map(key => ({ key, marks: judge(key, "1") }));
   if (new Set(display.map(({ marks }) => marks.join())).size !== 1) throw new Error("Display NBT keys are judged differently; list them one by one");
   rows.push([`表示エンティティのキー（${display.map(({ key }) => code(key)).join("、")}）`, ...display[0]!.marks, "`data`・`execute store` で読み書きできる。`text` のスコアとセレクタは書いた時点の値に固定する（Java と同じ）。回転・せん断・不均一な拡大を含む 16 成分の行列、`keybind`・`nbt`・`object` の文字は書けない"]);
-  rows.push(["NBT 全体（パスなし）", mark(ok("data get entity @e[limit=1]")), "—", "—", "—", ""]);
+  rows.push(["NBT 全体（パスなし）", mark(ok("data get entity @e[type=item,limit=1]")), "—", "—", "—", "落下アイテムだけ。種類は同じ行の `type=item` で判断し、書いていない行とほかの種類は不可。読めるキーだけを返す（[範囲](#落下アイテムの-nbt-全体)）"]);
   return table(["キー", "読み取り", "書き込み", "削除", "セレクタの `nbt=`", "条件"], rows);
 }
 

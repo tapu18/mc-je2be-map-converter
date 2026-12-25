@@ -12,7 +12,8 @@ import { itemConditionRejection } from "../features/item/command.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { nbt, type NbtTag } from "../nbt/nbt.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
-import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection, selfTypeAfter } from "./execute-steps.ts";
+import { compileModifier, entityConditionRejection, entityStorePathRejection, executeDimensionRejection } from "./execute-steps.ts";
+import { selfTypeAfter } from "./self-type.ts";
 import { clickRelationError, executorKinds, followExecutor, type ExecutorKinds, type StoppableTags } from "./executor-kinds.ts";
 import { profileHost, type HostProfile } from "./host-profile.ts";
 import { terminalRoute } from "./command.ts";
@@ -202,6 +203,9 @@ function writtenItems(line: CommandIR, open: Holes): {step?: ExecuteStep; target
   });
   const {name, nodes = []} = line.command ?? {}, [operation, kind, target, slot, from, item] = nodes;
   if (kind?.name !== "entity" || !target) return stores;
+  // The merge into the root can bring a stack. Without a type the target is more likely a display than an item (#1497).
+  if (operation?.name === "modify" && slot?.value?.kind === "nbtPath" && slot.value.path[0]?.kind === "filter" && from?.name === "merge"
+    && !nodes.some(node => node.value?.kind === "nbt")) return [...stores, {target, source: "copied", shared: true}];
   if (name === "data") {
     const source = dataItemSource(nodes, open);
     return source ? [...stores, {target, source, shared: false}] : stores;
@@ -247,6 +251,18 @@ export function itemWriteWarnings(ir: CommandIR): string[] {
     if (source !== "emptied" && (type === undefined || type === "minecraft:item")) warnings.add(itemWriteReplaces);
   }
   return [...warnings];
+}
+
+export const wholeItemRead = "whole NBT of a dropped item: keys and item components that Bedrock does not expose are left out";
+
+/** Reads of the whole NBT of a dropped item (#1497), through `return run` nesting. The runtime accepts no other type. */
+export function wholeItemReadWarnings(ir: CommandIR): string[] {
+  let line = ir;
+  while (line.command?.run) line = line.command.run;
+  const {name, nodes = []} = line.command ?? {};
+  if (name !== "data" || entityNbtForm(line)?.status !== "runtime") return [];
+  const at = nodes.findIndex(({name: word, kind}, index) => kind === "literal" && word === "entity" && (index === 1 ? nodes[0]?.name === "get" : nodes[index - 1]?.name === "from"));
+  return at > 0 && nodes[at + 1] && !nodes[at + 2] ? [wholeItemRead] : [];
 }
 
 /**
