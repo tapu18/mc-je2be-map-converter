@@ -7,7 +7,8 @@ import { joinLore, splitLore, type RawLore } from "./lore-data.ts";
 const data = (snbt: string) => parseSnbt(snbt) as NbtCompound;
 /** Bedrock returns every line as a raw message. */
 const saved = (lines: (RawLore | string)[]): RawLore[] => lines.map(line => typeof line === "string" ? {text: line} : line);
-const size = (line: RawLore | string) => JSON.stringify(line).length + 1;
+/** Bedrock wraps every line once more before it measures it. */
+const size = (line: RawLore | string) => JSON.stringify({rawtext: [line]}).length + 1;
 
 it.each([[[]], [["Opens the gate"]], [["first", "last"]], [[""]], [["x".repeat(1000)]], [["x".repeat(900)]], [[{rawtext: [{text: "a"}, {translate: "item.apple.name"}]}]]])(
   "keeps data beside the lore %# and gives the lore back", lines => {

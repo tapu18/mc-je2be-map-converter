@@ -13,10 +13,13 @@ export interface RawLore { rawtext?: RawLore[]; text?: string; translate?: strin
 
 /** A translation key without placeholders, so that the client does not print the arguments, which hold the data. */
 const carrier = "§r";
-/** Bedrock measures a raw line by its JSON text with a line end, and refuses more than 1,000 characters or 100 lines. */
+/**
+ * Bedrock measures a raw line by its JSON text with a line end, and refuses more than 1,000 characters or 100 lines. It puts
+ * every line into a `rawtext` first, also one that is a `rawtext` already (measured on BDS 1.26.71.1, #1468).
+ */
 const lineLimit = 1000, lineCount = 100;
 
-const length = (parts: RawLore[]) => JSON.stringify({rawtext: parts}).length + 1;
+const length = (parts: RawLore[]) => JSON.stringify({rawtext: [{rawtext: parts}]}).length + 1;
 const hidden = (data: string): RawLore => ({translate: carrier, with: [data]});
 const parts = (line: RawLore): RawLore[] => line.rawtext ?? [line];
 

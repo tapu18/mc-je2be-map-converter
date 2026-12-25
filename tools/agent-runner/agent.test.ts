@@ -45,6 +45,12 @@ it('includes the actionable retry reasons and failed check names', () => {
   expect(first).toContain('CI の完了は待たないでください');
   expect(first).toContain('CI の結果を見ないと満たせない完了条件');
   expect(first).not.toContain('draft で、実行中の CI はありません');
+  // Tests that always fail on the base are queued by the worker that finds them (#1493).
+  const always = first.split('\n').filter(line => line.includes('毎回落ちるテストなら'));
+  expect(always).toHaveLength(1);
+  for (const text of ['main の先端で再現を確かめた', 'status:ready・priority:high・type:bug', '<!-- agent-runner-failed-test: <テストのファイルのパス> > <テスト名> -->', 'docs/workflow.md'])
+    expect(always[0]).toContain(text);
+  expect(first).toContain('「毎回落ちるテスト」を除いて status:* を付けず');
   const finished = workerPrompt({ task, item, repo: 'owner/repo', root: '/repo', base: 'main', pr: { ...pr, mergeStateStatus: 'CLEAN', statusCheckRollup: [] } });
   expect(finished).toContain('PR #42 は draft で、実行中の CI はありません');
 });

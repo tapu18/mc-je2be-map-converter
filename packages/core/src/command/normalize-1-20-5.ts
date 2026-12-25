@@ -1,5 +1,6 @@
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { readJsonText, readNbtPath, type ArgumentValue, type ItemComponent, type NbtPathNode } from "./arguments.ts";
+import { legacyBannerTag } from "../features/item/banner.ts";
 import { VANILLA_ITEM_KEYS } from "./legacy-item-keys.ts";
 import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
@@ -134,6 +135,8 @@ function normalizePath(path: NbtPathNode[], source: string | undefined, write: P
   if (source === "entity") path = normalizeRootFilter(path);
   const display = source === "entity" ? normalizeDisplayItemPath(path) : undefined;
   if (display) return display;
+  // `Item.Count` of a dropped item or an item frame (#1468).
+  if (source === "entity" && !write && path.length === 2 && keyOf(path[0]) === "Item" && keyOf(path[1]) === "Count") return [path[0]!, keyNode("count")];
   if (source === "storage" || !hasTagPath(path)) return path;
   const root = keyOf(path[0]);
   let tagIndex: number | undefined;
@@ -159,18 +162,25 @@ function normalizePath(path: NbtPathNode[], source: string | undefined, write: P
 /** `Count` became an int `count`. Filters compare tag types, so the number changes type too. */
 const stackCount = (tag: NbtTag): NbtTag => tag.type === "byte" ? { type: "int", value: tag.value } : tag;
 
-/** Container and display items as the block NBT projection lists them. A stack whose `tag` cannot be converted, or without items, stays as written. */
-function normalizeBlockStacks(tag: NbtTag): NbtTag {
-  if (tag.type === "list") return { ...tag, value: tag.value.map(normalizeBlockStacks) };
+/**
+ * Container and display items as the block NBT projection lists them. A stack whose `tag` cannot be converted, or without items,
+ * stays as written. `written` stacks are whole values, not patterns, so that the parts of a banner get their components (#1468).
+ */
+function normalizeBlockStacks(tag: NbtTag, written = false): NbtTag {
+  if (tag.type === "list") return { ...tag, value: tag.value.map(entry => normalizeBlockStacks(entry, written)) };
   if (tag.type !== "compound") return tag;
-  const value = new Map([...tag.value].map(([key, child]): [string, NbtTag] => [key, key === "Items" ? normalizeBlockStacks(child) : child]));
+  const value = new Map([...tag.value].map(([key, child]): [string, NbtTag] => [key, key === "Items" ? normalizeBlockStacks(child, written) : child]));
   const legacy = value.get("tag"), count = value.get("Count");
   if (count && typeof count.value === "number" && count.value <= 0) return tag;
   if (legacy) {
-    const components = legacy.type === "compound" ? normalizeItemTag(legacy) : "旧アイテム tag は compound が必要";
+    const id = value.get("id");
+    const banner = written && legacy.type === "compound" && id?.type === "string" ? legacyBannerTag(id.value, legacy) : undefined;
+    const rest = banner?.rest ?? legacy;
+    const components = rest.type !== "compound" ? "旧アイテム tag は compound が必要" : banner && !rest.value.size ? [] : normalizeItemTag(rest);
     if (typeof components === "string") return tag;
     value.delete("tag");
-    value.set("components", { type: "compound", value: new Map(components.map(({ key, value }) => [key, value])) });
+    const converted = new Map([...components.map(({ key, value }): [string, NbtTag] => [key, value]), ...banner?.components ?? []]);
+    if (converted.size) value.set("components", { type: "compound", value: converted });
   }
   if (count) {
     value.delete("Count");
@@ -179,9 +189,9 @@ function normalizeBlockStacks(tag: NbtTag): NbtTag {
   return { type: "compound", value };
 }
 
-function legacyEntityItem<T extends NbtTag>(tag: T, key: string): T | NbtCompound {
+function legacyEntityItem<T extends NbtTag>(tag: T, key: string, written = false): T | NbtCompound {
   const item = tag.type === "compound" ? tag.value.get(key) : undefined;
-  return tag.type === "compound" && item ? { type: "compound", value: new Map([...tag.value, [key, normalizeBlockStacks(item)]]) } : tag;
+  return tag.type === "compound" && item ? { type: "compound", value: new Map([...tag.value, [key, normalizeBlockStacks(item, written)]]) } : tag;
 }
 
 /** Convert the `item` of an item display in entity NBT from `{id, Count, tag}`. */
@@ -315,14 +325,14 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
     const path = owner === "data" && nodes[0]?.name === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
     const root = path.length === 1 ? keyOf(path[0]) : undefined;
     // `item` of an item display, `Item` of a dropped item or an item frame (#1417).
-    const stack = root === "item" || root === "Item" ? normalizeBlockStacks(value.value)
-      : owner === "data" && !path.length ? legacyEntityItem(legacyDisplayItem(value.value), "Item") : legacyDisplayItem(value.value);
+    const stack = root === "item" || root === "Item" ? normalizeBlockStacks(value.value, true)
+      : owner === "data" && !path.length ? legacyEntityItem(legacyDisplayItem(value.value), "Item", true) : legacyDisplayItem(value.value);
     return stack === value.value ? undefined : { ...value, value: stack };
   }
   // `data merge|modify block` and the stacks `setblock` writes.
-  if (value?.kind === "nbt" && owner === "data" && nodes[1]?.name === "block") return { ...value, value: normalizeBlockStacks(value.value) };
+  if (value?.kind === "nbt" && owner === "data" && nodes[1]?.name === "block") return { ...value, value: normalizeBlockStacks(value.value, true) };
   if (value?.kind === "block" && value.nbt?.type === "compound" && value.nbt.value.has("Items")) {
-    return { ...value, nbt: normalizeBlockStacks(value.nbt) as NbtCompound };
+    return { ...value, nbt: normalizeBlockStacks(value.nbt, owner === "setblock") as NbtCompound };
   }
   if (value?.kind === "text" && value.format === "json") {
     try {

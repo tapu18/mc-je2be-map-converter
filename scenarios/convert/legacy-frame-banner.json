@@ -1,0 +1,76 @@
+{
+  "description": "1.20.4 の旧形式（HideFlags と BlockEntityTag.Patterns）で、柄つきの旗を額縁に入れて読み取る（#1468）",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 10 -59 10 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon glow_item_frame 10.5 -57.5 10.5 {Tags:[\"a\"],Facing:1b}",
+        "execute store success score #a.empty t run data get entity @e[tag=a,limit=1] Item",
+        "execute store success score #a.set t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:white_banner\",Count:1b,tag:{HideFlags:32,BlockEntityTag:{Patterns:[{Color:5,Pattern:\"mr\"},{Color:1,Pattern:\"bs\"},{Color:12,Pattern:\"cs\"},{Color:15,Pattern:\"ms\"}]}}}",
+        "execute store success score #a.same t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:white_banner\",Count:1b,tag:{HideFlags:32,BlockEntityTag:{Patterns:[{Color:5,Pattern:\"mr\"},{Color:1,Pattern:\"bs\"},{Color:12,Pattern:\"cs\"},{Color:15,Pattern:\"ms\"}]}}}",
+        "execute store success score #a.nbt t if entity @e[type=glow_item_frame,nbt={Item:{id:\"minecraft:white_banner\"}}]",
+        "execute store success score #a.red t if entity @e[type=glow_item_frame,nbt={Item:{id:\"minecraft:red_banner\"}}]",
+        "execute store success score #a.data t if data entity @e[tag=a,limit=1] {Item:{id:\"minecraft:white_banner\"}}",
+        "execute store result score #a.count t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store result score #a.id t run data get entity @e[tag=a,limit=1] Item.id",
+        "summon item 14.5 -58 10.5 {Tags:[\"b\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:1b}}",
+        "execute store success score #b.copy t run data modify entity @e[tag=b,limit=1] Item set from entity @e[tag=a,limit=1] Item",
+        "execute store success score #b.nbt t if entity @e[type=item,nbt={Item:{id:\"minecraft:white_banner\"}}]",
+        "execute store success score #a.off t run data modify entity @e[tag=a,limit=1] Item.id set value \"minecraft:air\"",
+        "execute store success score #a.gone t run data get entity @e[tag=a,limit=1] Item",
+        "execute store success score #a.again t run data modify entity @e[tag=a,limit=1] Item set value {id:\"minecraft:white_banner\",Count:1b,tag:{HideFlags:32,BlockEntityTag:{Patterns:[{Color:5,Pattern:\"mr\"},{Color:1,Pattern:\"bs\"},{Color:12,Pattern:\"cs\"},{Color:15,Pattern:\"ms\"}]}}}"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:start"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#a.empty",
+    "scores.t.#a.set",
+    "scores.t.#a.same",
+    "scores.t.#a.nbt",
+    "scores.t.#a.red",
+    "scores.t.#a.data",
+    "scores.t.#a.count",
+    "scores.t.#a.id",
+    "scores.t.#b.copy",
+    "scores.t.#b.nbt",
+    "scores.t.#a.off",
+    "scores.t.#a.gone",
+    "scores.t.#a.again"
+  ]
+}

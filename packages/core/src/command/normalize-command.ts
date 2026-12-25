@@ -3,6 +3,7 @@ import { normalizeLooseLists } from "./normalize-loose-lists.ts";
 import { normalize1_21Attribute } from "./normalize-1-21.ts";
 import { normalize1_21_2Arguments } from "./normalize-1-21-2.ts";
 import { normalize1_21_4CustomModelData } from "./normalize-1-21-4.ts";
+import { normalize1_21_5BannerTooltip } from "./normalize-1-21-5-banner.ts";
 import { normalize1215Equipment } from "./normalize-1-21-5-equipment.ts";
 import { normalize1_21_9Chain, normalize1_21_9SpawnRotation } from "./normalize-1-21-9.ts";
 import { normalize1_21_11Worldborder } from "./normalize-1-21-11.ts";
@@ -30,7 +31,7 @@ const boundaries: readonly {
   { from: "1.20.6", to: "1.21", apply: normalize1_21Attribute },
   { from: "1.21.1", to: "1.21.2", apply: normalize1_21_2Arguments },
   { from: "1.21.3", to: "1.21.4", apply: normalize1_21_4CustomModelData },
-  { from: "1.21.4", to: "1.21.5", apply: normalize1215Equipment },
+  { from: "1.21.4", to: "1.21.5", apply: ir => normalize1215Equipment(normalize1_21_5BannerTooltip(ir)) },
   { from: "1.21.8", to: "1.21.9", apply: ir => normalize1_21_9Chain(normalize1_21_9SpawnRotation(ir)) },
   { from: "1.21.10", to: "1.21.11", apply: normalize1_21_11Worldborder },
   { from: "1.21.11", to: "26.1", apply: ir => normalize26_1NbtText(normalize26_1Time(ir)) },
