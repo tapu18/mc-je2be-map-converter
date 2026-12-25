@@ -1,5 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
-import { itemComponentProblem, itemComponentsProperty, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState, type TextFormat } from "@je2be/core/host";
+import { itemComponentProblem, itemComponentsProperty, endsAtLegacyCount, settleLegacyCount, writtenLegacyCount, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState, type TextFormat } from "@je2be/core/host";
 import { bannerId } from "./banners.ts";
 import { writeItemStack } from "./dropped-item.ts";
 import { fillFrame, frameItem, isFrame } from "./frames.ts";
@@ -422,8 +422,14 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     const frame = isFrame(entity);
     const stack = frame ? frameItem(entity) : entity.getComponent("minecraft:item")?.itemStack ?? unsupported("the dropped item has no stack");
     const fresh = !edit && !merge && value !== undefined && path.length === 2 && key(path[1]) === "components";
+    const legacy = !edit && endsAtLegacyCount(path);
+    if (legacy && value) value = writtenLegacyCount(value);
     const result = editItem(stack, root => {
       const changed = edit ? edit(root) : update(root, path, value, merge), item = child(root, "Item");
+      if (changed && legacy && item?.type === "compound" && !settleLegacyCount(item)) {
+        root.value.delete("Item");
+        return changed;
+      }
       // A frame takes any count, and then holds one item.
       if (frame && item?.type === "compound" && integer(child(item, "count")) !== 1) item.value.delete("count");
       return changed;
@@ -469,9 +475,12 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     const before = entries(inventory);
     const original = before.map(({stack}) => stackNbt(stack));
     const root = nbt.compound({Inventory: nbt.list("compound", original)});
-    const changed = update(root, path, value, merge);
+    const legacy = endsAtLegacyCount(path);
+    const changed = update(root, path, legacy && value ? writtenLegacyCount(value) : value, merge);
     if (!changed) return fail("nothing changed");
     const after = child(root, field);
+    // Java leaves out the stacks without items.
+    if (legacy && after?.type === "list") after.value = after.value.filter(entry => entry.type !== "compound" || settleLegacyCount(entry));
     if (after && (after.type !== "list" || after.value.length > inventory.size)) {
       return unsupported("Inventory must be a list fitting the Bedrock container");
     }

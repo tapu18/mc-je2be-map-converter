@@ -473,6 +473,30 @@ it("reports what the substitutes of execute summon do not reproduce (#963)", () 
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports the 1.20.4 item counts that the runtime cannot read or write (#1524)", () => {
+  const stand = "@e[type=armor_stand,limit=1]";
+  const lines = [
+    `execute if data entity ${stand} HandItems[{id:"minecraft:paper"}].Count run say`,
+    `execute if data entity ${stand} HandItems[0].Count run say`,
+    "execute if data entity @e[type=chest_minecart,limit=1] Items[0].Count run say",
+    `data modify entity ${stand} HandItems[0].Count set value 2b`,
+    "data modify entity @e[type=item,limit=1] Item.Count set value 2b",
+    "data modify entity @a[limit=1] SelectedItem.Count set value 2b",
+  ];
+  const world = packWorld([["one", 26, "functions", { "a.mcfunction": `${lines.join("\n")}\n` }]], 3700);
+  try {
+    const {diagnostics} = collectDatapacks(world, {mappings, blocksJson: ""}).report;
+    const reported = diagnostics.filter(({reason}) => reason.startsWith("entity NBT") || reason.startsWith("entity equipment"));
+    expect(reported.map(({path, error}) => [path.split(":")[1], error])).toEqual([
+      ["2", expect.stringContaining("HandItems: the runtime reads a field of a slot only through a filter with the item id")],
+      ["3", expect.stringContaining("entity NBT path Items is not supported")],
+      ["4", expect.stringContaining("takes a whole stack at an index")],
+      ["6", expect.stringContaining("Java player NBT cannot be modified")],
+    ]);
+    expect(classifyReason("chain", reported[0]!.error!)).toMatchObject({code: "CHAIN_ENTITY_EQUIPMENT_TARGET"});
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("judges equipment conditions by the target's type and warns when the type is open (#1180)", () => {
   const components = 'equipment.mainhand.components."minecraft:custom_data"{id:"memo"}', probe = 'equipment.mainhand{id:"minecraft:paper"}.count';
   const lines = [

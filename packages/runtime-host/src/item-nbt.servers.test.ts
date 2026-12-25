@@ -32,6 +32,19 @@ const legacyCommands = [
   `data get entity ${stand} ArmorItems[{id:"minecraft:iron_helmet"}].count`,
 ];
 
+/** Counts as Java 1.20.4 writes them (#1524). No test player joins a server of that version, so only BDS runs these. */
+const legacyCounts: [string, number | undefined][] = [
+  ["data get entity GearProbe SelectedItem.Count", 4],
+  ["data get entity GearProbe SelectedItem{Count:4b}.Count", 4],
+  ["data get entity GearProbe SelectedItem{Count:3b}.Count", undefined],
+  ["data get entity GearProbe Inventory[{Slot:2b}].Count", 4],
+  ['data get entity GearProbe Inventory[{id:"minecraft:apple",Count:4b}].Count 10', 40],
+  ["data get entity GearProbe Inventory[0].Count", 4],
+  ["data get entity GearProbe Inventory[{Slot:103b}].Count", 1],
+  ["data get entity GearProbe EnderItems[0].Count", 6],
+  ["data get entity GearProbe EnderItems[{Slot:5b}].Count", 6],
+];
+
 it("compares dropped Item removal and probes BDS equipment, frame and respawn limits", async () => {
   const java = await JavaServer.start();
   try {
@@ -88,16 +101,20 @@ it("compares dropped Item removal and probes BDS equipment, frame and respawn li
       if (!parsed.ok) throw parsed.error;
       return toCommandIR(line, parsed.nodes);
     });
-    const oldParser = new CommandParser(JSON.parse(readFileSync(grammar.commandsPath, "utf8")), {textFormat: grammar.textFormat});
-    const legacyIr = [...legacyCommands, "data get entity GearProbe Inventory[{Slot:103b}].count",
-      "data get entity GearProbe Inventory[{Slot:-106b}].count"].map(line => {
-      const parsed = oldParser.parse(line);
-      if (!parsed.ok) throw parsed.error;
-      const normalized = normalizeCommandIR(toCommandIR(line, parsed.nodes), grammar.version);
-      if (!normalized.ok) throw Error(normalized.reason);
-      return normalized.ir;
-    });
-    const wire = JSON.stringify(legacyIr, (_key, value) => value instanceof Map ? {entries: [...value]} : value);
+    const compile = (lines: string[], from: typeof grammar) => {
+      const oldParser = new CommandParser(JSON.parse(readFileSync(from.commandsPath, "utf8")), {textFormat: from.textFormat});
+      const irs = lines.map(line => {
+        const parsed = oldParser.parse(line);
+        if (!parsed.ok) throw parsed.error;
+        const normalized = normalizeCommandIR(toCommandIR(line, parsed.nodes), from.version);
+        if (!normalized.ok) throw Error(normalized.reason);
+        return normalized.ir;
+      });
+      return JSON.stringify(irs, (_key, value) => value instanceof Map ? {entries: [...value]} : value);
+    };
+    const wire = compile([...legacyCommands, "data get entity GearProbe Inventory[{Slot:103b}].count",
+      "data get entity GearProbe Inventory[{Slot:-106b}].count"], grammar);
+    const countWire = compile(legacyCounts.map(([line]) => line), await setupJavaGrammar(javaGrammarSources().find(source => source.version === "1.20.4")!));
     writeStructure(pack, "empty", buildMcstructure({size: [1, 2, 1], blocks: []}));
     const manifestPath = join(pack, "manifest.json");
     const manifest = JSON.parse(readFileSync(manifestPath, "utf8"));
@@ -110,7 +127,8 @@ import { ItemStack, system, world } from "@minecraft/server";
 import { register } from "@minecraft/server-gametest";
 import { RuntimeSession } from "./runtime.js";
 const commands = ${JSON.stringify(commands)};
-const legacy = JSON.parse(${JSON.stringify(wire)}, (_key, value) => value?.entries && Array.isArray(value.entries) ? new Map(value.entries) : value);
+const revive = (_key, value) => value?.entries && Array.isArray(value.entries) ? new Map(value.entries) : value;
+const legacy = JSON.parse(${JSON.stringify(wire)}, revive), counts = JSON.parse(${JSON.stringify(countWire)}, revive);
 const attempt = fn => { try { return fn(); } catch (error) { return String(error); } };
 register("je2be", "item_player", test => {
   test.spawnSimulatedPlayer({x:0,y:0,z:0}, "GearProbe");
@@ -180,7 +198,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
   gear.setEquipment("Offhand", new ItemStack("shield"));
   const playerNbt = {equippable:!!gear, inventory:run(6), ender:run(7), selected:run(8), write:run(9),
     mainhand:run(11), head:run(12), inventoryCount:run(13),
-    legacySlots:legacy.slice(${legacyCommands.length}).map(command => runtime.execute(command).core)};
+    legacySlots:legacy.slice(${legacyCommands.length}).map(command => runtime.execute(command).core),
+    legacyCounts:counts.map(command => runtime.execute(command).core).map(({success, result, error}) => success ? result : error)};
   const rod = new ItemStack("warped_fungus_on_a_stick");
   rod.getComponent("minecraft:durability").damage = 10;
   rod.setDynamicProperty("je2be:item_components", ${JSON.stringify(rodComponents)});
@@ -253,7 +272,8 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id}) => {
         playerNbt: {equippable: true, inventory: {success: true, result: 2}, ender: {success: true, result: 6},
           selected: {success: true, result: 4}, write: {success: false, error: "player NBT cannot be modified"},
           mainhand: {success: false, error: "no elements match the path"}, head: {success: true, result: 1},
-          inventoryCount: {success: true, result: 1}, legacySlots: [{success: true, result: 1}, {success: true, result: 1}]},
+          inventoryCount: {success: true, result: 1}, legacySlots: [{success: true, result: 1}, {success: true, result: 1}],
+          legacyCounts: legacyCounts.map(([, count]) => count ?? "no elements match the path")},
         pickedUp: true,
         componentPredicates: Object.fromEntries(componentDefinitions.map(([id]) => [id, componentScores["if_" + id.slice("probe:".length)] === 1])),
         legacyItems: legacyItemResults(),

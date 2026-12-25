@@ -1,6 +1,6 @@
 import type { NbtPathNode } from "../command/arguments.ts";
 import { unwrapListElement, type NbtTag } from "../nbt/nbt.ts";
-import { getNbtPath, matchesNbt } from "./nbt-path.ts";
+import { arrayElements, getNbtPath, isNbtArray, matchesNbt, type NbtArray } from "./nbt-path.ts";
 
 /**
  * The host object an item compound was read from. Copies keep it, so that moving an item between containers in one
@@ -78,7 +78,59 @@ function settle(list: Extract<NbtTag, {type: "list"}>): void {
   list.elementType = type;
 }
 
-type Slot = { get(): NbtTag; set(value: NbtTag): void; remove(): void; created?: boolean };
+const clamp = (value: number, limit: number): number => Number.isNaN(value) ? 0 : Math.min(Math.max(value, -limit), limit - 1);
+const LONG_LIMIT = 2n ** 63n;
+/** Java's `intValue`: floors and saturates fractions, wraps longs. The typed arrays wrap the result to a byte. */
+function toInt({type, value}: NbtTag): number | undefined {
+  if (typeof value === "bigint") return Number(BigInt.asIntN(32, value));
+  if (typeof value !== "number") return;
+  return type === "float" || type === "double" ? clamp(Math.floor(value), 2 ** 31) : value;
+}
+/** Java's `longValue`, which floors a double but truncates a float. */
+function toLong({type, value}: NbtTag): bigint | undefined {
+  if (typeof value === "bigint") return value;
+  if (typeof value !== "number") return;
+  const whole = type === "float" ? Math.trunc(value) : Math.floor(value);
+  if (Number.isNaN(whole)) return 0n;
+  if (whole >= 2 ** 63) return LONG_LIMIT - 1n;
+  return whole <= -(2 ** 63) ? -LONG_LIMIT : BigInt(whole);
+}
+/** Replace `count` elements of a numeric array at `index` with numbers converted to its type. False when `values` holds another type. */
+function spliceArray(array: NbtArray, index: number, count: number, values: readonly NbtTag[]): boolean {
+  if (array.type === "longArray") {
+    const added = values.map(toLong).filter(value => value !== undefined);
+    if (added.length !== values.length) return false;
+    const next = [...array.value];
+    next.splice(index, count, ...added);
+    array.value = BigInt64Array.from(next);
+    return true;
+  }
+  const added = values.map(toInt).filter(value => value !== undefined);
+  if (added.length !== values.length) return false;
+  const next = [...array.value];
+  next.splice(index, count, ...added);
+  if (array.type === "byteArray") array.value = Int8Array.from(next);
+  else array.value = Int32Array.from(next);
+  return true;
+}
+/**
+ * Java's `[]` assignment on a numeric array. It compares before converting, so `1b` counts as a change of an int `1`, and
+ * it clears the array first, so a value that is no number leaves it empty. An empty array always counts as changed.
+ */
+function fillArray(array: NbtArray, value: NbtTag): number {
+  const size = array.value.length;
+  if (!size) {
+    spliceArray(array, 0, 0, [value]);
+    return 1;
+  }
+  const changed = arrayElements(array).filter(element => !equalNbt(element, value)).length;
+  if (!changed || spliceArray(array, 0, size, Array<NbtTag>(size).fill(value))) return changed;
+  spliceArray(array, 0, size, []);
+  return 0;
+}
+
+/** `set` returns whether the value fits. */
+type Slot = { get(): NbtTag; set(value: NbtTag): boolean; remove(): void; created?: boolean };
 
 /** What Java puts at a missing key or in an empty list for the next path node to continue from. */
 function container(next: NbtPathNode | undefined, last: NbtTag): NbtTag {
@@ -103,7 +155,18 @@ function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag, mixed?: boo
       if (!create) return [];
       parent.value.set(node.key, create());
     }
-    return [{ created, get: () => parent.value.get(node.key)!, set: value => { parent.value.set(node.key, value); }, remove: () => { parent.value.delete(node.key); } }];
+    return [{ created, get: () => parent.value.get(node.key)!, set: value => { parent.value.set(node.key, value); return true; }, remove: () => { parent.value.delete(node.key); } }];
+  }
+  if (isNbtArray(parent)) {
+    if (node.kind === "all" && create && !parent.value.length) spliceArray(parent, 0, 0, [create()]);
+    const elements = arrayElements(parent);
+    const index = node.kind !== "index" ? 0 : node.index < 0 ? elements.length + node.index : node.index;
+    const selected = node.kind === "all" ? [...elements.keys()] : node.kind === "index" && elements[index] ? [index] : [];
+    return selected.map(i => ({
+      get: () => arrayElements(parent)[i]!,
+      set: value => spliceArray(parent, i, 1, [value]),
+      remove: () => { spliceArray(parent, i, 1, []); },
+    }));
   }
   if (parent.type !== "list") return [];
   let indices: number[] = [];
@@ -123,15 +186,16 @@ function slots(slot: Slot, node: NbtPathNode, create?: () => NbtTag, mixed?: boo
     get: () => unwrapListElement(parent.value[index]!),
     set: value => {
       const element = fitElement(parent, value, mixed);
-      if (!element) return;
+      if (!element) return false;
       parent.value[index] = element;
       settle(parent);
+      return true;
     },
     remove: () => { parent.value.splice(index, 1); settle(parent); },
   }));
 }
 
-const rootSlot = (root: NbtTag): Slot => ({ get: () => root, set: () => {}, remove: () => {} });
+const rootSlot = (root: NbtTag): Slot => ({ get: () => root, set: () => false, remove: () => {} });
 
 /** Java's `getOrCreate`: the tags a path selects, creating what is missing along the way. `last` fills a missing final node. */
 export function ensureNbtPath(root: NbtTag, path: readonly NbtPathNode[], last: NbtTag, {mixed}: ListOptions = {}): NbtTag[] {
@@ -159,14 +223,13 @@ export function setNbtPath(root: NbtTag, path: readonly NbtPathNode[], value: Nb
       count += changed;
       continue;
     }
+    if (last.kind === "all" && isNbtArray(list)) {
+      count += fillArray(list, value);
+      continue;
+    }
     // An unmatched `[{…}]` as the final node assigns nothing.
     for (const target of slots(parent, last, last.kind === "key" ? () => copyNbt(value) : undefined, mixed)) {
-      const before = target.get();
-      if (target.created) count++;
-      else if (!equalNbt(before, value)) {
-        target.set(copyNbt(value));
-        if (target.get() !== before) count++;
-      }
+      if (target.created || (!equalNbt(target.get(), value) && target.set(copyNbt(value)))) count++;
     }
   }
   return count;
@@ -182,15 +245,21 @@ export function removeNbtPath(root: NbtTag, path: readonly NbtPathNode[]): numbe
   return targets.length;
 }
 
-/** Insert copied values into each existing list selected by a path. */
+/** Insert copied values into each existing list or numeric array selected by a path. */
 export function insertNbtPath(root: NbtTag, path: readonly NbtPathNode[], index: number, values: readonly NbtTag[], {mixed}: ListOptions = {}): number {
   let count = 0;
   for (const target of getNbtPath(root, path)) {
-    if (target.type !== "list") continue;
+    if (target.type !== "list" && !isNbtArray(target)) continue;
     let position = index < 0 ? target.value.length + index + 1 : index;
     if (position < 0 || position > target.value.length) continue;
     let changed = false;
     for (const value of values) {
+      if (target.type !== "list") {
+        if (!spliceArray(target, position, 0, [value])) continue;
+        position++;
+        changed = true;
+        continue;
+      }
       const element = fitElement(target, copyNbt(value), mixed);
       if (!element) continue;
       target.value.splice(position++, 0, element);

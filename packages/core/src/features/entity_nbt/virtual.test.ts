@@ -4,6 +4,7 @@ import { StringReader } from "../../command/reader.ts";
 import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionHost, RuntimeEntity } from "../../runtime/context.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
+import { settleLegacyCount, writtenLegacyCount } from "../item/legacy-count.ts";
 import { equipmentReadProblem, matchVirtualEntityPath, writeVirtualEntity, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
 
 const path = (s: string) => readNbtPath(new StringReader(s));
@@ -41,6 +42,42 @@ describe("writes of a dropped item's stack (#1353)", () => {
     expect(unsupportedEntityWrite(path('Item.components."minecraft:enchantments"'), true)).toBe("item component minecraft:enchantments cannot be removed");
     expect(unsupportedEntityWrite(path("Item.components"), true)).toBe("write Item.components as a value in the command, or copy the whole Item");
     expect(unsupportedEntityWrite(path("Item.components"), false, true)).toBe("write Item.components as a value in the command, or copy the whole Item");
+  });
+});
+
+describe("counts written as Count (#1524)", () => {
+  const legacy = (text: string) => path(text).map(node => node.kind === "key" && node.key === "count" ? {...node, legacyCount: true as const} : node);
+
+  it("reads them as bytes", () => {
+    const host = {readEntityItemNbt: () => ({ok: true, values: [nbt.int(5)]})} as unknown as ExecutionHost;
+    const item: RuntimeEntity = {id: "1", type: "minecraft:item", tags: [], dimension: "minecraft:overworld", position: [0, 0, 0], rotation: [0, 0], eyeHeight: 0};
+    expect(matchVirtualEntityPath(host, item, legacy("Item.count"))).toEqual({ok: true, values: [nbt.byte(5)]});
+    expect(matchVirtualEntityPath(host, item, path("Item.count"))).toEqual({ok: true, values: [nbt.int(5)]});
+  });
+
+  it("names the paths that the runtime cannot read or write", () => {
+    const slots = (text: string) => [{kind: "key", key: "je2be:legacy_hand_items"} as const, ...path(text).slice(1)];
+    expect(unsupportedEntityPath(path("Items[0].count"), "Items[0].Count")).toContain("entity NBT path Items[0].Count is not supported");
+    expect(unsupportedEntityWrite(path("SelectedItem.count"))).toBe("Java player NBT cannot be modified");
+    for (const text of ["HandItems[0].count", 'HandItems[{id:"minecraft:stone"}]', "HandItems[]"]) expect(unsupportedEntityWrite(slots(text)), text).toContain("whole stack at an index");
+    for (const text of ["HandItems", "HandItems[1]"]) expect(unsupportedEntityWrite(slots(text)), text).toBeUndefined();
+    for (const type of ["minecraft:armor_stand", undefined]) {
+      expect(equipmentReadProblem(slots("HandItems[0].count"), type)).toEqual({warning: expect.stringContaining("only through a filter with the item id")});
+    }
+    expect(equipmentReadProblem(slots('HandItems[{id:"minecraft:stone"}].count'), "minecraft:armor_stand")).toBeUndefined();
+    expect(equipmentReadProblem(slots("HandItems[0]"), "minecraft:armor_stand")).toBeUndefined();
+  });
+
+  it("loads the written count as a byte", () => {
+    const load = (tag?: NbtTag) => {
+      const stack = nbt.compound({count: nbt.int(3)});
+      if (tag) stack.value.set("count", writtenLegacyCount(tag)); else stack.value.delete("count");
+      return settleLegacyCount(stack) ? stack.value.get("count") : undefined;
+    };
+    expect([nbt.byte(7), nbt.int(9), nbt.int(260), nbt.float(3.9), {type: "long", value: 2n} as const].map(load)).toEqual([7, 9, 4, 3, 2].map(nbt.int));
+    expect([undefined, nbt.byte(0), nbt.byte(-1), nbt.int(200), nbt.string("x")].map(load)).toEqual([undefined, undefined, undefined, undefined, undefined]);
+    // An int is a change even when the number stays.
+    expect(writtenLegacyCount(nbt.int(5)).type).toBe("long");
   });
 });
 
