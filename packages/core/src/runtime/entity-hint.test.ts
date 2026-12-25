@@ -12,7 +12,7 @@ function select(variable: string, args: Argument[]) {
   const hints: (EntityHint | undefined)[] = [];
   const honoring: ExecutionHost = {entities: hint => {
     hints.push(hint);
-    return all.filter(e => (!hint?.playersOnly || e.type === "minecraft:player") && (hint?.type === undefined || e.type === hint.type) && (hint?.tags ?? []).every(t => e.tags.includes(t)));
+    return all.filter(e => (!hint?.playersOnly || e.type === "minecraft:player") && (hint?.type === undefined || e.type === hint.type) && (hint?.tags ?? []).every(t => e.tags.includes(t)) && !hint?.without?.some(t => e.tags.includes(t)));
   }, readBlock: () => undefined};
   const target = entityTarget({kind: "selector", selector: {variable, arguments: args}})!;
   const result = selectEntities(honoring, defaultExecutionContext(), target);
@@ -24,8 +24,9 @@ function select(variable: string, args: Argument[]) {
 it("narrows @e enumeration to the positive tags and to players for player selectors (#1281)", () => {
   expect(select("a", [])).toEqual({hint: {tags: [], playersOnly: true}, ids: ["1", "3"]});
   expect(select("e", [tag("a"), tag("b")])).toEqual({hint: {tags: ["a", "b"], playersOnly: false}, ids: ["1", "2"]});
-  // Negated and empty tags exclude entities, so they cannot narrow the enumeration.
-  expect(select("a", [tag("a"), tag("b", true), tag("", true)])).toEqual({hint: {tags: ["a"], playersOnly: true}, ids: ["3"]});
+  // An empty tag stands for no tags at all, or any.
+  expect(select("a", [tag("a"), tag("b", true), tag("", true)])).toEqual({hint: {tags: ["a"], playersOnly: true, without: ["b"]}, ids: ["3"]});
+  expect(select("e", [tag("b", true)])).toEqual({hint: {tags: [], playersOnly: false, without: ["b"]}, ids: ["3", "4"]});
   expect(select("e", [tag("", false)])).toEqual({hint: undefined, ids: ["4"]});
   expect(select("e", [{negated: false, key: "level", value: {kind: "range", range: {min: 0}}}]).hint).toEqual({tags: [], playersOnly: true});
 });

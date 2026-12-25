@@ -12,6 +12,7 @@ import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeComma
 import { rememberedWrite } from "./remembered-blocks.ts";
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
+import { runSelected } from "./selected-targets.ts";
 import { project, snapshot, type Projection, type Scores } from "./score-projection.ts";
 import { budgetFailure, throwOnBudget, launchDeadline } from "./tick-budget.ts";
 
@@ -201,7 +202,7 @@ export class RuntimeSession {
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
       const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...clearedItems(terminal, context, source, state), ...resolvedLocals(terminal, native.command, context, source, state.host), ...rememberedWrite(terminal, context, source, state.host!)});
-      const run = (native: NativeCommand) => this.native(context, withArea(native));
+      const run = (native: NativeCommand) => runSelected(state, this.roster, terminal, context) ?? this.native(context, withArea(native));
       const defer = (command: string) => this.deferChainCommand(source, withArea({command, completion: "synchronous"}), context);
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
       // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
