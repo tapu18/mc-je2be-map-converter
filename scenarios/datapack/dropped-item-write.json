@@ -1,0 +1,123 @@
+{
+  "description": "落下アイテムの中身を data modify … Item と item replace … contents で書き換え、続く行の @s・タグ・スコア・UUID・経過時間・位置を Java と照合する（#1353）",
+  "setup": [
+    "gamerule spawn_mobs false",
+    "scoreboard objectives add t dummy",
+    "scoreboard objectives add held dummy",
+    "fill 0 -60 0 40 -60 40 stone",
+    "setblock 2 -57 2 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon glow_item_frame 2.5 -55.5 2.5 {Tags:[\"src\"],Facing:1b,Item:{id:\"minecraft:clock\",count:1,components:{\"minecraft:custom_name\":\"Heart\",\"minecraft:custom_data\":{key:\"heart\",Pos:[1.5d,2.5d,3.5d]}}}}",
+        "summon item 6.5 -55 2.5 {Tags:[\"it\",\"a\"],NoGravity:1b,PickupDelay:32767s,Item:{id:\"minecraft:barrier\",count:1}}",
+        "summon item 10.5 -55 2.5 {Tags:[\"it\",\"b\"],NoGravity:1b,Item:{id:\"minecraft:barrier\",count:1}}",
+        "summon item 14.5 -58 2.5 {Tags:[\"it\",\"c\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 18.5 -58 2.5 {Tags:[\"it\",\"d\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 22.5 -58 2.5 {Tags:[\"it\",\"e\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 26.5 -58 2.5 {Tags:[\"it\",\"f\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 30.5 -58 2.5 {Tags:[\"it\",\"g\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 34.5 -58 2.5 {Tags:[\"it\",\"h\"],Item:{id:\"minecraft:diamond_sword\",count:1,components:{\"minecraft:damage\":4,\"minecraft:custom_data\":{k:1}}}}",
+        "summon item 6.5 -58 10.5 {Tags:[\"it\",\"i\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 14.5 -58 10.5 {Tags:[\"it\",\"o\",\"o1\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 18.5 -58 10.5 {Tags:[\"it\",\"o\",\"o2\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "summon item 22.5 -58 10.5 {Tags:[\"it\",\"j\"],Item:{id:\"minecraft:apple\",count:1}}",
+        "scoreboard players set @e[type=item] held 7",
+        "data modify storage t:o a.uuid set from entity @e[tag=a,limit=1] UUID",
+        "schedule function t:write 5t"
+      ],
+      "t:write": [
+        "execute as @e[tag=a] at @s run function t:copy",
+        "tag @e[type=item,tag=a,limit=1] add outer",
+        "data modify entity @e[tag=b,limit=1] Motion set value [0.0d,0.1d,0.0d]",
+        "execute as @e[tag=b] run function t:replace",
+        "execute store success score #c.air t run item replace entity @e[tag=c,limit=1] contents with air",
+        "execute store success score #d.empty t run data modify entity @e[tag=d,limit=1] Item set value {}",
+        "execute store success score #j.air t run data modify entity @e[tag=j,limit=1] Item.id set value \"minecraft:air\"",
+        "execute store success score #j.same t if entity @e[tag=j]",
+        "execute store success score #e.slot t run item replace entity @e[tag=e,limit=1] container.0 with emerald 3",
+        "execute as @e[tag=f] run function t:fields",
+        "execute store success score #g.zero t run data modify entity @e[tag=g,limit=1] Item.count set value 0",
+        "execute store success score #g.same t if entity @e[tag=g]",
+        "execute as @e[tag=h] run function t:sword",
+        "execute store success score #i.merge t run data merge entity @e[tag=i,limit=1] {Item:{id:\"minecraft:emerald\",count:4}}",
+        "item replace entity @e[tag=o1] contents with emerald",
+        "tag @e[type=item,tag=o,limit=1] add first",
+        "schedule function t:read 5t"
+      ],
+      "t:copy": [
+        "execute store result score #a.set t run data modify entity @s Item set from entity @e[type=glow_item_frame,tag=src,limit=1] Item",
+        "tag @s add inner",
+        "scoreboard players add @s held 1",
+        "execute store success score #a.again t run data modify entity @s Item set from entity @e[type=glow_item_frame,tag=src,limit=1] Item",
+        "execute store success score #a.items t if items entity @s contents clock[custom_data~{key:\"heart\"}]",
+        "data modify storage t:o a.pos set from entity @s Item.components.\"minecraft:custom_data\".Pos",
+        "execute store success score #a.data t run data modify entity @s Item.components.\"minecraft:custom_data\".extra set value {n:5}",
+        "execute store success score #a.name t run data modify entity @s Item.components.\"minecraft:custom_name\" set value \"Named\"",
+        "execute store success score #a.name2 t run data modify entity @s Item.components.\"minecraft:custom_name\" set value \"Named\"",
+        "execute store success score #a.lore0 t run data modify entity @s Item.components.\"minecraft:lore\" set value []",
+        "execute store success score #a.lore1 t run data modify entity @s Item.components.\"minecraft:lore\" append value \"one\"",
+        "execute store success score #a.lore2 t run data modify entity @s Item.components.\"minecraft:lore\" append value \"two\"",
+        "execute store success score #a.lore3 t run data modify entity @s Item.components.\"minecraft:lore\"[1] set value \"two\"",
+        "data modify storage t:o a.data set from entity @s Item.components.\"minecraft:custom_data\"",
+        "execute store success score #a.uuid t run data modify storage t:o a.uuid set from entity @s UUID",
+        "data modify storage t:o a.delay set from entity @s PickupDelay",
+        "data modify storage t:o a.age set from entity @s Age"
+      ],
+      "t:replace": [
+        "execute store result score #b.set t run item replace entity @s contents with diamond_sword[damage=3,custom_data={k:2}]",
+        "execute store success score #b.same t run item replace entity @s contents with diamond_sword[damage=3,custom_data={k:2}]",
+        "tag @s add inner",
+        "scoreboard players add @s held 2",
+        "data modify storage t:o b.item set from entity @s Item",
+        "execute store success score #b.from t run item replace entity @s contents from entity @e[type=glow_item_frame,tag=src,limit=1] contents",
+        "data modify storage t:o b.id set from entity @s Item.id"
+      ],
+      "t:fields": [
+        "execute store success score #f.id t run data modify entity @s Item.id set value \"minecraft:emerald\"",
+        "execute store success score #f.count t run data modify entity @s Item.count set value 5",
+        "data modify storage t:o f.one set from entity @s Item",
+        "execute store result entity @s Item.count int 1 run scoreboard players get @s held",
+        "execute store success score #f.merge t run data modify entity @s Item.components set value {\"minecraft:custom_data\":{z:1b}}",
+        "data modify storage t:o f.two set from entity @s Item"
+      ],
+      "t:sword": [
+        "data modify entity @s Item.id set value \"minecraft:iron_sword\"",
+        "data modify storage t:o h.one set from entity @s Item",
+        "execute store success score #h.remove t run data remove entity @s Item.components.\"minecraft:damage\"",
+        "execute store success score #h.key t run data remove entity @s Item.components.\"minecraft:custom_data\".k",
+        "execute store success score #h.none t run data remove entity @s Item.components.\"minecraft:custom_data\".none",
+        "data modify entity @s Item.components.\"minecraft:custom_data\" merge value {m:{n:1}}",
+        "data modify storage t:o h.two set from entity @s Item"
+      ],
+      "t:read": [
+        "execute store result score #b.y0 t run data get entity @e[tag=b,limit=1] Pos[1] 100",
+        "execute store result score #b.v t run data get entity @e[tag=b,limit=1] Motion[1] 1000",
+        "execute store result score #a.score t run scoreboard players get @e[tag=a,limit=1] held",
+        "execute store result score #b.score t run scoreboard players get @e[tag=b,limit=1] held",
+        "execute store result score #a.end t run data get entity @e[tag=a,limit=1] Age",
+        "execute store result score #a.nbt t if entity @e[type=item,nbt={Item:{id:\"minecraft:clock\",count:1}}]",
+        "execute store success score #c.end t if entity @e[tag=c]",
+        "execute store success score #d.end t if entity @e[tag=d]",
+        "execute store success score #g.end t if entity @e[tag=g]",
+        "data modify storage t:o g set from entity @e[tag=g,limit=1] Item",
+        "data remove storage t:o a.uuid",
+        "data modify storage t:o e set from entity @e[tag=e,limit=1] Item",
+        "data modify storage t:o i set from entity @e[tag=i,limit=1] Item",
+        "execute store success score #first.o1 t if entity @e[tag=first,tag=o1]"
+      ]
+    }
+  },
+  "actions": [
+    {"run": "function t:start"},
+    {"ticks": 20}
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": ["t"],
+    "storage": ["t:o"],
+    "entityTags": ["it"],
+    "entityPoses": ["a"]
+  }
+}

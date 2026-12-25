@@ -11,6 +11,13 @@ const CLICK_ATTACKER = "execute on attacker で、対象が interaction だと�
 const EQUIPMENT_TARGET = /^(?:equipment|HandItems|ArmorItems): the runtime reads this path only when the target is /;
 const EQUIPMENT_TARGET_MESSAGE = "equipment（旧版の HandItems・ArmorItems を含む）の読み取りで、対象の種類を確認できない。BE ではプレイヤーの装備はすべて読めるが、モブは防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレムだけが、スロットのアイテムの種類と個数を読める。ほかの形やほかのモブでは命令が失敗する";
 const EQUIPMENT_TARGET_REMEDY = "JSON レポートの詳細で読める対象を確認する。対象がプレイヤーなら、Java 側でセレクタに type=player を付けるか @a・@p で選ぶ。モブが対象なら、手持ちの成分を読む代わりにタグやスコアで状態を記録する";
+/** itemWriteWarnings の文（#1353） */
+const ITEM_WRITE_TARGET = /^Item: the runtime writes the stack of dropped items only/;
+const ITEM_WRITE_TARGET_MESSAGE = "アイテムの中身（data の Item、item replace の contents）の書き込みで、対象が落下アイテムだと確認できない。額縁には BE で中身を書けず、額縁が対象なら命令は失敗する";
+const ITEM_WRITE_TARGET_REMEDY = "対象が落下アイテムなら、Java 側でセレクタに type=item を付ける。額縁が対象なら、Item を付けた summon で作り直す";
+const ITEM_WRITE = /^Item: a new dropped item takes the place of the old one/;
+const ITEM_WRITE_MESSAGE = "落下アイテムの中身の書き換えは、同じ位置に新しい個体を出して置き換える。位置・速度・タグ・スコア・UUID・PickupDelay・Age などは引き継ぐが、BE 固有の拾得遅延は最初からになり、乗せている・乗っているエンティティとの関係と、ランタイムが数える前からあったアイテムの経過時間は引き継がない";
+const ITEM_WRITE_REMEDY = "書き換えた直後に拾わせる場面があれば、拾えるまでの時間を確かめる";
 /** selectorNameWarnings の文（#1210） */
 const SELECTOR_NAME_TARGET = /^name=: the runtime cannot read the Java name of /;
 const SELECTOR_NAME_TARGET_MESSAGE = "セレクタの name= が、村人の職業・ボートの木材・落下中のブロック・落ちているポーションなど、データで変わる Java の名前と一致し得る。これらの名前は読めず、CustomName のないそのエンティティが候補にあると命令が失敗する";
@@ -176,6 +183,8 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "CHAIN_EXECUTE_ATTACKER", pattern: /^unsupported execute on attacker \(stable Script API\)$/, message: `チェーンの ${CLICK_ATTACKER}`, remedy: CLICK_ATTACKER_REMEDY },
     { code: "CHAIN_EXECUTE_DIMENSION", pattern: /^unsupported dimension: /, message: "BE にないカスタムディメンションを execute in で指定している", remedy: CUSTOM_DIMENSION_REMEDY },
     { code: "CHAIN_ENTITY_EQUIPMENT_TARGET", pattern: EQUIPMENT_TARGET, message: `チェーンの ${EQUIPMENT_TARGET_MESSAGE}`, remedy: EQUIPMENT_TARGET_REMEDY },
+    { code: "CHAIN_DROPPED_ITEM_TARGET", pattern: ITEM_WRITE_TARGET, message: `チェーンの${ITEM_WRITE_TARGET_MESSAGE}`, remedy: ITEM_WRITE_TARGET_REMEDY },
+    { code: "CHAIN_DROPPED_ITEM_REPLACED", pattern: ITEM_WRITE, message: `チェーンの${ITEM_WRITE_MESSAGE}`, remedy: ITEM_WRITE_REMEDY },
     { code: "CHAIN_SELECTOR_NAME_TARGET", pattern: SELECTOR_NAME_TARGET, message: `チェーンの${SELECTOR_NAME_TARGET_MESSAGE}`, remedy: SELECTOR_NAME_TARGET_REMEDY },
     { code: "CHAIN_FRAME_SELECTOR", pattern: FRAME_SELECTOR, message: `チェーンの${FRAME_SELECTOR_MESSAGE}`, remedy: FRAME_SELECTOR_REMEDY },
     { code: "CHAIN_BLOCK_TAG", pattern: BLOCK_TAG, message: "チェーンの execute if|unless block のブロックタグ（#…）が Java で定義されていないか、変換時に読み取れない", remedy: BLOCK_TAG_REMEDY },
@@ -238,6 +247,8 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_BLOCK_TAG_JSON", pattern: /^invalid block tag JSON$/, message: "ブロックタグの JSON を読み取れない", remedy: "Java 側でタグの JSON の書式を直す" },
     { code: "DP_EXECUTE_STEP", pattern: /^execute step unsupported$/, message: "関数の行に、ランタイムが対応していない execute のサブコマンドがある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当するサブコマンドを確認する" },
     { code: "DP_ENTITY_EQUIPMENT_TARGET", pattern: /^entity equipment target unchecked$/, message: `関数の行の ${EQUIPMENT_TARGET_MESSAGE}`, remedy: EQUIPMENT_TARGET_REMEDY },
+    { code: "DP_DROPPED_ITEM_TARGET", pattern: /^dropped item target unchecked$/, message: `関数の行の${ITEM_WRITE_TARGET_MESSAGE}`, remedy: ITEM_WRITE_TARGET_REMEDY },
+    { code: "DP_DROPPED_ITEM_REPLACED", pattern: /^dropped item replaced$/, message: `関数の行の${ITEM_WRITE_MESSAGE}`, remedy: ITEM_WRITE_REMEDY },
     { code: "DP_SELECTOR_NAME_TARGET", pattern: /^selector name unchecked$/, message: `関数の行の${SELECTOR_NAME_TARGET_MESSAGE}`, remedy: SELECTOR_NAME_TARGET_REMEDY },
     { code: "DP_FRAME_SELECTOR", pattern: /^selector frame unchecked$/, message: `関数の行の${FRAME_SELECTOR_MESSAGE}`, remedy: FRAME_SELECTOR_REMEDY },
     { code: "DP_ENTITY_NBT", pattern: /^entity NBT unsupported$/, message: "関数の行に、ランタイムが対応していないエンティティ NBT の条件・格納・操作がある。関数は同梱したが、この行は実行時に失敗する", remedy: "JSON レポートの error で該当する NBT パスを確認する" },

@@ -279,6 +279,12 @@ function setFire(entity: Entity, ticks: number): void {
   else fireAdjustments.delete(entity.id);
 }
 
+/** `to` replaces `from`. */
+export function copyFire(from: Entity, to: Entity): void {
+  const ticks = remainingFire(from);
+  if (ticks) setFire(to, ticks);
+}
+
 export function applyEntityFields(entity: Entity, update: EntityFieldUpdate, scores: RuntimeState["scores"]): void {
   const {tags, name, fire, invisible, noGravity, noAi, weatherState, data, display, interactionFields} = update;
   if (data && entity.typeId !== "je2be:marker" && entity.typeId !== "je2be:interaction") throw Error(customDataUnavailable);
