@@ -1,11 +1,10 @@
 import { EntityDamageCause, GameMode, world, type Entity, type Player } from "@minecraft/server";
 import { javaEntityType, nbt, type EntityField, type EntityFieldUpdate, type NbtTag } from "@je2be/core/host";
-import { randomUuid } from "./display.ts";
 import { trackCopperGolems } from "./copper-golem.ts";
 import { tickClouds, trackClouds } from "./clouds.ts";
 import { ageClock } from "./age-clock.ts";
 import { pickupDelay, readItemAge, setPickupDelay, tickItems, trackDroppedItems, writeItemAge } from "./dropped-item.ts";
-import { javaUuid, javaUuidProperty } from "./entity-nbt.ts";
+import { ensureJavaUuid, entityByUuid, uuidString } from "./java-uuid.ts";
 import { readMobAge, tickMobs, trackMobAge, writeMobAge } from "./mob-age.ts";
 import { trackTraderLlamas } from "./trader-llamas.ts";
 import type { RuntimeSession } from "./session.ts";
@@ -29,26 +28,6 @@ const healthOf = (entity: Entity) => stands(entity) ? undefined : entity.getComp
 
 // ---- Java UUIDs ----
 
-const uuidEntities = new Map<string, string>();
-const uuidString = (entity: Entity) => {
-  const value = entity.getDynamicProperty(javaUuidProperty);
-  return typeof value === "string" ? value.toLowerCase() : undefined;
-};
-/** The Java UUID of an entity. Entities that did not come from the Java world get one when it is first read. */
-export function ensureJavaUuid(entity: Entity): [number, number, number, number] {
-  if (!javaUuid(entity)) entity.setDynamicProperty(javaUuidProperty, randomUuid());
-  uuidEntities.set(uuidString(entity)!, entity.id);
-  return javaUuid(entity)!;
-}
-function entityByUuid(uuid: string): Entity | undefined {
-  const known = uuidEntities.get(uuid), cached = known === undefined ? undefined : world.getEntity(known);
-  if (cached?.isValid && uuidString(cached) === uuid) return cached;
-  uuidEntities.delete(uuid);
-  for (const candidates of [() => world.getAllPlayers(), ...["overworld", "nether", "the_end"].map(id => () => world.getDimension(id).getEntities())]) {
-    const found = candidates().find(entity => uuidString(entity) === uuid);
-    if (found) { uuidEntities.set(uuid, found.id); return found; }
-  }
-}
 const uuidTag = (parts: readonly number[]): NbtTag => ({type: "intArray", value: Int32Array.from(parts)});
 const formatUuid = (parts: readonly number[]) => {
   const hex = parts.map(part => (part >>> 0).toString(16).padStart(8, "0")).join("");
