@@ -8,7 +8,9 @@ import { nbt, type NbtTag } from "../../nbt/nbt.ts";
 import { entityTarget } from "../../runtime/context.ts";
 import { invalidCapability, type CapabilityInput, type CapabilityResult } from "../capability.ts";
 import { entityNbtForm } from "../entity_nbt/capability.ts";
-import { equipmentTargetRejection, unsupportedEntityPath } from "../entity_nbt/virtual.ts";
+import { isFrameType } from "../entity/frame.ts";
+import { equipmentTargetRejection, targetEntityType, unsupportedEntityPath } from "../entity_nbt/virtual.ts";
+import { bannerData } from "../item/banner.ts";
 import { componentStackSpec, lossWarnings, type Losses } from "../item/components.ts";
 import { loadBlockKeys } from "./load-block.ts";
 import { lockRejection } from "./lock.ts";
@@ -269,7 +271,7 @@ function literalSpec(tag: NbtTag, json: boolean, blocks: (id: string) => readonl
 function literalId(tag: NbtTag | undefined, {mappings}: Check): string | undefined {
   if (tag?.type !== "string") return;
   const id = tag.value.includes(":") ? tag.value : "minecraft:" + tag.value;
-  if (!mappings.scriptItem(id)) return `no unambiguous Bedrock item mapping for ${id}`;
+  if (!mappings.scriptItem(id) && bannerData(id) === undefined) return `no unambiguous Bedrock item mapping for ${id}`;
 }
 
 function literalStack(tag: NbtTag, check: Check): string | undefined {
@@ -363,7 +365,10 @@ function writtenStacks(command: CommandIR["command"]): NbtTag[] {
 export function blockItemWarnings(ir: CommandIR): string[] {
   const form = blockNbtForm(ir);
   if (form ? form.status !== "runtime" || form.kind !== "write" : ir.command?.name !== "data" || !writesItem(ir)) return [];
-  const losses: Losses = {looks: [], effects: []};
+  const {nodes} = ir.command!, type = nodes[1]?.name === "entity" ? targetEntityType(nodes[2]?.value) : undefined;
+  // The converter makes a structure for a whole stack that a command sets (#1417).
+  const framed = type !== undefined && isFrameType(type) && nodes[4]?.name === "set" && pathOf(nodes[3])?.length === 1;
+  const losses: Losses = {looks: [], effects: [], framed};
   const literal = ir.command!.nodes.find(node => node.value?.kind === "nbt")?.value;
   const blocks = literal?.kind === "nbt" ? literal.bedrockBlocks : undefined;
   for (const stack of writtenStacks(ir.command)) literalSpec(stack, irTextFormat(ir) === "json", id => blocks?.[id], losses);

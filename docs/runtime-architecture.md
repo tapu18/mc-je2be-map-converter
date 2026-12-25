@@ -226,11 +226,11 @@ BDS のホストは、tick の中では列挙したエンティティの並び�
 
 ## 積み重なるアイテムの独自データ（#981）
 
-BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・`item_name`・`enchantment_glint_override`）は、アイテムごとに `serializeStorage` の JSON 1 つで持つ。積み重ならないアイテムは動的プロパティ `je2be:item_components` に入れる。BE は積み重なるアイテムに動的プロパティを許さないので、説明の `{"translate":"§r","with":["<JSON>"]}` に入れる（#980 で承認、[実測](findings/04-Script-API/966-stackable-item-data.md)）。読み書きは `packages/core/src/features/item/lore-data.ts`。
+BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・`item_name`・`enchantment_glint_override`、旗の `banner_patterns`・`tooltip_display`）は、アイテムごとに `serializeStorage` の JSON 1 つで持つ。積み重ならないアイテムは動的プロパティ `je2be:item_components` に入れる。BE は積み重なるアイテムに動的プロパティを許さないので、説明の `{"translate":"§r","with":["<JSON>"]}` に入れる（#980 で承認、[実測](findings/04-Script-API/966-stackable-item-data.md)）。読み書きは `packages/core/src/features/item/lore-data.ts`。
 
 - 変換前から容器などに入っているアイテムには、変換器が同じ形で書き込む（#906、`packages/converter/src/item-restore.ts`）。形を変えるときは両方を変える。
 - 説明があれば最後の行の末尾につなぎ、なければ 1 行足す。データを消すと元の説明に戻る。
-- BE の上限は 1 行が JSON で 1,000 文字、全体で 100 行。1 行に入らない分は次の行に続け、100 行を超えたら理由を付けて失敗する。読むときは、見つけた順につなぐ。
+- BE の上限は 1 行が JSON で 1,000 文字、全体で 100 行。BE は渡した行をもう一度 `rawtext` で包んでから数えるので、包んだ形で 1,000 文字に収める（[実測](findings/04-Script-API/1468-frame-banners.md)）。1 行に入らない分は次の行に続け、100 行を超えたら理由を付けて失敗する。読むときは、見つけた順につなぐ。
 - BE は説明の文字列が同じものだけを重ねる。compound のキーは並べ替えてから書く。
 - `getLore()` はこの行も返す。説明を読み書きするコードは `itemLore`・`setItemLore`・`storeItemComponents` を使う。
 - 遊んだ後のワールドにこの形が残る。形を変えるときは、この形も読めるようにする。JSON の `schemaVersion` で見分けられる。

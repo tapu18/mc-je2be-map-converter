@@ -68,6 +68,7 @@ it.each([
   ["give @s stick{CustomModelData:37}", "give @s stick[custom_model_data=37]"],
   ["clear @s stick{CustomModelData:37,foo:1b}", "clear @s stick[custom_model_data=37,custom_data~{foo:1b}]"],
   ["clear @s #minecraft:logs{foo:1b}", "clear @s #minecraft:logs[custom_data~{foo:1b}]"],
+  ["data get entity @s Item.Count", "data get entity @s Item.count"],
   ["data get entity @s SelectedItem.tag.foo", 'data get entity @s SelectedItem.components."minecraft:custom_data".foo'],
   ["data get block 0 0 0 Items[{Slot:0b}].tag.foo", 'data get block 0 0 0 Items[{Slot:0b}].components."minecraft:custom_data".foo'],
   ["execute if data entity @s HandItems[0].tag.foo run return run " + oldText,
@@ -99,6 +100,9 @@ it.each([
     'data modify entity @s Item set value {id:"minecraft:barrier",components:{"minecraft:custom_data":{entity:"item"}},count:1}'],
   ['data merge entity @s {Item:{id:"minecraft:barrier",Count:1b,tag:{foo:1b}}}',
     'data merge entity @s {Item:{id:"minecraft:barrier",components:{"minecraft:custom_data":{foo:1b}},count:1}}'],
+  // The patterns of a banner (#1468).
+  ['data modify entity @s Item set value {id:"minecraft:white_banner",Count:1b,tag:{HideFlags:32,BlockEntityTag:{Patterns:[{Color:5,Pattern:"mr"}]}}}',
+    'data modify entity @s Item set value {id:"minecraft:white_banner",count:1,components:{"minecraft:banner_patterns":[{color:"lime",pattern:"minecraft:rhombus"}],"minecraft:hide_additional_tooltip":{}}}'],
   // A tag without a conversion stays, and the line reports it.
   ['data modify entity @s Item set value {id:"minecraft:stone",Count:1b,tag:{HideFlags:32}}',
     'data modify entity @s Item set value {id:"minecraft:stone",Count:1b,tag:{HideFlags:32}}'],

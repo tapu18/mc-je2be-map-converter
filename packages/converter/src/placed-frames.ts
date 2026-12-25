@@ -1,7 +1,7 @@
 // Saved item frames (#1416). Chunker writes them as blocks, which have no tags. The runtime puts the entity of a summoned frame
 // (#1222) into the block, so that commands select the frame and read the whole item.
 import {
-  child, componentStackSpec, legacyParts, nbt, prepareEntityInitialState, selectsUntaggedFrames, serializeStorage, textFormatFor,
+  bannerData, child, componentStackSpec, legacyParts, nbt, prepareEntityInitialState, selectsUntaggedFrames, serializeStorage, textFormatFor,
   type MappingLookup, type NbtCompound, type NbtTag, type PlacedEntity, type SavedFrame, type StackSpec,
 } from "@je2be/core";
 import { visitSerializedCommands } from "./serialized-commands.ts";
@@ -19,7 +19,7 @@ function frameItem(tag: NbtTag | undefined, dataVersion: number | undefined, bed
   const java = namespaced(id.value), old = child(tag, "tag"), saved = child(tag, "components");
   const components = nbt.compound(new Map(saved?.type === "compound" ? saved.value : []));
   if (old?.type === "compound") {
-    const { data, book, components: parts } = legacyParts(old);
+    const { data, book, components: parts } = legacyParts(old, java);
     if (data) components.value.set("minecraft:custom_data", data);
     if (book) components.value.set("minecraft:written_book_content", book);
     for (const [key, value] of parts) components.value.set(key, value);
@@ -30,7 +30,8 @@ function frameItem(tag: NbtTag | undefined, dataVersion: number | undefined, bed
   const spec = read(nbt.compound(new Map([...components.value].filter(([key, value]) => typeof read(nbt.compound({ [key]: value })) !== "string"))));
   if (typeof spec === "string") return spec;
   const { customData, compared, ...rest }: StackSpec = spec;
-  const bedrock = bedrockId(rest.book ? "minecraft:writable_book" : java);
+  // The runtime makes a banner from its Java ID, as its colors share one Bedrock ID (#1468).
+  const bedrock = bannerData(java) !== undefined ? java : bedrockId(rest.book ? "minecraft:writable_book" : java);
   if (!bedrock) return `額縁の中の ${java} を Script API で一意に扱える BE のアイテム ID がない`;
   const kept = new Map([...compared?.value ?? [], ...(customData ? [["minecraft:custom_data", customData] as const] : [])]);
   return { ...rest, id: bedrock, ...(kept.size && { components: serializeStorage(nbt.compound(kept)) }) };

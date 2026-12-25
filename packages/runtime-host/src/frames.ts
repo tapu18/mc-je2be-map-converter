@@ -1,6 +1,8 @@
 import { BlockPermutation, ItemStack, StructureSaveMode, system, world, type Block, type Container, type Dimension, type Entity, type Vector3 } from "@minecraft/server";
-import { deserializeStorage, frameAngles, frameCenter, frameStructureId, frameSupport, plainFrameItem, type FrameSpec, type NbtTag, type Position, type SavedFrame } from "@je2be/core/host";
+import { bannerData, bannerLook, deserializeStorage, equalNbt, frameAngles, frameCenter, frameStructureId, frameSupport, patternsKey, plainFrameItem, type FrameSpec, type NbtTag, type Position, type SavedFrame } from "@je2be/core/host";
+import { bannerId, bannerStack } from "./banners.ts";
 import { buildStack } from "./item-command.ts";
+import { storedItemComponents } from "./item-nbt.ts";
 
 // Item frames that `summon` created (#1222, poc/item-frame). Bedrock's frame is a block. A script can read only the type of the
 // item in it, so an entity in the same block carries the tags and scores and keeps the whole stack in its one slot. The block
@@ -51,10 +53,17 @@ function ownBlock(frame: Frame): Block | undefined {
   const block = frame.shown ? world.getDimension(frame.dimension).getBlock(vector(frame.block)) : undefined;
   return block?.typeId === blockType(frame.glow) ? block : undefined;
 }
-/** Bedrock's ID of the item in a frame block. An empty frame answers with itself, and so does a frame in a frame. */
+/** Bedrock's ID, or the Java ID of a banner, whose colors share one Bedrock ID (#1468). */
+const kindOf = (stack: ItemStack): string => bannerId(stack) ?? stack.typeId;
+/** The kind of the item in a frame block. An empty frame answers with itself, and so does a frame in a frame. */
 function visibleItem(block: Block): string | undefined {
-  const id = block.getItemStack(1, true)?.typeId;
-  return id === block.typeId ? undefined : id;
+  const stack = block.getItemStack(1, true);
+  return stack && stack.typeId !== block.typeId ? kindOf(stack) : undefined;
+}
+/** Names the structure for a stack without the NBT of a command: the kind, and the patterns of a banner. */
+function lookOf(stack: ItemStack): NbtTag {
+  const banner = bannerId(stack);
+  return banner === undefined ? plainFrameItem(stack.typeId) : bannerLook(banner, storedItemComponents(stack).value.get(patternsKey));
 }
 
 /** The structure that shows an item. `item` is its NBT as a command names it, or `plainFrameItem`. */
@@ -122,7 +131,7 @@ export function frameItem(entity: Entity): ItemStack | undefined {
   if (!block) return kept;
   const visible = visibleItem(block);
   if (visible === undefined) return;
-  return [one(frame.offered), kept].find(stack => stack?.typeId === visible) ?? new ItemStack(visible);
+  return [one(frame.offered), kept].find(stack => stack && kindOf(stack) === visible) ?? (bannerData(visible) === undefined ? new ItemStack(visible) : bannerStack(visible));
 }
 
 /** Take the item out without dropping it. False for an empty frame. */
@@ -140,7 +149,8 @@ export function emptyFrame(entity: Entity): boolean {
 
 /**
  * Java's `Item` write (#1417). `named` is the item as the command names it, which the converter made a structure for. Without one,
- * the block shows the plain type, and the entity keeps the rest. Fails before any change when no structure shows the type.
+ * the block shows the plain type, or the patterns of a banner that a command names, and the entity keeps the rest. Fails before
+ * any change when no structure shows the type.
  */
 export function fillFrame(entity: Entity, stack: ItemStack | undefined, named?: NbtTag): void {
   if (!stack) { emptyFrame(entity); return; }
@@ -148,8 +158,8 @@ export function fillFrame(entity: Entity, stack: ItemStack | undefined, named?: 
   if (block) {
     const structure = named && structureOf(frame, named);
     if (structure) show(frame, structure);
-    else if (visibleItem(block) !== kept.typeId) {
-      const plain = structureOf(frame, plainFrameItem(kept.typeId));
+    else if (visibleItem(block) !== kindOf(kept) || !equalNbt(lookOf(frameItem(entity)!), lookOf(kept))) {
+      const plain = structureOf(frame, lookOf(kept)) ?? structureOf(frame, plainFrameItem(kindOf(kept)));
       if (!plain) throw Error(`unsupported item frame: no command or loot table names ${kept.typeId}, so no structure can show it`);
       show(frame, plain);
     }
@@ -219,8 +229,8 @@ function checkFrame(id: string, frame: Tracked): void {
   if (!entity?.isValid) return;
   if (ownBlock(frame)) {
     // Players also take the item out, and no event tells that.
-    const slot = slotOf(entity), item = frameItem(entity);
-    if (item?.typeId !== slot.getItem(0)?.typeId) slot.setItem(0, item);
+    const slot = slotOf(entity), item = frameItem(entity), kept = slot.getItem(0);
+    if ((item && kindOf(item)) !== (kept && kindOf(kept))) slot.setItem(0, item);
     return;
   }
   const dimension = world.getDimension(frame.dimension), supported = held(frame);
@@ -255,7 +265,7 @@ export function trackFrames(): void {
   world.afterEvents.playerInteractWithBlock.subscribe(({block}) => {
     const [entity, frame] = frameAt(block) ?? [];
     if (!entity || !frame?.offered) return;
-    if (visibleItem(block) === frame.offered.typeId) slotOf(entity).setItem(0, one(frame.offered));
+    if (visibleItem(block) === kindOf(frame.offered)) slotOf(entity).setItem(0, one(frame.offered));
     delete frame.offered;
   });
   const broken = ({block}: {block: Block}) => {
