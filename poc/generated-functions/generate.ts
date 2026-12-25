@@ -54,6 +54,8 @@ class FunctionGenerator {
   private li = 0;
   /** `return run` の中では、結果を変数に残す。 */
   private want: string | undefined;
+  /** 分岐を作る行の、最後の失敗と、成功した分岐の有無を残す変数。報告は製品と同じく行ごとに 1 回。 */
+  private failed: {last: string; ok: string} | undefined;
 
   constructor(packs: PackGenerator, id: string) { this.packs = packs; this.id = id; }
 
@@ -189,12 +191,15 @@ class FunctionGenerator {
       this.emit(`${branches}.push(${fields.length > 1 ? `[${fields.join(",")}]` : fields[0]});${"}".repeat(loops)}`);
       const x = this.name("x"), holders = stores.map(() => this.name("h"));
       const total = this.name("s"), succeeded = this.name("k");
-      if (want) this.emit(`let ${total}=0,${succeeded}=false;`);
+      const last = this.name("f"), outer = this.failed;
+      this.emit(want ? `let ${total}=0,${succeeded}=false;` : `let ${last},${succeeded}=false;`);
+      this.failed = want ? undefined : {last, ok: succeeded};
       this.emit(`for(const ${fields.length > 1 ? `[${[x, ...holders].join(",")}]` : x} of ${branches}){`);
       terminal({e: `${x}.executor`, p: `${x}.position`, r: `${x}.rotation`, a: `${x}.anchor`, m: `${x}.dimension`, whole: x}, stores.map((store, i) => ({...store, holders: holders[i]!})));
       if (want) this.emit(`if(typeof ${want}==="number"){${total}+=${want};${succeeded}=true;}`);
       this.emit("}");
-      if (want) this.emit(`if(${branches}.length>1&&${succeeded})${want}=${total};`);
+      this.failed = outer;
+      this.emit(want ? `if(${branches}.length>1&&${succeeded})${want}=${total};` : `if(!${succeeded}&&typeof ${last}==="string")rt.fail(${this.li},${last});`);
     } else terminal(context, stores);
     this.emit("}");
   }
@@ -311,15 +316,22 @@ class FunctionGenerator {
     const [kind, value, quiet] = this.value(ir, context);
     const result = this.want ?? (stores.length ? this.name("v") : undefined);
     if (!result) {
-      this.emit(quiet ? `${value};` : `t=${value};if(typeof t==="string")rt.fail(${this.li},t);`);
+      this.emit(quiet && !this.failed ? `${value};` : `t=${value};${this.report("t", quiet)}`);
       return kind;
     }
     this.emit(`${this.want ? "" : "let "}${result}=${value};`);
-    if (!quiet && !this.want) this.emit(`if(typeof ${result}==="string")rt.fail(${this.li},${result});`);
+    if (!this.want) this.emit(this.report(result, quiet));
     // Java は後ろの store から書く。結果を返さない関数では書かない。
     if (stores.length) this.emit(`if(${result}!==undefined){${[...stores].reverse().map(({holders, key, success}) =>
       `for(const h of ${holders})S.set(h,${str(key)},typeof ${result}==="number"?${success ? "1" : result}:0);`).join("")}}`);
     return kind;
+  }
+
+  /** 終端の失敗の報告。分岐を作る行では、結果を残すだけにする。関数が返した失敗は、その関数の行で報告してある。 */
+  private report(result: string, quiet?: true): string {
+    if (!this.failed) return quiet ? "" : `if(typeof ${result}==="string")rt.fail(${this.li},${result});`;
+    const {last, ok} = this.failed;
+    return `${quiet ? "" : `${last}=${result};`}if(typeof ${result}==="number")${ok}=true;`;
   }
 
   /** 終端の値の式。`quiet` は、失敗を呼び出し先の行で報告するもの。 */

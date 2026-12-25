@@ -93,9 +93,23 @@ const safety: Record<string, readonly string[]> = {
   deep: ["execute if score #depth bench matches 120.. run return 7", "scoreboard players add #depth bench 1", "return run function bench:deep"],
 };
 
+/** 分岐の一部、または全部で失敗する行。失敗は、分岐ごとではなく行ごとに 1 回だけ報告する。 */
+const failures: Record<string, readonly string[]> = {
+  failures: [
+    "execute as @e[tag=few] run data modify storage bench:state value set value 5",
+    "execute as @e[tag=few] run data modify storage bench:state value set value 5",
+    "execute as @e[tag=few] store result score @s bench run data modify storage bench:state value set value 5",
+    "execute as @e[tag=few] run scoreboard players get @s nothing",
+    "execute as @e[tag=few] run data remove storage bench:state copy",
+    "execute as @e[tag=one] run data modify storage bench:state value set value 5",
+    "execute as @e[tag=few] run function bench:failing",
+  ],
+  failing: ["data modify storage bench:state value set value 5", "return fail"],
+};
+
 export const functions: Record<string, readonly string[]> = {
   ...Object.fromEntries(Object.entries(forms).map(([name, lines]) => [`form/${name}`, repeat(lines, 50)])),
-  ...shapes, ...safety,
+  ...shapes, ...safety, ...failures,
   leaf: ["scoreboard players add #leaf bench 1"],
   synthetic: Array.from({length: 800}, (_, i) => i % 5 === 4 && Math.floor(i / 5) % 2 === 0 ? "setblock 20 -59 0 minecraft:iron_block" : syntheticMix[i % 5]!),
 };
