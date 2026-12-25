@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, equipmentReadWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
+  blockItemValueRejection, blockItemWarnings, entityItemValueRejection, equipmentReadWarnings, itemWriteReplaces, itemWriteWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR,
   type ArgumentValue, type CommandIR,
 } from "@je2be/core";
 import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
@@ -132,6 +132,12 @@ function judgeMacroLine(reader: PackReader, ir: CommandIR, blocks: ReturnType<ty
   else if (!rejection) for (const error of macroLineWarnings(ir)) {
     diagnostics.push({...site, reason: approximationReason(terminal, error), error});
   }
+  if (!rejection) diagnoseItemWrites(ir, site, diagnostics);
+}
+
+/** What a write into the stack of a dropped item does not keep (#1353). */
+function diagnoseItemWrites(ir: CommandIR, site: LineSite, diagnostics: PackReader["collection"]["diagnostics"]): void {
+  for (const error of itemWriteWarnings(ir)) diagnostics.push({...site, reason: error === itemWriteReplaces ? "dropped item replaced" : "dropped item target unchecked", error});
 }
 
 function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLine, site: LineSite): boolean {
@@ -151,6 +157,7 @@ function compileLine(reader: PackReader, draft: FunctionDraft, line: FunctionLin
     checkBlockConditions(reader, ir, site);
     diagnoseSummons(reader, ir, site);
     for (const error of equipmentReadWarnings(ir)) diagnostics.push({...site, reason: "entity equipment target unchecked", error});
+    diagnoseItemWrites(ir, site, diagnostics);
     for (const error of selectorNameWarnings(ir)) diagnostics.push({...site, reason: "selector name unchecked", error});
     for (const error of frameSelectorWarnings(ir)) diagnostics.push({...site, reason: "selector frame unchecked", error});
     if (!placed) collectTerminal(reader, draft, terminalOf(ir), line, site);
@@ -200,6 +207,8 @@ function lineRejection({ rewrite, grammar }: PackReader, ir: CommandIR, placed: 
   if (rejection) return {reason: lineRejectionReasons[rejection.kind], error: rejection.error};
   const blockItems = rewrite && blockItemValueRejection(ir, rewrite.mappings);
   if (blockItems) return {reason: lineRejectionReasons.blockNbt, error: blockItems};
+  const entityItems = rewrite && entityItemValueRejection(ir, rewrite.mappings);
+  if (entityItems) return {reason: lineRejectionReasons.entityNbt, error: entityItems};
   if (placed) return;
   const terminal = terminalOf(ir);
   const item = itemCommandRejection(terminal, rewrite?.mappings);

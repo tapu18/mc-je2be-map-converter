@@ -73,6 +73,15 @@ export interface EntityHint { tags: readonly string[]; playersOnly: boolean; typ
 export type RewardCall = {id: string; context: ExecutionContext};
 
 /** Host IDs are namespaced Java IDs. The Bedrock boundary maps the_nether to nether. */
+/** How an item field update was written. */
+export interface ItemNbtWrite {
+  textFormat?: TextFormat | undefined;
+  /** The Bedrock blocks of `can_break` and `can_place_on` in the command. */
+  blocks?: ItemBlocks | undefined;
+  /** An edit that `value` alone does not describe, such as `append`. It gets a root with the field and returns the changes or an error. */
+  edit?: ((root: NbtCompound) => number | string) | undefined;
+}
+
 export interface ExecutionHost {
   /**
    * Enumerate entities in the world's current selector traversal order (e.g. @e[sort=arbitrary]). With `hint`, the host
@@ -160,7 +169,7 @@ export interface ExecutionHost {
   /** Resolve paths against live item state, including all matching list elements. */
   readEntityItemNbt?(id: string, path: readonly NbtPathNode[]): {ok: true; values: NbtTag[]} | {ok: false; error: string};
   /** Apply one item field update. An absent value denotes data remove. */
-  writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): ExecutionResult;
+  writeEntityItemNbt?(id: string, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, options?: ItemNbtWrite): ExecutionResult;
   /** Block predicates are delegated as complete BE conditions in a writable phase. */
   nativeBlockConditions?: boolean;
   /** Whether the chain provides a native delegate for this particular block condition. */

@@ -1,0 +1,158 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#a.set": 1,
+        "#a.name2": 0,
+        "#g.zero": 1,
+        "#a.score": 8,
+        "#d.end": 0,
+        "#a.lore3": 0,
+        "#a.lore2": 1,
+        "#j.air": 1,
+        "#f.merge": 1,
+        "#a.lore0": 1,
+        "#b.set": 1,
+        "#a.lore1": 1,
+        "#d.empty": 1,
+        "#g.same": 1,
+        "#h.remove": 1,
+        "#i.merge": 1,
+        "#h.key": 1,
+        "#j.same": 0,
+        "#a.name": 1,
+        "#e.slot": 1,
+        "#b.score": 9,
+        "#a.nbt": 2,
+        "#first.o1": 1,
+        "#b.from": 1,
+        "#g.end": 1,
+        "#a.uuid": 0,
+        "#c.air": 1,
+        "#a.again": 0,
+        "#b.v": 90,
+        "#h.none": 0,
+        "#f.id": 1,
+        "#b.same": 1,
+        "#a.items": 1,
+        "#f.count": 1,
+        "#b.y0": -5452,
+        "#c.end": 0,
+        "#a.end": 9,
+        "#a.data": 1
+      }
+    },
+    "storage": {
+      "t:o": {
+        "a": {
+          "delay": 32767,
+          "data": {
+            "Pos": [
+              1.5,
+              2.5,
+              3.5
+            ],
+            "extra": {
+              "n": 5
+            },
+            "key": "heart"
+          },
+          "pos": [
+            1.5,
+            2.5,
+            3.5
+          ],
+          "age": 4
+        },
+        "b": {
+          "item": {
+            "components": {
+              "minecraft:damage": 3,
+              "minecraft:custom_data": {
+                "k": 2
+              }
+            },
+            "count": 1,
+            "id": "minecraft:diamond_sword"
+          },
+          "id": "minecraft:clock"
+        },
+        "e": {
+          "count": 3,
+          "id": "minecraft:emerald"
+        },
+        "f": {
+          "one": {
+            "count": 5,
+            "id": "minecraft:emerald"
+          },
+          "two": {
+            "components": {
+              "minecraft:custom_data": {
+                "z": 1
+              }
+            },
+            "count": 7,
+            "id": "minecraft:emerald"
+          }
+        },
+        "g": {
+          "count": 1,
+          "id": "minecraft:apple"
+        },
+        "h": {
+          "one": {
+            "components": {
+              "minecraft:damage": 4,
+              "minecraft:custom_data": {
+                "k": 1
+              }
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          },
+          "two": {
+            "components": {
+              "minecraft:custom_data": {
+                "m": {
+                  "n": 1
+                }
+              }
+            },
+            "count": 1,
+            "id": "minecraft:iron_sword"
+          }
+        },
+        "i": {
+          "count": 4,
+          "id": "minecraft:emerald"
+        }
+      }
+    },
+    "entities": {
+      "minecraft:item a,inner,it,outer": 1,
+      "minecraft:item b,inner,it": 1,
+      "minecraft:item i,it": 1,
+      "minecraft:item first,it,o,o1": 1,
+      "minecraft:item e,it": 1,
+      "minecraft:item f,it": 1,
+      "minecraft:item g,it": 1,
+      "minecraft:item it,o,o2": 1,
+      "minecraft:item h,it": 1
+    },
+    "entityPoses": {
+      "a": {
+        "pos": [
+          6.5,
+          -55,
+          2.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      }
+    }
+  }
+}

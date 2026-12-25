@@ -1,6 +1,8 @@
-import { EnchantmentTypes, ItemStack, world, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
-import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult } from "@je2be/core/host";
+import { EnchantmentTypes, ItemStack, type Container, type Dimension, type Entity, type EquipmentSlot, type Player } from "@minecraft/server";
+import { nbt, equalNbt, matchesNbt, matchesStoredComponent, scatterStacks, type ItemOperation, type ItemPredicate, type ItemTarget, type LootStacks, type Position, type StackSpec, type ExecutionResult, type RuntimeState } from "@je2be/core/host";
+import { writeItemStack } from "./dropped-item.ts";
 import { frameItem, isFrame } from "./frames.ts";
+import { currentEntity } from "./replaced-entities.ts";
 import { commandSlots, setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
@@ -25,7 +27,7 @@ const count = "minecraft:count";
 const air = "minecraft:air";
 
 function entity(id: string): Entity {
-  const value = world.getEntity(id);
+  const value = currentEntity(id);
   return value?.isValid ? value : unsupported("target entity is unavailable");
 }
 
@@ -37,16 +39,26 @@ function containerSlot(container: Container | undefined, index: number): Slot | 
   };
 }
 
-function entitySlot(entity: Entity, slot: string): Slot | undefined {
+function entitySlot(entity: Entity, slot: string, scores?: RuntimeState["scores"]): Slot | undefined {
   const inventory = entity.getComponent("minecraft:inventory")?.container;
   const player = entity.typeId === "minecraft:player" ? entity as Player : undefined;
   const [kind, index] = slot.split(".");
   if (slot === "contents") {
-    const write = () => unsupported("contents can only be read");
-    if (isFrame(entity)) return {read: () => frameItem(entity), write};
-    const dropped = entity.getComponent("minecraft:item");
-    return dropped && {read: () => dropped.itemStack, write};
+    if (isFrame(entity)) return {read: () => frameItem(entity), write: () => unsupported("contents of an item frame can only be read")};
   }
+  // A dropped item has one slot, which Java numbers 0.
+  if (entity.typeId === "minecraft:item") {
+    if (slot !== "contents" && slot !== "container.0") return;
+    return {
+      read: () => entity.getComponent("minecraft:item")?.itemStack,
+      write: stack => {
+        if (!scores) return unsupported("the scores of the dropped item are unavailable");
+        writeItemStack(entity, stack, scores);
+        return true;
+      },
+    };
+  }
+  if (slot === "contents") return;
   if (player) {
     if (slot === "weapon.mainhand") return containerSlot(inventory, player.selectedSlotIndex);
     if (kind === "hotbar") return containerSlot(inventory, Number(index));
@@ -128,14 +140,14 @@ export function buildStack(spec: StackSpec, mapped: (id: string) => string, base
   return stack;
 }
 
-export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: string) => Dimension) {
+export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: string) => Dimension, scores?: RuntimeState["scores"]) {
   const mapped = (id: string) => ids.get(id) ?? unsupported("no unambiguous Bedrock item mapping for " + id);
 
   function slots(target: ItemTarget): Slot[][] {
     if ("entities" in target) return target.entities.map(id => {
       const e = entity(id);
       return target.slots.flatMap(name => {
-        const slot = entitySlot(e, name);
+        const slot = entitySlot(e, name, scores);
         return slot ? [slot] : [];
       });
     });
@@ -260,7 +272,7 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
         if ("entities" in to) {
           for (const id of to.entities) for (let i = 0; i < count; i++) {
             const name = lootSlots.get(first + i);
-            if (name && entitySlot(entity(id), name)?.write(stacks[i]?.clone())) used++;
+            if (name && entitySlot(entity(id), name, scores)?.write(stacks[i]?.clone())) used++;
           }
           return success(used);
         }
