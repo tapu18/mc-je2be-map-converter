@@ -88,10 +88,20 @@ export interface ScenarioDatapack {
   blockTags?: ScenarioDatapack["functionTags"];
 }
 
+/** 作品の版と、その版のサーバーで有効にするパック（#1448） */
+export interface ScenarioJava {
+  /** tools/java-grammars.json か固定版の版 */
+  version: string;
+  /** vanilla のほかに有効にする組み込みのパック（1.20.4 の bundle・update_1_21 など） */
+  enabledPacks?: string[];
+}
+
 export interface Scenario {
   /** ファイル名から付ける（JSON には書かなくてよい） */
   id?: string;
   description: string;
+  /** Java の記録と、変換に渡すワールドに使う版。省略時は固定版。players・bedrockRuntime とは併用できない */
+  java?: ScenarioJava;
   /** 初期化。読み込み範囲（0..63）の中で行う */
   setup: string[];
   /** Java の setup の直後に読み込み完了を待つチャンク。座標はブロック座標で指定する */

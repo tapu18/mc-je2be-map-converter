@@ -1,0 +1,15 @@
+{
+  "java": "1.20.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#key": 1,
+        "#none": 0
+      }
+    },
+    "blocks": {
+      "5,-60,5": "minecraft:tuff_bricks",
+      "7,-60,5": "minecraft:air"
+    }
+  }
+}

@@ -13,12 +13,12 @@ description: Java 版ワールドを統合版へ変換し、変換レポート�
 
 | 対象 | 扱い |
 | --- | --- |
-| データパックの関数（Java 26.3 のワールド） | この手順で扱う |
+| データパックの関数 | この手順で扱う |
 | コマンドブロックのチェーン | 先頭の次元・座標を指定し、実行順に各ブロックのコマンドを書き直す |
 | BE 側で直接書く実装 | 関数の中身を TypeScript に置き換える。追加した関数、イベント、タイマーも使える |
 | 関数とチェーンにまたがる仕掛け | 複合の項目（`composite`）1件にまとめ、一緒に検証して取り込む |
 | 要対応の独自レシピ・進捗・述語・ルートテーブル | 関数・チェーン・BE 側の実装で代替し、元の JSON の無効化と一緒に複合の項目にする。無効化だけの項目は作れない |
-| 26.3 以外の版のワールド | 検証のシナリオは 26.3 で動く。対象と呼び出し先のすべてが、26.3 でも同じ文で読めて同じ意味になるときだけ扱う。エラーなく読めても、旧形式の値は黙って無視される。アイテムの `tag:{…}`・2 個以上の `Count`・`Item.tag…`（1.20.4 以前）、`block_display` の `block_state:{Name:…}`（26.2 以前）、改名されたブロック（`chain` など）を含むなら対象外として報告する。許諾作品 1 本目（JE 1.20.4）で条件を満たすのは 738 本中 549 本（[実測](../../../docs/findings/23-Java-版別シナリオの記録-216/1374-tier3-source-version.md)） |
+| 1.20.4〜26.2 のワールド | 作品の版と有効パックのサーバーで記録し、そのワールドを変換して BDS と照合する。シナリオの `java` に書く（手順 1・5）。`tools/java-grammars.json` にない版と、その版で試験プレイヤー（`players`）が要る仕掛けは対象外として報告する |
 | プレイヤーの画面・音・見た目 | 検証で確かめられない。未対応のまま報告する |
 
 ## 0. 始める前に利用者へ確かめる
@@ -43,9 +43,12 @@ export WORLD=<Java ワールドのディレクトリ>
 mkdir -p "$WORK/scenarios/bedrock" "$WORK/rewrites/bedrock" "$WORK/rewrites/packs"
 npm install
 npm run setup:servers && npm run setup:mappings && npm run setup:grammars -- 26.3
+node packages/converter/src/cli.ts extract "$WORLD" --summary --no-entities | tee "$WORK/summary.json" | jq -c .java
+npm run setup:grammars -- <表示された version>   # 26.3 なら省く
 npm run build:pack
 ```
 
+- `.java` は作品の版と、有効な組み込みのパック（例: `{"version":"1.20.4","enabledPacks":["bundle","update_1_21"]}`）。シナリオにそのまま写す（手順 5）。`version` が `null` なら検証できない版なので、書き直しはせずに報告する
 - `setup:*` は Mojang のサーバーなどを取得し、Minecraft EULA に同意したものとして動く。実行の前に利用者の同意を得る。`servers/` に揃っていれば省く
 - `setup:servers` は Linux x64 専用。BDS が動かない環境では検証できないので、変換（`docs/setup.md`）だけを行い、書き直しはせず、残った項目を報告する
 
@@ -92,6 +95,7 @@ ZIP のパックは `$WORK` の下に展開して読む。
 ```json
 {
   "description": "赤の受付: 防具立てを赤チームに入れ、人数を数える",
+  "java": { "version": "1.20.4", "enabledPacks": ["bundle", "update_1_21"] },
   "setup": ["scoreboard objectives add t dummy", "team add red", "summon armor_stand 8.5 -60 8.5 {Tags:[\"p1\"],NoGravity:1b}", "summon armor_stand 10.5 -60 8.5 {Tags:[\"p2\"],NoGravity:1b}"],
   "datapack": { "functions": {
     "t3:join": ["team join red @e[type=armor_stand,tag=p1]", "function t3:count"],
@@ -104,6 +108,9 @@ ZIP のパックは `$WORK` の下に展開して読む。
 }
 ```
 
+- `java` には、手順 1 で表示した値を写す。記録と、変換に渡すワールドの両方がその版と有効パックで作られる。version が 26.3 で `enabledPacks` が空なら `java` を省く。26.3 で代用しない。旧形式のアイテムの NBT などをエラーなしで無視し、誤った正解になる（[実測](../../../docs/findings/23-Java-版別シナリオの記録-216/1374-tier3-source-version.md)）
+- 作品の文は 26.3 の書き方に直さず、作品の版の書き方のまま書く。`setup`・`javaFunctions`・Java のコマンドでの書き直しも同じ
+- 改名されたブロックの記録は元の名前（1.20.4 なら `minecraft:chain`）のまま残り、照合のときに今の名前と比べる
 - `datapack.functions` に対象と依存の関数を**元のまま**写す。空行とコメントは省いてよい
 - チェーンが対象なら `actions[].commandBlocks` に元のチェーンを置く。各ブロックの種類・向き・条件付き・常時実行も再現する
 - `setup` には仕掛けの前提だけを置く。座標は x・z とも 0〜63 に移し、移した座標は書き直しのファイルに持ち込まない

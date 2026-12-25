@@ -40,7 +40,7 @@ node tools/measure-tier3-versions.ts <展開した作品のワールド>
 
 `dump()` と偽プレイヤーは手元で 1 回ずつ確かめた（作品のコピーと一時ディレクトリを使い、テストにはしていない）。
 
-[実機テスト](../../../packages/bridge/src/tier3-source-version.servers.test.ts)（自作の仕掛け）では次を確かめた。
+[実機テスト](../../../packages/bridge/src/tier3-source-version.servers.test.ts)（自作の仕掛け。#1448 でシナリオ [tier3/legacy-item-key](../../../scenarios/tier3/legacy-item-key.json) に移した）では次を確かめた。
 
 - 旧アイテムの `tag` で鍵を数える関数を、作品の版と有効パックで記録すると `#key` は 1、同じ文を 26.3 で動かすと 0。26.3 はエラーを出さない
 - 仕掛けを動かす前の 1.20.4 のワールドを変換元にし、関数を書き直して変換すると、BDS の結果が 1.20.4 の記録（スコアと `tuff_bricks` のブロック）と一致した
