@@ -1,7 +1,10 @@
 import { defineConfig } from "vitest/config";
 import { retryReporter } from "./packages/bridge/src/vitest-retry-reporter.ts";
+import { localScopeReporter } from "./tools/local-server-scope.ts";
 
 const retryReport = process.env.JE2BE_RETRY_REPORT;
+// 手元の実行が広すぎるときの案内（#1553）。CI と、CI ではできない正解データの記録では出さない
+const localScope = process.env.CI || process.env.JE2BE_RECORD ? [] : [localScopeReporter()];
 
 // 実サーバー（Java版サーバー、BDS）を起動するテスト。サーバーは同じディレクトリを使うため直列に実行する。
 export default defineConfig({
@@ -18,6 +21,6 @@ export default defineConfig({
     hookTimeout: 300_000,
     retry: retryReport ? 1 : 0,
     // 再試行したケースと失敗した試行のエラーを記録する（#1159）
-    reporters: retryReport ? ["default", retryReporter({ reportPath: retryReport })] : ["default"],
+    reporters: ["default", ...(retryReport ? [retryReporter({ reportPath: retryReport })] : []), ...localScope],
   },
 });

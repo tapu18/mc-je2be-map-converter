@@ -1,0 +1,119 @@
+{
+ "date": "2026-12-25T15:09:32.506Z",
+ "lines": 10000,
+ "kinds": {
+  "full": 6669,
+  "native": 1666,
+  "family": 0,
+  "term": 1667,
+  "line": 0
+ },
+ "refused": 0,
+ "variants": {
+  "ir": {
+   "bytes": {
+    "datapacks.js": 16379049,
+    "generated.js": 0
+   },
+   "runs": [
+    {
+     "launchToStartMs": 881,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1656,
+     "rssBytes": 410693632,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 806,
+     "evaluateDatapacksMs": 1,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1513,
+     "rssBytes": 409853952,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 821,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 50,
+     "launchToFirstTickMs": 1490,
+     "rssBytes": 411504640,
+     "memoryWarning": false
+    }
+   ]
+  },
+  "both": {
+   "bytes": {
+    "datapacks.js": 16379049,
+    "generated.js": 7788702
+   },
+   "runs": [
+    {
+     "launchToStartMs": 1204,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 48,
+     "launchToFirstTickMs": 1867,
+     "rssBytes": 422899712,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 1176,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1962,
+     "rssBytes": 422305792,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 1207,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1921,
+     "rssBytes": 423321600,
+     "memoryWarning": false
+    }
+   ]
+  },
+  "code": {
+   "bytes": {
+    "datapacks.js": 13465,
+    "generated.js": 7788702
+   },
+   "runs": [
+    {
+     "launchToStartMs": 814,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1523,
+     "rssBytes": 423088128,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 876,
+     "evaluateDatapacksMs": 1,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 48,
+     "launchToFirstTickMs": 1599,
+     "rssBytes": 423010304,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 833,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1573,
+     "rssBytes": 423251968,
+     "memoryWarning": false
+    }
+   ]
+  }
+ }
+}
