@@ -42,6 +42,11 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `play` は `datapack` と併用できる（#375）。データパックは変換後の BE のランタイムで動く。BE ではワールドを開いた時点から tick 関数が動き、実時間で待つので、tick 関数とコマンドブロックの状態が1回で落ち着くように書く。BE の観測はスコアとブロックだけで、`observe.storage` は使えない。例は `convert/gimmick-vault`
 - `chainRoute`（`native` か `runtime`）を `play` と一緒に書くと、変換器が全コマンドブロックのチェーンをその方式に振り分けたことを変換レポートで確かめ、違えば BE を起動せずに失敗する（#377）。静的な書き換え（BE コマンドのまま）の照合であることを固定するときに使う。例は `convert/execute-conditions`
 - `bedrockRewrite`：Tier3 の BE 側の実装で照合する（#1152）。`play` 専用。Java は元の仕掛けのまま動かし、変換に渡すワールドだけを書き直す。`script`（シナリオのディレクトリからの相対パス）と `functions`（置き換えるか追加する関数）を書く。一緒に直す関数の Java の行は `javaFunctions`、コマンドブロック（オーバーワールド）は `commands: [{pos, command}]` に書く。正解は元の仕掛けの記録なので、足しても記録し直さない。例は `tier3/bedrock-rewrite`。
+- `java: {version, enabledPacks}`：作品の版と有効パックのサーバーで記録する（#1448）。`version` は `tools/java-grammars.json` か固定版の版、`enabledPacks` は `vanilla` のほかに有効にする組み込みのパック（1.20.4 の `bundle`・`update_1_21` など、省略可）。`play` で変換に渡すワールドも同じサーバーで作る。サーバーは実行時に取得する。値は `node packages/converter/src/cli.ts extract <ワールド> --summary` の `java` で得られる。
+  - 正解は `<名前>.java.json` に、記録した版と一緒に残る。シナリオの版と違う記録は BE の照合で失敗する。`JE2BE_JAVA_VERSION` の版別の記録では飛ばす
+  - 改名されたブロック（1.21.9 の `chain` → `iron_chain`）は、記録には元の名前を残し、BE と比べるときに今の名前へ直す。エンティティの種類の改名は直さない
+  - `players`・`bedrockRuntime` とは併用できない。ボタンで操作する検証用マップにも入れない
+  - 例は `tier3/legacy-item-key`（旧形式のアイテムと有効パックのブロック）と `convert/renamed-block-1-20-4`
 - `knownDiffs`：調査済みの差分と理由。ここにない差分はテストの失敗になる。差分がなくなったら消す（残っていると失敗になる）。理由には受け持ちの Issue 番号を添える。storage の入れ子の compound は、その下のキー（`storage.probe:result.values.align_xyz`）を書くとキーごとに分けて比べ、書いていないキーの差分は失敗のまま残る（#584）。
 
 ### データパックと BE 未実行
@@ -91,7 +96,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 
 ## 比較の決まり
 
-- ブロックは Java 形式（`minecraft:oak_stairs[facing=east,half=top]`）にそろえて比べる。BE のブロックの対応表は ID 対応（#14）ができるまで最小限で、対応がないものは「比べられなかった値」として表示する。調査用では失敗にしないが、requiredObservationsで必須にした対象なら失敗にする。
+- ブロックは Java 形式（`minecraft:oak_stairs[facing=east,half=top]`）にそろえて比べる。`bedrockRuntime` を使わない照合では、BE のブロックを Geyser の対応表で Java の状態に戻す（#1448）。対応がないものと、BE の状態から一意に戻せないものは「比べられなかった値」として表示する。調査用では失敗にしないが、requiredObservationsで必須にした対象なら失敗にする。
 - エンティティのタグは順序を無視する（Java は集合として保存する）。
 - `entityDetails: true` を指定すると、`entityTags` に一致した各エンティティの名前とブロック座標も比べる。位置は各座標を切り下げ、セル内の移動を許容する。種類・タグの組ごとに配列で比べるため、同じタグを持つエンティティが増減すると差分になる。
 - `entityScores` に目的変数名を列挙すると、Java はエンティティの UUID、BE はエンティティのスコアボード ID から値を取得し、`entityDetails` 内で比較する。配置だけを確かめる `play: []` の例は `convert/placed-entities`。防具立ての小数座標と向きは `placed-entities.servers.test.ts` で別に確認する。
@@ -139,7 +144,7 @@ JE2BE_SCENARIO_IDS='["scores/arithmetic"]' npm run scenarios:record             
 JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/bridge/src/scenario -t 'scenario (datapack|scores)/.*java'
 ```
 
-1つのシナリオだけなら `JE2BE_JAVA_VERSION=1.20.6 JE2BE_SCENARIO_IDS='["scores/arithmetic"]' npm run scenarios:record` を使う。Vitest を直接呼ぶとき、`JE2BE_RECORD` を省くとその版の記録と照合する。既定版の記録と BE の比較は従来の `.java.json` を使う。版別実行では Java のテストだけを選ぶ。
+1つのシナリオだけなら `JE2BE_JAVA_VERSION=1.20.6 JE2BE_SCENARIO_IDS='["scores/arithmetic"]' npm run scenarios:record` を使う。Vitest を直接呼ぶとき、`JE2BE_RECORD` を省くとその版の記録と照合する。既定版の記録と BE の比較は従来の `.java.json` を使う。版別実行では Java のテストだけを選ぶ。作品の版で記録して BE とも照合するときは、シナリオの `java` を使う。
 
 `execute-zero-observations.java*.json` は通常のシナリオ形式ではなく、#220 の保存 NBT とコマンド応答の実測記録である。`JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npx vitest run --config vitest.servers.config.ts packages/bridge/src/execute-zero.servers.test.ts` で版別に記録し、`JE2BE_RECORD` を外して照合する。既定版は `JE2BE_JAVA_VERSION` も省く。旧版には上記 `setup:grammars` が必要。
 
