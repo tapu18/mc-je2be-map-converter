@@ -50,8 +50,11 @@ export async function commitQuarantine(api: GitHub['api'], repo: string, value: 
 }
 
 type QuarantinePr = PullRequest & { author: { login: string } | null; isCrossRepository: boolean };
-/** The last attempt whose failed jobs the runner reruns by itself. Other flaky tests fail these full runs too. */
-export const quarantineMaxAttempt = 3;
+/**
+ * The runner stops rerunning failed jobs at this attempt. Other flaky tests fail these full runs too.
+ * The first attempt only waits for the turn of the full run (#1689), so the tests run up to three times.
+ */
+export const quarantineMaxAttempt = 4;
 const waitMs = 15 * 60_000;
 
 /**

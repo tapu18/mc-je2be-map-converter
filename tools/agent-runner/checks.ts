@@ -25,6 +25,12 @@ export function actionsJob(check: Check, repo: string): string | undefined {
   return found && found.source.toLowerCase() === `https://github.com/${repo}`.toLowerCase() ? String(found.id) : undefined;
 }
 
+/** The Actions run of a check in `repo`, or undefined for other providers and repositories. */
+export function actionsRun(check: Check, repo: string): number | undefined {
+  if (actionsJob(check, repo) === undefined) return undefined;
+  return Number(/\/actions\/runs\/(\d+)/.exec(check.detailsUrl!)![1]);
+}
+
 function compare(a: Check, b: Check, useJobId: boolean): number {
   const aj = job(a), bj = job(b);
   // Job IDs also order queued reruns, whose startedAt may still be the zero date.
