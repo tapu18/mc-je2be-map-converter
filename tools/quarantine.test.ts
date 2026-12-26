@@ -7,7 +7,7 @@ const file = "poc/plate/plate.servers.test.ts";
 const url = (run: number, rest = "") => `https://github.com/owner/repo/actions/runs/${run}${rest}`;
 const options = (runs: string[], target = ["--file", file]) => parseOptions([...target, "--issue", "7", ...runs.flatMap((run) => ["--run", run])]);
 
-type World = { runs: Record<number, { event?: string; log: string }>; list?: object; issue?: object; pr?: string; branch?: boolean };
+type World = { runs: Record<number, { event?: string; log: string; queued?: boolean }>; list?: object; issue?: object; pr?: string; branch?: boolean };
 
 /** GitHub の代わり。書き込みは writes に残す */
 function fake(world: World) {
@@ -22,6 +22,7 @@ function fake(world: World) {
     if (path.includes("/issues/")) return world.issue ?? { state: "open", body: "## 完了条件\n\n- [ ] 原因がわかる\n\n## 境界\n\nなし" };
     if (path.includes("/matching-refs/")) return world.branch ? [{ ref: `refs/heads/${branchFor({ column: "files", key: file })}` }] : [];
     if (path.includes("/git/commits/")) return { tree: { sha: "tree" } };
+    if (path.includes("/attempts/1/") && world.runs[run]!.queued) return { jobs: [{ ...job, id: 0, name: "全件の順番待ち" }] };
     if (path.includes("/attempts/")) return { jobs: [{ ...job, id: 0, name: "check", conclusion: "success" }, job] };
     if (path.includes("/actions/jobs/")) return job;
     if (path.includes("/actions/runs/")) return { event: world.runs[run]!.event ?? "pull_request", path: ".github/workflows/ci.yml" };
@@ -58,6 +59,12 @@ describe("npm run quarantine", () => {
     expect(edit.at(-1)).toContain("- [ ] 原因がわかる\n- [ ] 隔離の登録");
     // 追跡 Issue の状態ラベルには触れない
     expect(writes.flat().filter((arg) => arg.includes("label"))).toEqual([]);
+  });
+
+  it("reads the next attempt when the first one only waited for its turn (#1689)", async () => {
+    const { services, writes } = fake({ runs: { 1: { ...failed, queued: true }, 2: failed } });
+    await quarantine(options([url(1), url(2)]), services);
+    expect(writes.find((args) => args[0] === "pr")!.join("\n")).toContain(url(1, "/job/1"));
   });
 
   it.each<[string, World, string[], RegExp]>([
