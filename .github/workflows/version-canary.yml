@@ -1,9 +1,15 @@
 # 候補の版を軸（BDS・Chunker・Java）ごとに試す（#1286）。軸の中身は version-canary-axis.yml。
+# 週次の実行に、機械で作った命令による Java と中核の照合（docs/command-fuzz.md、#1597）も載せる。候補の版は使わない。
 name: Version canary
 on:
   schedule:
     - cron: '19 3 * * 1'
   workflow_dispatch:
+    inputs:
+      only_fuzz:
+        description: Run only the command fuzz job
+        type: boolean
+        default: false
   pull_request:
     paths:
       - ".github/workflows/version-canary*.yml"
@@ -18,7 +24,48 @@ concurrency:
 permissions:
   contents: read
 jobs:
+  command-fuzz:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      # 週ごとに変わり、再実行では変わらない
+      SEED: ${{ github.run_number }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - name: サーバーのダウンロードをキャッシュ
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/je2be
+          key: servers-${{ hashFiles('tools/servers.json') }}
+      # 1 版だけのキャッシュを全版用のキーで保存しないよう、読むだけにする
+      - name: 版別 Java のアーカイブを復元
+        uses: actions/cache/restore@v6
+        with:
+          path: ~/.cache/je2be-grammars
+          key: java-grammars-${{ hashFiles('tools/java-grammars.json', 'tools/servers.json') }}
+          restore-keys: java-grammars-
+      - run: npm run setup:servers
+      - run: npm run setup:grammars -- 1.20.4
+      - run: mkdir -p servers/command-fuzz
+      - name: 固定版の Java と比べる
+        run: npm run fuzz:commands -- --seed "$SEED" --count 1000 --record servers/command-fuzz/fixed.json --out servers/command-fuzz/fixed-differences.json
+      - name: Java 1.20.4 と比べる
+        if: ${{ !cancelled() }}
+        run: npm run fuzz:commands -- --java 1.20.4 --seed "$SEED" --count 1000 --record servers/command-fuzz/1.20.4.json --out servers/command-fuzz/1.20.4-differences.json
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: command-fuzz
+          path: servers/command-fuzz/
+          if-no-files-found: warn
+
   detect:
+    if: ${{ !inputs.only_fuzz }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     outputs:
@@ -54,8 +101,8 @@ jobs:
       axis: ${{ matrix.axis }}
 
   report:
-    needs: [detect, axis]
-    if: always()
+    needs: [detect, axis, command-fuzz]
+    if: ${{ always() && !inputs.only_fuzz }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -81,6 +128,25 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPORT_ISSUE: ${{ github.event_name == 'schedule' }}
         run: node tools/version-canary-report.ts report
+      - name: Report a scheduled command fuzz failure
+        if: ${{ always() && github.event_name == 'schedule' && needs.command-fuzz.result != 'success' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TITLE: '機械で作った命令の照合: 定期実行が失敗'
+          BODY: |
+            週次の `command-fuzz` ジョブが失敗した（結果: ${{ needs.command-fuzz.result }}、seed ${{ github.run_number }}）。新しい差か、準備の失敗。
+
+            実行: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+
+            見る場所と直し方は `docs/command-fuzz.md`「定期の実行」。
+
+            ## 完了条件
+
+            - [ ] 失敗の原因ごとに、追跡する Issue がある
+        run: |
+          open=$(gh issue list --state open --search "\"$TITLE\" in:title" --json number --jq '.[0].number // empty')
+          if [ -n "$open" ]; then gh issue comment "$open" --body "$BODY"
+          else gh issue create --title "$TITLE" --body "$BODY" --label type:infra --milestone "横断: テスト・構成・配布"; fi
       - uses: actions/upload-artifact@v7
         if: always()
         with:

@@ -53,12 +53,12 @@ it('includes the actionable retry reasons and failed check names', () => {
   expect(always).toHaveLength(1);
   for (const text of ['main の先端で再現を確かめた', 'status:ready・priority:high・type:bug', '<!-- agent-runner-failed-test: <テストのファイルのパス> > <テスト名> -->', 'docs/workflow.md'])
     expect(always[0]).toContain(text);
-  // Quarantine goes through its own queued issue, so its PR closes an issue and merges automatically (#1554).
-  const quarantine = first.split('\n').filter(line => line.includes('隔離の PR を自分で出さず'));
+  // The command checks the threshold and opens the PR; the runner merges it (#1636).
+  const quarantine = first.split('\n').filter(line => line.includes('npm run quarantine'));
   expect(quarantine).toHaveLength(1);
-  for (const text of ['PR を2回落とした', 'status:ready・priority:high・type:infra', 'docs/workflow.md「隔離の Issue」'])
-    expect(quarantine[0]).toContain(text);
-  expect(first).toContain('「毎回落ちるテスト」と「隔離の Issue」を除いて status:* を付けず');
+  for (const text of ['PR を2回落とした', 'docs/workflow.md「揺れる実機テスト」']) expect(quarantine[0]).toContain(text);
+  expect(first).not.toContain('隔離の Issue');
+  expect(first).toContain('「毎回落ちるテスト」を除いて status:* を付けず');
   const finished = workerPrompt({ task, item, repo: 'owner/repo', root: '/repo', base: 'main', pr: { ...pr, mergeStateStatus: 'CLEAN', statusCheckRollup: [] } });
   expect(finished).toContain('PR #42 は draft で、実行中の CI はありません');
 });
