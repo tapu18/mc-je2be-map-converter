@@ -27,14 +27,40 @@ it("keeps hostile mobs and the clock still in every built map (#806)", () => {
 });
 
 it("lets a client finish the advancement station from the map alone (#806)", () => {
-  const hunger = advancementSection.buttons.find((b) => b.label === "Hunger")!;
+  const hunger = advancementSection.buttons.find((b) => b.label === "空腹にする")!;
   const block = advancementSection.commandBlocks.find((b) => b.pos.join() === [hunger.pos[0], hunger.pos[1] - 1, hunger.pos[2]].join())!;
   expect(block.command).toContain("effect give @s minecraft:hunger");
   // The automated route uses the same button before each meal, instead of an injected effect.
   expect(advancementSection.steps.filter((s) => "button" in s && s.button === hunger)).toHaveLength(2);
   const setup = advancementSection.setup.join("\n");
   expect(setup).toContain('id:"minecraft:apple",count:4');
-  expect(setup).toContain("3. Grant again");
+  expect(setup).toContain("3 もう一度左");
+});
+
+it("shows players Japanese text, on signs short enough for one line (#1600)", () => {
+  // Java's sign line is 90 px wide. Full-width glyphs take 9 px and ASCII at most 6 px.
+  const width = (line: string) => [...line].reduce((n, c) => n + (c.charCodeAt(0) < 0x80 ? 6 : 9), 0);
+  const japanese = /[\u3040-\u30ff\u4e00-\u9fff]/;
+  for (const section of representativeMap.sections) {
+    const commands = [...section.setup, ...Object.values(section.datapack?.functions ?? {}).flat(), ...section.commandBlocks.map((b) => b.command)];
+    const signs = commands.filter((c) => /setblock \S+ \S+ \S+ \S*sign\W/.test(c));
+    expect(signs.length, section.id).toBeGreaterThan(0);
+    for (const sign of signs) {
+      const messages = /messages:(\[.*?\])\}/.exec(sign)![1]!;
+      const quoted = [...messages.matchAll(/"((?:[^"\\]|\\.)*)"/g)].map((m) => m[1]!);
+      const lines = quoted.filter((line) => !["text", "click_event", "action", "run_command", "command"].includes(line) && !line.startsWith("/"));
+      expect(lines.some((line) => japanese.test(line)), sign).toBe(true);
+      for (const line of lines.filter(Boolean)) {
+        expect(line, sign).toMatch(japanese);
+        expect(width(line), line).toBeLessThanOrEqual(90);
+      }
+    }
+    // Titles, chat, item names and lore, and text displays.
+    for (const command of commands) {
+      for (const [, text] of command.matchAll(/"?text"?:"([^"]+)"/g)) expect(text, command).toMatch(japanese);
+    }
+    for (const { label } of section.buttons) expect(label, section.id).toMatch(japanese);
+  }
 });
 
 it("rejects overlapping sections and duplicated function IDs", () => {
