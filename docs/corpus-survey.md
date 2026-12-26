@@ -1,5 +1,7 @@
 # コーパス追加調査（#15）
 
+> 調査用の 19 本の過去の記録。新しい調査は許諾済みの作品で行う（[設計 6章](design.md#6-検証)）。許諾作品 3 本の値は [#1339 の集計](findings/14-コーパス追加調査-15-保存データの静的計数/1339-permitted-works-usage.md)。
+
 2026-11-20、ローカルの19 ZIPを読み取り走査した。18ワールドと単体データパック1本、
 配置済みコマンドブロック3,550個（非空3,541）、関数10,280個（非空10,155）、関数の実行行111,946行。
 結果全体は [匿名集計JSON](corpus-survey.json)。作品名、関数名、コマンド本文、独自ID、座標、値は公開しない。
@@ -9,13 +11,13 @@
 
 ```sh
 npm ci
-npm run setup:servers
+npm run setup:servers   # 当時の入力は 19 本の ZIP。今は worlds/ を渡す
 npm run setup:mappings
 npm run setup:grammars
 npm run build:pack
 # scratch はリポジトリ外の新しいディレクトリ。commands.jsonl は公開しない。
 scratch=$(mktemp -d /tmp/je2be-survey.XXXXXX)
-python3 -I scripts/survey_corpus.py /path/to/sample-map --commands "$scratch/commands.jsonl" > "$scratch/inventory.json"
+python3 -I scripts/survey_corpus.py worlds --commands "$scratch/commands.jsonl" > "$scratch/inventory.json"
 node tools/survey-corpus.ts "$scratch/commands.jsonl" > "$scratch/analysis.json"
 npm run check
 npm run test:servers -- packages/bridge/src/rewrite.servers.test.ts packages/bridge/src/extract.servers.test.ts

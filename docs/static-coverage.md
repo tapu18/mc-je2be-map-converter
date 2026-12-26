@@ -1,13 +1,13 @@
 # 配布マップの静的出力可否とランタイムの受け手（#47・#419）
 
-ローカルの配布マップを、本文や作者のIDを公開せずに集計する。ゲーム内で実行せず、ワールドも書き換えない。
+[許諾台帳](world-permissions.md)に登録した作品（git 管理外の `worlds/`）を、本文や作者のIDを公開せずに集計する。調査用の配布マップを使う条件は[設計 6章](design.md#6-検証)。worktree では、本体のチェックアウトの `worlds/` のパスを渡す。ゲーム内で実行せず、ワールドも書き換えない。
 
 ```sh
 npm ci
 npm run setup:servers
 npm run setup:mappings
 npm run setup:grammars
-python3 -I scripts/dump_commands.py sample-map --definitions /tmp/definitions.jsonl > /tmp/commands.jsonl
+python3 -I scripts/dump_commands.py worlds --definitions /tmp/definitions.jsonl > /tmp/commands.jsonl
 npm run coverage:corpus -- /tmp/commands.jsonl /tmp/definitions.jsonl
 ```
 

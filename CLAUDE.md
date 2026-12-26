@@ -18,10 +18,10 @@ Java版（JE）の配布ワールドを統合版（BE）で遊べる形に変換
 | `.claude/skills/` | エージェント向けの手順。`tier3-rewrite` は変換で残った未対応の仕掛けを1件、Java のコマンドか BE 側の実装で書き直し、検証して取り込む（`docs/design.md` 5.12） |
 | `poc/` | PoC（実機での検証）。各ディレクトリにパック、テスト、実測結果（`results.json`） |
 | `tools/` | 開発用スクリプト。`servers.json` に検証用サーバーの固定バージョン。`parse-corpus.ts` は配布マップのパース成功率の集計（`scripts/dump_commands.py` の出力を読む） |
-| `scripts/` | コーパス調査用のPythonスクリプト（`sample-map/` を読む） |
+| `scripts/` | コマンドの使用状況を調べるPythonスクリプト（既定の入力は許諾済みの `worlds/`） |
 | `servers/` | 取得したサーバー一式（git管理外） |
 | `worlds/` | 作者の許諾を得た作品の置き場所（git管理外）。実マップが必要なときはここを使う。登録と条件は [許諾台帳](docs/world-permissions.md) |
-| `sample-map/` | 調査用の配布マップ19本（git管理外、権利上リポジトリやCIに載せない）。新しい作業では使わない（#1309）。使う場合は Issue に明示 |
+| `sample-map/` | 調査用の配布マップ19本（git管理外、権利上リポジトリやCIに載せない）。新しい作業では使わない（#1309）。例外の条件は `docs/design.md` 6章。使う場合は Issue に明示 |
 
 ## コマンド
 
