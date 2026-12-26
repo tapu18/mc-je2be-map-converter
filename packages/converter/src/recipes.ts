@@ -279,7 +279,7 @@ export function craftingRecipe(id: string, sources: ReadonlyMap<string, RecipeSo
     const cells = grid.cells.flatMap(cell => cell ? [[...new Set([...sets.set(cell)].flatMap(one => mappings.scriptItem(one) ?? []))]] : []);
     if (cells.some(cell => !cell.length)) return `recipe ${id}: an ingredient has no item ID of its own on Bedrock`;
     const { id: item, item: legacy, count } = raw.result as { id?: unknown; item?: unknown; count?: unknown };
-    const result = mappings.scriptItem(resource(item ?? legacy) ?? "");
+    const result = mappings.scriptItem(currentId(resource(item ?? legacy) ?? "", version));
     if (!result) return `recipe ${id}: the result has no item ID of its own on Bedrock`;
     return { cells, result: { id: result, count: typeof count === "number" ? count : 1 } };
   } catch (error) {

@@ -104,6 +104,9 @@ it("reads what a recipe takes and makes for recipe_crafted, or says why it is no
   // gold_ingot is not in this test's table.
   expect(read("minecraft:gold_ingot")).toContain("the result has no item ID");
   expect(craftingRecipe("minecraft:stick", new Map(), {}, mappings, undefined)).toBe("recipe minecraft:stick is unknown without server.jar");
+  // The names of the source version (#1680).
+  const old = new Map([["a:old", { pack: "p", path: "a:old", file: "a:old", version: "1.20.2", raw: { type: "minecraft:crafting_shapeless", ingredients: [{ item: "minecraft:grass" }], result: { item: "minecraft:grass", count: 2 } } }]]);
+  expect(craftingRecipe("a:old", old, { "a:old": true }, mappings, vanilla)).toEqual({ cells: [["minecraft:short_grass"]], result: { id: "minecraft:short_grass", count: 2 } });
 });
 
 it("reads the item names of the source version in ingredients and results (#1680)", () => {
