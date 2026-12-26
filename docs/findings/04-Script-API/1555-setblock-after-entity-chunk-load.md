@@ -12,7 +12,7 @@
 - 失敗した `setblock` は例外を投げず、`getBlock` は地形のブロックを返す。**`isChunkLoaded` と `getBlock` だけを待っても、`setblock` が効くことにはならない。`successCount` を見る。**
 - `isChunkLoaded` と `getBlock` は、どの試行でも同じ tick に読めるようになった。
 - 成功した `setblock` のブロックは、読めてから約 60 tick の間に地形の生成で上書きされなかった（全試行）。
-- 豚を送る条件は、ネザーのほかの次元とほかのエンティティでは測っていない。
+- ネザー以外の次元と、豚以外のエンティティでは測っていない。
 - エンティティを送らない場合は、[#1514](1514-ticking-area-load.md) の `fill` と同じく、読めた tick から効く。
 
 ## `entity-by-id.servers.test.ts` の揺れ
