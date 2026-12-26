@@ -1,0 +1,480 @@
+{
+  "description": "マクロ行のうち execute → function・data modify storage・data modify entity・setblock・tp・kill の形を、穴の値を変えて Java 1.20.4 と照合する（#1630）。具体化に失敗する値、範囲外、BE にない対象も含む。#ran_* は関数の実行回数",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "scoreboard objectives add own dummy",
+    "summon marker 10.5 -58.0 10.5 {Tags:[\"cell\",\"cell_a\"],data:{disc:\"a\"}}",
+    "summon marker 12.5 -58.0 10.5 {Tags:[\"cell\",\"cell_b\"],data:{disc:\"b\"}}",
+    "summon marker 14.5 -58.0 10.5 {Tags:[\"cell\",\"cell_c\"],data:{disc:\"a\"}}",
+    "summon marker 30.5 -58.0 10.5 {Tags:[\"turn\"],data:{n:{m:[{a:1}]}}}",
+    "summon marker 40.5 -58.0 10.5 {Tags:[\"portal\"],data:{key:[I;1,2,3,4]}}",
+    "summon marker 42.5 -58.0 12.5 {Tags:[\"portal\"],data:{key:\"door\"}}",
+    "summon item_display 32.5 -58.0 10.5 {Tags:[\"slot\",\"s0\"]}",
+    "summon item_display 34.5 -58.0 10.5 {Tags:[\"slot\",\"s1\"]}",
+    "summon text_display 36.5 -58.0 10.5 {Tags:[\"label\"]}",
+    "summon armor_stand 44.5 -58.0 20.5 {NoGravity:1b,Tags:[\"m0\"]}",
+    "summon armor_stand 46.5 -58.0 20.5 {NoGravity:1b,Tags:[\"m1\"]}",
+    "summon armor_stand 48.5 -58.0 20.5 {NoGravity:1b,Tags:[\"m2\"]}",
+    "fill 18 -59 18 28 -59 28 stone",
+    "setblock 22 -58 20 oak_planks"
+  ],
+  "datapack": {
+    "functions": {
+      "w:cell": [
+        "scoreboard players add #ran_cell t 1",
+        "$execute positioned $(p) as @e[type=marker,tag=cell,distance=..0.01,sort=nearest,limit=1] if data entity @s {data:{disc:\"a\"}} run function w:cell_hit {p:\"$(p)\"}"
+      ],
+      "w:cell_hit": [
+        "$execute positioned $(p) if entity @e[type=marker,tag=cell,distance=..0.01] run scoreboard players add #cell_hit t 1",
+        "scoreboard players add @s own 1"
+      ],
+      "w:call/01_cell": [
+        "function w:cell {p:\"10.5 -58.0 10.5\"}"
+      ],
+      "w:call/02_cell": [
+        "function w:cell {p:\"12.5 -58.0 10.5\"}"
+      ],
+      "w:call/03_cell": [
+        "function w:cell {p:\"14.5 -58.0 10.5\"}"
+      ],
+      "w:call/04_cell": [
+        "execute positioned 10.5 -58.0 10.5 run function w:cell {p:\"~4.0 ~ ~\"}"
+      ],
+      "w:call/05_cell": [
+        "function w:cell {p:\"1 2\"}"
+      ],
+      "w:mark": [
+        "scoreboard players add #ran_mark t 1",
+        "$execute if data entity @e[type=marker,tag=cell_a,limit=1] {data:{disc:\"a\"}} positioned $(p) as @e[type=marker,tag=cell,distance=..0.01,limit=1] store result entity @s data.can.$(d) byte 1 run function w:answer {p:\"$(p)\"}"
+      ],
+      "w:answer": [
+        "$execute positioned $(p) run scoreboard players add #answer t 1",
+        "return 7"
+      ],
+      "w:call/06_mark": [
+        "function w:mark {p:\"10.5 -58.0 10.5\",d:\"north\"}"
+      ],
+      "w:call/07_mark": [
+        "function w:mark {p:\"12.5 -58.0 10.5\",d:\"north_east\"}"
+      ],
+      "w:call/08_mark": [
+        "function w:mark {p:\"12.5 -58.0 10.5\",d:\"\\\"a b\\\"\"}"
+      ],
+      "w:call/09_mark": [
+        "function w:mark {p:\"10.5 -58.0 10.5\",d:\"a b\"}"
+      ],
+      "w:index": [
+        "scoreboard players add #ran_index t 1",
+        "$execute store success score #index_$(k) t run data modify storage w:s gage[$(n)] set value \"x\""
+      ],
+      "w:call/10_index": [
+        "function w:index {k:\"first\",n:0}"
+      ],
+      "w:call/11_index": [
+        "function w:index {k:\"last\",n:-1}"
+      ],
+      "w:call/12_index": [
+        "function w:index {k:\"range\",n:9}"
+      ],
+      "w:call/13_index": [
+        "function w:index {k:\"again\",n:0}"
+      ],
+      "w:minus": [
+        "scoreboard players add #ran_minus t 1",
+        "$execute store success score #minus_$(k) t run data modify storage w:s gage[-$(n)] set value \"y\""
+      ],
+      "w:call/14_minus": [
+        "function w:minus {k:\"two\",n:2}"
+      ],
+      "w:call/15_minus": [
+        "function w:minus {k:\"zero\",n:0}"
+      ],
+      "w:call/16_minus": [
+        "function w:minus {k:\"range\",n:9}"
+      ],
+      "w:text": [
+        "scoreboard players add #ran_text t 1",
+        "$data modify storage w:s text.$(k) set value '{\"text\":\"0$(n)\"}'"
+      ],
+      "w:call/17_text": [
+        "function w:text {k:\"num\",n:5}"
+      ],
+      "w:call/18_text": [
+        "function w:text {k:\"word\",n:\"ab c\"}"
+      ],
+      "w:call/19_text": [
+        "function w:text {k:\"quote\",n:\"it's\"}"
+      ],
+      "w:page": [
+        "scoreboard players add #ran_page t 1",
+        "$data modify storage w:s pages append value '[{\"text\":\"\"},$(c),{\"text\":\"\\\\n$(n)\"}]'"
+      ],
+      "w:call/20_page": [
+        "function w:page {c:'{\"text\":\"z\"}',n:3}"
+      ],
+      "w:call/21_page": [
+        "function w:page {c:'\"plain\"',n:\"12\"}"
+      ],
+      "w:copy": [
+        "scoreboard players add #ran_copy t 1",
+        "$execute store success score #copy_$(k) t run data modify storage w:s copied.$(k) set from storage w:s craft.$(phase)[$(i)].id"
+      ],
+      "w:call/22_copy": [
+        "function w:copy {k:\"iron\",phase:\"iron\",i:1}"
+      ],
+      "w:call/23_copy": [
+        "function w:copy {k:\"gem\",phase:\"gem\",i:0}"
+      ],
+      "w:call/24_copy": [
+        "function w:copy {k:\"absent\",phase:\"gem\",i:3}"
+      ],
+      "w:call/25_copy": [
+        "function w:copy {k:\"name\",phase:\"wood\",i:0}"
+      ],
+      "w:used": [
+        "scoreboard players add #ran_used t 1",
+        "$execute store success score #used_$(k) t run data modify storage w:s used[$(n)] set value 1"
+      ],
+      "w:call/26_used": [
+        "function w:used {k:\"a\",n:0}"
+      ],
+      "w:call/27_used": [
+        "function w:used {k:\"b\",n:0}"
+      ],
+      "w:call/28_used": [
+        "function w:used {k:\"c\",n:1}"
+      ],
+      "w:append": [
+        "scoreboard players add #ran_append t 1",
+        "$data modify storage w:s list append value $(v)"
+      ],
+      "w:call/29_append": [
+        "function w:append {v:7}"
+      ],
+      "w:call/30_append": [
+        "function w:append {v:1.5d}"
+      ],
+      "w:call/31_append": [
+        "function w:append {v:\"\\\"a\\\"\"}"
+      ],
+      "w:call/32_append": [
+        "function w:append {v:\"{b:1b}\"}"
+      ],
+      "w:call/33_append": [
+        "function w:append {v:\"[1,2]\"}"
+      ],
+      "w:call/34_append": [
+        "function w:append {v:\"oops]\"}"
+      ],
+      "w:item": [
+        "scoreboard players add #ran_item t 1",
+        "$execute as @e[type=item_display,tag=slot,tag=$(slot)] run data modify entity @s item set from storage w:s craft.$(phase)[$(i)].recipe.0"
+      ],
+      "w:call/35_item": [
+        "function w:item {slot:\"s0\",phase:\"iron\",i:0}"
+      ],
+      "w:call/36_item": [
+        "function w:item {slot:\"s1\",phase:\"gem\",i:0}"
+      ],
+      "w:call/37_item": [
+        "function w:item {slot:\"s1\",phase:\"gem\",i:4}"
+      ],
+      "w:label": [
+        "scoreboard players add #ran_label t 1",
+        "$execute as @e[type=text_display,tag=label] unless entity @s[tag=busy] store success score #label_$(k) t run data modify entity @s text set value '{\"text\":$(v),\"underlined\":$(u)}'"
+      ],
+      "w:call/38_label": [
+        "function w:label {k:\"a\",v:\"\\\"one\\\"\",u:\"true\"}"
+      ],
+      "w:call/39_label": [
+        "function w:label {k:\"b\",v:\"\\\"two\\\"\",u:\"false\"}"
+      ],
+      "w:call/40_label": [
+        "function w:label {k:\"same\",v:\"\\\"two\\\"\",u:\"false\"}"
+      ],
+      "w:path": [
+        "scoreboard players add #ran_path t 1",
+        "$execute as @e[type=marker,tag=$(t)] store success score #path_$(k) t run data modify entity @s $(path) set value $(v)"
+      ],
+      "w:call/41_path": [
+        "function w:path {k:\"data\",t:\"turn\",path:\"data.v\",v:\"5\"}"
+      ],
+      "w:call/42_path": [
+        "function w:path {k:\"nested\",t:\"turn\",path:\"data.n.m[{a:1}].b\",v:\"2b\"}"
+      ],
+      "w:call/43_path": [
+        "function w:path {k:\"rotation\",t:\"turn\",path:\"Rotation[0]\",v:\"90f\"}"
+      ],
+      "w:call/44_path": [
+        "function w:path {k:\"unknown\",t:\"turn\",path:\"Foo.bar\",v:\"1\"}"
+      ],
+      "w:call/45_path": [
+        "function w:path {k:\"whole\",t:\"turn\",path:\"data\",v:\"3\"}"
+      ],
+      "w:button": [
+        "scoreboard players add #ran_button t 1",
+        "$setblock $(x) -58 $(z) stone_button[face=floor] destroy"
+      ],
+      "w:call/46_button": [
+        "function w:button {x:20,z:20}"
+      ],
+      "w:call/47_button": [
+        "function w:button {x:22,z:20}"
+      ],
+      "w:call/48_button": [
+        "execute positioned 20 -58 20 run function w:button {x:\"~4\",z:\"~\"}"
+      ],
+      "w:call/49_button": [
+        "function w:button {x:\"20.5\",z:20}"
+      ],
+      "w:call/50_button": [
+        "function w:button {x:\"^1\",z:20}"
+      ],
+      "w:paint": [
+        "scoreboard players add #ran_paint t 1",
+        "$execute if score #color t matches 0 run setblock $(x) -58 24 red_concrete",
+        "$execute if score #color t matches 1 run setblock $(x) -58 24 cyan_concrete",
+        "$execute if score #color t matches 2 run setblock $(x) -58 24 black_concrete"
+      ],
+      "w:call/51_paint": [
+        "function w:paint {x:20}"
+      ],
+      "w:call/52_paint": [
+        "function w:paint {x:21}"
+      ],
+      "w:call/53_paint": [
+        "function w:paint {x:22}"
+      ],
+      "w:height": [
+        "scoreboard players add #ran_height t 1",
+        "$execute store success score #height_$(k) t run setblock 26 $(y) 24 gold_block"
+      ],
+      "w:call/54_height": [
+        "function w:height {k:\"in\",y:-58}"
+      ],
+      "w:call/55_height": [
+        "function w:height {k:\"same\",y:-58}"
+      ],
+      "w:call/56_height": [
+        "function w:height {k:\"out\",y:400}"
+      ],
+      "w:any": [
+        "scoreboard players add #ran_any t 1",
+        "$setblock $(x) -58 28 $(b)"
+      ],
+      "w:call/57_any": [
+        "function w:any {x:20,b:\"gold_block\"}"
+      ],
+      "w:call/58_any": [
+        "function w:any {x:22,b:\"minecraft:no_such_block\"}"
+      ],
+      "w:move": [
+        "scoreboard players add #ran_move t 1",
+        "$execute as @e[type=armor_stand,tag=$(who)] run tp @s @e[type=marker,tag=portal,nbt={data:{key:$(u)}},limit=1]"
+      ],
+      "w:call/59_move": [
+        "function w:move {who:\"m0\",u:\"[I;1,2,3,4]\"}"
+      ],
+      "w:call/60_move": [
+        "function w:move {who:\"m1\",u:\"\\\"door\\\"\"}"
+      ],
+      "w:call/61_move": [
+        "function w:move {who:\"m2\",u:\"[I;9,9,9,9]\"}"
+      ],
+      "w:drop": [
+        "scoreboard players add #ran_drop t 1",
+        "$kill @e[type=marker,tag=portal,nbt={data:{key:$(u)}},limit=1]"
+      ],
+      "w:call/62_drop": [
+        "function w:drop {u:\"[I;1,2,3,4]\"}"
+      ],
+      "w:call/63_drop": [
+        "function w:drop {u:\"[I;9,9,9,9]\"}"
+      ],
+      "w:go": [
+        "function w:call/01_cell",
+        "function w:call/02_cell",
+        "function w:call/03_cell",
+        "function w:call/04_cell",
+        "function w:call/05_cell",
+        "function w:call/06_mark",
+        "function w:call/07_mark",
+        "function w:call/08_mark",
+        "function w:call/09_mark",
+        "data modify storage w:s gage set value [\"-\",\"-\",\"-\",\"-\"]",
+        "data modify storage w:s used set value [0,0]",
+        "data modify storage w:s craft set value {iron:[{id:\"i0\",recipe:{0:{id:\"minecraft:apple\",Count:1b}}},{id:\"i1\",recipe:{0:{id:\"minecraft:stick\",Count:1b}}}],gem:[{id:\"g0\",recipe:{0:{id:\"minecraft:diamond\",Count:1b}}}]}",
+        "function w:call/10_index",
+        "function w:call/11_index",
+        "function w:call/12_index",
+        "function w:call/13_index",
+        "function w:call/14_minus",
+        "function w:call/15_minus",
+        "function w:call/16_minus",
+        "function w:call/17_text",
+        "function w:call/18_text",
+        "function w:call/19_text",
+        "function w:call/20_page",
+        "function w:call/21_page",
+        "function w:call/22_copy",
+        "function w:call/23_copy",
+        "function w:call/24_copy",
+        "function w:call/25_copy",
+        "function w:call/26_used",
+        "function w:call/27_used",
+        "function w:call/28_used",
+        "function w:call/29_append",
+        "function w:call/30_append",
+        "function w:call/31_append",
+        "function w:call/32_append",
+        "function w:call/33_append",
+        "function w:call/34_append",
+        "execute store result score #is_gage t if data storage w:s {gage:[\"x\",\"-\",\"y\",\"x\"]}",
+        "execute store result score #is_used t if data storage w:s {used:[1,1]}",
+        "execute store result score #is_text_num t if data storage w:s {text:{num:'{\"text\":\"05\"}'}}",
+        "execute store result score #is_text_word t if data storage w:s {text:{word:'{\"text\":\"0ab c\"}'}}",
+        "execute store result score #is_text_quote t if data storage w:s {text:{quote:\"{\\\"text\\\":\\\"0it's\\\"}\"}}",
+        "execute store result score #is_pages t if data storage w:s pages[]",
+        "execute store result score #is_page0 t if data storage w:s {pages:['[{\"text\":\"\"},{\"text\":\"z\"},{\"text\":\"\\\\n3\"}]']}",
+        "execute store result score #is_copied t if data storage w:s {copied:{iron:\"i1\",gem:\"g0\"}}",
+        "execute store result score #is_list t if data storage w:s list[]",
+        "execute store result score #is_list_int t if data storage w:s {list:[7]}",
+        "execute store result score #is_list_double t if data storage w:s {list:[1.5d]}",
+        "execute store result score #is_list_string t if data storage w:s {list:[\"a\"]}",
+        "execute store result score #is_list_compound t if data storage w:s {list:[{b:1b}]}",
+        "function w:call/35_item",
+        "function w:call/36_item",
+        "function w:call/37_item",
+        "execute store result score #item_s0 t if data entity @e[type=item_display,tag=s0,limit=1] {item:{id:\"minecraft:apple\"}}",
+        "execute store result score #item_s1 t if data entity @e[type=item_display,tag=s1,limit=1] {item:{id:\"minecraft:diamond\"}}",
+        "function w:call/38_label",
+        "function w:call/39_label",
+        "function w:call/40_label",
+        "function w:call/41_path",
+        "function w:call/42_path",
+        "function w:call/43_path",
+        "function w:call/44_path",
+        "execute store result score #turn_v t run data get entity @e[type=marker,tag=turn,limit=1] data.v",
+        "execute store result score #turn_b t run data get entity @e[type=marker,tag=turn,limit=1] data.n.m[0].b",
+        "execute store result score #turn_yaw t run data get entity @e[type=marker,tag=turn,limit=1] Rotation[0]",
+        "function w:call/45_path",
+        "execute store success score #turn_whole t run data get entity @e[type=marker,tag=turn,limit=1] data.v",
+        "execute store result score #cell_a_north t run data get entity @e[type=marker,tag=cell_a,limit=1] data.can.north",
+        "execute store result score #cell_a_north_east t run data get entity @e[type=marker,tag=cell_a,limit=1] data.can.north_east",
+        "execute store result score #cell_a_a_b t run data get entity @e[type=marker,tag=cell_a,limit=1] data.can.\"a b\"",
+        "execute store result score #cell_b_north t run data get entity @e[type=marker,tag=cell_b,limit=1] data.can.north",
+        "execute store result score #cell_b_north_east t run data get entity @e[type=marker,tag=cell_b,limit=1] data.can.north_east",
+        "execute store result score #cell_b_a_b t run data get entity @e[type=marker,tag=cell_b,limit=1] data.can.\"a b\"",
+        "function w:call/46_button",
+        "function w:call/47_button",
+        "function w:call/48_button",
+        "function w:call/49_button",
+        "function w:call/50_button",
+        "execute store success score #button_20 t if block 20 -58 20 stone_button[face=floor]",
+        "execute store success score #button_22 t if block 22 -58 20 stone_button[face=floor]",
+        "execute store success score #button_24 t if block 24 -58 20 stone_button[face=floor]",
+        "execute store success score #button_26 t if block 26 -58 20 stone_button[face=floor]",
+        "scoreboard players set #color t 0",
+        "function w:call/51_paint",
+        "scoreboard players set #color t 1",
+        "function w:call/52_paint",
+        "scoreboard players set #color t 2",
+        "function w:call/53_paint",
+        "function w:call/54_height",
+        "function w:call/55_height",
+        "function w:call/56_height",
+        "function w:call/57_any",
+        "function w:call/58_any",
+        "function w:call/59_move",
+        "function w:call/60_move",
+        "function w:call/61_move",
+        "function w:call/62_drop",
+        "function w:call/63_drop",
+        "execute store result score #portals t if entity @e[type=marker,tag=portal]",
+        "scoreboard players operation #own_a t = @e[type=marker,tag=cell_a,limit=1] own"
+      ],
+      "w:start": [
+        "schedule function w:go 1t"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function w:start"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 20
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "blocks": [
+      {
+        "from": [
+          20,
+          -58,
+          24
+        ],
+        "to": [
+          26,
+          -58,
+          24
+        ]
+      },
+      {
+        "from": [
+          20,
+          -58,
+          28
+        ],
+        "to": [
+          26,
+          -58,
+          28
+        ]
+      }
+    ],
+    "entityPoses": [
+      "m0",
+      "m1",
+      "m2",
+      "turn"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t",
+    "blocks",
+    "entityPoses.m0",
+    "entityPoses.m1",
+    "entityPoses.m2"
+  ],
+  "knownDiffs": {
+    "scores.t.#path_unknown": "知らないエンティティ NBT のパスへの data modify は、Java では成功して値が残らず、BE では失敗する（#492）",
+    "scores.t.#path_whole": "marker の data を複合でない値にする data modify は、Java では成功して data が空になり、BE では失敗する（#492）",
+    "scores.t.#turn_whole": "上の data modify が BE では失敗するため、data の中身が残る（#492）",
+    "scores.t.#ran_any": "ブロック ID が穴の行は型紙にできない（DP_MACRO_ARGUMENT_TYPE）。存在しない ID のとき、Java は関数ごと動かず、BE はほかの行が動く（#615）",
+    "blocks.20,-58,28": "ブロック ID が穴の setblock は型紙にできず、BE では置かれない（DP_MACRO_ARGUMENT_TYPE、#615）"
+  }
+}
