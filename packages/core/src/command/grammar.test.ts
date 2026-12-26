@@ -52,6 +52,19 @@ describe("versioned command grammar selection", () => {
   });
 });
 
+it.each([["1.20", true], ["1.20.3", true], ["1.20.4", true], ["1.20.5", false], ["26.3", false], [undefined, false]])("reads item NBT and spaced particle options only before Java 1.20.5 (%s)", (version, legacy) => {
+  const read = (parser: string, text: string) => {
+    const reader = new StringReader(text);
+    const value = ARGUMENT_PARSERS[parser]!(reader, undefined, { textFormat: "json", ...(version && { version }) });
+    return { value, rest: reader.remaining() };
+  };
+  for (const parser of ["minecraft:item_stack", "minecraft:item_predicate"]) {
+    expect("legacyTag" in read(parser, "stone{a:1b}").value, parser).toBe(legacy);
+    expect(read(parser, "stone[damage=1]").rest, parser).toBe(legacy ? "[damage=1]" : "");
+  }
+  expect(read("minecraft:particle", "dust 1 0 0 1").rest).toBe(legacy ? "" : " 1 0 0 1");
+});
+
 describe("pack format ranges", () => {
   it.each([
     [{ pack: { min_format: 107, max_format: 121 } }, { min: [107, 0], max: [121, 2147483647] }],

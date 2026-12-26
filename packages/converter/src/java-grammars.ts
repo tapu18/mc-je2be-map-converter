@@ -84,10 +84,21 @@ function assertSource(source: JavaGrammarSource): void {
 
 const catalogKeys = ["dataVersion", "packFormat", "packMinor"] as const;
 
+const readCatalog = () => JSON.parse(readFileSync(join(root, "tools", "java-grammars.json"), "utf8")) as { versions: JavaGrammarRelease[]; testOnlyVersions: JavaGrammarRelease[] };
+
+/** 変換の対象の版。 */
 export function javaGrammarSources(): JavaGrammarRelease[] {
-  const extra = JSON.parse(readFileSync(join(root, "tools", "java-grammars.json"), "utf8")) as { versions: JavaGrammarRelease[] };
+  const extra = readCatalog();
   const { version, url, sha1, dataVersion, packFormat, packMinor } = fixed.java;
-  const sources: JavaGrammarRelease[] = [...extra.versions, { version, url, sha1, dataVersion, packFormat, packMinor, functionDirectory: "function" }];
+  return validated([...extra.versions, { version, url, sha1, dataVersion, packFormat, packMinor, functionDirectory: "function" }]);
+}
+
+/** テストと調査で使える版。変換の対象に、まだ公開していない版（#1670）を加える。変換の経路では使わない。 */
+export function testableJavaSources(): JavaGrammarRelease[] {
+  return validated([...readCatalog().testOnlyVersions, ...javaGrammarSources()]);
+}
+
+function validated(sources: JavaGrammarRelease[]): JavaGrammarRelease[] {
   for (const source of sources) {
     assertSource(source);
     for (const key of catalogKeys) if (!Number.isSafeInteger(source[key])) throw new Error(`invalid grammar ${key}: ${source.version}`);
