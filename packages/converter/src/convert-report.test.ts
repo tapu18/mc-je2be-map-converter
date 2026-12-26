@@ -374,6 +374,16 @@ it("keeps omitted summon keys visible as caution on a runtime chain (#459)", () 
   expect(renderMarkdownReport(input, warnings, ctx)).toContain("Passengers");
 });
 
+it("asks for an action when a summoned tool loses its blocks on a runtime chain (#1606)", () => {
+  const lost = "summon の Item の壊せる・置けるブロックを再現できない: Item.tag.CanDestroy (理由)";
+  const warnings = collectWarnings({...empty, commands: {
+    ...report.commands!,
+    commandBlocks: [{dimension: "minecraft:overworld", pos: [2, -60, 2], java: "summon item ~ ~ ~ {}", status: "unsupported", issues: [{severity: "unsupported", message: lost}]}],
+    chains: [{head: {dimension: "minecraft:overworld", pos: [2, -60, 2]}, blocks: [[2, -60, 2]], status: "runtime", reason: "test"}],
+  }});
+  expect(warnings).toContainEqual(expect.objectContaining({code: "CMD_SUMMON_ITEM_ADVENTURE", severity: "action", detail: lost}));
+});
+
 it("classifies the dx/dy/dz touch warning from the selector rewrite (#580)", () => {
   const java = "execute as @a[x=1,y=2,z=3,dx=0,dy=0,dz=0] run say hi";
   const rewritten = rewriteSelectorString("@a[x=1,y=2,z=3,dx=0,dy=0,dz=0]");

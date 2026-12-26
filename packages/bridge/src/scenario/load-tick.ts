@@ -13,7 +13,7 @@ import type { NormalizedState, Scenario } from "./types.ts";
 const SNAPSHOT = "JE2BE_LOAD_TICK ";
 type Snapshot = { scores: NonNullable<NormalizedState["scores"]>; storage: Record<string, NbtTag> };
 /** Diagnostics for lines that stay bundled, including lines that fail at run time (#353, #354). */
-const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite changed", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated", "mannequin NBT approximated",
+const BUNDLED_LINE_REASONS = new Set(["native rewrite unsupported", "native rewrite changed", "native rewrite differs across grammar versions", "entity NBT selector unsupported", "summon NBT approximated", "summon item adventure use lost", "mannequin NBT approximated",
   "advancement trigger approximated", "advancement item components approximated", "item appearance approximated", "item effect lost", "game rule without effect",
   // Lines the runtime rejects stay bundled and fail at run time (#624).
   "entity NBT unsupported", "entity equipment target unchecked", "selector name unchecked", "selector frame unchecked", "frame item type limited", "dropped item replaced", "dropped item NBT partial", "execute step unsupported", "runtime command unsupported",

@@ -14,6 +14,7 @@
 | `CMD_GRAMMAR_UNAVAILABLE` | ワールドの版のコマンド文法がなく、コマンドを書き換えていない | 詳細の案内に従って版別文法を導入し、変換し直す。対象外の版は変換できない |
 | `CMD_VERSION_UPGRADE` | 旧版の書き方を新しい版の形に正確に直せない | Java 側で対象の版の書き方に直す |
 | `CMD_MANNEQUIN_NBT` | mannequin の姿勢または装備の一部を近似する | 対処は未定（変換器の対応を待つ） |
+| `CMD_SUMMON_ITEM_ADVENTURE` | 召喚するアイテムの壊せる・置けるブロック（CanDestroy・CanPlaceOn、can_break・can_place_on）を再現できない。アイテムは出るが、アドベンチャーモードでは壊すことも置くこともできない | Java 側で、ブロックタグや状態の条件を使わず、ブロックの ID だけを並べる |
 | `CMD_SUMMON_NBT` | 召喚の NBT の一部のキーを再現しない | 対処は未定（変換器の対応を待つ） |
 | `CMD_SUMMON_NBT_APPROXIMATED` | 召喚の NBT の一部のキー（体力など）を BE の範囲に合わせて近似する | 対処は未定（変換器の対応を待つ） |
 | `CMD_SUMMON_INVALID` | 召喚の NBT の形を読み取れない（空または 256 文字以上のタグ、数値 2 個でない Rotation など）。命令は失敗し、召喚されない | Java 側で、空のタグや長すぎるタグを消し、Rotation を数値 2 個にする |
@@ -138,6 +139,7 @@
 | `DP_MACRO_SHAPE` | マクロの値によってコマンドの形が変わり得るため、事前に変換できない | Java 側でマクロの値がコマンド名やサブコマンドを変えないようにする |
 | `DP_MACRO_BOUNDARY` | マクロの値が引数の区切りをまたぐため、事前に変換できない | Java 側でマクロの値を引数 1 個の中に収める |
 | `DP_MANNEQUIN_NBT` | mannequin の姿勢または装備の一部を近似する | 対処は未定（変換器の対応を待つ） |
+| `DP_SUMMON_ITEM_ADVENTURE` | 召喚するアイテムの壊せる・置けるブロック（CanDestroy・CanPlaceOn、can_break・can_place_on）を再現できない。アイテムは出るが、アドベンチャーモードでは壊すことも置くこともできない | Java 側で、ブロックタグや状態の条件を使わず、ブロックの ID だけを並べる |
 | `DP_SUMMON_NBT` | 召喚の NBT の一部のキーを再現しない | 対処は未定（変換器の対応を待つ） |
 | `DP_SIGN_APPROXIMATED` | 看板の文の一部を近似または省略した | 対処は未定（変換器の対応を待つ） |
 | `DP_CONTAINER_APPROXIMATED` | 容器の中身の一部を近似または省略した | JSON レポートの error で該当する項目を確認する |

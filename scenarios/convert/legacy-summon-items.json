@@ -1,0 +1,115 @@
+{
+  "description": "1.20.4 の旧形式の tag と Count を持つアイテムを summon で出し、落下アイテムと額縁の中身を条件とデータで読む。本の必須項目がない tag と、個数のないアイテムを含む（#1606）",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 10 -59 20 stone",
+    "setblock 16 -59 20 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "summon item 4.5 -58 10.5 {Tags:[\"a\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:iron_pickaxe\",Count:1b,tag:{key:7s,Unbreakable:1b,CanDestroy:[\"minecraft:stone\"],CanPlaceOn:[\"minecraft:dirt\"],HideFlags:63,display:{Name:'{\"text\":\"Key\",\"color\":\"red\"}',Lore:['{\"text\":\"one\"}']}}}}",
+        "execute store success score #a.exists t if entity @e[tag=a]",
+        "execute store result score #a.key t run data get entity @e[tag=a,limit=1] Item.tag.key",
+        "execute store result score #a.count t run data get entity @e[tag=a,limit=1] Item.Count",
+        "execute store success score #a.nbt t if entity @e[type=item,nbt={Item:{id:\"minecraft:iron_pickaxe\",tag:{key:7s}}}]",
+        "execute store success score #a.other t if entity @e[type=item,nbt={Item:{id:\"minecraft:iron_pickaxe\",tag:{key:8s}}}]",
+        "summon item 8.5 -58 10.5 {Tags:[\"b\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b,tag:{key:3s,display:{Name:'\"Block\"'}}}}",
+        "execute store result score #b.key t run data get entity @e[tag=b,limit=1] Item.tag.key",
+        "execute store result score #b.count t run data get entity @e[tag=b,limit=1] Item.Count",
+        "summon item 12.5 -58 10.5 {Tags:[\"c\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:written_book\",Count:1b,tag:{title:\"Route\",author:\"Guide\",pages:['{\"text\":\"first\"}','\"second\"']}}}",
+        "execute store success score #c.exists t if entity @e[tag=c]",
+        "summon item 14.5 -58 10.5 {Tags:[\"d\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:written_book\",Count:1b,tag:{title:\"Route\",author:\"Guide\"}}}",
+        "execute store success score #d.exists t if entity @e[tag=d]",
+        "summon item 16.5 -58 10.5 {Tags:[\"e\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:written_book\",Count:1b,tag:{pages:['\"first\"']}}}",
+        "execute store success score #e.exists t if entity @e[tag=e]",
+        "summon item 20.5 -58 10.5 {Tags:[\"n\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stick\"}}",
+        "summon item 22.5 -58 10.5 {Tags:[\"z\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stick\",Count:0b}}",
+        "summon item_frame 10.5 -57.5 20.5 {Tags:[\"f\"],Facing:1b,Item:{id:\"minecraft:iron_pickaxe\",Count:1b,tag:{key:9s,CanDestroy:[\"minecraft:stone\"],display:{Name:'\"Frame\"'}}}}",
+        "execute store success score #f.item t if data entity @e[tag=f,limit=1] Item",
+        "execute store result score #f.key t run data get entity @e[tag=f,limit=1] Item.tag.key",
+        "execute store success score #f.nbt t if entity @e[type=item_frame,nbt={Item:{id:\"minecraft:iron_pickaxe\",tag:{key:9s}}}]",
+        "summon glow_item_frame 16.5 -57.5 20.5 {Tags:[\"g\"],Facing:1b,Item:{id:\"minecraft:stick\"}}",
+        "execute store success score #g.exists t if entity @e[tag=g]",
+        "execute store success score #g.item t if data entity @e[tag=g,limit=1] Item"
+      ],
+      "t:later": [
+        "execute store success score #n.exists t if entity @e[tag=n]",
+        "execute store success score #z.exists t if entity @e[tag=z]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:start"
+        }
+      ]
+    },
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            10,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:later"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 10 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#a.exists",
+    "scores.t.#a.key",
+    "scores.t.#a.count",
+    "scores.t.#a.nbt",
+    "scores.t.#a.other",
+    "scores.t.#b.key",
+    "scores.t.#b.count",
+    "scores.t.#c.exists",
+    "scores.t.#d.exists",
+    "scores.t.#e.exists",
+    "scores.t.#f.item",
+    "scores.t.#f.key",
+    "scores.t.#f.nbt",
+    "scores.t.#g.exists",
+    "scores.t.#g.item",
+    "scores.t.#n.exists",
+    "scores.t.#z.exists"
+  ]
+}

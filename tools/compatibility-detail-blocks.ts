@@ -220,7 +220,7 @@ function initialTable(): string {
 
 const componentValues = ["{}", "1", "1b", '"a"', "[]", '["a"]', '{levels:{"minecraft:sharpness":1}}', '{"minecraft:sharpness":1}', '{title:"a",author:"b",pages:["c"]}', '{blocks:"stone"}'];
 /** The limits of supported components. A newly supported component must be described here. */
-const blockListNote = "ブロック ID の列挙だけ。タグ・状態・NBT の条件とマクロ行では失敗する。BE で同じ ID になるブロック（色違いのベッドなど）は区別しない";
+const blockListNote = "ブロック ID の列挙だけ。タグ・状態・NBT の条件とマクロ行では失敗する。BE で同じ ID になるブロック（色違いのベッドなど）と、昔 ID を共有していたブロック（`stone` と花崗岩など）は区別しない";
 const comparedNote = "条件で比べる値は残る。条件は有無と完全一致（`=`）だけ";
 const lookNote = "アイテムは渡すが、この見た目は再現しない（警告は注意）", effectNote = "アイテムは渡すが、この働きは再現しない（警告は要対応）";
 const componentNotes: Record<string, string> = {

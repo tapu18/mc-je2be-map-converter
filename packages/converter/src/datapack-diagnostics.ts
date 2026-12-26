@@ -1,4 +1,4 @@
-import { losesItemEffect, type LineRejection, type MacroLineRejection } from "@je2be/core";
+import { losesAdventureUse, losesItemEffect, type LineRejection, type MacroLineRejection } from "@je2be/core";
 
 export type Diagnostic = { pack: string; path: string; reason: string; start?: number; end?: number; command?: string; error?: string };
 
@@ -31,6 +31,7 @@ export const macroRejectionReasons: Record<MacroLineRejection["kind"], string> =
 
 /** The report reason for a difference that the runtime's assessment of a supported line returns. */
 export function approximationReason(command: string | undefined, warning: string): string {
+  if (losesAdventureUse(warning)) return "summon item adventure use lost";
   if (command === "summon") return "summon NBT approximated";
   if (warning.startsWith("mannequin ")) return "mannequin NBT approximated";
   if (command === "scoreboard") return "score display approximated";

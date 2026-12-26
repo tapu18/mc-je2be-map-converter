@@ -68,16 +68,23 @@ function motionOf(tag: NbtTag | undefined): Position | undefined {
   return values.every(value => value !== undefined) ? values.map(value => Math.abs(value) > 10 ? 0 : value) as Position : undefined;
 }
 
+const adventureLoss = "summon の Item の壊せる・置けるブロックを再現できない: ";
+/** Whether a warning of a summon says that players in adventure mode cannot use the item (#1606). */
+export const losesAdventureUse = (warning: string): boolean => warning.startsWith(adventureLoss);
+const adventureKeys = new Set(["CanDestroy", "CanPlaceOn", "can_break", "can_place_on", "minecraft:can_break", "minecraft:can_place_on"]);
+const omittedPart = (key: string, reason: string) => adventureKeys.has(key.slice(key.lastIndexOf(".") + 1)) ? `${adventureLoss}${key} (${reason})` : omitted(key, reason);
+
 /** The stack of a dropped item or a frame. Components that Bedrock cannot hold are left out: maps use the item as a projectile or a marker. */
 export function itemStack(tag: NbtTag | undefined, json: boolean, blocks: (id: string) => readonly string[] | undefined, warnings: string[], framed = false): StackSpec | string | undefined {
   const id = tag?.type === "compound" ? tag.value.get("id") : undefined;
   if (tag?.type !== "compound" || id?.type !== "string") return;
   const java = namespaced(id.value), count = numeric(tag.value.get("count") ?? tag.value.get("Count")) ?? 1;
   if (java === "minecraft:air" || count < 1) return;
-  if (tag.value.has("tag")) warnings.push(omitted("Item.tag", "1.20.4 以前のアイテムの NBT は変換しない"));
+  const legacy = tag.value.get("tag");
+  for (const key of legacy?.type === "compound" ? legacy.value.keys() : []) warnings.push(omittedPart(`Item.tag.${key}`, "1.20.4 以前のアイテムの NBT のこのキーまたは値は変換しない"));
   const components = tag.value.get("components"), kept = nbt.compound({});
   for (const [name, value] of components?.type === "compound" ? components.value : []) {
-    if (typeof componentStackSpec(java, nbt.compound({[name]: value}), json, blocks) === "string") warnings.push(omitted(`Item.components.${name}`, "このコンポーネントを省いて召喚する"));
+    if (typeof componentStackSpec(java, nbt.compound({[name]: value}), json, blocks) === "string") warnings.push(omittedPart(`Item.components.${name}`, "このコンポーネントを省いて召喚する"));
     else kept.value.set(name, value);
   }
   const losses: Losses = {looks: [], effects: [], framed};

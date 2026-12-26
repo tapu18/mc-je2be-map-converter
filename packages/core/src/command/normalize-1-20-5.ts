@@ -3,6 +3,7 @@ import { readJsonText, readNbtPath, type ArgumentValue, type ItemComponent, type
 import { legacyBannerTag } from "../features/item/banner.ts";
 import { settleLegacyCount } from "../features/item/legacy-count.ts";
 import { VANILLA_ITEM_KEYS } from "./legacy-item-keys.ts";
+import { normalizeSummonedItem } from "./normalize-1-20-5-summon.ts";
 import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
@@ -429,5 +430,6 @@ function normalizeAttribute(ir: CommandIR): CommandIR {
 
 /** Java 1.20.4 → 1.20.5. 元のコマンド文字列と診断位置を保持する。 */
 export function normalize1_20_5ItemsAndText(ir: CommandIR): CommandNormalization {
-  return normalizeArguments(normalizeAttribute(ir), normalizeValue);
+  const summoned = normalizeSummonedItem(normalizeAttribute(ir));
+  return summoned.ok ? normalizeArguments(summoned.ir, normalizeValue) : summoned;
 }

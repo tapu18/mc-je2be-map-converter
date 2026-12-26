@@ -27,7 +27,7 @@ const texts = (tag: NbtTag): NbtTag => {
 };
 const namespaced = (id: string) => id.includes(":") ? id : "minecraft:" + id;
 
-function enchantments(tag: NbtTag): [string, NbtTag][] {
+export function legacyEnchantments(tag: NbtTag): [string, NbtTag][] {
   if (tag.type !== "list") throw Error("リストでない");
   const levels = nbt.compound({});
   for (const entry of tag.value) {
@@ -50,8 +50,8 @@ function converted(key: string, tag: NbtTag, book: NbtCompound): [string, NbtTag
       if (typeof upgraded === "string") throw Error(upgraded);
       return [["minecraft:custom_model_data", upgraded.value!]];
     }
-    case "Enchantments": return enchantments(tag);
-    case "StoredEnchantments": return enchantments(tag).map(([, value]) => ["minecraft:stored_enchantments", value]);
+    case "Enchantments": return legacyEnchantments(tag);
+    case "StoredEnchantments": return legacyEnchantments(tag).map(([, value]) => ["minecraft:stored_enchantments", value]);
     case "Damage": return [["minecraft:damage", typeof tag.value === "number" ? nbt.int(tag.value) : tag]];
     case "Unbreakable": return tag.value ? [["minecraft:unbreakable", nbt.compound({})]] : [];
     case "CanDestroy": return [["minecraft:can_break", blocks(tag)]];

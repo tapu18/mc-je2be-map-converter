@@ -40,6 +40,7 @@ const tree: CommandTreeNode = { type: "root", children: {
     }) }) }) }) }),
     run: { type: "literal" },
   }),
+  summon: literal({ entity: arg("minecraft:resource", { pos: arg("minecraft:vec3", { nbt: arg("minecraft:nbt_compound_tag") }) }) }),
   say: literal({ message: arg("minecraft:message") }),
   return: literal({ run: { type: "literal" } }),
   particle: literal({ name: { ...arg("minecraft:particle", { pos: arg("minecraft:vec3") }), executable: true } }),
@@ -150,6 +151,26 @@ it.each([
   const current = normalizeCommandIR(expected, "1.20.5");
   expect(composed.ok && current.ok).toBe(true);
   if (composed.ok && current.ok) expect(withoutSourcePositions(composed.ir)).toEqual(withoutSourcePositions(current.ir));
+});
+
+const summoned = (item: string, type = "item") => `summon ${type} ~ ~ ~ {Tags:["a"],Item:${item}}`;
+// What Java itself makes of these is in versioned-grammar-item-tags.servers.test.ts (#1606).
+it.each([
+  ['{id:"iron_pickaxe",Count:1b,tag:{HideFlags:8,Unbreakable:1b,CanDestroy:["stone","minecraft:oak_log[axis=x]","#logs"],CanPlaceOn:["dirt"],key:7s}}',
+    '{id:"iron_pickaxe",count:1,components:{"minecraft:unbreakable":{},"minecraft:can_break":{predicates:[{blocks:"minecraft:stone"},{blocks:"minecraft:oak_log",state:{axis:"x"}},{blocks:"#minecraft:logs"}],show_in_tooltip:0b},"minecraft:can_place_on":{predicates:[{blocks:"minecraft:dirt"}]},"minecraft:custom_data":{key:7s}}}'],
+  [`{id:"stick",Count:3b,tag:{display:{Name:'"Key"',Lore:['"one"']}}}`, `{id:"stick",count:3,components:{"minecraft:custom_name":'"Key"',"minecraft:lore":['"one"']}}`],
+  // Keys and values without a conversion stay in the tag, and the summon reports them.
+  ['{id:"iron_pickaxe",Count:1b,tag:{CanDestroy:["chest{Lock:\'a\'}"],Damage:3,Trim:{}}}', '{id:"iron_pickaxe",count:1,tag:{CanDestroy:["chest{Lock:\'a\'}"],Trim:{}},components:{"minecraft:damage":3}}'],
+  // A stack without a count is empty.
+  ['{id:"stick"}', '{id:"stick",count:0}'],
+])("converts the tag of a summoned %s", (before, after) => {
+  for (const type of ["item", "item_frame", "minecraft:glow_item_frame"]) {
+    const result = normalize1_20_5ItemsAndText(parse(old, summoned(before, type)));
+    if (!result.ok) throw new Error(result.reason);
+    expect(withoutSourcePositions(result.ir)).toEqual(withoutSourcePositions(parse(next, summoned(after, type))));
+  }
+  const other = parse(old, summoned(before, "chest_minecart"));
+  expect(normalize1_20_5ItemsAndText(other)).toEqual({ ok: true, ir: other });
 });
 
 it("marks the paths written with Count, which the runtime reads and writes as a byte (#1524)", () => {
