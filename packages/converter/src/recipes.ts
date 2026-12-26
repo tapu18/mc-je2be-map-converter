@@ -1,6 +1,6 @@
 // データパックの定形・不定形レシピを、BE のビヘイビアーパックのレシピにする（#1043）。
 // 対応範囲の根拠は docs/findings/05-コマンドの意味の違い/1043-recipe-conversion.md。
-import { isEarlierJavaRelease, type CraftingRecipe, type MappingLookup } from "@je2be/core";
+import { isEarlierJavaRelease, readItemComponents, type CraftingRecipe, type LootTable, type MappingLookup, type RecipeResult } from "@je2be/core";
 import type { VanillaRecipes } from "./vanilla-recipes.ts";
 
 /** The definition Java uses: the one of the top-most enabled pack. */
@@ -19,9 +19,11 @@ export interface ConvertedRecipes {
   known: Record<string, boolean>;
   /** Contents of the output pack's recipes/*.json, by recipe ID. */
   files: [id: string, definition: object][];
+  /** Recipes whose result the runtime completes with components, and those to tell apart from them (#1640). */
+  results: RecipeResult[];
 }
 
-export interface RecipeProblem { pack: string; path: string; reason: "recipe unsupported" | "recipe overlap unchecked"; error: string }
+export interface RecipeProblem { pack: string; path: string; reason: "recipe unsupported" | "recipe overlap unchecked" | "recipe result approximated"; error: string }
 
 /**
  * An item no player gets, defined in the output pack. BE needs an unlock condition, and `recipe give` changes nothing
@@ -111,17 +113,24 @@ function bedrockIngredient(choices: Choice[], mappings: MappingLookup, changedTa
   return bedrockItem(items[0]!, "材料", mappings);
 }
 
-function bedrockResult(raw: unknown, version: string, mappings: MappingLookup): object {
+/** What the runtime adds to the plain result. */
+type Completion = { names: string[]; table: LootTable; warnings: string[] };
+
+function bedrockResult(raw: unknown, version: string, mappings: MappingLookup): { item: object; completion?: Completion } {
   const key = isEarlierJavaRelease(version, "1.20.5") ? "item" : "id";
   const id = isObject(raw) ? resource(raw[key]) : undefined;
   if (!isObject(raw) || !id || id === "minecraft:air") return fail("結果のアイテムを読み取れない");
-  const components = isObject(raw.components) ? Object.keys(raw.components) : [];
-  if (components.length) return fail(`結果 ${id}: コンポーネント（${components.map(name => name.replace(/^minecraft:/, "")).join("、")}）を BE のレシピで付けられない`);
+  const names = isObject(raw.components) ? Object.keys(raw.components).map(name => name.replace(/^minecraft:/, "")) : [];
   const unknown = Object.keys(raw).filter(name => ![key, "count", "components"].includes(name));
   if (unknown.length) return fail(`結果 ${id}: ${unknown.join("、")} を BE のレシピで表せない`);
   const count = raw.count ?? 1;
   if (typeof count !== "number" || !Number.isInteger(count) || count < 1 || count > 64) return fail(`結果 ${id}: 個数を読み取れない`);
-  return { ...bedrockItem(id, "結果", mappings), count };
+  const item = { ...bedrockItem(id, "結果", mappings), count };
+  if (!names.length) return { item };
+  if (!mappings.scriptItem(id)) return fail(`結果 ${id}: コンポーネント（${names.join("、")}）を付ける品を、Script API が ID で見分けられない`);
+  const { table, problems, warnings } = readItemComponents(id, raw.components, mappings, version);
+  if (problems.length || !table) return fail(`結果 ${id}: ${problems.join("、")}`);
+  return { item, completion: { names, table, warnings } };
 }
 
 // ---- 同じ材料のレシピ ----
@@ -212,15 +221,49 @@ class Vanilla {
     }
   }
 
-  overlap(grid: Grid): string | undefined {
-    const accepts = this.grid(grid);
-    return this.accepted.find(([, other]) => overlaps(accepts, other))?.[0];
+  overlaps(accepts: Extract<Accepts, { cells: unknown }>): string[] {
+    return this.accepted.filter(([, other]) => overlaps(accepts, other)).map(([id]) => id);
+  }
+
+  /** The recipes that can make this item, with what they accept. Some special recipes return one of their ingredients. */
+  makers(item: string): [id: string, accepts: Accepts][] {
+    return this.accepted.filter(([id, accepts]) => {
+      const { result } = this.source.recipes.get(id.slice("minecraft:".length)) as { result?: unknown };
+      return isObject(result) && result.id !== undefined ? resource(result.id) === item : itemsOf(accepts).some(set => set.has(item));
+    });
   }
 }
 
+const itemsOf = (accepts: Accepts): ItemSet[] => "same" in accepts ? [accepts.same]
+  : "single" in accepts ? [...accepts.single, accepts.some, accepts.any].filter(set => set !== undefined) : accepts.cells.filter(cell => cell !== undefined);
+const sameSet = (a: ItemSet | undefined, b: ItemSet | undefined): boolean => a === b || !!a && !!b && a.size === b.size && [...a].every(id => b.has(id));
+/** Whether both recipes accept exactly the same grids. */
+function sameGrid(a: Extract<Accepts, { cells: unknown }>, b: Accepts): boolean {
+  if (!("cells" in b) || a.width !== b.width || a.cells.length !== b.cells.length) return false;
+  const { width } = a;
+  if (width !== undefined) return [false, true].some(mirror => a.cells.every((cell, index) => sameSet(cell, b.cells[mirror ? index - index % width + width - 1 - index % width : index])));
+  const left = [...b.cells];
+  return a.cells.every(cell => { const at = left.findIndex(other => sameSet(cell, other)); if (at >= 0) left.splice(at, 1); return at >= 0; });
+}
+
+/** Whether what lies in a grid of `other` can look like one of `own`: "never", or only when the other items are ignored, or always. */
+function likeness(own: Extract<Accepts, { cells: unknown }>, other: Accepts, item: string): "never" | "partly" | "always" {
+  const mine = itemsOf(own), theirs = "same" in other ? [new Set([item])] : itemsOf(other);
+  if (!mine.every(cell => theirs.some(set => meets(cell, set)))) return "never";
+  // A special recipe is no crafting recipe that the runtime could compare.
+  return !("cells" in other) || theirs.every(set => mine.some(cell => meets(cell, set))) ? "always" : "partly";
+}
+
+const resultOf = (raw: unknown): { id?: string; count: unknown } => {
+  const result = isObject(raw) && isObject(raw.result) ? raw.result : {};
+  const id = resource(result.id ?? result.item);
+  return { ...(id && { id }), count: result.count ?? 1 };
+};
+
 /** Compile the adopted definitions. `packTags`: item tags the packs define or extend. `vanilla` loads the game's own recipes. */
 export function convertRecipes(sources: ReadonlyMap<string, RecipeSource>, packTags: ReadonlySet<string>, mappings: MappingLookup, vanilla: VanillaRecipes | undefined): { recipes: ConvertedRecipes; problems: RecipeProblem[] } {
-  const recipes: ConvertedRecipes = { known: {}, files: [] };
+  const recipes: ConvertedRecipes = { known: {}, files: [], results: [] };
+  const rivals = new Map<string, CraftingRecipe>();
   const problems: RecipeProblem[] = [];
   const game = vanilla && new Vanilla(vanilla);
   const changedTags = new Set(equalItemTags.filter(name => (game ? game.closure(name) : [name]).some(one => packTags.has(`minecraft:${one}`))
@@ -241,8 +284,29 @@ export function convertRecipes(sources: ReadonlyMap<string, RecipeSource>, packT
       const result = bedrockResult(raw.result, version, mappings);
       const cells = grid.cells.map(cell => cell && bedrockIngredient(cell, mappings, changedTags));
       const own = grids.get(id)!;
-      const other = [...grids].find(([name, accepts]) => name !== id && overlaps(own, accepts))?.[0] ?? game?.overlap(grid);
+      const made = resultOf(raw);
+      // A vanilla recipe that differs only in the components: whichever Bedrock picks, the player gets the pack's result.
+      const twins = result.completion && game ? game.overlaps(own).filter(name => {
+        const other = resultOf(game.source.recipes.get(name.slice("minecraft:".length)));
+        return other.id === made.id && other.count === made.count && game.makers(made.id!).some(([maker, accepts]) => maker === name && sameGrid(own, accepts));
+      }) : [];
+      const other = [...grids].find(([name, accepts]) => name !== id && overlaps(own, accepts))?.[0] ?? game?.overlaps(own).find(name => !twins.includes(name));
       if (other) fail(`同じ材料で ${other} も作れ、どちらの結果になるかが Java と BE で違い得る`);
+      if (result.completion) {
+        const craft = (name: string): CraftingRecipe => {
+          const read = craftingRecipe(name, sources, { [name]: true }, mappings, vanilla);
+          return typeof read === "string" ? fail(`結果 ${made.id}: 作ったことを材料から見分けられない（${name}）ため、コンポーネント（${result.completion!.names.join("、")}）を付けられない`) : read;
+        };
+        const makers: [string, Accepts][] = [...[...grids].filter(([name]) => name !== id && resultOf(sources.get(name)!.raw).id === made.id), ...game?.makers(made.id!) ?? []];
+        for (const [name, accepts] of makers) {
+          const alike = twins.includes(name) ? "never" : likeness(own, accepts, made.id!);
+          if (alike === "always") fail(`結果 ${made.id}: 同じ種類の材料から ${name} でも同じ品ができ、どちらで作ったかを BE で見分けられないため、コンポーネント（${result.completion.names.join("、")}）を付けられない`);
+          if (alike === "partly") rivals.set(name, craft(name));
+        }
+        recipes.results.push([id, craft(id), result.completion.table]);
+        problems.push({ pack, path, reason: "recipe result approximated", error: `${id}: 結果のコンポーネント（${result.completion.names.join("、")}）は、作った品を持ち物に入れるか捨てたときにランタイムが付ける。クラフターで作った品には付かない`
+          + (twins.length ? `。${twins.join("、")} と材料も品も同じで、Java でどちらになるかは版と ID の順で決まるが、BE では常にこのレシピの結果にする` : "") + result.completion.warnings.map(warning => `。${warning}`).join("") });
+      }
       const { width } = grid;
       const symbols = "ABCDEFGHI";
       recipes.files.push([id, { format_version: "1.21.0", [width === undefined ? "minecraft:recipe_shapeless" : "minecraft:recipe_shaped"]: {
@@ -251,7 +315,7 @@ export function convertRecipes(sources: ReadonlyMap<string, RecipeSource>, packT
           pattern: Array.from({ length: cells.length / width }, (_, y) => cells.slice(y * width, (y + 1) * width).map((cell, x) => cell ? symbols[y * width + x] : " ").join("")),
           key: Object.fromEntries(cells.flatMap((cell, index) => cell ? [[symbols[index]!, cell]] : [])),
         }),
-        result,
+        result: result.item,
       } }]);
       recipes.known[id] = true;
       if (!game) problems.push({ pack, path, reason: "recipe overlap unchecked", error: `${id}: server.jar がなく、バニラのレシピとの重なりを確認していない` });
@@ -260,6 +324,8 @@ export function convertRecipes(sources: ReadonlyMap<string, RecipeSource>, packT
       problems.push({ pack, path, reason: "recipe unsupported", error: `${id}: ${error.message}` });
     }
   }
+  const completed = new Set(recipes.results.map(([id]) => id));
+  for (const [id, craft] of rivals) if (!completed.has(id) && recipes.known[id] !== false) recipes.results.push([id, craft]);
   return { recipes, problems };
 }
 

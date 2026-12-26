@@ -6,6 +6,7 @@ import type { StartupQueue } from "./startup-queue.ts";
 import { throwOnBudget, launchDeadline } from "./tick-budget.ts";
 import { attackerOf, carried, creditedPlayer, creditHit, damage, entity, hits, inventoryOf, item, sameStack } from "./advancement-events.ts";
 import { carriedChange, craftsOf, endCraftingTick, registerCrafting } from "./crafting.ts";
+import { completeCrafts, craftable, forgetCrafts } from "./recipe-results.ts";
 import { achievedChange, achievedDeath, achievedHit, noteCommandHit } from "./command-events.ts";
 
 /** The tick of each player's last action that can wear the held item. The inventory event of the wear follows in the same tick (#897). */
@@ -46,7 +47,10 @@ export function runAdvancementTick(runtime: RuntimeSession): void {
   for (const p of world.getPlayers()) {
     online.add(p.id);
     const player = entity(p);
-    for (const craft of craftsOf(p, runtime.state.advancements.crafts)) dispatchAdvancement(runtime, {trigger: "recipe_crafted", player, craft});
+    const crafts = craftsOf(p, craftable(runtime.state));
+    // Java hands out the complete item, so the reward of the craft already sees it.
+    completeCrafts(runtime.state, p, crafts);
+    for (const craft of crafts) dispatchAdvancement(runtime, {trigger: "recipe_crafted", player, craft});
     dispatchAdvancement(runtime, {trigger: "tick", player});
     const stack = using.get(p.id);
     if (stack) dispatchAdvancement(runtime, {trigger: "using_item", player, item: stack});
@@ -59,7 +63,7 @@ export function runAdvancementTick(runtime: RuntimeSession): void {
 }
 
 export function registerAdvancementTriggers(session: () => RuntimeSession | undefined, startup: StartupQueue): void {
-  const watchesCrafts = () => !!session()?.state.advancements.crafts.size;
+  const watchesCrafts = () => { const runtime = session(); return !!runtime && craftable(runtime.state).size > 0; };
   registerCrafting(watchesCrafts);
   const safe = (fn: (runtime: RuntimeSession) => void) => {
     const runtime = session();
@@ -162,7 +166,7 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
     // Without a death event the hit is still granted before the next tick.
     system.run(() => releaseHit(victim.id));
   });
-  world.afterEvents.playerLeave.subscribe(e => { using.delete(e.playerId); ages.delete(e.playerId); actions.delete(e.playerId); });
+  world.afterEvents.playerLeave.subscribe(e => { forgetCrafts(e.playerId); using.delete(e.playerId); ages.delete(e.playerId); actions.delete(e.playerId); });
   // Rewind the batch from the live inventory, then replay all payloads. A live slot read alone loses
   // intermediate changes and first-event reads can already include later writes in the same tick (#411).
   let pending: {e: PlayerInventoryItemChangeAfterEvent; achieved: boolean}[] = [];

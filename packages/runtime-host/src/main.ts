@@ -38,6 +38,7 @@ import { registerSignClicks, setSignClickRegistry, SignClickRegistry, storedSign
 import { ContainerLockRegistry, registerContainerLocks, setContainerLockRegistry, storedContainerLocks, sweepContainerLocks } from "./container-locks.ts";
 import { LoadBlockRegistry, setLoadBlockRegistry, storedLoadBlocks, sweepLoadBlocks } from "./load-blocks.ts";
 import { RememberedBlockRegistry, setRememberedBlocks, storedFacings } from "./remembered-blocks.ts";
+import { setRecipeResults } from "./recipe-results.ts";
 import { fillSavedLoot, registerSavedLoot, releaseSavedLoot, setSavedLoot, storedSavedLoot } from "./saved-loot.ts";
 import { setTemplateContents, setTemplateState, storedTemplateLoads, sweepTemplateContents } from "./template-contents.ts";
 import { BossbarDisplay } from "./bossbars.ts";
@@ -90,6 +91,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   setMovingBlocks(data.movingBlocks ?? []);
   followFallingBlocks(data.fallingBlocks === true);
   setSavedLoot(data.savedLoot ?? [], storedSavedLoot(), properties.set);
+  setRecipeResults(data.recipeResults ?? [], new Map(data.itemIds));
   setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
   setTemplateContents(data.templateContents ?? [], storedTemplateLoads(), properties.set);
   initialize(data.objectives, data.entities, storage, data.savedForceload).then(state => {

@@ -35,7 +35,7 @@ const set = (name: string) => `scoreboard players set ${name} t 1`;
 const unsupported = "team add fixture";
 const overworld = "minecraft:overworld";
 const recipe = JSON.stringify({ type: "minecraft:crafting_shapeless", ingredients: ["minecraft:stick"],
-  result: { id: "minecraft:stick", components: { "minecraft:custom_data": { fixture: 1 } } } });
+  result: { id: "minecraft:stick", components: { "minecraft:custom_data": { fixture: 1 }, "!minecraft:rarity": {} } } });
 const recipePath = "data/demo/recipe/key.json";
 const functionPath = (name: string) => `data/demo/function/${name}.mcfunction`;
 

@@ -72,7 +72,7 @@ export { macroLineRejection, macroLineWarnings, prepareMacroFallingBlocks, type 
 export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";
 export { achievableAdvancements, runtimeTriggers } from "./features/advancement/triggers.ts";
-export type { CraftingRecipe } from "./features/advancement/crafting.ts";
+export type { CraftingRecipe, RecipeResult } from "./features/advancement/crafting.ts";
 export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
 export { readAdvancementCommand } from "./features/advancement/command.ts";
 
@@ -84,7 +84,7 @@ export { irTextFormat, setIrTextFormat } from "./command/ir-codec.ts";
 export { itemCommandRejection, itemCommandWarnings, itemConditionRejection, itemRuntime } from "./features/item/command.ts";
 export { lootCommandRejection, lootCommandTable, lootRuntime } from "./features/loot/command.ts";
 export { missingLootTable, rollLoot } from "./features/loot/evaluate.ts";
-export { readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
+export { readItemComponents, readLootTable, runtimeLootEntries, runtimeLootFunctions } from "./features/loot/read-table.ts";
 export { earlyLootProblems, lootConditions, lootItems, type LootFunction, type LootTable } from "./features/loot/table.ts";
 export { bannerData, bannerLook, bannerTable, bannerTablePath, bedrockBanner, bedrockPatterns, legacyBannerTag, patternsKey } from "./features/item/banner.ts";
 export { componentBlocks, componentStackSpec, isItemLoss, losesItemEffect, nbtItemBlocks, prepareItemBlocks, stackSpec, type Losses, type StackSpec } from "./features/item/components.ts";

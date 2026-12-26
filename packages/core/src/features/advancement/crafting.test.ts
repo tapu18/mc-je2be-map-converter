@@ -49,3 +49,16 @@ it("keeps the stack that was laid, and nets a move between two slots of one tick
   const [craft] = grid.settle([{item: stack("stick", 4), delta: 4}], recipes);
   expect(craft!.ingredients).toEqual([moved, moved]);
 });
+
+it("takes the recipe that uses every kind of item in the grid (#1640)", () => {
+  const same = new Map<string, CraftingRecipe>([
+    ["part", {cells: [["dirt"], ["dirt"], ["dirt"]], result: {id: "seal", count: 1}}], ["whole", {cells: [["dirt"], ["stone"]], result: {id: "seal", count: 1}}],
+  ]);
+  const made = (laid: Record<string, number>) => {
+    const grid = new CraftingGrid(), tick = (items: Record<string, number>) => grid.settle(Object.entries(items).map(([id, delta]) => ({item: {id, count: 1, max: 64}, delta})), same);
+    tick(laid);
+    return tick({seal: 1}).map(({recipe}) => recipe);
+  };
+  expect(made({dirt: -3, stone: -1})).toEqual(["whole"]);
+  expect(made({dirt: -3})).toEqual(["part"]);
+});

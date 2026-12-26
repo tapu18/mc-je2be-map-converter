@@ -66,12 +66,13 @@ function enchant(fn: Extract<LootFunction, {kind: "enchant"}>, drop: Drop, numbe
 }
 
 /**
- * The stacks of `loot … loot <table>`, in Java's order. Undefined stands for an empty stack, which `spawn` and `replace`
+ * The stacks of `loot … loot <table>`, or of a table that has no ID, in Java's order. Undefined stands for an empty stack, which `spawn` and `replace`
  * count. A string is the reason the table cannot be evaluated. Stacks above the maximum size are left to the host.
  * Java's luck is always 0 for this source, so `bonus_rolls` and `quality` have no effect. Measured on Java 26.3 (#894).
  */
-export function rollLoot(state: RuntimeState, id: string, context: ExecutionContext): (StackSpec | undefined)[] | string {
+export function rollLoot(state: RuntimeState, source: string | LootTable, context: ExecutionContext): (StackSpec | undefined)[] | string {
   const random = () => state.host?.random?.() ?? Math.random();
+  const id = typeof source === "string" ? source : "(inline)";
   let rolls = 0;
   const number = (n: LootNumber): number => {
     if (typeof n === "number") return n;
@@ -159,7 +160,7 @@ export function rollLoot(state: RuntimeState, id: string, context: ExecutionCont
     return apply(found.functions, found.pools.flatMap(part => pool(part, depth)));
   };
   try {
-    return table(id, 0).map(drop => {
+    return table(source, 0).map(drop => {
       if (!drop.count || drop.id === "minecraft:air") return undefined;
       const spec = stackSpec({kind: "item", id: drop.id, tag: false, components: [...drop.components.values()]}, drop.count, false);
       if (typeof spec === "string") throw new Unsupported(spec);

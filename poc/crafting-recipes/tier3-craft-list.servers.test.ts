@@ -22,17 +22,19 @@ const recipes: CraftRecipe[] = [
   { id: "stew", label: "hot stew", small: false, materials: [material("baked_potato"), material("beetroot"), material("carrot"), material("fire_charge"), material("bowl")], result: 'minecraft:beetroot_soup[item_name="hot stew"]' },
 ];
 const sealResult = (name: string) => ({ id: "minecraft:iron_ingot", components: {
-  "minecraft:custom_data": { id: `seal.${name}`, group: "seal" }, "minecraft:item_model": "minecraft:ward_armor_trim_smithing_template", "minecraft:item_name": `${name} seal` } });
+  "minecraft:custom_data": { id: `seal.${name}`, group: "seal" }, "minecraft:item_model": "minecraft:ward_armor_trim_smithing_template", "minecraft:item_name": `${name} seal`, ...kept } });
+/** 除去はランタイムが結果に付けられないので、レシピは要対応に残る（#1640） */
+const kept = { "!minecraft:rarity": {} };
 const definitions: Record<string, object> = {
   moon: { type: "minecraft:crafting_shapeless", ingredients: ["minecraft:amethyst_shard", "minecraft:copper_ingot"], result: sealResult("moon") },
   sun: { type: "minecraft:crafting_shapeless", ingredients: ["minecraft:blaze_powder", "minecraft:copper_ingot"], result: sealResult("sun") },
   // バニラの比較装置と違う配置にする。同じ配置ではバニラのレシピが選ばれる。
   sensor: { type: "minecraft:crafting_shaped", pattern: ["xxx", " y ", "zzz"], key: { x: "minecraft:redstone_torch", y: "minecraft:quartz", z: "minecraft:stone" },
-    result: { id: "minecraft:comparator", components: { "minecraft:can_place_on": { blocks: "minecraft:smooth_stone" } } } },
+    result: { id: "minecraft:comparator", components: { "minecraft:can_place_on": { blocks: "minecraft:smooth_stone" }, ...kept } } },
   hammer: { type: "minecraft:crafting_shapeless", ingredients: ["minecraft:flint", "minecraft:feather"], result: { id: "minecraft:mace", components: {
-    "minecraft:can_break": { blocks: "minecraft:birch_planks" }, "minecraft:tool": { rules: [{ blocks: "minecraft:birch_planks", speed: 10, correct_for_drops: false }] }, "minecraft:unbreakable": {} } } },
+    "minecraft:can_break": { blocks: "minecraft:birch_planks" }, "minecraft:tool": { rules: [{ blocks: "minecraft:birch_planks", speed: 10, correct_for_drops: false }] }, "minecraft:unbreakable": {}, ...kept } } },
   stew: { type: "minecraft:crafting_shaped", pattern: ["v", "wxy", "z"].map(row => row.padEnd(3)), key: { v: "minecraft:baked_potato", w: "minecraft:beetroot", x: "minecraft:fire_charge", y: "minecraft:carrot", z: "minecraft:bowl" },
-    result: { id: "minecraft:beetroot_soup", components: { "minecraft:item_name": "hot stew", "minecraft:food": { nutrition: 10, saturation: 1.2, can_always_eat: true } } } },
+    result: { id: "minecraft:beetroot_soup", components: { "minecraft:item_name": "hot stew", "minecraft:food": { nutrition: 10, saturation: 1.2, can_always_eat: true }, ...kept } } },
 };
 /** クラフターの9マス。`null` は空き */
 const grids: Record<string, (string | null)[]> = {
@@ -154,7 +156,7 @@ async function recordJava(java: JavaServer, source: string) {
     await hold(recipe.id);
     await run(`clear ${bot}`); await hold(recipe.id);
     const [crafted] = await inventory();
-    for (const lost of ["minecraft:tool", "minecraft:food"]) delete crafted!.components?.[lost];
+    for (const lost of ["minecraft:tool", "minecraft:food", "!minecraft:rarity"]) delete crafted!.components?.[lost];
     expect(got, recipe.id).toEqual([crafted]);
     made[recipe.id] = got;
   }

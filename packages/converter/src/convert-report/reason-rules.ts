@@ -271,6 +271,7 @@ export const RULES: Record<WarningArea, Rule[]> = {
     { code: "DP_EXECUTE_ATTACKER", pattern: /^execute on attacker unsupported$/, message: `関数の行の ${CLICK_ATTACKER}`, remedy: CLICK_ATTACKER_REMEDY },
     { code: "DP_ITEM_CONDITION", pattern: /^item condition unsupported$/, message: "関数のアイテム条件を再現できない", remedy: "JSON レポートで未対応のアイテム条件を確認する" },
     { code: "DP_RECIPE_UNSUPPORTED", pattern: /^recipe unsupported$/, message: "データパックのレシピを BE に変換できない。BE ではこのレシピで作れない（素のアイテムへの置き換えもしない）", remedy: "JSON レポートの理由を見て、Java 側で材料や結果を対応範囲の形にするか、作るアイテムを別の手段（give、loot、村人の取引など）で渡す" },
+    { code: "DP_RECIPE_RESULT", pattern: /^recipe result approximated$/, message: "BE のレシピの結果にはコンポーネントを付けられないため、作った直後にランタイムが付ける。クラフターで作った品には付かない", remedy: "クラフターで作る仕掛けがなければ不要" },
     { code: "DP_RECIPE_OVERLAP_UNCHECKED", pattern: /^recipe overlap unchecked$/, message: "レシピは変換したが、同じ材料のバニラのレシピがあるかを確認していない。重なると別の結果になり得る", remedy: "npm run setup:converter を実行してから変換し直す" },
     { code: "DP_RECIPE_REWARD", pattern: /^advancement recipe reward unsupported$/, message: "進捗の報酬によるレシピの解放は、BE では行わない。未解放のレシピを作れない設定（limited_crafting）のマップでは作れないままになる", remedy: "Java 側で、進捗の報酬の関数から recipe give を実行する" },
     ...recipeRules("DP"), // error の文に当てる（recipeRule）

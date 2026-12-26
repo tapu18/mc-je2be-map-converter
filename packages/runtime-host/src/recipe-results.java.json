@@ -1,0 +1,10 @@
+{
+  "table": {"marked":1,"shovels":1,"crafted":1},
+  "hand": {"marked":1,"shovels":1,"crafted":1},
+  "throw": {"marked":1,"shovels":1,"crafted":1},
+  "shift": {"stacked":4,"emeralds":4,"crafted":2},
+  "beside_plain": {"stacked":2,"emeralds":5,"crafted":1},
+  "vanilla_grid": {"marked":1,"swords":1,"crafted":1},
+  "plain": {"shovels":1},
+  "laid_back": {}
+}

@@ -171,7 +171,7 @@ it("adopts one item that removes a recipe and changes a chain with its reader, a
   const packName = "je2be-scenario", recipePath = "data/demo/recipe/key.json";
   const functionFile = (name: string) => `data/demo/function/${name}.mcfunction`;
   const recipe = JSON.stringify({ type: "minecraft:crafting_shapeless", ingredients: ["minecraft:stick"],
-    result: { id: "minecraft:diamond", components: { "minecraft:custom_data": { fixture: 1 } } } });
+    result: { id: "minecraft:diamond", components: { "minecraft:custom_data": { fixture: 1 }, "!minecraft:rarity": {} } } });
   const original = { reader: ["execute if score opened t matches 1 run scoreboard players set read t 1"], trade: ["scoreboard players set traded t 0"] };
   // The trade stands in for the craft: the material in the container is taken, and the progress it led to is recorded.
   const replacement = {

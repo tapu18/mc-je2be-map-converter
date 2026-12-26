@@ -250,6 +250,19 @@ class Reader {
     return [{kind: "enchant", levels, ...(o.add === true && {add: true})}];
   }
 
+  components(id: string | undefined, raw: unknown): LootFunction[] {
+    const components: [string, NbtTag][] = [], remove: string[] = [];
+    for (const [name, value] of Object.entries(object(raw))) {
+      const key = resourceId(name.replace(/^!/, ""));
+      if (name.startsWith("!")) { remove.push(key); this.problems.add(`アイテムが元から持つコンポーネント ${key} の除去は再現しない`); }
+      else try { components.push([key, this.component(key, value)]); }
+      catch (e) { this.problems.add(`アイテムのコンポーネント ${key} を読めない: ${error(e)}`); }
+    }
+    const fn = this.accept(id, components);
+    if (!remove.length) return fn ? [fn] : [];
+    return [{...(fn ?? {kind: "set", components: serializeStorage(nbt.compound({}))}), remove}];
+  }
+
   private function(raw: unknown, id: string | undefined): LootFunction[] {
     if (typeof raw === "string") { this.problems.add(`アイテム修飾子の参照 ${raw} は未対応で、適用しない`); return []; }
     const o = object(raw), type = resourceId(o[this.modern ? "type" : "function"]);
@@ -260,18 +273,7 @@ class Reader {
           const count = this.number(o.count, "個数");
           return count === undefined ? [] : [{kind: "count", count, ...(o.add === true && {add: true})}];
         }
-        case "minecraft:set_components": {
-          const components: [string, NbtTag][] = [], remove: string[] = [];
-          for (const [name, value] of Object.entries(object(o.components))) {
-            const key = resourceId(name.replace(/^!/, ""));
-            if (name.startsWith("!")) { remove.push(key); this.problems.add(`アイテムが元から持つコンポーネント ${key} の除去は再現しない`); }
-            else try { components.push([key, this.component(key, value)]); }
-            catch (e) { this.problems.add(`アイテムのコンポーネント ${key} を読めない: ${error(e)}`); }
-          }
-          const fn = this.accept(id, components);
-          if (!remove.length) return one(fn);
-          return [{...(fn ?? {kind: "set", components: serializeStorage(nbt.compound({}))}), remove}];
-        }
+        case "minecraft:set_components": return this.components(id, o.components);
         case "minecraft:set_custom_data": return [this.data(o.tag)];
         case "minecraft:set_name": return o.name === undefined ? []
           : one(this.accept(id, [[o.target === "item_name" ? "minecraft:item_name" : "minecraft:custom_name", jsonNbt(o.name, false)]]));
@@ -348,6 +350,13 @@ class Reader {
     const o = object(raw);
     return {pools: this.list(o.pools).map(pool => this.pool(pool)), ...this.functions(o)};
   }
+}
+
+/** Conversion only: the table that gives one item with these components, as an item stack in a pack's JSON has them (#1640). */
+export function readItemComponents(id: string, components: unknown, mappings: MappingLookup, version: string): LootTableReading {
+  const reader = new Reader(version, mappings);
+  const functions = reader.components(id, components);
+  return {table: {pools: [{rolls: 1, entries: [{kind: "item", id, functions}]}]}, problems: [...reader.problems], warnings: [...reader.warnings], references: []};
 }
 
 /** Conversion only: compile a loot table file of the given Java version. */
