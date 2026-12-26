@@ -97,6 +97,7 @@ if (tool === 'git') {
     for (const ref of pr.closingIssuesReferences) d.issues.find(item => item.number === ref.number).state = 'CLOSED';
   }
   else if (args[0] === 'api' && args[1].startsWith('repos/owner/repo/git/')) out(args[1].includes('/git/commits/') ? { tree: { sha: 'tree' } } : { sha: 'made' });
+  else if (args[0] === 'api' && args[1].startsWith('repos/owner/repo/statuses/')) out({});
   else if (args[0] === 'api' && args[1].includes('/commits/')) out([]);
   else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/jobs\/\d+$/.test(args[1])) out(d.jobs[args[1].split('/').at(-1)]);
   else if (args[0] === 'api' && /^repos\/owner\/repo\/check-runs\/\d+\/annotations$/.test(args[1])) out(d.jobs[args[1].split('/').at(-2)].annotations);
@@ -645,27 +646,42 @@ it('never merges a quarantine PR that does more than add entries, or that an out
   }
 });
 
-it('reruns the failed CI of a quarantine PR twice, then reports it to PM (#1636)', async () => {
+it('leaves a quarantine PR that waits for its full run to the queue (#1689)', async () => {
+  const f = await quarantineFixture();
+  await f.update(d => {
+    d.prs[0]!.statusCheckRollup = [{ name: 'check', conclusion: 'SUCCESS' }, { name: '全件の順番待ち', conclusion: 'FAILURE' }]
+      .map((check, index) => ({ ...check, workflowName: 'CI', status: 'COMPLETED', detailsUrl: `https://github.com/owner/repo/actions/runs/50/job/${index + 1}` }));
+    Object.assign(d, { actionRuns: { 50: { status: 'completed', run_attempt: 1 } } });
+    d.runs = [{ databaseId: 50, attempt: 1, headSha: 'abc', event: 'pull_request', status: 'completed', conclusion: 'failure' }];
+  });
+  expect((await f.run()).stdout).toContain('隔離の PR #9 CI 待ち');
+  expect(merges((await f.load()).calls)).toHaveLength(0);
+  expect((await f.state()).quarantineReruns).toBeUndefined();
+  expect((await f.state()).fullTurns).toEqual({ 50: expect.objectContaining({ pr: 9, attempt: 2 }) });
+  expect((await f.state()).quarantineStuck).toBeUndefined();
+});
+
+it('reruns the failed CI of a quarantine PR twice after its turn, then reports it to PM (#1636)', async () => {
   const f = await quarantineFixture();
   const fail = (attempt: number) => f.update(d => {
     d.prs[0]!.statusCheckRollup = [{ name: 'servers / result', status: 'COMPLETED', conclusion: 'FAILURE' }];
     d.runs = [{ databaseId: 50, attempt, headSha: 'abc', event: 'pull_request', status: 'completed', conclusion: 'failure' }];
   });
   const reruns = async () => (await f.load()).calls.filter(call => call[2] === 'rerun').length;
-  await fail(1);
+  await fail(2); // The first attempt waited for the turn.
   await f.run();
-  await f.run(); // GitHub still reports the first attempt.
+  await f.run(); // GitHub still reports the old attempt.
   expect(await reruns()).toBe(1);
-  await fail(2);
+  await fail(3);
   await f.run();
   expect(await reruns()).toBe(2);
-  await fail(3);
+  await fail(4);
   await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true } }));
   await f.run();
   expect(await reruns()).toBe(2);
   const data = await f.load();
   expect(merges(data.calls)).toHaveLength(0);
-  expect(data.managerPrompts?.[0]).toContain('隔離の PR #9：CI が試行 3 でも失敗');
+  expect(data.managerPrompts?.[0]).toContain('隔離の PR #9：CI が試行 4 でも失敗');
 });
 
 it('redoes a conflicting quarantine PR on the base, and closes one whose tracking issue is closed (#1636)', async () => {
@@ -1769,6 +1785,32 @@ it('leaves a ready PR to CI and works on another issue, then hands over failed j
   expect(last).toHaveLength(3);
   expect(last[2]).toContain('Issue #7 だけ');
   expect(last[2]).toContain(`失敗したチェック: check（${url}）。`);
+});
+
+it.each([false, true])('waits for the turn of a full run without a worker or a merge (draft=%s, #1689)', async isDraft => {
+  const f = await fixture();
+  await f.run();
+  await f.run(); // The worker opens its PR and exits.
+  const job = (id: number, name: string, conclusion: string) => ({ name, workflowName: 'CI', status: 'COMPLETED', conclusion, detailsUrl: `https://github.com/owner/repo/actions/runs/1/job/${id}` });
+  await f.update(d => {
+    d.runs = prRun('completed', 'failure');
+    d.prs[0]!.isDraft = isDraft;
+    d.prs[0]!.labels = [{ name: 'ci:full' }];
+    d.prs[0]!.statusCheckRollup = [job(1, 'check', 'SUCCESS'), job(2, '全件の順番待ち', 'FAILURE'), job(3, 'servers / result', 'SKIPPED')];
+    Object.assign(d, { actionRuns: { 1: { status: 'completed', run_attempt: 1 } } });
+  });
+  await f.run();
+  let data = await f.load();
+  expect(reruns(data.calls)).toEqual([['gh', 'run', 'rerun', '1', '--failed', '--repo', 'owner/repo']]);
+  expect((await f.state()).fullTurns).toEqual({ 1: expect.objectContaining({ pr: 9, attempt: 2 }) });
+  expect(data.workerPrompts).toHaveLength(1);
+  expect(data.calls.some(call => call[2] === 'merge')).toBe(false);
+  // Any other failure still goes to a worker.
+  await f.update(d => { d.prs[0]!.statusCheckRollup[0] = { ...job(1, 'check', 'FAILURE'), detailsUrl: 'https://example.com/check' }; });
+  await f.run();
+  data = await f.load();
+  expect(data.workerPrompts).toHaveLength(2);
+  expect(data.workerPrompts![1]).toContain('失敗したチェック: check（https://example.com/check）。');
 });
 
 it('launches the worker of a draft PR only after its CI finishes (#1345)', async () => {
