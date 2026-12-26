@@ -9,6 +9,7 @@ import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import { collectDisplayModels, writeDisplayPack, type DisplayCommandWarning } from "./display-pack.ts";
 import { interactionDefinition } from "./interaction-pack.ts";
 import { writeMannequinPack } from "./mannequin-pack.ts";
+import type { ResourcePackModels } from "./resource-pack.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import { recipeLockItem, type ConvertedRecipes } from "./recipes.ts";
 import type { SavedLoot } from "./saved-loot.ts";
@@ -57,7 +58,12 @@ export interface WriteInitPackOptions {
   rewrites?: readonly BedrockRewrite[];
   maxBlockModifications?: number;
   loot?: Pick<SavedLoot, "runtime" | "files">;
+  /** ワールドに同梱されたリソースパックのモデル（#1639） */
+  resources?: ResourcePackModels;
 }
+
+/** 表示モデルの近似・省略 */
+export interface DisplayModelWarnings { commands: DisplayCommandWarning[]; resources: string[] }
 
 /** The blocks of the converted `summon falling_block` commands. */
 function fallingBlocks(commands: unknown): BedrockBlockState[] {
@@ -69,16 +75,16 @@ function fallingBlocks(commands: unknown): BedrockBlockState[] {
 }
 
 /** 初期化パックと、使用する表示モデルがある場合はリソースパックをワールドに登録する。 */
-export function writeInitPack(worldDir: string, options: WriteInitPackOptions = {}): DisplayCommandWarning[] {
+export function writeInitPack(worldDir: string, options: WriteInitPackOptions = {}): DisplayModelWarnings {
   const {
     objectives = [], entities = [], datapacks, storageData = "[]", nativeCommands = [], chains = {}, items = [], lecterns, blockStates, macroBlocks, rememberedBlocks, movingBlocks = [], minedBlocks = [],
-    signClicks = [], savedForceload = [], templates, containerLocks = [], loads, recipes, rewrites = [], maxBlockModifications, loot,
+    signClicks = [], savedForceload = [], templates, containerLocks = [], loads, recipes, rewrites = [], maxBlockModifications, loot, resources,
   } = options;
   // LOAD blocks bring their own entities, with other models and sizes (#1067).
   const templateEntities = (loads?.templateContents ?? []).flatMap(([, contents]) => contents.entities);
-  const {catalog, warnings} = collectDisplayModels([...entities, ...templateEntities], chains, datapacks);
+  const {catalog, warnings, itemModels, resourceIssues} = collectDisplayModels([...entities, ...templateEntities], chains, datapacks, resources);
   const datapackData = datapacks ? JSON.stringify(datapacks) : "";
-  const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog);
+  const {modelIds, counts, dependency} = writeDisplayPack(worldDir, catalog, resources);
   const commands = datapackData + JSON.stringify([chains, signClicks]);
   const itemIds = scriptItemMappings(items);
   const scriptData = initPackDataModule({
@@ -87,6 +93,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
     ...(savedForceload.length && {savedForceload}),
     ...(maxBlockModifications !== undefined && {maxBlockModifications}),
     ...(modelIds.length && {displayModels: modelIds}),
+    ...(modelIds.length && itemModels && {itemModels}),
   });
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;
   const templateIds = templates?.size ? JSON.stringify([...templates].sort(([a], [b]) => a.localeCompare(b))
@@ -177,7 +184,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
     writeFileSync(join(dir, "scripts", "rewrites.js"), ['import { registerRewrite } from "./main.js";', ...lines.map(([load]) => load), ...lines.map(([, register]) => register), ""].join("\n"));
   }
   registerWorldPack(worldDir, "behavior", {pack_id: uuid, version});
-  return warnings;
+  return {commands: warnings, resources: resourceIssues};
 }
 
 /** The UUID of the init pack's script module, under which Bedrock saves the dynamic properties of items. */
