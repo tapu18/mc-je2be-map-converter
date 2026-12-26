@@ -4,6 +4,7 @@ import {
 } from "@je2be/core/host";
 import { BlockVolume, world, type Block, type BlockPermutation, type Vector3 } from "@minecraft/server";
 import { position, type Bounds } from "./block-writes.ts";
+import { cloneArea, overlaps } from "./clone-area.ts";
 import { NATIVE_FAILED } from "./diagnostics.ts";
 import { clonedFilter, filledStates, type State } from "./fill-count.ts";
 import { blockBox, splitBox, volume, writable } from "./fill-split.ts";
@@ -133,14 +134,6 @@ export function find(dimension: string, box: Bounds, includeTypes: string[]): Po
 }
 
 interface Source {at: Position; to: Position; permutation: BlockPermutation; waterlogged: boolean; facing: HorizontalFacing | undefined}
-/** The source and destination of a `clone`, and the shift between them. */
-function cloned({positions: [a, b, destination]}: RememberedWrite): {box: Bounds; to: Bounds; shift: Position} {
-  const box = blockBox([a!, b!]), shift = destination!.map((n, axis) => n - box.from[axis]!) as Position;
-  return {box, to: {from: destination!, to: box.to.map((n, axis) => n + shift[axis]!) as Position}, shift};
-}
-const overlaps = (a: Bounds, b: Bounds): boolean => a.from.every((n, axis) => n <= b.to[axis]! && b.from[axis]! <= a.to[axis]!);
-const overlapError = {success: false, error: "the source and destination areas of the clone overlap"} as const;
-
 function cloneSource(dimension: string, at: Position, shift: Position): Source {
   const {permutation, isWaterlogged: waterlogged} = blockAt(dimension, at)!;
   return {at, to: at.map((n, axis) => n + shift[axis]!) as Position, permutation, waterlogged, facing: registry?.get(dimension, at)};
@@ -149,7 +142,7 @@ function cloneSource(dimension: string, at: Position, shift: Position): Source {
 /** Whether the source of a `clone` has blocks that Bedrock would copy against the filter. If not, it can run the command as a whole. */
 export function mixesSharedIds(dimension: string, write: RememberedWrite): boolean {
   if (!write.shared) return false;
-  const {box} = cloned(write), others = alsoMatched(write.shared.id);
+  const {box} = cloneArea(write.positions), others = alsoMatched(write.shared.id);
   if (volume(box) > BEDROCK_BLOCK_LIMIT) return false;
   const found = attempt(() => find(dimension, box, [...others]).length > 0);
   return found.ok && found.value;
@@ -167,10 +160,9 @@ export function writeSelected(dimension: string, write: RememberedWrite, command
     return result.ok && result.value.status === "known" && result.value.successCount > 0;
   };
   const result = attempt((): CommandResult => {
-    const {box, to, shift} = write.name === "clone" ? cloned(write) : {box: blockBox([positions[0]!, positions[1]!]), to: undefined, shift: undefined};
+    const {box, to, shift} = write.name === "clone" ? cloneArea(write.positions) : {box: blockBox([positions[0]!, positions[1]!]), to: undefined, shift: undefined};
     if (volume(box) > limit) return {success: false, error: `too many blocks in the specified area (maximum ${limit}, specified ${volume(box)})`};
     if (![box, ...to ? [to] : []].every(area => writable(dimension, area))) return {success: false, error: "the fill area is not loaded or is outside the world"};
-    if (to && !modes.has("force") && !modes.has("move") && overlaps(box, to)) return overlapError;
     const selected: Position[] = [];
     for (const at of find(dimension, box, [type])) {
       const block = shared && blockAt(dimension, at);
@@ -243,7 +235,7 @@ export function watchRemembered(dimension: string, write: RememberedWrite, comma
   if (!kept) return;
   const prepared = attempt((): ((applied: boolean) => number) | undefined => {
     if (write.name === "clone") {
-      const {box, to, shift} = cloned(write), {filter, modes} = write;
+      const {box, to, shift} = cloneArea(write.positions), {filter, modes} = write;
       if (!modes.has("force") && !modes.has("move") && overlaps(box, to)) return;
       const sources = find(dimension, box, [...kept.bedrockTypes]).filter(at => !filter || matches(write, at)).map(at => cloneSource(dimension, at, shift));
       if (!sources.length) return;

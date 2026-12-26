@@ -202,18 +202,25 @@ export function rewriteClone(nodes: ParsedNode[], ctx: RewriteContext, ed: Block
     if (overlap) return ed.unsupported("BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない");
     if (overlap === undefined) ed.warn("BE の clone move はコピー元とコピー先が重なると移動しない。実行時に領域が重ならないことを確認する必要がある");
   }
-  const filter = arg(nodes, "filter");
-  if (filter?.value?.kind !== "block") return;
   if (cloneFilters(nodes, ctx)) {
-    // The filters run one after another, so an earlier copy must not land on what a later one reads.
+    // The filters run one after another, so an earlier copy must not land on what a later one reads. Without `force`, the
+    // runtime refuses areas that overlap (#1587).
     if (!lits.includes("force")) return;
     const overlap = cloneOverlap(nodes);
     if (overlap) return ed.unsupported("clone の条件が BE の複数の条件に分かれ、コピー元とコピー先が重なる。1 回でコピーできない");
     if (overlap === undefined) ed.warn("clone の条件が BE の複数の条件に分かれる。実行時に領域が重ならないことを確認する必要がある");
     return;
   }
-  const block = rewriteBlockPredicate(filter.value, ctx, ed);
-  if (block === undefined) return;
+  const filter = arg(nodes, "filter");
+  const block = filter?.value?.kind === "block" ? rewriteBlockPredicate(filter.value, ctx, ed) : undefined;
+  if (filter && block === undefined) return;
+  // Java refuses these areas for every kind of clone, Bedrock only for replace (#1587). The runtime looks at the resolved areas.
+  if (!ctx.delegated && (lits.includes("filtered") || lits.includes("masked")) && !lits.includes("force") && !lits.includes("move")) {
+    const overlap = cloneOverlap(nodes);
+    if (overlap) return ed.unsupported("Java の clone filtered・masked はコピー元とコピー先が重なると失敗するが、BE は写す。ランタイムで失敗させる");
+    if (overlap === undefined) ed.warn("Java の clone filtered・masked はコピー元とコピー先が重なると失敗するが、BE は写す。実行時に領域が重ならないことを確認する必要がある");
+  }
+  if (filter?.value?.kind !== "block") return;
   // Bedrock copies granite for the filter stone (#1547). The runtime picks the blocks itself where both are in the source.
   const others = ctx.delegated ? [] : othersMatched(filter.value, ctx);
   if (others.length) return ed.unsupported(`BE の clone … filtered ${filter.value.id} は、別のブロック（${shortNames(others)}）も写す。ランタイムで選んで写す`);

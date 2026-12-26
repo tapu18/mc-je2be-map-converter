@@ -179,6 +179,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `if\|unless block`（`stone`・`sand`・`dirt` など 12 種類） | BE の条件は、昔 ID を共有していた別の種類（`stone` と花崗岩など）にも一致する。ランタイムは種類の ID も比べる。コマンドブロックに残す `if` には別の種類を除く条件を足し、`unless` を含むチェーンはランタイムで動かす | [実測](../findings/35-execute-if-unless-の条件-377/09-旧-ID-を引き継ぐ種類の条件-1500.md) |
 | `clone … filtered`（同じ 12 種類） | BE の `clone` は別の種類も写す。コマンドブロックの `clone` はチェーンごとランタイムで動かし、範囲に別の種類があれば、ランタイムがブロックを選んで 1 個ずつ写す | [実測](../findings/05-コマンドの意味の違い/1547-clone-filter-shared-ids.md) |
 | `if\|unless block`・`fill … replace`・`clone … filtered`（`water_cauldron`・`wall_torch`・壁の頭など） | BE では空の大釜・床の松明・床の頭と同じ ID の状態違いになる。条件は状態で区別する。コマンドブロックに残す `if` には別のブロックを除く条件を足し、`unless`・`fill`・`clone` を含むチェーンはランタイムで動かす。範囲が重なる `clone … filtered … force` は変換しない | [実測](../findings/35-execute-if-unless-の条件-377/10-同じ-ID-の別のブロックの条件-1568.md) |
+| `clone … filtered`・`masked`（範囲の重なり） | `force`・`move` がなければ Java は失敗するが、BE の `clone` は写す。ランタイムが座標を調べて失敗させる。コマンドブロックの `clone` は、重なるとわかればチェーンごとランタイムで動かし、変換時にわからなければ警告を出して BE のコマンドのまま残す | [実測](../findings/05-コマンドの意味の違い/1587-clone-overlap.md) |
 | `execute if block`・`blocks`（空気） | BE の空気は1種類なので、`air`・`cave_air`・`void_air` を同じ空気とみなす | [実測](../findings/35-execute-if-unless-の条件-377/04-空気の条件-1223.md) |
 | `execute if biome`・`loaded` | 読み込み範囲の境界は Java と比べていない | [実測](../findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md) |
 | `execute on controller` | プレイヤーが乗った場合は Java と比べていない | [実測](../findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md) |
@@ -390,9 +391,13 @@ Java 26.3 にないブロックの名前（改名前の `grass` など）も未�
 | `clone <begin> <end> <destination> filtered <filter>` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックタグ #minecraft:logs は BE のコマンド1個に書けない |
 | `clone <begin> <end> <destination> filtered <filter> (force\|normal)` | △ | 受け付けない値の例: `#minecraft:logs`。受け付けない理由: ブロックタグ #minecraft:logs は BE のコマンド1個に書けない |
 | `clone <begin> <end> <destination> filtered <filter> move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
-| `clone <begin> <end> <destination> (masked\|replace)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
-| `clone <begin> <end> <destination> (masked\|replace) (force\|normal)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
-| `clone <begin> <end> <destination> (masked\|replace) move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
+| `clone <begin> <end> <destination> masked` | ○ | BE コマンド。Java の clone filtered・masked はコピー元とコピー先が重なると失敗するが、BE は写す。実行時に領域が重ならないことを確認する必要がある。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
+| `clone <begin> <end> <destination> masked force` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
+| `clone <begin> <end> <destination> masked move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
+| `clone <begin> <end> <destination> masked normal` | ○ | BE コマンド。Java の clone filtered・masked はコピー元とコピー先が重なると失敗するが、BE は写す。実行時に領域が重ならないことを確認する必要がある。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
+| `clone <begin> <end> <destination> replace` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
+| `clone <begin> <end> <destination> replace (force\|normal)` | ○ | BE コマンド。範囲の大きさが実行時に決まり、32768 ブロックを超えると BE の clone は失敗する |
+| `clone <begin> <end> <destination> replace move` | △ | 受け付ける値の例: `~ ~ ~`。受け付けない理由: BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない |
 | `clone <begin> <end> <destination> strict …` | × | clone の strict（隣接ブロックの更新抑止）は BE にない。通常配置への置換は更新を起こすため変換できない |
 | `clone <begin> <end> to <targetDimension> <destination> …` | × | clone のディメンション指定は BE にない。execute in ではコピー元とコピー先を別々のディメンションにできない |
 | `clone from <sourceDimension> <begin> <end> …` | × | clone のディメンション指定は BE にない。execute in ではコピー元とコピー先を別々のディメンションにできない |
