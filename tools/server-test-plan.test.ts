@@ -10,8 +10,9 @@ import { traceImports } from "./import-trace.ts";
 import {
   balance, changedPaths, estimateRunSeconds, estimateSeconds, hasFullLabel, includesQuarantine, JAVA_SCENARIO_SOURCES, javaScenarioBasis, javaScenarioChanges,
   javaScenarioRuns, lastFullRunHead, maxServerJobs, maxTargetSeconds, nightlyCron, planServerTests, scheduledParallel, selectChanges, setupSeconds, SMOKE,
-  type DurationTable, type Trigger,
+  type DurationTable, type Trigger, fullLabel, fullQueue,
 } from "./server-test-plan.ts";
+import { fullPrLabel } from "./agent-runner/policy.ts";
 
 const scenarioSuite = "packages/bridge/src/scenario/scenarios.servers.test.ts";
 const bridge = "packages/bridge/src/bridge.servers.test.ts";
@@ -440,6 +441,16 @@ describe("server-test matrix", () => {
     expect(await head(["workflow_dispatch", "failure"], ["schedule", "success"])).toBeUndefined();
     vi.stubGlobal("fetch", vi.fn(async () => ({ ok: false, status: 403 })));
     expect(await lastFullRunHead(env)).toBeUndefined();
+  });
+
+  it("queues every PR that runs all server tests, and only those (#1689)", () => {
+    expect(fullLabel).toBe(fullPrLabel);
+    expect(fullQueue(groups, undefined, true, false)).toBe("wait");
+    expect(fullQueue(groups, ["tools/servers.json"], false, false)).toBe("wait");
+    for (const shared of ["poc/shared/new.ts", "poc/shared.ts"]) expect(fullQueue(groups, [shared], false, false)).toBe("wait");
+    expect(fullQueue(groups, ["packages/core/src/a.ts", "docs/a.md"], false, false)).toBe("");
+    // main を取り込んだだけの更新は待たない。ci:full の PR では、マージの条件になる印だけを付ける
+    expect([fullQueue(groups, undefined, true, true), fullQueue(groups, ["tools/servers.json"], false, true)]).toEqual(["verified", ""]);
   });
 
   it("reads the current ci:full label and runs everything when it cannot", async () => {
