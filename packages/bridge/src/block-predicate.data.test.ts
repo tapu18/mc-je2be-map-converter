@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
-  CommandParser, executeCommand, isAirId, MappingLookup, prepareBlockPredicates, RuntimeState, toCommandIR,
-  type Block, type CommandTreeNode, type ExecutionHost, type MappingTables,
+  blockStateKey, CommandParser, executeCommand, isAirId, MappingLookup, prepareBlockPredicates, RuntimeState, toCommandIR,
+  type BedrockBlockState, type Block, type CommandTreeNode, type ExecutionHost, type MappingTables,
 } from "@je2be/core";
+import { commandMappings } from "../../converter/src/chunker-block-mappings.ts";
 import { paths } from "./paths.ts";
 
 // #676: which `if|unless block` conditions the converter hands to the Bedrock block check, with the fixed Geyser tables.
@@ -100,3 +101,39 @@ it("checks attached conditions with matchBlock and leaves the others on the read
   expect(executeCommand(state, prepared("execute if block 0 0 0 oak_stairs[waterlogged=true]"))).toMatchObject({success: false});
   expect(calls).toEqual(["read"]);
 });
+
+it("selects no other Java block that Bedrock tells apart, for every ID of the tables (#1568)", () => {
+  const holds = (observed: Record<string, string | number | boolean>, states: Record<string, string | number | boolean>) =>
+    Object.entries(states).every(([k, v]) => observed[k] === v);
+  for (const lookup of [mappings, commandMappings(tables, true)]) {
+    const rows = lookup.blockReadMappings(), failures: string[] = [], excluded = new Set<string>();
+    const seen = new Set<string>();
+    let checked = 0;
+    for (const {java: {id, states: all}} of tables.blocks) for (const states of [{}, ...Object.entries(all).map(([k, v]) => ({[k]: v}))]) {
+      const key = id + JSON.stringify(states);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const single = lookup.blockPredicate(id, states), split = lookup.blockPredicateTargets(id, states);
+      const ways: {targets: BedrockBlockState[]; except: BedrockBlockState["states"][]}[] = [];
+      if (single.status === "mapped") ways.push({targets: [single.target], except: []});
+      if (single.status === "inexact" && single.reason === "other-blocks") {
+        excluded.add(id);
+        ways.push({targets: [single.target], except: single.except});
+        if (split.status !== "mapped") failures.push(`${key} has no split`);
+      }
+      if (split.status === "mapped") ways.push({targets: split.targets, except: []});
+      for (const {targets, except} of ways) for (const bedrockId of new Set(targets.map(target => target.id))) {
+        checked++;
+        const wanted = (javaId: string, javaStates: Record<string, string>) => javaId === id && Object.entries(states).every(([k, v]) => javaStates[k] === v);
+        const own = new Set(rows[bedrockId]!.filter(([, javaId, javaStates]) => wanted(javaId, javaStates)).map(([observed]) => blockStateKey({id: bedrockId, states: observed})));
+        for (const [observed] of rows[bedrockId]!) {
+          const selected = targets.some(target => target.id === bedrockId && holds(observed, target.states)) && !except.some(other => holds(observed, other));
+          if (selected !== own.has(blockStateKey({id: bedrockId, states: observed}))) failures.push(`${key} on ${JSON.stringify(observed)}`);
+        }
+      }
+    }
+    expect(failures.slice(0, 10)).toEqual([]);
+    expect(checked).toBeGreaterThan(1000);
+    expect([...excluded]).toEqual(expect.arrayContaining(["minecraft:water_cauldron", "minecraft:wall_torch"]));
+  }
+}, 60_000);

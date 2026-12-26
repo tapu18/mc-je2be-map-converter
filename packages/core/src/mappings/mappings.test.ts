@@ -201,6 +201,25 @@ describe("mapping lookup", () => {
     expect(() => new MappingLookup(items)).toThrow(/duplicate Java item/);
   });
 
+  it("keeps a predicate off another Java block that Bedrock tells apart by its states (#1568)", () => {
+    const row = (java: string, states: Record<string, string>, bedrock: string, be: Record<string, string | number | boolean>) =>
+      ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: be } });
+    const lookup = new MappingLookup({ ...tables(), blocks: [
+      row("cauldron", {}, "cauldron", { cauldron_liquid: "water", fill_level: 0 }),
+      ...[1, 2, 3].map(level => row("water_cauldron", { level: String(level) }, "cauldron", { cauldron_liquid: "water", fill_level: level * 2 })),
+      row("a", { n: "0" }, "mixed", { x: 0, y: 0 }), row("a", { n: "1" }, "mixed", { x: 1, y: 1 }),
+      row("b", {}, "mixed", { x: 0, y: 1 }), row("c", {}, "mixed", { x: 1, y: 0 }),
+    ] });
+    const level = (fill_level: number) => ({ id: "minecraft:cauldron", states: { cauldron_liquid: "water", fill_level } });
+    expect(lookup.blockPredicate("minecraft:water_cauldron")).toEqual({ status: "inexact", reason: "other-blocks",
+      target: { id: "minecraft:cauldron", states: { cauldron_liquid: "water" } }, except: [{ fill_level: 0 }] });
+    expect(lookup.blockPredicateTargets("minecraft:water_cauldron")).toEqual({ status: "mapped", targets: [level(2), level(4), level(6)] });
+    expect(lookup.blockPredicate("minecraft:water_cauldron", { level: "1" })).toMatchObject({ status: "mapped", target: level(2) });
+    expect(lookup.blockPredicate("minecraft:cauldron")).toMatchObject({ status: "mapped", target: level(0) });
+    // The other blocks have no state in common that would leave this block alone.
+    expect(lookup.blockPredicate("minecraft:a")).toMatchObject({ reason: "other-blocks", target: { states: {} }, except: [{ x: 0, y: 1 }, { x: 1, y: 0 }] });
+  });
+
   it("splits a predicate over several Bedrock IDs into disjoint predicates (#1085)", () => {
     const row = (java: string, states: Record<string, string>, bedrock: string, be: Record<string, string | number | boolean>) =>
       ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: be } });

@@ -76,7 +76,9 @@ export type BlockMappingResult =
 export type BlockPredicateMappingResult =
   | { status: "mapped"; target: BedrockBlockState; verification: "unverified" }
   | { status: "unknown-block" | "unknown-state" }
-  | { status: "inexact"; reason: "multiple-ids" | "overlap" | "collapsed-states" | "waterlogged" };
+  | { status: "inexact"; reason: "multiple-ids" | "overlap" | "collapsed-states" | "waterlogged" }
+  /** `target` は、BE で見分けられる別の Java のブロックにも一致する。`except` のどれかに一致するものを除けば正確になる（#1568） */
+  | { status: "inexact"; reason: "other-blocks"; target: BedrockBlockState; except: BedrockBlockState["states"][] };
 
 const airIds: ReadonlySet<string> = new Set(["minecraft:air", "minecraft:cave_air", "minecraft:void_air"]);
 
@@ -228,33 +230,43 @@ export class MappingLookup {
     // 一致するすべての状態に共通する BE の状態だけを条件にする
     const common: BedrockBlockState["states"] = {};
     for (const [k, v] of Object.entries(first.states)) if (matches.every((r) => r.bedrock.states[k] === v)) common[k] = v;
-    // その BE の条件が、同じ Java のブロックの、Java の条件に一致しない状態まで拾わないか。
-    // 別の Java のブロックが同じ BE のブロックになるもの（cave_air → air など）は、変換後の BE では見分けられないため問わない
+    // その BE の条件が、Java の条件に一致しない状態まで拾わないか
     const wanted = new Set(matches);
-    const extra = (this.rowsByBedrock.get(first.id) ?? []).filter((r) =>
-      r.java.id === id && !wanted.has(r) && Object.entries(common).every(([k, v]) => r.bedrock.states[k] === v));
+    const targets = new Set(matches.map(r => blockStateKey(r.bedrock)));
+    const caught = (this.rowsByBedrock.get(first.id) ?? []).filter((r) =>
+      !wanted.has(r) && Object.entries(common).every(([k, v]) => r.bedrock.states[k] === v));
+    const extra = caught.filter((r) => r.java.id === id);
     if (extra.length) {
-      const targets = new Set(matches.map(r => blockStateKey(r.bedrock)));
       const collapsed = extra.filter(r => targets.has(blockStateKey(r.bedrock)));
       const waterlogged = Object.hasOwn(states, "waterlogged") && collapsed.some(r =>
         Object.entries(states).every(([k, v]) => k === "waterlogged" || r.java.states[k] === v));
       return { status: "inexact", reason: waterlogged ? "waterlogged" : collapsed.length ? "collapsed-states" : "overlap" };
     }
-    return { status: "mapped", target: { id: first.id, states: common }, verification: "unverified" };
+    const target = { id: first.id, states: common };
+    // 別の Java のブロックが同じ BE の状態になるもの（cave_air → air など）は、変換後の BE では見分けられないため問わない。
+    // 状態が違えば見分けられる（空の大釜と water_cauldron、床の松明と wall_torch など、#1568）
+    const others = caught.filter((r) => !targets.has(blockStateKey(r.bedrock))).map((r) => r.bedrock.states);
+    if (others.length) {
+      const shared = Object.fromEntries(Object.entries(others[0]!).filter(([k, v]) => common[k] !== v && others.every((states) => states[k] === v)));
+      const separates = Object.keys(shared).length > 0 && !matches.some((r) => Object.entries(shared).every(([k, v]) => r.bedrock.states[k] === v));
+      const except = separates ? [shared] : [...new Map(others.map((states) => [blockStateKey({ id: first.id, states }), states])).values()];
+      return { status: "inexact", reason: "other-blocks", target, except };
+    }
+    return { status: "mapped", target, verification: "unverified" };
   }
 
   /**
    * 1 つの BE の条件に書けないときも含め、Java の条件に一致する状態だけを選ぶ BE の条件の一覧（#1085）。
    * 同じブロックに二つの条件が一致することはない。対応先が複数の BE の ID に分かれるとき、ID だけ、または共通する状態だけを書く。
    * それが一致しない状態まで拾う ID では、一致する状態を一つずつ書く。見分けられない状態が残れば一つも返さない。
-   * 踏まれた感圧板は、BE の値が 1〜15 に分かれるため一つずつ書く（#1512）。
+   * 踏まれた感圧板は、BE の値が 1〜15 に分かれるため一つずつ書く（#1512）。見分けられる別の Java のブロックを拾う条件も一つずつ書く（#1568）。
    */
   blockPredicateTargets(id: string, states: Record<string, string> = {}): BlockPredicateTargets {
     const single = this.blockPredicate(id, states);
     if (single.status === "mapped") return { status: "mapped", targets: [single.target] };
     if (single.status !== "inexact") return single;
     const matches = this.rowsByJava.get(id)!.filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
-    if (single.reason !== "multiple-ids" && !this.onlyPressedPlates(matches)) return single;
+    if (single.reason !== "multiple-ids" && single.reason !== "other-blocks" && !this.onlyPressedPlates(matches)) return single;
     const targets = this.disjointTargets(matches, new Set([id]));
     return targets ? { status: "mapped", targets } : { status: "inexact", reason: "collapsed-states" };
   }
