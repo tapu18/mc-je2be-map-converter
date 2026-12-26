@@ -1,6 +1,6 @@
 // スコアと storage だけを読む命令の列を、seed から作る（#1494）。同じ seed と番号からは同じ列ができる。
 // 命令は状態を見ずに作る。最初に置いた値からパスを取り出すので、多くの命令が実在する値に当たる。
-import { nbtToPlain, parseSnbt, type NbtTag } from "../packages/core/src/index.ts";
+import { nbtToPlain, parseSnbt, type NbtTag, type TextFormat } from "../packages/core/src/index.ts";
 
 export interface FuzzStep {
   /** 作った命令。 */
@@ -23,7 +23,10 @@ export const successHolder = (index: number, step: number): string => `#s${index
 
 class Random {
   private state: number;
-  constructor(seed: number, index: number) {
+  /** 1.21.5 より前の SNBT で書く。型の混ざったリストと、文字列になる数の書き方を、わざと混ぜる値のほかには作らない。 */
+  readonly legacy: boolean;
+  constructor(seed: number, index: number, legacy: boolean) {
+    this.legacy = legacy;
     this.state = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(index + 1, 0xc2b2ae35)) >>> 0;
   }
   /** mulberry32 */
@@ -66,8 +69,16 @@ const NUMBERS: Record<string, readonly string[]> = {
   double: ["0d", "-0.0d", "0.1", "1.5", "-2.5d", "1e3", "12345678.9", "1e-5", ".5"],
 };
 const KINDS = Object.keys(NUMBERS);
+/** 1.21.5 より前の Java が数として読む書き方だけ（1.20.4 で実測、#1597）。 */
+const LEGACY_NUMBERS: Record<string, readonly string[]> = {
+  ...NUMBERS,
+  int: ["0", "1", "2", "-5", "2147483647", "-2147483648", "31", "1000"],
+  double: ["0d", "-0.0d", "0.1", "1.5", "-2.5d", "1000d", "12345678.9", "0.00001", ".5"],
+};
+const number = (r: Random, kind: string): string => r.pick((r.legacy ? LEGACY_NUMBERS : NUMBERS)[kind]!);
 /** 書けるが Java が拒む見込みの値。文法の差を見るために少しだけ混ぜる。 */
 const ODD = ["128b", "2147483648", "40000s", "1__0", "01", "[1,,2]", "{a:1,}", "[1,]", "+1", "1u", "255ub", "1e400", "bool(2)"];
+const LEGACY_ODD = [...ODD, "1e3", "0x1F", "1_000", '[1,"x"]', "[1b,2]", "[{a:1},[]]"];
 
 function compound(r: Random, depth: number): string {
   const keys = KEYS.filter(() => r.chance(0.4));
@@ -78,12 +89,12 @@ function element(r: Random, kind: string, depth: number): string {
   if (kind === "compound") return compound(r, depth);
   if (kind === "string") return r.pick(STRINGS);
   if (kind === "list") return list(r, depth - 1);
-  return r.pick(NUMBERS[kind]!);
+  return number(r, kind);
 }
 
 function list(r: Random, depth: number): string {
   const kinds = [...KINDS, "string", "compound", "compound", "compound", ...(depth > 0 ? ["list"] : [])];
-  const kind = r.pick(kinds), mixed = r.chance(0.15);
+  const kind = r.pick(kinds), mixed = r.chance(0.15) && !r.legacy;
   return `[${Array.from({ length: r.int(0, 4) }, () => element(r, mixed ? r.pick(kinds) : kind, depth)).join(",")}]`;
 }
 
@@ -93,7 +104,7 @@ function value(r: Random, depth: number): string {
   if (depth > 0 && roll < 0.55) return list(r, depth);
   if (roll < 0.62) return r.pick(["[B;1b,2b,-1b]", "[B;]", "[I;1,2,3]", "[I;]", "[L;1L,2L]"]);
   if (roll < 0.75) return r.pick(STRINGS);
-  return r.pick(NUMBERS[r.pick(KINDS)]!);
+  return number(r, r.pick(KINDS));
 }
 
 /** 根の値。どのキーにも値があり、リストと複合が必ず入る。 */
@@ -115,13 +126,13 @@ function snbt(tag: NbtTag): string {
 }
 
 /** 値の一部だけを残した条件。たまに値を変えて外す。 */
-function pattern(r: Random, tag: NbtTag): string {
-  if (r.chance(0.08)) return value(r, 1);
+function pattern(r: Random, tag: NbtTag, inList = false): string {
+  if (r.chance(0.08) && !(inList && r.legacy)) return value(r, 1);
   if (tag.type === "compound") {
     return `{${[...tag.value].filter(() => r.chance(0.5)).map(([key, child]) => `${/^\w+$/.test(key) ? key : JSON.stringify(key)}:${pattern(r, child)}`).join(",")}}`;
   }
   if (tag.type === "list" && tag.value.length) {
-    return `[${Array.from({ length: r.int(0, tag.value.length + 1) }, () => pattern(r, r.pick(tag.value))).join(",")}]`;
+    return `[${Array.from({ length: r.int(0, tag.value.length + 1) }, () => pattern(r, r.pick(tag.value), true)).join(",")}]`;
   }
   return snbt(tag);
 }
@@ -184,7 +195,7 @@ function storageStep(r: Random, id: string, root: NbtTag): string {
     const op = r.pick(["set", "set", "merge", "append", "prepend", "insert"]);
     const from = r.next();
     const bounds = r.pick(["", "", ` ${r.int(-4, 5)}`, ` ${r.int(-4, 5)} ${r.int(-4, 5)}`]);
-    const text = from < 0.55 ? `value ${r.chance(0.06) ? r.pick(ODD) : op === "merge" && r.chance(0.8) ? compound(r, 2) : value(r, 2)}` : from < 0.85 ? `from ${source()}` : `string ${source()}${bounds}`;
+    const text = from < 0.55 ? `value ${r.chance(0.06) ? r.pick(r.legacy ? LEGACY_ODD : ODD) : op === "merge" && r.chance(0.8) ? compound(r, 2) : value(r, 2)}` : from < 0.85 ? `from ${source()}` : `string ${source()}${bounds}`;
     // 範囲はパスの後ろにだけ書ける
     return `data modify storage ${id} ${at()} ${op === "insert" ? `insert ${r.int(-4, 4)}` : op} ${/^string storage \S+ -?\d/.test(text) ? `string storage ${id} s${bounds}` : text}`;
   }
@@ -204,8 +215,9 @@ function wrap(command: string, index: number, step: number): string {
   return command.startsWith("execute ") ? `${stores} ${command.slice("execute ".length)}` : `${stores} run ${command}`;
 }
 
-export function generateSequence(seed: number, index: number, length = 12): FuzzSequence {
-  const r = new Random(seed, index), storage = `fz:s${index}`;
+/** `format` は流す Java の版の SNBT の読み方。1.21.5 より前（`json`）では、その版が読めない値を減らす。 */
+export function generateSequence(seed: number, index: number, format: TextFormat = "snbt", length = 12): FuzzSequence {
+  const r = new Random(seed, index, format === "json"), storage = `fz:s${index}`;
   const kind = r.chance(0.25) ? "score" : "storage";
   const commands: string[] = [];
   const holders = kind === "score" ? ["a", "b", "c", "d"].map(name => `#${name}${index}`) : [];

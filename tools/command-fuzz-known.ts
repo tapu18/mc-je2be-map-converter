@@ -1,0 +1,45 @@
+// 照合で出る差のうち、開いている Issue で追跡しているもの（#1597、docs/command-fuzz.md）。
+// Issue を直したら、ここから除外を外す。直した所が後で戻ると、照合が失敗して気づける。
+import type { TextFormat } from "../packages/core/src/index.ts";
+import type { Difference } from "./command-fuzz-compare.ts";
+
+interface KnownDifference {
+  issue: number;
+  /** 1.21.5 より前の Java（SNBT の旧い読み方）でだけ除く。 */
+  legacy?: true;
+  matches(difference: Difference): boolean;
+}
+
+export const KNOWN_DIFFERENCES: readonly KnownDifference[] = [
+  // 小数の `string` の表記。中核は未対応と知らせる
+  { issue: 553, matches: d => d.kind === "unsupported" && d.detail.startsWith("unsupported floating-point string source") },
+  // int の下限を下回る `data get` が 2147483647 になる
+  { issue: 1645, legacy: true, matches: d => d.kind === "silent" && d.fields.result?.[0] === "2147483647" && d.fields.result[1] === "-2147483648" },
+  // 混ざったリストと bool() を読む
+  { issue: 1646, legacy: true, matches: d => d.kind === "accepts-invalid" && (d.response.includes("Can't insert TAG_") || d.command.includes("bool(")) },
+  // 型の違うリストに要素を作る命令で、Java が例外を出して止まる
+  { issue: 1647, legacy: true, matches: d => d.kind === "silent" && d.response.includes("An unexpected error occurred trying to execute that command") },
+  // 範囲外の insert に失敗した空のリストが要素の型を覚え、Java だけが後の値を拒む
+  { issue: 1648, legacy: true, matches: d => d.kind === "silent" && d.afterFailedInsert && d.fields.storage?.[0] === d.before },
+];
+
+/** 除外に当たる Issue の番号。当たらなければ undefined で、新しい差として扱う。 */
+export function knownIssue(difference: Difference, format: TextFormat): number | undefined {
+  return KNOWN_DIFFERENCES.find(known => (!known.legacy || format === "json") && known.matches(difference))?.issue;
+}
+
+export interface Classified {
+  /** Issue の番号ごとの件数 */
+  known: Map<number, number>;
+  fresh: Difference[];
+  /** 新しい差があれば 1 */
+  exitCode: 0 | 1;
+}
+export function classify(differences: readonly Difference[], format: TextFormat): Classified {
+  const known = new Map<number, number>(), fresh: Difference[] = [];
+  for (const difference of differences) {
+    const issue = knownIssue(difference, format);
+    if (issue === undefined) fresh.push(difference); else known.set(issue, (known.get(issue) ?? 0) + 1);
+  }
+  return { known, fresh, exitCode: fresh.length ? 1 : 0 };
+}
