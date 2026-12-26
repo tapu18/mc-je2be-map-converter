@@ -8,6 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readd
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AXES, axisConfig, canaryServerJobs, isAxis, selectAxes, selectBedrockBeta, selectCarpet, type Axis, type CarpetRelease, type Detected, type FabricVersion } from "./version-canary-select.ts";
+import { get } from "./version-canary-fetch.ts";
 import { formatOutcomes, skippedOutcomes } from "./version-canary-report.ts";
 import { carpetVersionMismatches, geyserSeriesMismatches } from "./version-series.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
@@ -30,18 +31,7 @@ function writeAxisVersions(axis: Axis, detected: Detected): string {
   return directory;
 }
 
-async function get(url: string): Promise<Response> {
-  const headers = new Headers({ "User-Agent": "je2be-version-canary", Accept: "application/json" });
-  const token = process.env.GITHUB_TOKEN;
-  if (token && new URL(url).origin === "https://api.github.com") headers.set("Authorization", `Bearer ${token}`);
-  const response = await fetch(url, { headers, signal: AbortSignal.timeout(60_000) });
-  if (!response.ok) {
-    const remaining = response.headers.get("x-ratelimit-remaining") ?? "unavailable";
-    throw new Error(`${url}: HTTP ${response.status} (x-ratelimit-remaining: ${remaining})`);
-  }
-  return response;
-}
-async function json(url: string): Promise<any> { return (await get(url)).json(); }
+async function json(url: string): Promise<any> { return JSON.parse((await get(url)).toString("utf8")); }
 async function detect(): Promise<void> {
   mkdirSync(out, { recursive: true });
   const config = JSON.parse(readFileSync("tools/servers.json", "utf8"));
@@ -56,7 +46,7 @@ async function detect(): Promise<void> {
   if (!entry) throw new Error("Java release missing from manifest");
   const javaMeta = await json(entry.url);
   if (entry.id !== config.java.version) {
-    const jar = Buffer.from(await (await get(javaMeta.downloads.server.url)).arrayBuffer());
+    const jar = await get(javaMeta.downloads.server.url);
     if (createHash("sha1").update(jar).digest("hex") !== javaMeta.downloads.server.sha1) throw new Error("Java server SHA-1 mismatch");
     // 成果物に Mojang の jar を含めないよう、出力先とは別の場所で読む。
     const work = mkdtempSync(join(tmpdir(), "version-canary-"));
@@ -85,7 +75,7 @@ async function detect(): Promise<void> {
   if (carpetSelection.status === "available" && config.carpet.minecraftVersion !== config.java.version) {
     const { launcher, mod } = carpetSelection;
     // Fabric meta は起動 jar のハッシュを公開していないため、取得して計算する。
-    const sha256 = createHash("sha256").update(Buffer.from(await (await get(launcher.url)).arrayBuffer())).digest("hex");
+    const sha256 = createHash("sha256").update(await get(launcher.url)).digest("hex");
     config.carpet = { ...config.carpet, minecraftVersion: config.java.version, launcher: { ...launcher, sha256 }, mod };
   }
   const carpet = {
@@ -122,7 +112,7 @@ async function detect(): Promise<void> {
   const geyserFiles: Record<string, { changed: boolean; pinnedSha256: string; latestSha256: string }> = {};
   for (const name of ["blocks.nbt", "items.json", "sounds.json", "particles.json", "LICENSE"] as const) {
     // compare API のファイル一覧は 300 件で切れるため、内容のハッシュで比べる。
-    const bytes = Buffer.from(await (await get(`https://raw.githubusercontent.com/${geyserRepo}/${geyserLatest}/${name}`)).arrayBuffer());
+    const bytes = await get(`https://raw.githubusercontent.com/${geyserRepo}/${geyserLatest}/${name}`);
     const latestSha256 = createHash("sha256").update(bytes).digest("hex");
     geyserFiles[name] = { changed: latestSha256 !== GEYSER_SOURCE.sha256[name], pinnedSha256: GEYSER_SOURCE.sha256[name], latestSha256 };
   }
