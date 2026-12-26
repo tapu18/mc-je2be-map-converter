@@ -1,15 +1,12 @@
 import { world, type Entity, type Player } from "@minecraft/server";
-import { serializeStorage, entityUuid, savedOnGround, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
+import { serializeStorage, savedOnGround, nbt, interactionSizeEvent, type NbtCompound, type EntityFieldUpdate } from "@je2be/core/host";
 import { DecodedNbt } from "./decoded-nbt.ts";
 import { javaUuid, javaUuidProperty, writeCustomData } from "./entity-nbt.ts";
+import { randomUuid, summonUuid } from "./java-uuid.ts";
 import { holdOnGround } from "./on-ground.ts";
 
 const property = "je2be:interaction_nbt";
 const fields = ["width", "height", "response", "interaction", "attack"];
-const freshUuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
-  const r = Math.floor(Math.random() * 16);
-  return (c === "x" ? r : (r & 3) | 8).toString(16);
-});
 
 const decoded = new DecodedNbt();
 /** Callers must not change the returned value. */
@@ -40,11 +37,7 @@ export function writeInteractionFields(entity: Entity, update: NonNullable<Entit
 
 /** Summon an interaction, whose Java UUID must be unused in every dimension. */
 export function spawnInteraction(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid?: string): Entity {
-  uuid ??= entityUuid(initial) ?? freshUuid();
-  for (const id of ["overworld", "nether", "the_end"]) {
-    if (world.getDimension(id).getEntities().some(e => e.getDynamicProperty(javaUuidProperty) === uuid)) throw Error("an entity with this Java UUID already exists");
-  }
-  return placeInteraction(dimension, position, initial, uuid);
+  return placeInteraction(dimension, position, initial, summonUuid(initial, uuid));
 }
 
 /**
@@ -94,7 +87,7 @@ export function clickedPlayer(entity: Entity, field: "interaction" | "attack"): 
 /** The caller supplies an attributed event. Commit before delivering advancement rewards. */
 export function recordInteraction(target: Entity, player: Entity, field: "interaction" | "attack"): void {
   if (target.typeId !== "je2be:interaction" || player.typeId !== "minecraft:player") return;
-  if (!javaUuid(player)) player.setDynamicProperty(javaUuidProperty, freshUuid());
+  if (!javaUuid(player)) player.setDynamicProperty(javaUuidProperty, randomUuid());
   writeInteractionFields(target, {[field]: nbt.compound({player: {type: "intArray", value: Int32Array.from(javaUuid(player)!)}, timestamp: nbt.long(BigInt(world.getAbsoluteTime()))})});
 }
 
