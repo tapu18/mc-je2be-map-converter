@@ -170,8 +170,7 @@ function noPotsNear(dimension: string, boxes: readonly Bounds[]): boolean {
       if (!pots.ok) return false;
       for (const key of keys) known.set(key, true);
       for (const {x, y, z} of pots.value) known.set(sectionKeys(dimension, sectionsOf({from: [x, y, z], to: [x, y, z]}))[0]!, false);
-    }
-    else if (keys.every(key => known.get(key))) {
+    } else if (keys.every(key => known.get(key))) {
       probeHooks.reuse?.hit("no pots", `${dimension} ${[...box.from, ...box.to].join(" ")}`, true, () => !potsIn(world.getDimension(dimension), [box]).length);
     }
     return keys.every(key => known.get(key));
