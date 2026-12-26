@@ -651,6 +651,32 @@ it("warns at macro lines that fail for every value of their holes, and not at th
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("prepares the falling block of macro lines that fix it, and reports the lines whose holes decide it (#1584)", () => {
+  const fixed = [
+    '$summon falling_block $(x).5 ~ ~ {BlockState:"minecraft:gold_block"}',
+    '$execute as @e[tag=$(tag)] run summon falling_block ~ ~ ~ {Tags:["$(tag)"],BlockState:{id:"gold_block"}}',
+    '$summon falling_block $(x).5 ~ ~ {Tags:["$(tag)"]}',
+  ];
+  const open = [
+    '$summon falling_block ~ ~ ~ {BlockState:"$(block)"}', '$summon falling_block ~ ~ ~ {BlockState:{id:"gold_block",properties:{axis:"$(axis)"}}}',
+    "$summon falling_block ~ ~ ~ $(nbt)", "$summon falling_block ~ ~ ~ {$(key):1b}",
+  ];
+  const unmapped = '$summon falling_block $(x).5 ~ ~ {BlockState:"minecraft:dirt"}';
+  const gold = {java: {id: "minecraft:gold_block", states: {}}, bedrock: {id: "minecraft:gold_block", states: {}}};
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": [...fixed, ...open, unmapped].join("\n")}]]);
+  try {
+    const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [gold], items: []});
+    const {packs, report} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(report.diagnostics.map(({command, reason}) => [command, classifyReason("datapack", reason)?.code])).toEqual([
+      ...open.map(line => [line, "DP_MACRO_ARGUMENT_TYPE"]), [unmapped, "DP_NATIVE_UNSUPPORTED"],
+    ]);
+    expect(report.diagnostics[0]!.reason).toContain("BlockState にマクロの値が入る");
+    expect(report.diagnostics.at(-1)!.error).toContain("minecraft:dirt");
+    const attached = packs[0]!.functions["demo:a"]!.map(line => line.includes("fallingBlock"));
+    expect(attached).toEqual([true, true, false, false, false, false, false, false]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("reports what items written to containers lose like give (#1059)", () => {
   const item = (components: string) => `{Slot:0b,id:"minecraft:iron_sword",components:{${components}}}`;
   const looks = item('"minecraft:custom_data":{key:1b},"minecraft:enchantment_glint_override":1b,"minecraft:unbreakable":{}');

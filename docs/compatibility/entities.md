@@ -36,7 +36,7 @@
 | `painting` | `variant`・`facing` | 独自の絵柄は失敗する。壁のない位置では失敗する（Java はしばらく残ってから落ちる） |
 | `area_effect_cloud` | `Duration`・`WaitTime`・`Age`・`Radius`・`custom_effects` など | 雲の見た目の大きさと色は変わらない。`potion_contents.potion` の効果は付かない |
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
-| `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
+| `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。マクロ行は、`BlockState` が固定なら座標やほかのキーを値で埋めても使える（[実測](../findings/33-マクロを使う仕掛けのランタイム照合-374/1584-macro-falling-block.md)）。`BlockState` を値で埋める行（NBT 全体やキー名を埋める行を含む）は砂以外のブロックで失敗し、`DP_MACRO_ARGUMENT_TYPE` で警告する。BE に対応するブロックがない行は失敗する |
 | `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
 | `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと[書き換え](#額縁の中身) | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。プレイヤーが置いた額縁は選べない（`tag=` のない `type=` のセレクタに警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
