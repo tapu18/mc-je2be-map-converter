@@ -34,7 +34,8 @@
     "smoke:corpus": "node tools/smoke-corpus.ts",
     "profile:tick": "node tools/tick-profile.ts",
     "handoff:worlds": "node tools/handoff-worlds.ts",
-    "fuzz:commands": "node tools/command-fuzz.ts"
+    "fuzz:commands": "node tools/command-fuzz.ts",
+    "fuzz:functions": "node tools/command-fuzz-functions.ts"
   },
   "devDependencies": {
     "@minecraft/server": "2.11.0",

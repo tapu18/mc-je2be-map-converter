@@ -44,7 +44,7 @@ export function scoreValue(response: string): number | undefined {
 
 /**
  * 比べるための文字列。キーの順は見ない。-0 と 0 も区別しない。Java は -0.0 を 0.0 として持つ（実測）が、
- * 中核に残る符号は、比較・`string`・`data get` のどれからも読めない。
+ * 中核に残る符号は、比較・`string`・`data get` のどれからも読めない（マクロの穴からは読める。#1657）。
  */
 export function show(tag: NbtTag): string {
   if (tag.type === "compound") return `{${[...tag.value].sort(([a], [b]) => a < b ? -1 : 1).map(([key, value]) => `${JSON.stringify(key)}:${show(value)}`).join(",")}}`;
@@ -120,7 +120,7 @@ export class FuzzComparer {
 }
 
 /** 応答の非有限の数だけを戻す。混ざったリストは中核の持ち方（包んだ形）のまま残す。 */
-function restore(tag: NbtTag): NbtTag {
+export function restore(tag: NbtTag): NbtTag {
   if (tag.type === "compound") return { type: "compound", value: new Map([...tag.value].map(([key, value]) => [key, restore(value)])) };
   if (tag.type === "list") return { ...tag, value: tag.value.map(restore) };
   return canonical(tag);
