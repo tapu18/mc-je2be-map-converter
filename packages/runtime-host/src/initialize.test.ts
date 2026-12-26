@@ -8,6 +8,7 @@ const fake = vi.hoisted(() => ({
   getObjective: vi.fn(),
   restore: vi.fn(),
   loadedAreas: new Set<string>(),
+  busy: 0,
   createArea: vi.fn(async (id: string) => { fake.loadedAreas.add(id); }),
   waitTicks: vi.fn(),
 }));
@@ -17,7 +18,7 @@ vi.mock("@minecraft/server", () => ({
   getDynamicProperty: (key: string) => fake.properties.get(key),
   setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
   scoreboard: { getObjectiveAtDisplaySlot: () => undefined, clearObjectiveAtDisplaySlot: () => undefined, setObjectiveAtDisplaySlot: () => undefined, getObjective: fake.getObjective, addObjective: fake.addObjective },
-  tickingAreaManager: {hasTickingArea: (id: string) => fake.loadedAreas.has(id)},
+  tickingAreaManager: {hasTickingArea: (id: string) => fake.loadedAreas.has(id), maxChunkCount: 300, get chunkCount() { return fake.busy; }},
   getDimension: (id: string) => id,
   getPlayers: () => [],
   getEntity: () => undefined,
@@ -30,6 +31,7 @@ import { initialize, INIT_PROPERTY } from "./initialize.ts";
 beforeEach(() => {
   fake.properties.clear();
   fake.loadedAreas.clear();
+  fake.busy = 0;
   vi.clearAllMocks();
   fake.getObjective.mockReturnValue(undefined);
   fake.addObjective.mockReturnValue({ setScore: fake.setScore });
@@ -85,22 +87,38 @@ it("initializes display metadata with score and trigger state, then restores com
   expect(scoreboardView((await initialize([], [])).scores)).toEqual(scoreboardView(state.scores));
 });
 
-it("waits for entity restoration and recreates only missing saved areas at world load", async () => {
+describe("saved forceload areas", () => {
   const areas = [{dimension: "nether", min: {x: -2, z: 3}, max: {x: -1, z: 4}}];
-  fake.restore.mockResolvedValueOnce({failures: 0, pending: 1, missing: 3, loaded: 0, elapsedMs: 0});
-  await initialize([], [], [], areas);
-  expect(fake.createArea).not.toHaveBeenCalled();
 
-  await initialize([], [], [], areas);
-  expect(fake.waitTicks).toHaveBeenCalledWith(1);
-  expect(fake.createArea).toHaveBeenCalledExactlyOnceWith("je2be_saved_forceload_0", {
-    dimension: "nether", from: {x: -32, y: 0, z: 48}, to: {x: -16, y: 0, z: 64},
+  it("loads them before the entities, so that no chunk is released and loaded again (#1604)", async () => {
+    fake.restore.mockImplementationOnce(async () => {
+      expect(fake.createArea).toHaveBeenCalledExactlyOnceWith("je2be_saved_forceload_0", {
+        dimension: "nether", from: {x: -32, y: 0, z: 48}, to: {x: -16, y: 0, z: 64},
+      });
+      return {failures: 0, pending: 0, missing: 0, loaded: 1, elapsedMs: 0};
+    });
+    await initialize([], [], [], areas);
+    expect(fake.restore).toHaveBeenCalledTimes(1);
+    expect(fake.createArea).toHaveBeenCalledTimes(1);
+    expect(fake.waitTicks).not.toHaveBeenCalled();
   });
-  await initialize([], [], [], areas);
-  expect(fake.createArea).toHaveBeenCalledTimes(1);
 
-  fake.loadedAreas.clear(); // BDS drops transient Script API areas on restart.
-  await initialize([], [], [], areas);
-  expect(fake.createArea).toHaveBeenCalledTimes(2);
-  expect(fake.restore).toHaveBeenCalledTimes(2);
+  it("loads those that would leave no room for the entities after them", async () => {
+    fake.busy = 300 - 64 - 3;
+    fake.restore.mockImplementationOnce(async () => {
+      expect(fake.createArea).not.toHaveBeenCalled();
+      return {failures: 0, pending: 0, missing: 0, loaded: 1, elapsedMs: 0};
+    });
+    await initialize([], [], [], areas);
+    expect(fake.waitTicks).toHaveBeenCalledExactlyOnceWith(1);
+    expect(fake.createArea).toHaveBeenCalledTimes(1);
+  });
+
+  it("recreates them at every world load, since BDS drops the areas of the Script API", async () => {
+    await initialize([], [], [], areas);
+    fake.loadedAreas.clear();
+    await initialize([], [], [], areas);
+    expect(fake.createArea).toHaveBeenCalledTimes(2);
+    expect(fake.restore).toHaveBeenCalledTimes(1);
+  });
 });
