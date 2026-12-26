@@ -4,7 +4,7 @@ import { dimensionId, type EntityTransform, type ExecutionHost, type Position, t
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { copyNbt, equalNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { getNbtPath, matchesNbt } from "../../runtime/nbt-path.ts";
-import { endsAtLegacyCount, readLegacyCount } from "../item/legacy-count.ts";
+import { readCounts } from "../item/legacy-count.ts";
 import { mannequinEquipment, mannequinJavaType } from "../entity/mannequin.ts";
 import { prepareDisplay } from "../entity/display.ts";
 import { isDisplayField, isDisplayType } from "../entity/display-schema.ts";
@@ -426,7 +426,7 @@ export function matchVirtualEntityPath(host: ExecutionHost | undefined, entity: 
   if (!path.length) return entity.type === itemType ? wholeItem(host, entity, textFormat) : {ok: false, error: `unsupported entity NBT: ${unsupportedEntityPath(undefined)}`};
   if (itemPathKey(path)) {
     const read = host?.readEntityItemNbt?.(entity.id, path) ?? {ok: false, error: "unsupported entity NBT: host cannot read item fields"};
-    return read.ok && endsAtLegacyCount(path) ? {ok: true, values: read.values.map(readLegacyCount)} : read;
+    return read.ok ? {ok: true, values: readCounts(path, read.values)} : read;
   }
   if (isPassengerPath(path)) return matchPassengers(host, entity, path);
   const [first, ...rest] = path;

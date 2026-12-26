@@ -15,7 +15,7 @@ import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import { noAiRejection } from "../entity_nbt/fields.ts";
 import { canStopType } from "../entity/no-ai.ts";
-import { endsAtLegacyCount, readLegacyCount } from "../item/legacy-count.ts";
+import { readBlockPath } from "../item/legacy-count.ts";
 import { equipmentTargetRejection, matchVirtualEntityPath, unsupportedEntityPath } from "../entity_nbt/virtual.ts";
 import { componentChildren, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
 import { profileText } from "./components.ts";
@@ -97,8 +97,7 @@ function readReference(state: RuntimeState, context: ExecutionContext, component
     // Java shows nothing for a position without block entity data.
     const root = state.host.readBlockNbt(context.dimension, blockPosition(source.position, source.text, context, state.host));
     if (root && "success" in root) throw new Unreadable(root.error);
-    const values = root ? getNbtPath(root, path) : [];
-    return endsAtLegacyCount(path) ? values.map(readLegacyCount) : values;
+    return root ? readBlockPath(root, path) : [];
   }
   const entities = selectRuntimeEntities(state, context, entityTarget(source.target)!);
   if (!Array.isArray(entities)) throw new Unreadable(entities.error);

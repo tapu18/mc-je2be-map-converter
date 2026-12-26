@@ -94,6 +94,24 @@ describe.skipIf(!existsSync(paths.commandsReport) || !existsSync(paths.mappings)
     expect(run('execute if data block 0 0 0 Items[0].components{"minecraft:item_name":"Other"}')).toMatchObject({success: false});
   });
 
+  it("reads and writes the legacy Count of a container as a byte (#1617)", () => {
+    const root = nbt.compound({Items: nbt.list("compound", [nbt.compound({id: nbt.string("minecraft:stone"), count: nbt.int(5)})])});
+    const state = new RuntimeState({entities: () => [], readBlock: () => undefined, readBlockNbt: () => root, editBlockNbt: (_dimension, _position, edit) => edit(root)});
+    const run = (line: string) => {
+      const ir = parse(line);
+      // Normalization marks the paths of packs for 1.20.4 and earlier.
+      for (const {value} of ir.command!.nodes) if (value?.kind === "nbtPath") for (const node of value.path) if (node.kind === "key" && node.key === "count") node.legacyCount = true;
+      return executeCommand(state, ir);
+    };
+    expect(run("data modify storage a:b n set from block 0 0 0 Items[0].count")).toMatchObject({success: true});
+    expect(state.storage.get("a:b").value.get("n")).toEqual(nbt.byte(5));
+    expect(run("data modify block 0 0 0 Items[0].count set from block 0 0 0 Items[0].count")).toMatchObject({success: false});
+    expect(run("data modify block 0 0 0 Items[0].count set value 5")).toMatchObject({success: true});
+    expect(root).toMatchObject(nbt.compound({Items: nbt.list("compound", [nbt.compound({id: nbt.string("minecraft:stone"), count: nbt.int(5)})])}));
+    expect(run("data remove block 0 0 0 Items[0].count")).toMatchObject({success: true});
+    expect(root.value.get("Items")).toMatchObject({value: []});
+  });
+
   it("reads the item of a decorated pot but does not write it (#1033)", () => {
     const name = 'item.components{"minecraft:item_name":"Key"}';
     for (const line of [

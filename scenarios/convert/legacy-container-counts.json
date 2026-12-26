@@ -1,0 +1,129 @@
+{
+  "description": "1.20.4 の容器の Items[…].Count を storage・エンティティ・別の容器に写す。写した値の型と、同じ値を書いたときの成否を比べる（#1617）",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 10 -59 20 chest{Items:[{Slot:2b,id:\"minecraft:stone\",Count:5b},{Slot:4b,id:\"minecraft:apple\",Count:7b}]}",
+    "setblock 14 -59 20 chest{Items:[{Slot:0b,id:\"minecraft:stone\",Count:5b}]}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "execute store success score #index t run data modify storage t:s a set from block 10 -59 20 Items[0].Count",
+        "execute store success score #index.byte t if data storage t:s {a:5b}",
+        "execute store success score #index.int t if data storage t:s {a:5}",
+        "execute store success score #filter t run data modify storage t:s b set from block 10 -59 20 Items[{Slot:4b,Count:7b}].Count",
+        "execute store success score #filter.byte t if data storage t:s {b:7b}",
+        "execute store success score #filter.int t if data storage t:s {b:7}",
+        "execute store success score #all t run data modify storage t:s c append from block 10 -59 20 Items[].Count",
+        "execute store success score #all.byte t if data storage t:s {c:[5b,7b]}",
+        "execute store success score #all.int t if data storage t:s {c:[5,7]}",
+        "execute store success score #same t run data modify storage t:s a set value 5b",
+        "data modify storage t:s d set string block 10 -59 20 Items[0].Count",
+        "execute store success score #string t if data storage t:s {d:\"5b\"}",
+        "summon item 4.5 -58 10.5 {Tags:[\"i\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b}}",
+        "execute store success score #entity_same t run data modify entity @e[type=item,tag=i,limit=1] Item.Count set from block 10 -59 20 Items[0].Count",
+        "execute store success score #entity t run data modify entity @e[type=item,tag=i,limit=1] Item.Count set from block 10 -59 20 Items[1].Count",
+        "execute store result score #entity.now t run data get entity @e[type=item,tag=i,limit=1] Item.Count",
+        "execute store success score #block_same t run data modify block 14 -59 20 Items[0].Count set from block 10 -59 20 Items[0].Count",
+        "execute store result score #block_same.now t run data get block 14 -59 20 Items[0].Count",
+        "execute store success score #block t run data modify block 14 -59 20 Items[0].Count set from block 10 -59 20 Items[1].Count",
+        "execute store result score #block.now t run data get block 14 -59 20 Items[0].Count",
+        "execute store success score #storage t run data modify block 14 -59 20 Items[0].Count set from storage t:s a",
+        "execute store result score #storage.now t run data get block 14 -59 20 Items[0].Count",
+        "execute store success score #storage_same t run data modify block 14 -59 20 Items[0].Count set from storage t:s a",
+        "execute store success score #value_same t run data modify block 14 -59 20 Items[0].Count set value 5b",
+        "execute store success score #value_int t run data modify block 14 -59 20 Items[0].Count set value 5",
+        "execute store result score #value_int.now t run data get block 14 -59 20 Items[0].Count",
+        "execute store success score #value_float t run data modify block 14 -59 20 Items[0].Count set value 3.9f",
+        "execute store result score #value_float.now t run data get block 14 -59 20 Items[0].Count",
+        "execute store success score #value_wrapped t run data modify block 14 -59 20 Items[0].Count set value 260",
+        "execute store result score #value_wrapped.now t run data get block 14 -59 20 Items[0].Count",
+        "scoreboard players set #n t 21",
+        "execute store result block 14 -59 20 Items[0].Count byte 1 run scoreboard players get #n t",
+        "execute store result score #store.now t run data get block 14 -59 20 Items[0].Count",
+        "execute store result block 14 -59 20 Items[0].Count int 2 run scoreboard players get #n t",
+        "execute store result score #store_int.now t run data get block 14 -59 20 Items[0].Count",
+        "data modify block 14 -59 20 Items set value [{Slot:0b,id:\"minecraft:stone\",Count:5b},{Slot:1b,id:\"minecraft:apple\",Count:2b}]",
+        "execute store success score #zero t run data modify block 14 -59 20 Items[0].Count set value 0b",
+        "execute store result score #zero.left t run data get block 14 -59 20 Items",
+        "data modify block 14 -59 20 Items set value [{Slot:0b,id:\"minecraft:stone\",Count:5b},{Slot:1b,id:\"minecraft:apple\",Count:2b}]",
+        "execute store success score #text t run data modify block 14 -59 20 Items[0].Count set value \"x\"",
+        "execute store result score #text.left t run data get block 14 -59 20 Items",
+        "data modify block 14 -59 20 Items set value [{Slot:0b,id:\"minecraft:stone\",Count:5b},{Slot:1b,id:\"minecraft:apple\",Count:2b}]",
+        "execute store success score #remove t run data remove block 14 -59 20 Items[0].Count",
+        "execute store result score #remove.left t run data get block 14 -59 20 Items"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:start"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#index",
+    "scores.t.#index.byte",
+    "scores.t.#index.int",
+    "scores.t.#filter",
+    "scores.t.#filter.byte",
+    "scores.t.#filter.int",
+    "scores.t.#all",
+    "scores.t.#all.byte",
+    "scores.t.#all.int",
+    "scores.t.#same",
+    "scores.t.#string",
+    "scores.t.#entity_same",
+    "scores.t.#entity",
+    "scores.t.#entity.now",
+    "scores.t.#block_same",
+    "scores.t.#block_same.now",
+    "scores.t.#block",
+    "scores.t.#block.now",
+    "scores.t.#storage",
+    "scores.t.#storage.now",
+    "scores.t.#storage_same",
+    "scores.t.#value_same",
+    "scores.t.#value_int",
+    "scores.t.#value_int.now",
+    "scores.t.#value_float",
+    "scores.t.#value_float.now",
+    "scores.t.#value_wrapped",
+    "scores.t.#value_wrapped.now",
+    "scores.t.#store.now",
+    "scores.t.#store_int.now",
+    "scores.t.#zero",
+    "scores.t.#zero.left",
+    "scores.t.#text",
+    "scores.t.#text.left",
+    "scores.t.#remove",
+    "scores.t.#remove.left"
+  ]
+}

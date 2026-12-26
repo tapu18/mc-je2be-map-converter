@@ -1,4 +1,5 @@
 import type { NbtPathNode } from "../../command/arguments.ts";
+import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 
 // `Count` of Java 1.20.4 and earlier, a byte that 1.20.5 replaced with the int `count` (#1524). The runtime holds `count`.
@@ -10,7 +11,13 @@ export const endsAtLegacyCount = (path: readonly NbtPathNode[]): boolean => {
 };
 
 /** What such a path reads. */
-export const readLegacyCount = (tag: NbtTag): NbtTag => tag.type === "int" ? nbt.byte((tag.value << 24) >> 24) : tag;
+const readLegacyCount = (tag: NbtTag): NbtTag => tag.type === "int" ? nbt.byte((tag.value << 24) >> 24) : tag;
+
+/** Give values read at `path` the type that Java 1.20.4 has there. */
+export const readCounts = (path: readonly NbtPathNode[], values: NbtTag[]): NbtTag[] => endsAtLegacyCount(path) ? values.map(readLegacyCount) : values;
+
+/** The matches of a path in a block entity's NBT. */
+export const readBlockPath = (root: NbtCompound, path: readonly NbtPathNode[]): NbtTag[] => readCounts(path, getNbtPath(root, path));
 
 /**
  * The value to put at `count` for one written at `Count`. Java compares it with a byte to tell whether anything changed, so a
