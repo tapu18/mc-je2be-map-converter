@@ -1,7 +1,7 @@
 // Entities and block entity data of a structure template, for LOAD structure blocks (#1067).
 import {
   child, componentStackSpec, displayModel, paintingSize, containerId, frameAngles, frameLooks, isItemLoss, lecternBlockEntity, legacyDisplayItem, legacyDisplayModelData, literalItemsRejection, nbt, nbtItemBlocks, prepareDisplay, serializeStorage, textFormatFor,
-  type ItemMapping, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type StructureSpec, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplatePainting,
+  type ItemMapping, type ItemModels, type Losses, type MappingLookup, type NbtCompound, type NbtTag, type PaintingFacing, type StackSpec, type StructureSpec, type TemplateContainer, type TemplateContents, type TemplateEntity, type TemplatePainting,
 } from "@je2be/core";
 import { savedLock } from "./container-locks.ts";
 import { isSingleStack, planItem, restoreItem } from "./item-restore.ts";
@@ -77,10 +77,10 @@ export class TemplateContentReader {
   private readonly json: boolean;
   private readonly mappings: MappingLookup;
 
-  constructor(mappings: MappingLookup, items: readonly ItemMapping[], dataVersion: number | undefined) {
+  constructor(mappings: MappingLookup, items: readonly ItemMapping[], dataVersion: number | undefined, itemModels?: ItemModels) {
     this.mappings = mappings;
     this.json = textFormatFor(dataVersion) === "json";
-    this.entities = entityCollector(dataVersion, items, mappings, true);
+    this.entities = entityCollector(dataVersion, items, mappings, true, itemModels);
   }
 
   private report(kind: ContentIssue["kind"], reason: string, entity?: true): void {

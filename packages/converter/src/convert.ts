@@ -30,6 +30,7 @@ import type { BedrockRewrite } from "./bedrock-rewrites.ts";
 import type { Tier3Result } from "./tier3-rewrites.ts";
 import { restorePlacedItems, type PlacedItemReport, type PlacedItemRestore } from "./placed-items.ts";
 import type { SavedBlockIssue, SavedBlocks } from "./saved-blocks.ts";
+import { readResourcePack, type ResourcePackModels } from "./resource-pack.ts";
 import { resolveSavedLoot, writeSavedLoot, type SavedLoot } from "./saved-loot.ts";
 import { TemplateStructures, type GeneratedStructureIssue } from "./template-structures.ts";
 
@@ -86,8 +87,12 @@ export interface ConvertReport {
   savedForceload?: SavedForceloadReport;
   /** 入力ワールドにある、BE にないディメンション。地形もエンティティも移さない（#656） */
   customDimensions?: CustomDimension[];
-  /** 入力ワールドに同梱されたリソースパック。BE ワールドには入れない（#669） */
+  /** 入力ワールドに同梱されたリソースパック（#669）。BE ワールドには、表示エンティティが使うアイテムのモデルだけを入れる（#1639） */
   resourcePacks?: WorldResourcePack[];
+  /** 同梱リソースパックを読めなかった理由 */
+  resourcePackError?: { file: string; reason: string };
+  /** 同梱リソースパックのモデルのうち、近似・省略したもの（出力するときだけ） */
+  resourcePackIssues?: { file: string; reason: string }[];
   /** 入力ワールドの generated/ に保存された構造物の一覧（#669） */
   generatedStructures?: GeneratedStructures[];
   /** 対応表で構造物を変換したときの警告。空なら検出した全構造物を変換できた。 */
@@ -156,6 +161,18 @@ export function triggerObjectives(objectives: readonly ObjectiveScores[], runtim
 }
 
 
+/** The item models of the pack that Java loads with the world: `resources.zip`, or the copy in `resourcepacks/` of 26.x worlds. */
+function readWorldResources(source: JavaWorld, packs: readonly WorldResourcePack[]): { file: string; models?: ResourcePackModels; error?: { file: string; reason: string } } {
+  const version = source.dataVersion();
+  const file = (version !== undefined && version >= 4786 ? packs.at(-1) : packs[0])?.file ?? "";
+  if (!file) return { file };
+  try {
+    return { file, models: readResourcePack(join(source.dir, file), version) };
+  } catch (error) {
+    return { file, error: { file, reason: localPathRemover([source.dir])(error instanceof Error ? error.message : String(error)) } };
+  }
+}
+
 /** Read and encode initial storage, retaining per-file and per-entry failures. */
 export function collectInitialStorage(source: JavaWorld) {
   const storageErrors: { source: string; reason: string }[] = [];
@@ -199,7 +216,9 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const mappings = tables && terrainCommandMappings(tables, opts.chunkerJar, format);
   const source = new JavaWorld(javaDir);
   const generatedStructures = source.generatedStructures();
-  const templates = mappings && new TemplateStructures(mappings, tables?.items);
+  const resourcePacks = source.resourcePacks();
+  const resources = readWorldResources(source, resourcePacks);
+  const templates = mappings && new TemplateStructures(mappings, tables?.items, resources.models?.items);
   templates?.addGenerated(javaDir, generatedStructures);
   const lecterns = new LecternStructures(templates?.reservesAssetId);
   const datapacks = collectDatapacks(javaDir, mappings && opts.rewrite ? {mappings, blocksJson: opts.rewrite.blocksJson, ...(opts.rewrite.overrides && {overrides: opts.rewrite.overrides}), lecterns, ...(templates && {templates})} : undefined);
@@ -220,9 +239,8 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
   const legacy = version === undefined || version < 2724;
   const items = tables?.items ?? [];
   const customDimensions = source.customDimensions();
-  const resourcePacks = source.resourcePacks();
   const forceload = collectSavedForceload(source);
-  const placed = collectPlacedEntities(source, legacy, version, items, mappings);
+  const placed = collectPlacedEntities(source, legacy, version, items, mappings, resources.models?.items);
   // Frames stay in the copy, but without the data that makes Chunker drop them.
   const hasEntitiesToRemove = placed.report.scheduled > 0 || placed.report.skipped.length > 0 || placed.report.frameItems !== undefined;
   const { objectives, skipped } = selectScores(source.scoreboard(), [...placed.entities, ...placed.frames.map(({entity}) => entity)], placed.chunkerUuids);
@@ -290,6 +308,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
     }
     const entities = [...placed.entities, ...keepFrames(placed, [datapackData, signClicks], commands?.commandBlocks.map(block => block.java))];
     let displayCommands: DisplayCommandWarning[] = [];
+    let resourceIssues: string[] = [];
     // Display model warnings are cautions. All action warnings are available before emitting a BE world.
     if (outDir !== undefined) {
       const chunkerArgs = ["-jar", opts.chunkerJar, "-i", input, "-f", format, "-o", outDir];
@@ -318,13 +337,16 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
         const structures = datapacks.templates.facings(new Set(remembered.types.map(([id]) => id)));
         if (structures.length) remembered.structures = structures;
       }
-      displayCommands = writeInitPack(outDir, {
+      const displayWarnings = writeInitPack(outDir, {
+        ...(resources.models && {resources: resources.models}),
         objectives, entities, datapacks: datapackData, storageData: JSON.stringify(storageEntries), nativeCommands: datapacks.nativeCommands,
         ...(runtimeChains && {chains: runtimeChains}), items, lecterns, ...(blockStates && {blockStates}), ...(datapacks.macroBlocks && {macroBlocks: datapacks.macroBlocks}), ...(remembered && {rememberedBlocks: remembered}), movingBlocks, minedBlocks,
         signClicks, savedForceload: forceload.areas, ...(datapacks.templates && {templates: datapacks.templates.assets}), containerLocks,
         ...(loadBlocks.length && {loads: {loadBlocks, structureTemplates, ...(templateContents.length && {templateContents})}}),
         ...(datapacks.recipes && {recipes: datapacks.recipes}), rewrites, ...(maxBlockModifications !== undefined && {maxBlockModifications}), ...(savedLoot && {loot: savedLoot}),
       });
+      displayCommands = displayWarnings.commands;
+      resourceIssues = displayWarnings.resources;
       restorePlacedItems(join(outDir, "db"), itemRestores, initScriptModule(outDir));
       restorePaintingTags(join(outDir, "db"), placed.paintingTags);
       // 対応表の使用箇所（地形・コマンド・パックのデータ）によらず、ワールドとパックの両方に置く（#670）。
@@ -344,6 +366,8 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
       ...(forceload.report.scheduled || forceload.report.omitted.length || forceload.report.errors.length ? {savedForceload: forceload.report} : {}),
       ...(customDimensions.length ? { customDimensions } : {}),
       ...(resourcePacks.length ? { resourcePacks } : {}),
+      ...(resources.error ? { resourcePackError: resources.error } : {}),
+      ...(resources.models && resourceIssues.length ? { resourcePackIssues: resourceIssues.map(reason => ({ file: resources.file, reason })) } : {}),
       ...(generatedStructures.length ? { generatedStructures } : {}),
       ...(generatedStructures.length && templates ? {generatedStructureIssues: templates.generatedIssues} : {}),
       datapacks: datapacks.report,
