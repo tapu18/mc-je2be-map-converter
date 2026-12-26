@@ -221,6 +221,11 @@ export interface ExecutionHost {
   showClickText?(ir: CommandIR, context: ExecutionContext): ExecutionResult;
   runNative?(command: NonNullable<CommandIR["command"]>, context: ExecutionContext, source: string, origin?: FunctionLine): CommandResult | undefined;
   /**
+   * `setblock`, `fill` and `clone` lines without `execute` follow each other from here on, or no longer do: called before the
+   * first of them, and before the next other line or at the end of the execution (#1692). Nothing reads the world in between.
+   */
+  blockWriteRun?(open: boolean): void;
+  /**
    * Run the Bedrock implementation of a function (#1152). Without a return value it gives `noResult()`, like a Java
    * function that ends without `return`.
    */

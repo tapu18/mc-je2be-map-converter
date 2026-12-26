@@ -126,11 +126,16 @@ const blockAt = (dimension: string, [x, y, z]: Position): Block | undefined => {
 const looksLike = (block: Block | undefined, permutation: BlockPermutation): boolean =>
   !!block && block.typeId === permutation.type.id && block.matches(permutation.type.id, permutation.getAllStates());
 
-/** The positions in the box that hold one of the block types, which must not be air. Throws when a part is not loaded. */
-export function find(dimension: string, box: Bounds, includeTypes: string[]): Position[] {
-  const target = world.getDimension(dimension);
-  return splitBox(box).flatMap(({from: [x, y, z], to: [x2, y2, z2]}) =>
-    [...target.getBlocks(new BlockVolume({x, y, z}, {x: x2, y: y2, z: z2}), {includeTypes}).getBlockLocationIterator()].map(toPosition));
+/** The positions in the box that hold one of the block types, which must not be air. Throws when a part is not loaded, or for more than `most`. */
+export function find(dimension: string, box: Bounds, includeTypes: string[], most = Infinity): Position[] {
+  const target = world.getDimension(dimension), found: Position[] = [];
+  for (const {from: [x, y, z], to: [x2, y2, z2]} of splitBox(box)) {
+    for (const at of target.getBlocks(new BlockVolume({x, y, z}, {x: x2, y: y2, z: z2}), {includeTypes}).getBlockLocationIterator()) {
+      if (found.length >= most) throw Error(`more than ${most} blocks`);
+      found.push(toPosition(at));
+    }
+  }
+  return found;
 }
 
 interface Source {at: Position; to: Position; permutation: BlockPermutation; waterlogged: boolean; facing: HorizontalFacing | undefined}
