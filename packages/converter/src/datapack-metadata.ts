@@ -4,6 +4,11 @@ import type { JavaGrammarInstallation } from "./java-grammars.ts";
 
 export type PackEntries = Map<string, Buffer>;
 
+/** DataVersion of Java 1.20.2: 1.20 and 1.20.1 ignore `overlays` in any form and read only the pack's own files (#1669). */
+const FIRST_OVERLAY_DATA_VERSION = 3578;
+/** DataVersion of Java 1.20.4, the last version measured to skip an overlay without `formats` (#1669). #1683 looks for the end. */
+const LAST_FORMATS_ONLY_DATA_VERSION = 3700;
+
 export function readPackMetadata(entries: PackEntries): unknown {
   try { return JSON.parse(entries.get("pack.mcmeta")?.toString("utf8") ?? ""); } catch { return undefined; }
 }
@@ -33,6 +38,7 @@ function blocksResource(rule: unknown, namespace: string, path: string): boolean
 /** Lay the overlays the world's version selects over the pack's own files. */
 export function applyOverlays(name: string, metadata: unknown, entries: PackEntries, grammars: readonly JavaGrammarInstallation[], dataVersion: number | undefined, { diagnostics, omitted }: DatapackCollection): void {
   if (!metadata || typeof metadata !== "object" || !("overlays" in metadata)) return;
+  if (dataVersion !== undefined && dataVersion < FIRST_OVERLAY_DATA_VERSION) return;
   const reject = (reason: string) => {
     omitted.add("overlays");
     diagnostics.push({ pack: name, path: "pack.mcmeta", reason });
@@ -43,17 +49,18 @@ export function applyOverlays(name: string, metadata: unknown, entries: PackEntr
   if (!worldGrammar.ok || !definitions) return reject("overlay selection unavailable");
   const version: [number, number] = [worldGrammar.grammar.packFormat, worldGrammar.grammar.packMinor ?? 0];
   for (const definition of definitions) {
-    const overlay = readOverlay(definition);
+    const overlay = readOverlay(definition, dataVersion);
     if (!overlay) { reject("invalid overlay"); continue; }
     if (comparePackVersions(version, overlay.range.min) < 0 || comparePackVersions(version, overlay.range.max) > 0) continue;
     for (const [key, value] of [...entries]) if (key.startsWith(`${overlay.directory}/data/`)) entries.set(key.slice(overlay.directory.length + 1), value);
   }
 }
 
-function readOverlay(definition: unknown) {
+function readOverlay(definition: unknown, dataVersion: number | undefined) {
   if (!definition || typeof definition !== "object") return;
   const overlay = definition as Record<string, unknown>;
   const { directory } = overlay;
+  if (overlay.formats === undefined && dataVersion !== undefined && dataVersion <= LAST_FORMATS_ONLY_DATA_VERSION) return;
   const range = readPackFormatRange({ pack: { ...overlay, ...(overlay.formats === undefined ? {} : { supported_formats: overlay.formats }) } });
   if (typeof directory !== "string" || !/^[a-z0-9_.-]+$/.test(directory) || directory === "." || directory === ".." || !range) return;
   return { directory, range };
