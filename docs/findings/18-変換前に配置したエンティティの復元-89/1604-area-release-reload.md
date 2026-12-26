@@ -38,3 +38,14 @@ BDS 1.26.71.1、`@minecraft/server` 2.11.0、プレイヤーなし。許諾作�
 | 起動から 20 tick 目までの `entityLoad`・`entityRemove` | 60 回とも 0 件。読み直し自体が起きない |
 
 復元中に読み直しが起きないことは、`packages/runtime-host/src/restore.servers.test.ts` の `never releases a chunk that is loaded again by the next rectangle or a saved forceload area (#1604)` で確かめる。
+
+## 起動が早まる影響
+
+領域を作り直さないため、仕掛けは配置と同じ tick に動き始める。`scenarios/datapack/entity-nbt-read` の保存済み marker（pitch 12.7°）を 1 回ずつ起動して、tick ごとの pitch を記録した。
+
+| | 配置した tick | 最初の読み取り | 読み取り時の pitch |
+| --- | --- | --- | --- |
+| 直す前 | 3 | 6 | 0° |
+| 直した後 | 4 | 4 | 12.7°（5 tick 目に 2.7°、6 tick 目から 0°） |
+
+BDS が pitch を毎 tick 10° ずつ 0° へ戻す挙動（[#427](../05-コマンドの意味の違い/427-entity-pitch.md)）は変わらない。直した後は戻る前に読めるため、このシナリオの #603 の差が消えて見えた。シナリオは 5 tick 進めてから marker を読む形にした。
