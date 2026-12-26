@@ -3,6 +3,7 @@ import { BEDROCK_BLOCK_LIMIT, dimensionId, type Position } from "@je2be/core/hos
 import { breaksBlocks, clonedBounds, contains, placesTemplate, writesBlocks, writtenBounds, type Bounds } from "./block-writes.ts";
 import { blockBox, volume } from "./fill-split.ts";
 import { attempt } from "./host-result.ts";
+import { probeHooks } from "./probe-hooks.ts";
 
 // The item inside a decorated pot (#1033). No script API exposes it, so a copy of the pot is broken and its drops are read,
 // all in one tick (measured in poc/block-nbt-keys, #1006). The pot itself stays as it is.
@@ -169,6 +170,9 @@ function noPotsNear(dimension: string, boxes: readonly Bounds[]): boolean {
       if (!pots.ok) return false;
       for (const key of keys) known.set(key, true);
       for (const {x, y, z} of pots.value) known.set(sectionKeys(dimension, sectionsOf({from: [x, y, z], to: [x, y, z]}))[0]!, false);
+    }
+    else if (keys.every(key => known.get(key))) {
+      probeHooks.reuse?.hit("no pots", `${dimension} ${[...box.from, ...box.to].join(" ")}`, true, () => !potsIn(world.getDimension(dimension), [box]).length);
     }
     return keys.every(key => known.get(key));
   });

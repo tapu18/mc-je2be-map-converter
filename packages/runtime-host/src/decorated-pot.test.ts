@@ -18,6 +18,7 @@ vi.mock("@minecraft/server", () => ({
 }));
 import type { Block, Vector3 } from "@minecraft/server";
 import { forgetPots, forgetPotsForCommand, potItem, replacingPot, watchPotsForCommand } from "./decorated-pot.ts";
+import { probeHooks } from "./probe-hooks.ts";
 import { blockWriteRun, trackBlockWrite } from "./written-blocks.ts";
 
 const items = fake.items as Item[], warnings: string[] = [];
@@ -198,4 +199,14 @@ it("still removes what a pot drops that a run itself placed, copied or moved", (
   put(2, iron);
   replace([2], "minecraft:stone");
   expect(items).toHaveLength(1);
+});
+
+it("compares what a run keeps with the world in the check of reused values (#1517)", () => {
+  const seen: unknown[] = [];
+  probeHooks.reuse = {started: () => {}, ran: () => {}, hit: (kind, what, kept, again) => { seen.push([kind, what, kept, again()]); }};
+  try {
+    writeRun(["fill 0 0 1 3 0 1 air", nothing], ["setblock 2 0 1 stone", () => put(2, iron)], ["setblock 2 0 1 stone", nothing]);
+  } finally { delete probeHooks.reuse; }
+  // The test world puts a pot where no line did.
+  expect(seen).toEqual([["no pots", "overworld 2 0 1 2 0 1", true, true], ["no pots", "overworld 2 0 1 2 0 1", true, false]]);
 });
