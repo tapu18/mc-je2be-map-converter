@@ -350,6 +350,9 @@
       "run": "setblock 2 -60 1 minecraft:redstone_block"
     },
     {
+      "ticks": 10
+    },
+    {
       "run": "setblock 5 -60 1 minecraft:redstone_block"
     },
     {
