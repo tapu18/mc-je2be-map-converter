@@ -45,7 +45,9 @@ interface WorldSummary {
 }
 
 const completed = (b: Run) => b.loaded && b.packStarted && b.loadCompleted && b.observationCompleted
-  && Object.values(b.errors).every((codes) => !codes.INITIALIZATION_FAILED && !codes.TICK_STOPPED);
+  && Object.values(b.errors).every((codes) => !codes.INITIALIZATION_FAILED && !codes.TICK_STOPPED)
+  // 使い回しの検証モード（#1517）では、比べた回数を読めて、不一致がないことも条件にする
+  && (!b.reuse || (b.reuse.counts?.mismatches === 0 && !b.reuse.mismatches.length));
 
 /** 手順をすべて行い、どの操作の後にもランタイムが止まらなかった。行えなかった操作があると、その先を確かめたことにならない。 */
 function actionsPass(actions: PlayerAction[] | undefined, b: Run | undefined): boolean {
