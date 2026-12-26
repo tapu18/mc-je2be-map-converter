@@ -1,5 +1,6 @@
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { isEarlierJavaRelease } from "../command/java-release.ts";
+import { currentId } from "../command/renamed-ids.ts";
 import { parseSnbt } from "../command/snbt.ts";
 import { legacyItemTag, nameTagComponent } from "../features/entity_nbt/source-stacks.ts";
 import { bedrockItemName } from "../features/item/name.ts";
@@ -131,7 +132,7 @@ export function readItemTest(raw: unknown, mappings?: MappingLookup, sourceVersi
   const test: ItemTest = {};
   if (o.nbt !== undefined) Object.assign(test, legacyItemNbt(o.nbt));
   if (o.items !== undefined) {
-    test.items = resourceIds(o.items);
+    test.items = resourceIds(o.items).map(id => currentId(id, sourceVersion));
     for (const id of test.items) if (mappings && !mappings.scriptItem(id)) throw Error(`inexact item mapping ${id}`);
   }
   if (o.count !== undefined) test.count = bounds(o.count);

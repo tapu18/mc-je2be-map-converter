@@ -155,6 +155,7 @@ export const JAVA_SCENARIO_SOURCES = [
   "packages/core/src/command/normalize-loose-lists.ts",
   "packages/core/src/command/normalize-schedule-26-3.ts",
   "packages/core/src/command/reader.ts",
+  "packages/core/src/command/renamed-ids.ts",
   "packages/core/src/command/snbt.ts",
   "packages/core/src/command/text-nbt-paths.ts",
   "packages/core/src/command/version.ts",

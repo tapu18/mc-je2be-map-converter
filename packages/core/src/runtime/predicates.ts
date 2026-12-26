@@ -123,8 +123,8 @@ function readProperties(raw: unknown, mappings: MappingLookup | undefined, sourc
     const reason = onlyText(properties, fields) ? undefined : unsupportedSelectorNbt({variable: "s", arguments: [{key: "nbt", value: {kind: "nbt", value: fields}, negated: false}]});
     if (reason) throw Error(reason);
     properties.nbt = e.nbt;
-    // Before 1.21.5 stacks and texts have other forms. The text is read back with that release's JSON.
-    if (isEarlierJavaRelease(sourceVersion, "1.21.5")) properties.nbtVersion = sourceVersion;
+    // Before 1.21.5 stacks and texts have other forms, and before 1.21.9 some items have other names. The text is read back with that release's JSON.
+    if (isEarlierJavaRelease(sourceVersion, "1.21.9")) properties.nbtVersion = sourceVersion;
   }
   return properties;
 }
