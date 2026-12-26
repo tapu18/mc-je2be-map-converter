@@ -1,11 +1,12 @@
 import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
-import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, savedOnGround, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, savedOnGround, type ItemModels, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
 import { DecodedNbt } from "./decoded-nbt.ts";
 import { displayPitchProperty, entityRotation, javaUuidProperty } from "./entity-nbt.ts";
 import { summonUuid } from "./java-uuid.ts";
 import { holdOnGround } from "./on-ground.ts";
 
 let modelIds = new Map<string, number>();
+let itemModels: ItemModels | undefined;
 const property = "je2be:display_nbt";
 const shapes = new Map<string, TextPrimitive>();
 // Animations write the same displays every few ticks, so the last decoded value of each is kept.
@@ -63,7 +64,7 @@ const baseTransformation = prepareDisplay("minecraft:item_display", nbt.compound
  */
 function modelId(typeId: string, value: NbtCompound): number | undefined {
   const lookup = (display: NbtCompound) => {
-    const {model} = displayModel(typeId, display);
+    const projection = displayModel(typeId, display, itemModels), model = projection.packed ?? projection.model;
     return model ? modelIds.get(`${typeId.slice("je2be:".length)}:${JSON.stringify(model)}`) : 0;
   };
   return lookup(value) ?? lookup(nbt.compound(new Map([...value.value, ["transformation", baseTransformation]])));
@@ -126,8 +127,9 @@ export function placeDisplay(dimension: string, position: {x:number; y:number; z
 }
 
 /** Primitives do not survive a restart. Rebuild for loaded actors and release on unload/removal. */
-export function trackDisplays(models?: [string, number][]): void {
+export function trackDisplays(models?: [string, number][], packModels?: ItemModels): void {
   modelIds = new Map(models);
+  itemModels = packModels;
   world.afterEvents.entityLoad.subscribe(({entity}) => {if (entity.typeId === "je2be:text_display") system.run(() => {try {projectText(entity);} catch (error) {console.warn("[je2be] display projection failed: " + error);}});});
   world.afterEvents.entityRemove.subscribe(({removedEntityId}) => {shapes.get(removedEntityId)?.remove(); shapes.delete(removedEntityId);});
   system.runInterval(() => {

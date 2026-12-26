@@ -52,7 +52,7 @@ export function describeScope(report: ConvertReport, ctx: ReportContext): { proc
   notChecked.push(items
     ? "ストラクチャーなど、コマンドブロック・看板・置かれた本以外に書かれたコマンドやテキスト"
     : "本・ストラクチャーなど、コマンドブロックと看板以外に書かれたコマンドやテキスト");
-  notChecked.push("入力の Java リソースパック（移植していない）");
+  notChecked.push("入力の Java リソースパックのうち、item_display が見せるアイテムのモデル以外（移植していない）");
   notChecked.push("ブロック・アイテムなど地形の変換結果（地形変換器 Chunker に任せている）");
   if (ctx.dataVersion !== ctx.mappingDataVersion) notChecked.push(`Java ${ctx.mappingJavaVersion} と異なる版のブロック・アイテムの差（ID の対応表は Java ${ctx.mappingJavaVersion} のもの）`);
   return { processed, notChecked };

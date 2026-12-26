@@ -123,14 +123,14 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
     const [apple, log, sword, unsupported, upper] = before as [Snapshot, Snapshot, Snapshot, Snapshot, Snapshot];
     expect(refs("item_display")[`model_${apple.model}`]).toBe("textures/items/apple");
     expect(refs("block_display")[`model_${log.model}`]).toBe("textures/blocks/log_oak");
-    expect(refs("block_display")[`end_${log.model}`]).toBe("textures/blocks/log_oak_top");
+    expect(refs("block_display")[`model_${log.model}_1`]).toBe("textures/blocks/log_oak_top");
     expect(refs("item_display")[`model_${sword.model}`]).toBe("textures/items/diamond_sword");
     expect(refs("block_display")[`model_${upper.model}`]).toBe("textures/blocks/planks_oak");
     expect(Object.values(refs("block_display"))).toContain("textures/blocks/dirt");
     const geometry = JSON.parse(readFileSync(join(resource, "models/entity/block_display.geo.json"), "utf8"))["minecraft:geometry"];
     const cubes = (key: string) => geometry.find((g: {description: {identifier: string}}) =>
       g.description.identifier === client("block_display").geometry[key]).bones[0].cubes;
-    expect(Object.keys(cubes(`end_${log.model}`)[0].uv)).toEqual(["east", "west"]);
+    expect(Object.keys(cubes(`model_${log.model}_1`)[0].uv)).toEqual(["east", "west"]);
     expect(cubes(`model_${upper.model}`)).toMatchObject([{origin: [-20, 24, 0], size: [16, 16, 16]}]);
     expect(unsupported.model).toBe(0);
     for (const saved of before) expect(deserializeStorage(saved.nbt), saved.tag).toEqual(normalized.get(saved.tag));

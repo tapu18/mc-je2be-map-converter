@@ -41,6 +41,7 @@ export { CraftingGrid } from "./features/advancement/crafting.ts";
 export type { CarriedChange, Craft, CraftingRecipe } from "./features/advancement/crafting.ts";
 export type { AdvancementEvent, TriggerItem } from "./features/advancement/triggers.ts";
 export { isDisplayField, isDisplayType } from "./features/entity/display-schema.ts";
+export type { ItemModels } from "./features/entity/item-model.ts";
 export { displayModel, displayModelProperty } from "./features/entity/display-model.ts";
 export { prepareDisplay } from "./features/entity/display.ts";
 export { mannequinType, mannequinPoseProperty } from "./features/entity/mannequin.ts";
