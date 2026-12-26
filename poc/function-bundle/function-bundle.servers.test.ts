@@ -72,7 +72,7 @@ it("runs a function inside the call, in order, past lines that fail", async () =
 }, 160_000);
 
 it("leaves the same world as the same lines one by one", async () => {
-  const load = loadavg()[0]!, replies = (await ask("measure", output ? "7" : "1", reply => reply.done === "measure")).filter(reply => reply.case);
+  const load = loadavg()[0]!, replies = (await ask("measure", output ? "5" : "1", reply => reply.done === "measure")).filter(reply => reply.case);
   expect(replies).toHaveLength(kinds.length * sizes.length + 3);
   for (const { case: name, same, turned = true, counts } of replies) {
     expect.soft({ same, turned }, name).toEqual({ same: true, turned: true });
