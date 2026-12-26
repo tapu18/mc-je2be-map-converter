@@ -40,7 +40,8 @@ node poc/generated-functions/record.ts 3                    # BDS を 3 回起�
 JE2BE_GENERATED_LOAD_OUTPUT=$PWD/poc/generated-functions/load-results-1594.json \
   npx vitest run --config vitest.servers.config.ts poc/generated-functions/load.servers.test.ts
 # 方式を絞るときは JE2BE_GENERATED_FORM=generated か closure
-JE2BE_GENERATED_SCENARIOS=all npx vitest run --config vitest.servers.config.ts poc/generated-functions/scenarios.servers.test.ts
+# 全 19 本は方式ごとに分けて流す（38 本を 1 回で流したとき、メモリ 8 GB の開発機でテストのプロセスがメモリ不足で止まった）
+JE2BE_GENERATED_FORM=closure JE2BE_GENERATED_SCENARIOS=all npx vitest run --config vitest.servers.config.ts poc/generated-functions/scenarios.servers.test.ts
 # 変換済みワールドの写しに生成コード（closure を付けるとクロージャ）を入れる。原本を渡さない
 node poc/generated-functions/install.ts <変換済みワールドの写し> [closure]
 # 変換済みワールドの全関数を、Script API のないホストで 3 つの方式で動かして比べる（読むだけ）
