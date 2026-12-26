@@ -1,0 +1,143 @@
+{
+  "description": "1.20.4 の旧形式の個数 Count を、JSON テキストの nbt・data merge・summon の HandItems・ArmorItems・Inventory に書く。個数のないアイテム、byte への切り詰め、足りないスロットを含む。テキストは、ボスバーの名前が同じ文字のとき set name が失敗することで比べる（#1571）",
+  "java": {
+    "version": "1.20.4"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 10 -59 20 chest{Items:[{Slot:2b,id:\"minecraft:stone\",Count:7b}]}",
+    "setblock 14 -59 20 stone",
+    "summon armor_stand 20.5 -60 20.5 {Tags:[\"stand\"],HandItems:[{id:\"minecraft:feather\",Count:3b},{}]}",
+    "summon armor_stand 22.5 -60 20.5 {Tags:[\"m1\"]}",
+    "summon armor_stand 24.5 -60 20.5 {Tags:[\"m2\"]}",
+    "summon armor_stand 28.5 -60 20.5 {Tags:[\"m3\"],HandItems:[{id:\"minecraft:feather\",Count:1b},{}]}",
+    "summon armor_stand 30.5 -60 20.5 {Tags:[\"m4\"]}",
+    "summon armor_stand 32.5 -60 20.5 {Tags:[\"m5\"]}",
+    "summon villager 26.5 -60 24.5 {Tags:[\"v\"],PersistenceRequired:1b,NoAI:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "bossbar add t:b \"-\"",
+        "summon item 4.5 -58 10.5 {Tags:[\"a\"],NoGravity:1b,PickupDelay:32767s,Age:-32768s,Item:{id:\"minecraft:stone\",Count:5b}}",
+        "execute store success score #text_item t run bossbar set t:b name {\"nbt\":\"Item.Count\",\"entity\":\"@e[type=item,tag=a,limit=1]\"}",
+        "execute store success score #text_item.same t run bossbar set t:b name \"5b\"",
+        "bossbar set t:b name \"-\"",
+        "execute store success score #text_filter t run bossbar set t:b name {\"nbt\":\"Item{Count:5b}.Count\",\"entity\":\"@e[type=item,tag=a,limit=1]\"}",
+        "execute store success score #text_filter.same t run bossbar set t:b name \"5b\"",
+        "bossbar set t:b name \"-\"",
+        "execute store success score #text_other t run bossbar set t:b name {\"nbt\":\"Item{Count:4b}.Count\",\"entity\":\"@e[type=item,tag=a,limit=1]\"}",
+        "execute store success score #text_other.same t run bossbar set t:b name \"\"",
+        "bossbar set t:b name \"-\"",
+        "execute store success score #text_hand t run bossbar set t:b name {\"nbt\":\"HandItems[{id:\\\"minecraft:feather\\\"}].Count\",\"entity\":\"@e[type=armor_stand,tag=stand,limit=1]\"}",
+        "execute store success score #text_hand.same t run bossbar set t:b name \"3b\"",
+        "bossbar set t:b name \"-\"",
+        "execute store success score #text_block t run bossbar set t:b name {\"nbt\":\"Items[{Slot:2b}].Count\",\"block\":\"10 -59 20\"}",
+        "execute store success score #text_block.same t run bossbar set t:b name \"7b\"",
+        "bossbar set t:b name \"-\"",
+        "execute store success score #text_nested t run bossbar set t:b name {\"text\":\"n=\",\"extra\":[{\"nbt\":\"Item.Count\",\"entity\":\"@e[type=item,tag=a,limit=1]\"}]}",
+        "execute store success score #text_nested.same t run bossbar set t:b name {\"text\":\"n=\",\"extra\":[\"5b\"]}",
+        "execute store success score #merge_hand t run data merge entity @e[type=armor_stand,tag=m1,limit=1] {HandItems:[{id:\"minecraft:stick\",Count:4b},{}]}",
+        "execute store result score #merge_hand.now t run data get entity @e[type=armor_stand,tag=m1,limit=1] HandItems[{id:\"minecraft:stick\"}].Count",
+        "execute store success score #merge_short t run data merge entity @e[type=armor_stand,tag=m2,limit=1] {HandItems:[{id:\"minecraft:apple\",Count:6b}]}",
+        "execute store result score #merge_short.now t run data get entity @e[type=armor_stand,tag=m2,limit=1] HandItems[{id:\"minecraft:apple\"}].Count",
+        "execute store success score #merge_armor t run data merge entity @e[type=armor_stand,tag=m1,limit=1] {ArmorItems:[{},{},{},{id:\"minecraft:diamond_helmet\",Count:1b}]}",
+        "execute store result score #merge_armor.now t run data get entity @e[type=armor_stand,tag=m1,limit=1] ArmorItems[{id:\"minecraft:diamond_helmet\"}].Count",
+        "execute store success score #merge_uncounted t run data merge entity @e[type=armor_stand,tag=m3,limit=1] {HandItems:[{id:\"minecraft:stick\"},{}]}",
+        "execute store success score #merge_uncounted.left t if data entity @e[type=armor_stand,tag=m3,limit=1] HandItems[0].id",
+        "execute store success score #merge_wrapped t run data merge entity @e[type=armor_stand,tag=m4,limit=1] {HandItems:[{id:\"minecraft:stick\",Count:260},{}]}",
+        "execute store result score #merge_wrapped.now t run data get entity @e[type=armor_stand,tag=m4,limit=1] HandItems[{id:\"minecraft:stick\"}].Count",
+        "execute store success score #merge_root t run data modify entity @e[type=armor_stand,tag=m5,limit=1] {} merge value {HandItems:[{id:\"minecraft:stick\",Count:2b},{}]}",
+        "execute store result score #merge_root.now t run data get entity @e[type=armor_stand,tag=m5,limit=1] HandItems[{id:\"minecraft:stick\"}].Count",
+        "execute store success score #merge_inventory t run data merge entity @e[type=villager,tag=v,limit=1] {Inventory:[{id:\"minecraft:bread\",Count:3b},{id:\"minecraft:apple\"},{id:\"minecraft:carrot\",Count:6b}]}",
+        "execute store result score #merge_inventory.size t run data get entity @e[type=villager,tag=v,limit=1] Inventory",
+        "execute store result score #merge_inventory.now t run data get entity @e[type=villager,tag=v,limit=1] Inventory[{id:\"minecraft:carrot\"}].Count",
+        "execute store success score #text_inventory t run bossbar set t:b name {\"nbt\":\"Inventory[0].Count\",\"entity\":\"@e[type=villager,tag=v,limit=1]\"}",
+        "execute store success score #text_inventory.same t run bossbar set t:b name \"3b\"",
+        "bossbar set t:b name \"-\"",
+        "summon armor_stand 30.5 -60 30.5 {Tags:[\"s1\"],HandItems:[{id:\"minecraft:stick\",Count:4b},{id:\"minecraft:apple\",Count:9b}],ArmorItems:[{id:\"minecraft:iron_boots\",Count:1b},{id:\"minecraft:iron_leggings\",Count:1b},{id:\"minecraft:iron_chestplate\",Count:1b},{id:\"minecraft:iron_helmet\",Count:1b}]}",
+        "execute store result score #summon_hand t run data get entity @e[type=armor_stand,tag=s1,limit=1] HandItems[{id:\"minecraft:stick\"}].Count",
+        "execute store result score #summon_offhand t run data get entity @e[type=armor_stand,tag=s1,limit=1] HandItems[{id:\"minecraft:apple\"}].Count",
+        "execute store result score #summon_feet t run data get entity @e[type=armor_stand,tag=s1,limit=1] ArmorItems[{id:\"minecraft:iron_boots\"}].Count",
+        "execute store result score #summon_legs t run data get entity @e[type=armor_stand,tag=s1,limit=1] ArmorItems[{id:\"minecraft:iron_leggings\"}].Count",
+        "execute store result score #summon_chest t run data get entity @e[type=armor_stand,tag=s1,limit=1] ArmorItems[{id:\"minecraft:iron_chestplate\"}].Count",
+        "execute store result score #summon_head t run data get entity @e[type=armor_stand,tag=s1,limit=1] ArmorItems[{id:\"minecraft:iron_helmet\"}].Count",
+        "summon armor_stand 34.5 -60 30.5 {Tags:[\"s2\"],HandItems:[{id:\"minecraft:stick\"},{id:\"minecraft:apple\",Count:260}]}",
+        "execute store success score #summon_uncounted t if data entity @e[type=armor_stand,tag=s2,limit=1] HandItems[0].id",
+        "execute store result score #summon_wrapped t run data get entity @e[type=armor_stand,tag=s2,limit=1] HandItems[{id:\"minecraft:apple\"}].Count",
+        "summon text_display 38.5 -60 30.5 {Tags:[\"d\"],Passengers:[{id:\"minecraft:armor_stand\",Tags:[\"s3\"],HandItems:[{id:\"minecraft:stick\",Count:5b},{}]}]}",
+        "execute store result score #summon_passenger t run data get entity @e[type=armor_stand,tag=s3,limit=1] HandItems[{id:\"minecraft:stick\"}].Count"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function t:start"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#text_item",
+    "scores.t.#text_item.same",
+    "scores.t.#text_filter",
+    "scores.t.#text_filter.same",
+    "scores.t.#text_other",
+    "scores.t.#text_other.same",
+    "scores.t.#text_hand",
+    "scores.t.#text_hand.same",
+    "scores.t.#text_block",
+    "scores.t.#text_block.same",
+    "scores.t.#text_nested",
+    "scores.t.#text_nested.same",
+    "scores.t.#merge_hand",
+    "scores.t.#merge_hand.now",
+    "scores.t.#merge_short",
+    "scores.t.#merge_short.now",
+    "scores.t.#merge_armor",
+    "scores.t.#merge_armor.now",
+    "scores.t.#merge_uncounted",
+    "scores.t.#merge_uncounted.left",
+    "scores.t.#merge_wrapped",
+    "scores.t.#merge_wrapped.now",
+    "scores.t.#merge_root",
+    "scores.t.#merge_root.now",
+    "scores.t.#merge_inventory",
+    "scores.t.#merge_inventory.size",
+    "scores.t.#merge_inventory.now",
+    "scores.t.#text_inventory",
+    "scores.t.#text_inventory.same",
+    "scores.t.#summon_hand",
+    "scores.t.#summon_offhand",
+    "scores.t.#summon_feet",
+    "scores.t.#summon_legs",
+    "scores.t.#summon_chest",
+    "scores.t.#summon_head",
+    "scores.t.#summon_uncounted",
+    "scores.t.#summon_wrapped",
+    "scores.t.#summon_passenger"
+  ]
+}
