@@ -261,6 +261,7 @@ Java の UUID の重なりは、召喚の NBT で `UUID` を指定したとき�
 
 - 比較は `packages/runtime-host/src/probe/reuse-check.ts`（比べ方は `reuse-compare.ts`）がパックの外から足す。`BedrockServer.start` の `verifyReuse: true` で入り、停止・再起動のときに比べた回数を `JE2BE_REUSE_COUNTS` の行に出す。不一致があれば停止が失敗し、種類・対象・関数と行・直前の書き込みの操作・最初に違った場所と両方の値を示す
 - 環境変数 `JE2BE_VERIFY_REUSE=1` で、シナリオの BE の照合と代表マップの通しがこのモードになる。`bedrockRuntime: "actions"` のシナリオは、ふだんは操作を tick の外で呼ぶので使い回しを通らない。このモードでは、続けて行う操作を 1 つの tick の中（`beginTick`〜`endTick`）で呼ぶ。CI では定期の全件だけで有効にする。取り直しで tick が長くなるため、時間を測るテストでは使わない
+- `npm run handoff:worlds` と `npm run smoke:corpus` の BDS の観測も、`JE2BE_VERIFY_REUSE=1` を付けるとこのモードになる（#1596）。回ごとの `reuse` に、比べた回数（`counts`。読めなければ `null`）と不一致（`mismatches`）が入る。`handoff:worlds` は、不一致があるか回数を読めないと「要確認」にする。取り直しで遅くなるので、速さの記録と所有者に渡す一式には使わない
 - 手元では `JE2BE_VERIFY_REUSE=1 JE2BE_SCENARIO_IDS='["datapack/entity-nbt-write"]' npm run test:servers -- packages/bridge/src/scenario/scenarios.servers.test.ts` のように、変更が触るシナリオだけ流す
 
 使い回しを足すときの手順：

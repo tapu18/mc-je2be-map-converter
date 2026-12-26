@@ -1,4 +1,5 @@
 import { isEarlierJavaRelease } from "../command/java-release.ts";
+import { currentId } from "../command/renamed-ids.ts";
 import { vinePart } from "../features/block/vine.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
 import type { ExecutionHost, Position } from "./context.ts";
@@ -79,7 +80,7 @@ export function readLocation(v: unknown, mappings?: MappingLookup, sourceVersion
     }));
     if (Object.values(state).some(v => typeof v !== "string")) throw Error("unsupported block state range");
     if (ranges.length && !mappings) throw Error("unsupported block state range");
-    let blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks);
+    let blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks).map(id => currentId(id, sourceVersion));
     if (blocks === undefined && (ranges.length || Object.keys(state).length)) throw Error("block state without blocks");
     let bedrock: BedrockBlockState[] | undefined;
     if (mappings) {

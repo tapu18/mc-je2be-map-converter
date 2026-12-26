@@ -12,6 +12,9 @@ export interface RestoreBatch {
 const chunkOf = ({pos}: PlacedEntity): Chunk => ({x: Math.floor(pos.x / 16), z: Math.floor(pos.z / 16)});
 export const chunkCount = ({min, max}: {min: Chunk; max: Chunk}) => (max.x - min.x + 1) * (max.z - min.z + 1);
 
+export const sharesChunks = (a: RestoreBatch, b: RestoreBatch) => a.dimension === b.dimension
+  && a.min.x <= b.max.x && b.min.x <= a.max.x && a.min.z <= b.max.z && b.min.z <= a.max.z;
+
 /** The longest run from `start` (before `stop`) whose rectangle stays within the side limit and `maxChunks`. */
 export function restoreBatch(entities: readonly PlacedEntity[], start: number, stop: number, maxChunks = RESTORE_AREA_SIDE ** 2): RestoreBatch {
   const first = entities[start]!;
