@@ -48,7 +48,7 @@ describe("selection", () => {
   });
 
   it("leaves out the summary job and isolated jobs", () => {
-    expect(["servers / mixed-1", "servers / result", "servers / quarantine-mixed-1", "check"].filter((name) => isFailedJob({ name, conclusion: "failure" }))).toEqual(["servers / mixed-1", "check"]);
+    expect(["servers / mixed-1", "servers / result", "servers / quarantine-mixed-1", "全件の順番待ち", "check"].filter((name) => isFailedJob({ name, conclusion: "failure" }))).toEqual(["servers / mixed-1", "check"]);
     expect(isFailedJob({ name: "check", conclusion: "success" })).toBe(false);
   });
 
@@ -105,6 +105,11 @@ describe("report", () => {
     ]);
     expect(report()).toContain("CI 5 件のうち、再実行で通った 3 件と失敗で終わった 1 件");
     expect(report()).toContain("servers / mixed-3（ログを取得できない: HTTP 404）");
+  });
+
+  it("links the attempt that ran the tests after waiting for its turn (#1689)", () => {
+    const text = formatReport(new Date("2026-12-20T15:30:00Z"), runs, [{ run: { ...runs[0]!, failedAttempt: 2 }, job: "servers / mixed-1", tests: [pot!] }], none, []);
+    expect(text).toContain("[1](https://example.test/runs/1/attempts/2)");
   });
 
   it("marks isolated tests and open issues", () => {
