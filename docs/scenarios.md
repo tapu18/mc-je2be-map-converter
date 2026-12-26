@@ -28,6 +28,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 ```
 
 - `setup` と `actions` は、読み込み範囲（x・z が 0〜63）の中で行う。地面は y=-61（両エディションとも平坦ワールド）。
+- `dirt` を地面のすぐ上に置くときは、先にその下と周り1マスの草を `fill … -61 … stone` で替える。草が伝播して結果が揺れる（[#1623 の実測](findings/56-execute-条件の比較領域と草の伝播-518/02-旧-ID-のシナリオの土-1623.md)）。足したら `packages/bridge/src/scenario/dirt-fixtures.servers.test.ts` の一覧にも加える
 - `run`：コマンドを1つ実行する。Java では誤り（`Unknown or incomplete command` など）があればシナリオの失敗になる。
 - `commandBlocks`：コマンドブロックを置く。`kind` は `impulse` / `chain` / `repeat`、`facing` は Java の向きの名前。`alwaysActive` の既定は true。
 - `ticks`：tick を進める。Java は `/tick freeze` の状態から `/tick step` で決定的に進む。BE は実時間で待つ（止められない）。

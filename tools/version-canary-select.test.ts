@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { axisConfig, canaryServerJobs, representativeTests, selectAxes, selectBedrockBeta, selectCarpet, type CanaryConfig, type CarpetRelease, type FabricMeta } from "./version-canary-select.ts";
-import { maxServerJobs } from "./server-test-plan.ts";
+import { estimateSeconds, setupSeconds } from "./server-test-plan.ts";
 import { geyserSeriesMismatches } from "./version-series.ts";
 
 it("selects a beta matching the BDS stable series, not a newer preview or another series", () => {
@@ -85,7 +85,8 @@ describe("candidate axes (#1286)", () => {
   it("splits every axis like the PR CI and leaves Java measurements out of the Chunker axis", () => {
     const files = (axis: "bedrock" | "chunker" | "java") => {
       const jobs = canaryServerJobs(axis, false);
-      expect(jobs.length).toBeLessThanOrEqual(maxServerJobs);
+      // 本数には上限を置かない（#1343）。同時に動く数は max-parallel が抑えるので、PR の CI と同じく 1 ジョブが 20 分に収まることを見る
+      expect(jobs.filter((job) => estimateSeconds(job) * 1.21 + setupSeconds > 20 * 60).map(({ name }) => name)).toEqual([]);
       expect(jobs.flatMap((job) => job.skipJava).sort()).toEqual(jobs.flatMap((job) => job.scenarios).sort());
       return jobs.flatMap((job) => job.files);
     };

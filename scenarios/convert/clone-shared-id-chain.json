@@ -12,6 +12,8 @@
     "setblock 2 -60 4 sand",
     "setblock 4 -60 4 red_sand",
     "setblock 6 -60 4 sand",
+    "fill 1 -61 5 7 -61 7 stone",
+    "fill 32 -61 5 38 -61 7 stone",
     "setblock 2 -60 6 dirt",
     "setblock 4 -60 6 coarse_dirt",
     "setblock 6 -60 6 dirt",
