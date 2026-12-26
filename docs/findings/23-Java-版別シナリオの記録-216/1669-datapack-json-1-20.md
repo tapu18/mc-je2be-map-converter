@@ -60,8 +60,8 @@ JSON の読み取りが厳しくなる境目は 1.20.3 だけではなく、pred
 | `set_count` の `"add": "true"` | 加算する | 加算しない | 加算しない（**報告なし**） | #1682 |
 | `team` の数値、`smokey`・`raining` の文字列 | 読む | 読み込まない | `team`・`smokey`・`weather_check` 自体が未対応 | 直さない |
 | 知らない液体、不正な次元の ID | 条件なし | 読み込まない | 未対応として報告 | 直さない |
-| predicate の `nbt` の `{ActiveEffects:[{Id:1}]}` | 一致する | 一致しない | 未対応として報告 | #1668 |
-| predicate の `nbt` の `{active_effects:[{id:"minecraft:speed"}]}` | 一致しない | 一致する | 1.20.1 でも読む | #1668 |
+| predicate の `nbt` の `{ActiveEffects:[{Id:1}]}` | 一致する | 一致しない | 1.20.1 では 1.20.2 の形に直して読む（#1669 の時点では未対応として報告） | #1668 で対応 |
+| predicate の `nbt` の `{active_effects:[{id:"minecraft:speed"}]}` | 一致しない | 一致する | 1.20.1 では成り立たない条件にする（#1669 の時点では読んでいた） | #1668 で対応 |
 | `set_stew_effect` が付ける NBT | `Effects`（`EffectId`・`EffectDuration`） | `effects`（`id`・`duration`） | 修飾子が未対応 | #1668 |
 | 入れ子の配列の predicate・修飾子、`minecraft:sequence` | 読み込まない | 読む | 配列の predicate は読む。`sequence` は適用しない（報告あり） | #1685 |
 | `"bonus_rolls": "0"`、`conditions: null` | 読み込まない | 読む | 前者は読む | #1685 |
