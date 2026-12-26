@@ -460,9 +460,10 @@ class FunctionGenerator {
       return args.length ? `(z=${entity},z${this.filter(selector, "z", context)}?[z]:[])` : `((z=${entity})?[z]:[])`;
     }
     const tags = args.flatMap(({key, value, negated}) => key === "tag" && value.kind === "string" && value.value && !negated ? [value.value] : []);
+    const without = args.flatMap(({key, value, negated}) => key === "tag" && value.kind === "string" && value.value && negated ? [value.value] : []);
     const type = args.flatMap(({key, value, negated}) => key === "type" && value.kind === "resource" && !negated ? [value.id] : [])[0];
     const onlyPlayers = ["a", "p", "r"].includes(variable), players = onlyPlayers || type === "minecraft:player";
-    const hint = players || tags.length || type !== undefined ? this.packs.constant({tags, playersOnly: players, ...(type !== undefined && !players && {type})}) : "";
+    const hint = players || tags.length || without.length || type !== undefined ? this.packs.constant({tags, playersOnly: players, ...(type !== undefined && !players && {type}), ...(without.length && {without})}) : "";
     const limitArgument = args.find(({key}) => key === "limit")?.value, sortArgument = args.find(({key}) => key === "sort")?.value;
     const limit = limitArgument?.kind === "number" ? limitArgument.value : ["p", "r", "n"].includes(variable) ? 1 : Infinity;
     const sort = sortArgument?.kind === "string" ? sortArgument.value : variable === "p" || variable === "n" ? "nearest" : variable === "r" ? "random" : "arbitrary";

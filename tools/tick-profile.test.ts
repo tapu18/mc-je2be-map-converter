@@ -3,7 +3,7 @@ import type { ProfileMode, SmokeStats, TickProfile } from "../packages/bridge/sr
 import { markdown, splitLines, type ProfileRun } from "./tick-profile.ts";
 
 const run = (mode: ProfileMode, round: number, profile: TickProfile): ProfileRun => ({
-  mode, round, player: false, load: "0.1",
+  mode, round, player: false, load: "0.1", overlapped: false, attempts: [null],
   observation: {
     profile, stats: { functions: 3, started: { startup: 0, load: 0, tick: 2 }, runTick: { ticks: 10, median: 60, p95: 70, max: 80, over50: 10 }, withCommit: { ticks: 10, median: 61, p95: 71, max: 81, over50: 10 }, window: { ms: 650, ticks: 10 } } as SmokeStats,
   } as ProfileRun["observation"],
@@ -23,7 +23,7 @@ it("reports the range of the rounds, repeated reads, markers and the tick rate",
       enumerations: [{ kind: "tags", count: 20, withMarkers: 2, withoutMarkers: 1 }] }),
     run("capacity", 1, { capacity: [{ busy: 60, mean: 80, median: 79, p95: 90 }] }),
   ]);
-  expect(text).toContain("| lines | なし | 1 | 0.1 | 60 / 70 / 80 | 4.0 | 15.4 | 2 / 3 |");
+  expect(text).toContain("| lines | なし | 1 | — | — | 0.1 | 60 / 70 / 80 | 4.0 | 15.4 | 2 / 3 |");
   expect(text).toContain("| core | 10.00〜12.00 | 0.0 |");
   expect(text).toContain("| matchBlock | 10.00 | 1.00 | 4.00 | 0.40 | 2.00 | 0.20 |");
   expect(text).toContain("| Entity.location | 5.00 | 2.00 | 1.00 | 0.40 | 3.00 | 1.20 | 0.50 | 0.10 |");
@@ -43,4 +43,19 @@ it("reports the lines that read the same as shares of the ticks without recordin
   expect(text).toContain("| 厳しい | 呼び出した先まで全部 same none | | 20.00 | 50.0 |");
   expect(text).toContain("| 書き込みなし | same none | 4.0 | 10.00 | 25.0 |");
   expect(text).toContain("| score | 3.0 |");
+});
+
+it("shows the CPU time of other processes and marks the runs that overlapped (#1560)", () => {
+  const quiet = { wallMs: 10_000, cpuMs: 2_500 }, busy = { wallMs: 10_000, cpuMs: 42_000 };
+  const measured = (round: number, otherCpu: typeof quiet, rest: Partial<ProfileRun>): ProfileRun => {
+    const base = run("plain", round, {});
+    return { ...base, observation: { ...base.observation, otherCpu }, attempts: [otherCpu], ...rest };
+  };
+  const again = measured(2, quiet, { attempts: [busy, quiet] });
+  const text = markdown([measured(1, quiet, {}), again, measured(3, busy, { overlapped: true, attempts: [busy, busy, busy] })]);
+  expect(text).toContain("| plain | なし | 1 | 2.5 s（0.25） | なし | 0.1 |");
+  expect(text).toContain("| plain | なし | 2 | 2.5 s（0.25） | なし（2 回測定） | 0.1 |");
+  expect(text).toContain("| plain | なし | 3 | 42.0 s（4.20） | **重なり**（3 回測定） | 0.1 |");
+  expect(text).toContain("**1 回は、測り直しても");
+  expect(markdown([again])).not.toContain("測り直しても");
 });
