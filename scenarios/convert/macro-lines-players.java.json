@@ -1,0 +1,43 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#give_unknown": 0,
+        "#give_torch": 2,
+        "#ran_take_vanilla": 3,
+        "#take_again": 0,
+        "#ran_made": 3,
+        "#give_second": 2,
+        "#phase": 0,
+        "#give_first": 2,
+        "#give_stick": 2,
+        "#take_next_tick": 0,
+        "#give_again": 0,
+        "#ran_give": 5,
+        "#ran_give_vanilla": 2,
+        "#give_back": 2,
+        "#take_stick": 2,
+        "#take_same_tick": 2,
+        "#ran_take": 2,
+        "#take_first": 2,
+        "#made": 1,
+        "#ran_level": 3
+      }
+    },
+    "players": {
+      "A": {
+        "inventory": {},
+        "level": 5,
+        "points": 0,
+        "spawn": null
+      },
+      "B": {
+        "inventory": {},
+        "level": 30,
+        "points": 0,
+        "spawn": null
+      }
+    }
+  }
+}

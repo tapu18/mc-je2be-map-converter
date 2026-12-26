@@ -46,13 +46,13 @@
           },
           "blockText": {
             "2,-57,10": [
-              "Copper",
-              "Lower both first",
-              "Read the ledger",
-              "Then lift one"
+              "銅の部屋",
+              "レバーは両方下げ",
+              "横の本を読んで",
+              "片方だけ上げる"
             ],
             "2,-57,11": [
-              "0 - Lower both levers.\n1 - Lift lever 1 only."
+              "まず、レバーを両方とも下げる。\n次に、レバー1だけを上げる。\n橋が出たら渡り、感圧板を踏む。"
             ]
           }
         }
@@ -192,13 +192,13 @@
           },
           "blockText": {
             "11,-57,10": [
-              "Slate",
-              "Lower both first",
-              "Read the ledger",
-              "Then lift one"
+              "深層岩の部屋",
+              "レバーは両方下げ",
+              "横の本を読んで",
+              "片方だけ上げる"
             ],
             "11,-57,11": [
-              "0 - Lower both levers.\n2 - Lift lever 2 only."
+              "まず、レバーを両方とも下げる。\n次に、レバー2だけを上げる。\n橋が出たら渡り、感圧板を踏む。"
             ]
           }
         }
@@ -338,13 +338,13 @@
           },
           "blockText": {
             "20,-57,10": [
-              "Garden",
-              "Lower both first",
-              "Read the ledger",
-              "Then lift one"
+              "庭園の部屋",
+              "レバーは両方下げ",
+              "横の本を読んで",
+              "片方だけ上げる"
             ],
             "20,-57,11": [
-              "0 - Lower both levers.\n2 - Lift lever 2 only."
+              "まず、レバーを両方とも下げる。\n次に、レバー2だけを上げる。\n橋が出たら渡り、感圧板を踏む。"
             ]
           }
         }
@@ -484,13 +484,13 @@
           },
           "blockText": {
             "29,-57,10": [
-              "Kiln",
-              "Lower both first",
-              "Read the ledger",
-              "Then lift one"
+              "窯の部屋",
+              "レバーは両方下げ",
+              "横の本を読んで",
+              "片方だけ上げる"
             ],
             "29,-57,11": [
-              "0 - Lower both levers.\n1 - Lift lever 1 only."
+              "まず、レバーを両方とも下げる。\n次に、レバー1だけを上げる。\n橋が出たら渡り、感圧板を踏む。"
             ]
           }
         }
@@ -630,13 +630,13 @@
           },
           "blockText": {
             "38,-57,10": [
-              "Quartz",
-              "Lower both first",
-              "Read the ledger",
-              "Then lift one"
+              "クォーツの部屋",
+              "レバーは両方下げ",
+              "横の本を読んで",
+              "片方だけ上げる"
             ],
             "38,-57,11": [
-              "0 - Lower both levers.\n2 - Lift lever 2 only."
+              "まず、レバーを両方とも下げる。\n次に、レバー2だけを上げる。\n橋が出たら渡り、感圧板を踏む。"
             ]
           }
         }
@@ -776,13 +776,13 @@
           },
           "blockText": {
             "47,-57,10": [
-              "Archive",
-              "Lower both first",
-              "Read the ledger",
-              "Then lift one"
+              "書庫の部屋",
+              "レバーは両方下げ",
+              "横の本を読んで",
+              "片方だけ上げる"
             ],
             "47,-57,11": [
-              "0 - Lower both levers.\n1 - Lift lever 1 only."
+              "まず、レバーを両方とも下げる。\n次に、レバー1だけを上げる。\n橋が出たら渡り、感圧板を踏む。"
             ]
           }
         }

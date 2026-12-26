@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { repoRoot } from "../packages/bridge/src/paths.ts";
 import { canMerge, latestBaseRun, type Issue, type PullRequest, fullQueueJob, fullTurnContext, fullTurnText } from "./agent-runner/policy.ts";
 import { checksSucceeded } from "./agent-runner/checks.ts";
-import { mergeOnlyUpdate, pullRequestVerified, type GitRunner } from "./server-test-plan.ts";
+import { fullVerifiedStep, mergeOnlyUpdate, pullRequestVerified, type GitRunner } from "./server-test-plan.ts";
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -148,6 +148,24 @@ describe("pullRequestVerified", () => {
     expect(fetcher.mock.calls[0]![0]).toContain(`ci.yml/runs?event=pull_request&head_sha=${P1}`);
   });
 
+  it("requires the full-run marker of a ci:full PR and never accepts a smoke-only success (#1688)", async () => {
+    const result = (conclusion: string | null, name = "servers / result") => ({ name, steps: [{ name: "Set up job", conclusion: "success" }, { name: fullVerifiedStep, conclusion }] });
+    const verify = (latest: ReturnType<typeof run>, jobs: unknown[] | undefined) => {
+      vi.stubGlobal("fetch", vi.fn(async (target: string) => target.includes("/actions/runs/7/jobs")
+        ? { ok: !!jobs, status: 500, json: async () => ({ jobs }) } : answer(latest)));
+      return pullRequestVerified(P1, env, true);
+    };
+    const success = run(7, "completed", "success");
+    expect(await verify(success, [{ name: "check" }, result("success")])).toBe(success.html_url);
+    // スモークだけの成功（印の step が skipped）、印のない古い実行、別のジョブの同名の step
+    expect(await verify(success, [result("skipped")])).toBeUndefined();
+    expect(await verify(success, [{ name: "servers / result", steps: [] }])).toBeUndefined();
+    expect(await verify(success, [result("success", "check")])).toBeUndefined();
+    // 印があっても実行全体が失敗なら認めない
+    expect(await verify(run(7, "completed", "failure"), [result("success")])).toBeUndefined();
+    await expect(verify(success, undefined)).rejects.toThrow(/500/);
+  });
+
   it("throws when the API fails so that the caller selects tests as usual", async () => {
     vi.stubGlobal("fetch", vi.fn().mockResolvedValue({ ok: false, status: 403 }));
     await expect(pullRequestVerified(P1, env)).rejects.toThrow(/403/);
@@ -181,6 +199,10 @@ describe("CI wiring for a run without server tests (#1330)", () => {
     expect(result({ PLAN_RESULT: "success", HAS_JOBS: "true", SERVERS_RESULT: "success" })).toBe(0);
     expect(result({ PLAN_RESULT: "failure", HAS_JOBS: "false", SERVERS_RESULT: "skipped" })).toBe(1);
     expect(result({ PLAN_RESULT: "success", HAS_JOBS: "true", SERVERS_RESULT: "skipped" })).toBe(1);
+    // 全件の印は、結果の判定が成功した後に ci:full の PR だけで付ける（#1688）
+    expect(job("plan")).toContain("full: ${{ steps.plan.outputs.full }}");
+    const marker = job("result").indexOf(`- name: ${fullVerifiedStep}\n        if: needs.plan.outputs.full == 'true'\n`);
+    expect(marker).toBeGreaterThan(job("result").indexOf("- name: 選択された実機テストの結果"));
     // 判定に必要な PR の head と base のブランチ、両親と共通祖先の履歴を渡す
     expect(job("plan")).toMatch(/HEAD_SHA: \$\{\{ github\.event\.pull_request\.head\.sha \}\}/);
     expect(job("plan")).toMatch(/BASE_REF: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/);
