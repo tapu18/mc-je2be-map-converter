@@ -18,6 +18,15 @@ export type NbtTag =
 export type NbtTagType = NbtTag["type"] | "end";
 export type NbtCompound = Extract<NbtTag, { type: "compound" }>;
 
+/**
+ * 1.21.5 以降の Java は、型の混ざったリストの compound 以外の要素を、キーが空文字の compound で包んで保存する。
+ * 例：パレットの `{"": "minecraft:stone"}`。中核もこの形で持つ。包まれていれば中身を返す。
+ * SNBT は空のキーを読まない（実測、#1533）ので、コマンドが作った compound とは紛れない。
+ */
+export function unwrapListElement(tag: NbtTag): NbtTag {
+  return tag.type === "compound" && tag.value.size === 1 ? tag.value.get("") ?? tag : tag;
+}
+
 export type Edition = "java" | "bedrock";
 
 const TYPE_IDS: Record<NbtTagType, number> = {

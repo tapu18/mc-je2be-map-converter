@@ -14,13 +14,15 @@ import { generatedHook } from "./hook.ts";
 
 /** コマンドか関数の結果。number は成功、string は失敗の理由、undefined は結果なし（`return` のない関数）。 */
 export type R = number | string | undefined;
-type GeneratedFunction = (context: ExecutionContext, depth: number) => R;
+export type GeneratedFunction = (context: ExecutionContext, depth: number) => R;
 /** [関数の番号, .mcfunction の行番号, 元の行]。IR が要る行は、元の行の代わりに直列化した IR を持つ。 */
 type Line = readonly [fn: number, line: number, source: string, encoded?: 1];
 export interface GeneratedModule {
   ids: readonly string[];
   lines: readonly Line[];
-  make: (rt: GeneratedRuntime) => Record<string, GeneratedFunction>;
+  /** 関数の表か、名前から引くもの（クロージャは初めて引いたときに組み立てる）。 */
+  make: (rt: GeneratedRuntime) => Record<string, GeneratedFunction> | ((id: string) => GeneratedFunction | undefined);
+  runtime?: (state: RuntimeState) => GeneratedRuntime;
 }
 
 /** 予算で止まった。生成コードの入口まで巻き戻す。 */
@@ -46,6 +48,8 @@ export class GeneratedRuntime {
   private readonly terminals: (CommandIR | undefined)[] = [];
   writing: Writing = {timeExpired: () => false};
   nesting = 0;
+  /** これより深い関数は解釈に戻す。解釈はフレームを自前で積むので、ネイティブのスタックを使わない。 */
+  nestable = Infinity;
   /** コマンドブロックのチェーンから呼ばれた（`nativeBlockConditions`）。 */
   chain = false;
   /** 入れ子の executeCommand が使った量。 */
@@ -195,7 +199,8 @@ export class GeneratedRuntime {
     this.n += this.charged[0] - 1;
     this.branches += this.charged[1];
     this.next = this.n;
-    if ("budget" in result || "status" in result) throw new Stop(result);
+    if ("budget" in result) throw new Stop({...result, budget: {...result.budget, instructions: this.n, branches: this.branches}});
+    if ("status" in result) throw new Stop(result);
     if (!result.success && result.error === "score projection failed before native command") throw new Stop(result);
     return toR(result);
   }
@@ -243,35 +248,49 @@ const toOutcome = (value: R): Outcome => value === undefined ? noResult()
   : typeof value === "number" ? {success: true, result: value, explicitReturn: true} : {success: false, error: value, explicitReturn: true};
 
 /** 切り替え。`enabled` が false なら今までどおり解釈する。`entries` は生成コードに入った回数。 */
-export const generated: {enabled: boolean; entries: number; /** 最後に予算で止まったときの結果。 */ stopped?: CommandResult; /** 最初に入ったときに呼ぶ。 */ entered?: () => void} = {enabled: true, entries: 0};
+export const generated: {enabled: boolean; /** 使うモジュールの番号（`installGenerated` に渡した順）。 */ use: number; entries: number; /** 最後に予算で止まったときの結果。 */ stopped?: CommandResult; /** 最初に入ったときに呼ぶ。 */ entered?: () => void} = {enabled: true, use: 0, entries: 0};
 
-/** 生成したモジュールを、差し込み口につなぐ。 */
-export function installGenerated(module: GeneratedModule): void {
+/** 計測と照合で比べる 3 つの方式。`installGenerated(生成したモジュール, closureModule)` の順でつないだときの番号。 */
+export const modes = ["interpreted", "generated", "closure"] as const;
+export type Mode = typeof modes[number];
+export function useMode(mode: Mode): void {
+  generated.enabled = mode !== "interpreted";
+  generated.use = mode === "closure" ? 1 : 0;
+}
+
+/** 生成したモジュールを、差し込み口につなぐ。複数渡すと `generated.use` で切り替える。 */
+export function installGenerated(...modules: readonly GeneratedModule[]): void {
   const sessions = new WeakMap<RuntimeState, {writing?: Writing}>();
-  const runtimes = new WeakMap<RuntimeState, {rt: GeneratedRuntime; functions: Record<string, GeneratedFunction>}>();
+  type Entry = {rt: GeneratedRuntime; lookup: (id: string) => GeneratedFunction | undefined};
+  const runtimes = new WeakMap<RuntimeState, (Entry | undefined)[]>();
   // 生成コードが使った量。それを呼んだ実行の量に足して、ホストへ知らせる。
-  let instructions = 0, branches = 0;
-  const prepare = (state: RuntimeState) => {
-    const rt = new GeneratedRuntime(state, module), {host} = state;
+  let instructions = 0, branches = 0, active: GeneratedRuntime | undefined;
+  const watch = (state: RuntimeState): (Entry | undefined)[] => {
+    const {host} = state;
     if (host) {
       const report = host.executionCharged;
       host.executionCharged = (own, fanned) => {
-        if (rt.nesting) { rt.charged = [own, fanned]; return; }
+        if (active) { active.charged = [own, fanned]; return; }
         report?.(own + instructions, fanned + branches);
         instructions = branches = 0;
       };
     }
-    return {rt, functions: module.make(rt)};
+    return [];
+  };
+  const prepare = (state: RuntimeState, module: GeneratedModule): Entry => {
+    const rt = module.runtime?.(state) ?? new GeneratedRuntime(state, module), functions = module.make(rt);
+    return {rt, lookup: typeof functions === "function" ? functions : id => Object.hasOwn(functions, id) ? functions[id] : undefined};
   };
   generatedHook.session = (state, session) => { sessions.set(state, session as {writing?: Writing}); };
   generatedHook.run = (state, id, context, args, depth) => {
     if (!generated.enabled || args) return;
-    let entry = runtimes.get(state);
-    if (!entry) runtimes.set(state, entry = prepare(state));
-    const run = Object.hasOwn(entry.functions, id) ? entry.functions[id] : undefined;
+    let entries = runtimes.get(state);
+    if (!entries) runtimes.set(state, entries = watch(state));
+    const entry = entries[generated.use] ??= prepare(state, modules[generated.use]!), run = entry.lookup(id);
     const session = sessions.get(state), {rt} = entry;
     // コマンドブロックの中（書き込めない段階）は、委譲を後に回す製品の経路に任せる。
     if (!run || session && !session.writing) return;
+    if (depth + 1 > rt.nestable) return;
     // 解釈に戻した行から、また生成コードに入った。同じ予算で数え続ける。
     if (rt.nesting) {
       rt.nesting++;
@@ -280,6 +299,7 @@ export function installGenerated(module: GeneratedModule): void {
     rt.writing = session?.writing ?? {timeExpired: () => false};
     rt.n = rt.branches = rt.next = 0;
     rt.nesting = 1;
+    active = rt;
     rt.chain = !!state.host?.nativeBlockConditions;
     if (!generated.entries++) generated.entered?.();
     try { return toOutcome(run(context, depth + 1)); }
@@ -291,6 +311,7 @@ export function installGenerated(module: GeneratedModule): void {
       return "success" in error.result ? error.result as Outcome : {success: false, error: "unknown native result"};
     } finally {
       rt.nesting = 0;
+      active = undefined;
       instructions += rt.n;
       branches += rt.branches;
     }

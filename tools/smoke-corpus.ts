@@ -13,6 +13,7 @@ import { ServerProcess } from "../packages/bridge/src/process.ts";
 import { DirLock, freeUdpPort } from "../packages/bridge/src/resources.ts";
 import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
 import { isFailureReason, reasonOrigins, type FailureReason, type ReasonOrigin } from "../packages/runtime-host/src/probe/failure-reasons.ts";
+import {otherCpu, sampleCpu, type CpuSample, type OtherCpu} from "./other-cpu.ts";
 import { failureCodes, installProbe, phases, repeatEvidence, type Counts, type Phase } from "./smoke-corpus-probe.ts";
 
 interface FailureCount { events: number; lines: number }
@@ -128,9 +129,10 @@ function addSpawnedPlayer(world: string, dat: ReturnType<typeof readBedrockLevel
  * Starts BDS on a converted world and watches the init pack, `#minecraft:load` and `ticks` ticks. Moves the world into bdsDir and deletes it.
  * With `player`, a simulated player joins at the world spawn; after the window the probe reports its inventory and
  * right-clicks up to `player.clicks` interactions (#1300), then does `player.actions` in order (#1520). Pass only one of the two.
- * `profile` takes one measurement of tools/tick-profile.ts instead of the stage timing (#1443).
+ * `profile` takes one measurement of tools/tick-profile.ts instead of the stage timing (#1443), and adds the CPU time that
+ * other processes used in the window (#1560).
  */
-export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number; actions?: PlayerAction[]}, profile?: ProfileMode): Promise<Observation & {profile?: TickProfile}> {
+export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number; actions?: PlayerAction[]}, profile?: ProfileMode): Promise<Observation & {profile?: TickProfile; otherCpu?: OtherCpu}> {
   const marker = installProbe(world, ticks, player && {name: simulatedPlayerName, ...player}, profile);
   const dat = readBedrockLevelDat(readFileSync(join(world, "level.dat")));
   const allowCheats = dat.root.tag.value.get("cheatsEnabled")?.value === 1;
@@ -153,7 +155,7 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
     .concat(Object.entries(options).map(([key, value]) => `${key}=${value}`)).join("\n"));
   const installed = join(bdsDir, "worlds", "smoke");
   renameSync(world, installed);
-  const result: Observation & {profile?: TickProfile} = {
+  const result: Observation & {profile?: TickProfile; otherCpu?: OtherCpu} = {
     loaded: false, packStarted: false, loadCompleted: false, observationCompleted: false, ticks: null, contentErrors: 0,
     errors: byPhase(() => ({})), failedLines: byPhase(() => ({})), failureReasons: byPhase(() => ({})), tickTag: null, repeatObserved: null, stats: null, slowTicks: 0,
     ...(player && {player: {spawned: false, inventory: null, candidates: null, clicks: [], clicksCompleted: false, ...(player.actions && {actions: [], actionsCompleted: false})}}),
@@ -162,7 +164,12 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
   let phase: Phase = "startup";
   let end: number | undefined, profiled = "", slowSince = 0, stopReason: string | undefined;
   const proc = new ServerProcess("./bedrock_server", [], {cwd: bdsDir, env: {LD_LIBRARY_PATH: "."}, keepLine: line => line.includes(marker) && !line.includes(marker + "line ") && !line.includes(marker + "reason ")});
+  let cpuStart: CpuSample | undefined;
+  const cpuNow = () => sampleCpu([proc.pid, process.pid]);
+  const cpuEnd = () => { const other = otherCpu(cpuStart, cpuNow()); if (other) result.otherCpu = other; };
   proc.onLine(line => {
+    // The capacity is measured after the window.
+    if (profile === "capacity" && line.includes(marker + "profile_done")) cpuEnd();
     // The profile follows the window.
     if (profile && line.includes(marker + "profile ")) profiled += line.slice(line.indexOf(marker) + marker.length + "profile ".length);
     if (seen && line.includes(marker)) {
@@ -202,6 +209,8 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
     if (event === "startup") result.packStarted = true;
     if (event === "load" || event === "tick") phase = event;
     if (event === "tick") result.loadCompleted = true;
+    if (event === "tick" && profile) cpuStart = cpuNow();
+    if (event === "done" && profile) cpuEnd();
     if (event === "init_failed") add(result.errors[phase], "INITIALIZATION_FAILED");
     if (event === "tick_stopped") add(result.errors[phase], "TICK_STOPPED");
     recordFailure(result, fields);
