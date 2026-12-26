@@ -21,7 +21,7 @@ export interface TickProfiler {
 }
 
 /** Host operations and delegated commands that change nothing a later read could see. */
-const reads = /^(?:entities|entityById|random|shuffle|takeRewards|broadcast|entityPredicateFlag|lookedAtEntity|isBlockLoaded|relatedEntities|entityMotion|entityUuid|hasNativeBlockCondition|matchBlock|worldSpawn|isLoaded|heightmapY|worldTime|gameRule|diagnostic|unsupportedLine|functionStarted|functionFailure|executionCharged|read[A-Z]\w*|runNative:(?:gamerule|particle|playsound|stopsound|say|tellraw|title))$/;
+const reads = /^(?:entities|entityById|random|shuffle|takeRewards|broadcast|entityPredicateFlag|lookedAtEntity|isBlockLoaded|relatedEntities|entityMotion|entityUuid|hasNativeBlockCondition|matchBlock|worldSpawn|isLoaded|heightmapY|worldTime|gameRule|diagnostic|unsupportedLine|blockWriteRun|functionStarted|functionFailure|executionCharged|read[A-Z]\w*|runNative:(?:gamerule|particle|playsound|stopsound|say|tellraw|title))$/;
 
 export function entitiesShape(hint: {tags: readonly string[]; playersOnly: boolean} | undefined): string {
   return `entities${hint?.playersOnly ? "[players]" : hint?.tags.length ? "[tags]" : ""}`;

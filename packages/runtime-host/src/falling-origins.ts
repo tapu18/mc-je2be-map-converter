@@ -1,4 +1,4 @@
-import { containerLockKey, dimensionId, type FallingJavaBlock, type Position } from "@je2be/core/host";
+import { BEDROCK_BLOCK_LIMIT, containerLockKey, dimensionId, type FallingJavaBlock, type Position } from "@je2be/core/host";
 import { system, world, type Entity, type Vector3 } from "@minecraft/server";
 import { contains, writtenBounds, type Bounds } from "./block-writes.ts";
 import { blockBox, volume } from "./fill-split.ts";
@@ -27,7 +27,20 @@ const origins = new Map<string, string>();
 /** Bedrock type by entity ID, or null for a block that nobody followed. */
 const fallen = new Map<string, string | null>();
 
-export function followFallingBlocks(value: boolean): void { following = value; origins.clear(); }
+/** The boxes that a run of block writes has written so far, by dimension and corners. Undefined outside a run. */
+let written: Map<string, {dimension: string; box: Bounds}> | undefined;
+
+export function followFallingBlocks(value: boolean): void { following = value; origins.clear(); written = undefined; }
+
+/**
+ * Lines that only write blocks follow each other from here on, or no longer do (#1692). Nothing falls or asks what fell
+ * between them, so the last one is early enough to look at what all of them left.
+ */
+export function fallableWriteRun(open: boolean): void {
+  const boxes = written;
+  written = open ? new Map() : undefined;
+  if (boxes?.size) followRun([...boxes.values()]);
+}
 
 function remember(dimension: string, [x, y, z]: Position, type: string | undefined): void {
   const key = containerLockKey(dimensionId(dimension), [x, y, z]);
@@ -55,15 +68,56 @@ export function followFallable(dimension: string, {x, y, z}: Vector3): void {
 /** The same for a delegated command that wrote blocks. */
 export function followFallableWrite(dimension: string, origin: Position | undefined, command: string): void {
   if (!following) return;
-  for (const {from, to} of writtenBounds(origin, command) ?? []) {
-    const box = blockBox([from, to]);
-    if (box.from.every((n, axis) => n === box.to[axis])) { followFallable(dimension, {x: box.from[0], y: box.from[1], z: box.from[2]}); continue; }
-    followBox(dimension, box);
+  for (const {from, to} of writtenBounds(origin, command) ?? []) followWritten(dimension, blockBox([from, to]));
+}
+/** The same for a write of one block. */
+export function followFallableAt(dimension: string, at: Position): void {
+  if (following) followWritten(dimension, {from: at, to: at});
+}
+
+function followWritten(dimension: string, box: Bounds): void {
+  if (written) written.set(`${dimensionId(dimension)} ${box.from.join(" ")} ${box.to.join(" ")}`, {dimension, box});
+  else followBox(dimension, box);
+}
+
+/**
+ * One query of a box this large costs as much as one of a row of blocks (docs/findings/08-性能/1692-write-runs.md), so the
+ * boxes in it share one, unless it finds more blocks that can fall than this. Sorting those out would cost more.
+ */
+const sharedVolume = BEDROCK_BLOCK_LIMIT, sharedFinds = 64;
+
+function followRun(boxes: readonly {dimension: string; box: Bounds}[]): void {
+  const regions: {dimension: string; hull: Bounds; boxes: Bounds[]}[] = [];
+  for (const {dimension, box} of boxes) {
+    const near = regions.find(region => region.dimension === dimension && volume(hullOf(region.hull, box)) <= sharedVolume);
+    if (near) { near.hull = hullOf(near.hull, box); near.boxes.push(box); } else regions.push({dimension, hull: box, boxes: [box]});
   }
+  for (const {dimension, hull, boxes} of regions) {
+    // The query also fails where a part of the hull is not loaded or outside the world.
+    if (boxes.length === 1 || !followHull(dimension, hull, boxes)) for (const box of boxes) followBox(dimension, box);
+  }
+}
+const hullOf = (a: Bounds, b: Bounds): Bounds => ({
+  from: a.from.map((n, axis) => Math.min(n, b.from[axis]!)) as Position, to: a.to.map((n, axis) => Math.max(n, b.to[axis]!)) as Position,
+});
+
+function followHull(dimension: string, {from, to: [x2, top, z2]}: Bounds, boxes: readonly Bounds[]): boolean {
+  const found = attempt(() => find(dimension, {from, to: [x2, top + 1, z2]}, fallableTypes, sharedFinds));
+  if (!found.ok) return false;
+  // Only the written positions: a block that already fell elsewhere may not have been identified yet.
+  if (origins.size) for (const box of boxes) forgetBox(dimensionId(dimension), box);
+  for (const at of found.value) {
+    const [x, y, z] = at;
+    if (boxes.some(box => contains(box, at))) remember(dimension, at, typeAt(dimension, {x, y, z}));
+    // What stands on a written block can fall next, with the column above it.
+    else if (boxes.some(box => box.to[1] === y - 1 && contains(box, [x, y - 1, z]))) followFallable(dimension, {x, y, z});
+  }
+  return true;
 }
 
 function followBox(dimension: string, box: Bounds): void {
   const {from: [x1, y1, z1], to: [x2, top, z2]} = box;
+  if (volume(box) === 1) return followFallable(dimension, {x: x1, y: y1, z: z1});
   if (origins.size) forgetBox(dimensionId(dimension), box);
   // The layer on top of the box has lost its support if the command removed it. One query reads both: each costs more
   // than a small write itself (#1511).
