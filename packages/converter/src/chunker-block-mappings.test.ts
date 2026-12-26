@@ -75,7 +75,10 @@ it("corrects the terrain of the blocks that the input's own Chunker mappings do 
   const rules = () => (JSON.parse(readFileSync(output, "utf8")) as { identifiers: { old_identifier: string; old_state_values?: Record<string, string>; new_state_values?: Record<string, unknown> }[] }).identifiers;
   try {
     writeChunkerBlockMappings(dir, output);
-    expect([...new Set(rules().map(rule => rule.old_identifier))]).toEqual(["minecraft:lever", "minecraft:bamboo", "minecraft:sweet_berry_bush"]);
+    expect([...new Set(rules().map(rule => rule.old_identifier))]).toEqual(["minecraft:lever", "minecraft:bamboo", "minecraft:sweet_berry_bush",
+      "minecraft:kelp_plant", "minecraft:twisting_vines_plant", "minecraft:weeping_vines_plant", "minecraft:cave_vines_plant", "minecraft:mushroom_stem"]);
+    const stems = rules().filter(rule => rule.old_identifier === "minecraft:mushroom_stem");
+    expect(stems.map(rule => rule.new_state_values?.huge_mushroom_bits)).toEqual([0, ...Array<number>(15).fill(10)]);
     // Chunker swaps the thickness (`age`) and `stage`.
     expect(rules().find(rule => rule.old_identifier === "minecraft:bamboo" && rule.old_state_values?.age === "1" && rule.old_state_values.stage === "0")?.new_state_values).toMatchObject({ bamboo_stalk_thickness: "thick" });
     const own = { old_identifier: "minecraft:bamboo", new_identifier: "minecraft:stone" };
@@ -84,4 +87,24 @@ it("corrects the terrain of the blocks that the input's own Chunker mappings do 
     expect(rules().filter(rule => rule.old_identifier === "minecraft:bamboo")).toEqual([own]);
     expect(rules().some(rule => rule.old_identifier === "minecraft:sweet_berry_bush")).toBe(true);
   } finally { rmSync(dir, { recursive: true, force: true }); }
+});
+
+it("writes the states that Bedrock gives the meaning of the Java ones (#1569)", () => {
+  const row = (id: string, states: Record<string, string>, bedrock: string, be: Record<string, string | number | boolean>) =>
+    ({ java: { id: `minecraft:${id}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: be } });
+  const mappings = commandMappings({ schemaVersion: 1, source: GEYSER_SOURCE, items: [], blocks: [
+    row("hopper", { enabled: "true", facing: "down" }, "hopper", { facing_direction: 0, toggle_bit: true }),
+    row("small_dripleaf", { facing: "north", half: "lower" }, "small_dripleaf_block", { "minecraft:cardinal_direction": "west", upper_block_bit: false }),
+    row("crafter", { orientation: "up_east" }, "crafter", { orientation: "up_east" }),
+    row("crafter", { orientation: "down_east" }, "crafter", { orientation: "down_east" }),
+    row("oak_hanging_sign", { attached: "false", rotation: "5" }, "oak_hanging_sign", { attached_bit: false, facing_direction: 2, ground_sign_direction: 5, hanging: true }),
+    row("oak_wall_hanging_sign", { facing: "north" }, "oak_hanging_sign", { attached_bit: true, facing_direction: 2, ground_sign_direction: 8, hanging: false }),
+  ] });
+  const states = (id: string, java: Record<string, string>) => mappings.block(`minecraft:${id}`, java);
+  expect(states("hopper", { enabled: "true", facing: "down" })).toMatchObject({ target: { states: { toggle_bit: false } } });
+  expect(states("small_dripleaf", { facing: "north", half: "lower" })).toMatchObject({ target: { states: { "minecraft:cardinal_direction": "north" } } });
+  expect(states("crafter", { orientation: "up_east" })).toMatchObject({ target: { states: { orientation: "up_west" } } });
+  expect(states("crafter", { orientation: "down_east" })).toMatchObject({ target: { states: { orientation: "down_east" } } });
+  expect(states("oak_hanging_sign", { attached: "false", rotation: "5" })).toMatchObject({ target: { states: { facing_direction: 4, ground_sign_direction: 5 } } });
+  expect(states("oak_wall_hanging_sign", { facing: "north" })).toMatchObject({ target: { states: { attached_bit: false, facing_direction: 2, ground_sign_direction: 0 } } });
 });
