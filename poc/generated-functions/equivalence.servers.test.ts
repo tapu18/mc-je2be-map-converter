@@ -7,9 +7,11 @@ import type { Datapacks } from "../../packages/core/src/runtime/datapacks.ts";
 import { bundle } from "./bundle.ts";
 import type * as Equivalence from "./equivalence.ts";
 import { generateFunctions } from "./generate.ts";
+import type { Mode } from "./runtime.ts";
 import { convertFunctions, functions } from "./workload.ts";
 
 // 差し込んだバンドルを Node で動かす。サーバーは起動しないが、変換に生成データが要るのでこの設定で流す。
+const modes = ["generated", "closure"] as const;
 let root: string, module: typeof Equivalence, datapacks: Datapacks;
 async function load(all: Record<string, readonly string[]>) {
   const {converted} = await convertFunctions(all);
@@ -33,18 +35,26 @@ describe("generated functions against the interpreter", () => {
     expect(generated.refused).toEqual([]);
     for (const name of Object.keys(functions).filter(name => !["forever", "branches"].includes(name) && !name.startsWith("fan"))) {
       const id = `bench:${name}`;
-      expect(module.observe(datapacks, id, true), id).toEqual(module.observe(datapacks, id, false));
-      // コマンドブロックのチェーンから呼ばれたとき。
-      const chain = module.observe(datapacks, id, true, 2, true);
-      expect(chain, id).toEqual(module.observe(datapacks, id, false, 2, true));
-      if (name === "shape") expect(chain.changes.some(line => line.includes("execute if block ~ ~-1 ~ minecraft:stone"))).toBe(true);
+      const plain = module.observe(datapacks, id, "interpreted"), chain = module.observe(datapacks, id, "interpreted", 2, true);
+      for (const mode of modes) {
+        expect(module.observe(datapacks, id, mode), `${id} ${mode}`).toEqual(plain);
+        // コマンドブロックのチェーンから呼ばれたとき。
+        const chained = module.observe(datapacks, id, mode, 2, true);
+        expect(chained, `${id} ${mode}`).toEqual(chain);
+        if (name === "shape") expect(chained.changes.some(line => line.includes("execute if block ~ ~-1 ~ minecraft:stone"))).toBe(true);
+      }
     }
   });
 
+  it("assembles the same lines into closures as the generator writes as code", async () => {
+    const generated = await load(functions), closures = module.assembleAll(datapacks);
+    expect(closures).toEqual({kinds: generated.kinds, reasons: generated.reasons, refused: generated.refused.map(({id}) => id).sort()});
+  });
+
   it("stops at the same budget and names the function line", async () => {
-    const stopped = (name: string, enabled: boolean) => (module.observe(datapacks, `bench:${name}`, enabled, 1).stopped as unknown as {error: string; budget: {limit: string; origin: object; depth: number}});
-    for (const [name, limit] of [["forever", "depth"], ["fan0", "instructions"]] as const) {
-      const interpreted = stopped(name, false), code = stopped(name, true);
+    const stopped = (name: string, mode: Mode) => (module.observe(datapacks, `bench:${name}`, mode, 1).stopped as unknown as {error: string; budget: {limit: string; origin: object; depth: number}});
+    for (const mode of modes) for (const [name, limit] of [["forever", "depth"], ["fan0", "instructions"]] as const) {
+      const interpreted = stopped(name, "interpreted"), code = stopped(name, mode);
       expect(interpreted.budget.limit).toBe(limit);
       expect(code.error).toBe(interpreted.error);
       expect(code.budget.limit).toBe(limit);
