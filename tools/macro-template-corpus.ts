@@ -1,6 +1,6 @@
 // 配布マップのマクロ行を #316 の型紙（compileMacroTemplate）に通し、成功と診断の理由を数える（#349）。
 // 使い方:
-//   python3 -I scripts/dump_commands.py sample-map > <scratch>/commands.jsonl
+//   python3 -I scripts/dump_commands.py worlds > <scratch>/commands.jsonl
 //   node tools/macro-template-corpus.ts <scratch>/commands.jsonl [--grammars <servers/grammars>] [--bench]
 //
 // 文法はデータパック変換（packages/converter/src/datapacks.ts）と同じく pack_format の範囲で選ぶ。

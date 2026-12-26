@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Private JSONL input for macro tracing. Never publish the output.
 
-Usage: python3 -I scripts/dump_macro_sources.py <sample-map directory> > /tmp/macro-sources.jsonl
+Usage: python3 -I scripts/dump_macro_sources.py <worlds directory> > /tmp/macro-sources.jsonl
 Each world/standalone pack is isolated; function IDs and commands are private.
 This mirrors dump_commands.py's archive traversal and does not resolve enabled packs,
 pack priority, overlays or function tags.

@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { gzipSync } from "node:zlib";
@@ -75,4 +75,17 @@ it("lays no overlay without a world version, and reads the directories the pack'
 });
 it("keeps both directory names for a version outside the catalog", () => {
   expect(dump({ "level.dat": levelDat(1), ...inFolder("datapacks/demo/") }).commands).toEqual(["say base current", "say base legacy", "say replaced"]);
+});
+it("counts the same lines in the other usage surveys", () => {
+  const dir = mkdtempSync(join(tmpdir(), "select-pack-files-"));
+  try {
+    const archive = join(dir, "map.zip");
+    new AdmZip(zipOf({ "level.dat": levelDat(3700), ...inFolder("datapacks/one/"), "datapacks/two.zip": zipOf(pack) })).writeZip(archive);
+    writeFileSync(join(dir, "commands.json"), JSON.stringify({ children: { say: { type: "literal" } } }));
+    writeFileSync(join(dir, "registries.json"), "{}");
+    const run = (...args: string[]) => execFileSync("python3", ["-I", ...args], { encoding: "utf8" });
+    const lines = legacy.commands.length * 2;
+    expect(JSON.parse(run("scripts/command_patterns.py", "--reports", dir, archive))).toMatchObject({ maps: 1, functionLines: lines });
+    expect(run("scripts/datapack_features.py", archive)).toContain(`実行行=${lines} `);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -5,7 +5,7 @@
 集計（tools/parse-corpus.ts）は件数と失敗の分類だけを出す。
 
 Usage:
-    python3 -I scripts/dump_commands.py [sample-map ...] [--definitions <scratch>/definitions.jsonl] > <scratch>/commands.jsonl
+    python3 -I scripts/dump_commands.py [worlds ...] [--definitions <scratch>/definitions.jsonl] > <scratch>/commands.jsonl
 
 --definitions は predicate・進捗の原文 JSON を別のローカルファイルに抽出する。公開しないこと。
 
@@ -168,7 +168,7 @@ def scan(z, emit, emit_definition=None):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("inputs", nargs="*", default=["sample-map"])
+    parser.add_argument("inputs", nargs="*", default=["worlds"])
     parser.add_argument("--definitions", help="private JSONL output for predicate/advancement definitions")
     args = parser.parse_args()
     inputs = args.inputs

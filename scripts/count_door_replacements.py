@@ -2,7 +2,7 @@
 """ドアを置き換えるコマンドと、ドアの真下のブロックを数える（#997）。
 
 Read-only ZIP survey. マップ番号と件数だけを出す。コマンドの文面や座標は出さない。
-Usage: python3 -I scripts/count_door_replacements.py /path/to/sample-map
+Usage: python3 -I scripts/count_door_replacements.py /path/to/worlds
 
 - setblock・fill：ブロック引数がドアの行。絶対座標なら保存地形で真下のブロックを見る。相対座標は unresolved に数える
 - clone：絶対座標で、コピー元の保存地形にドアの下半分がある行。コピー先のドアの真下（コピー後）を見る

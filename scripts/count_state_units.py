@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Read-only #391 survey: aggregate counts only, never emit map commands or IDs.
 
-Usage: python3 -I scripts/count_state_units.py /path/to/sample-map
+Usage: python3 -I scripts/count_state_units.py /path/to/worlds
 Includes saved objectives/storage and literal names in commands (even disabled packs).
 Dynamic macro IDs are counted separately; these are not a bound on runtime growth.
 """
