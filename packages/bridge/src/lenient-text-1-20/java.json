@@ -1,0 +1,1286 @@
+{
+ "1.20.2": {
+  "5": {
+   "argument": "{\"text\":\"5\"}",
+   "name": "{\"text\":\"5\"}"
+  },
+  "\"a\"": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"red\"}": {
+   "argument": "{\"color\":\"red\",\"text\":\"a\"}",
+   "name": "{\"color\":\"red\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#FF0000\"}": {
+   "argument": "{\"color\":\"#FF0000\",\"text\":\"a\"}",
+   "name": "{\"color\":\"#FF0000\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":true}": {
+   "argument": "{\"bold\":true,\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":false}": {
+   "argument": "{\"bold\":false,\"text\":\"a\"}",
+   "name": "{\"bold\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"nocolor\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"reset\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"RED\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"bold\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#fff\"}": {
+   "argument": "{\"color\":\"#000FFF\",\"text\":\"a\"}",
+   "name": "{\"color\":\"#000FFF\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#GGGGGG\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#1234567\"}": {
+   "argument": "{\"color\":\"#1234567\",\"text\":\"a\"}",
+   "name": "{\"color\":\"#1234567\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#-1\"}": {
+   "argument": "{\"color\":\"#FFFFFFFF\",\"text\":\"a\"}",
+   "name": "{\"color\":\"#FFFFFFFF\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":5}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":true}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":[\"red\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"nocolor\",\"bold\":true,\"extra\":[{\"text\":\"b\",\"color\":\"nocolor\"}]}": {
+   "argument": "{\"bold\":true,\"extra\":[{\"text\":\"b\"}],\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"extra\":[{\"text\":\"b\"}],\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"red\",\"extra\":[{\"text\":\"b\",\"color\":\"nocolor\"},{\"text\":\"c\",\"color\":\"reset\"}]}": {
+   "argument": "{\"color\":\"red\",\"extra\":[{\"text\":\"b\"},{\"text\":\"c\"}],\"text\":\"a\"}",
+   "name": "{\"color\":\"red\",\"extra\":[{\"text\":\"b\"},{\"text\":\"c\"}],\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":\"true\"}": {
+   "argument": "{\"bold\":true,\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":\"TRUE\"}": {
+   "argument": "{\"bold\":true,\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":\"false\"}": {
+   "argument": "{\"bold\":false,\"text\":\"a\"}",
+   "name": "{\"bold\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":\"yes\"}": {
+   "argument": "{\"bold\":false,\"text\":\"a\"}",
+   "name": "{\"bold\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":\"\"}": {
+   "argument": "{\"bold\":false,\"text\":\"a\"}",
+   "name": "{\"bold\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":1}": {
+   "argument": "{\"bold\":false,\"text\":\"a\"}",
+   "name": "{\"bold\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":0}": {
+   "argument": "{\"bold\":false,\"text\":\"a\"}",
+   "name": "{\"bold\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":1.0}": {
+   "argument": "{\"bold\":false,\"text\":\"a\"}",
+   "name": "{\"bold\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":[true]}": {
+   "argument": "{\"bold\":true,\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":[\"true\"]}": {
+   "argument": "{\"bold\":true,\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"italic\":\"true\",\"underlined\":\"false\",\"strikethrough\":\"TRUE\",\"obfuscated\":1}": {
+   "argument": "{\"italic\":true,\"underlined\":false,\"strikethrough\":true,\"obfuscated\":false,\"text\":\"a\"}",
+   "name": "{\"italic\":true,\"underlined\":false,\"strikethrough\":true,\"obfuscated\":false,\"text\":\"a\"}"
+  },
+  "{\"text\":5}": {
+   "argument": "{\"text\":\"5\"}",
+   "name": "{\"text\":\"5\"}"
+  },
+  "{\"text\":1.50}": {
+   "argument": "{\"text\":\"1.50\"}",
+   "name": "{\"text\":\"1.50\"}"
+  },
+  "{\"text\":1e3}": {
+   "argument": "{\"text\":\"1e3\"}",
+   "name": "{\"text\":\"1e3\"}"
+  },
+  "{\"text\":true}": {
+   "argument": "{\"text\":\"true\"}",
+   "name": "{\"text\":\"true\"}"
+  },
+  "{\"text\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":[\"b\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "1.50": {
+   "argument": "{\"text\":\"1.50\"}",
+   "name": "{\"text\":\"1.50\"}"
+  },
+  "true": {
+   "argument": "{\"text\":\"true\"}",
+   "name": "{\"text\":\"true\"}"
+  },
+  "null": {
+   "argument": null,
+   "name": null
+  },
+  "[]": {
+   "argument": null,
+   "name": null
+  },
+  "{}": {
+   "argument": null,
+   "name": null
+  },
+  "[\"a\"]": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "[\"a\",5,true,1.50]": {
+   "argument": "{\"extra\":[{\"text\":\"5\"},{\"text\":\"true\"},{\"text\":\"1.50\"}],\"text\":\"a\"}",
+   "name": "{\"extra\":[{\"text\":\"5\"},{\"text\":\"true\"},{\"text\":\"1.50\"}],\"text\":\"a\"}"
+  },
+  "[[\"a\"],\"b\"]": {
+   "argument": "{\"extra\":[{\"text\":\"b\"}],\"text\":\"a\"}",
+   "name": "{\"extra\":[{\"text\":\"b\"}],\"text\":\"a\"}"
+  },
+  "[5]": {
+   "argument": "{\"text\":\"5\"}",
+   "name": "{\"text\":\"5\"}"
+  },
+  "[\"a\",null]": {
+   "argument": null,
+   "name": null
+  },
+  "[{\"text\":\"a\",\"bold\":\"true\"},{\"text\":\"b\",\"bold\":\"false\"}]": {
+   "argument": "{\"bold\":true,\"extra\":[{\"bold\":false,\"text\":\"b\"}],\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"extra\":[{\"bold\":false,\"text\":\"b\"}],\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"extra\":[]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":\"b\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":{\"text\":\"b\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":[5,true]}": {
+   "argument": "{\"extra\":[{\"text\":\"5\"},{\"text\":\"true\"}],\"text\":\"a\"}",
+   "name": "{\"extra\":[{\"text\":\"5\"},{\"text\":\"true\"}],\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"extra\":[[\"b\",\"c\"]]}": {
+   "argument": "{\"extra\":[{\"extra\":[{\"text\":\"c\"}],\"text\":\"b\"}],\"text\":\"a\"}",
+   "name": "{\"extra\":[{\"extra\":[{\"text\":\"c\"}],\"text\":\"b\"}],\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"extra\":[\"b\",{\"text\":\"c\",\"color\":\"nocolor\"}]}": {
+   "argument": "{\"extra\":[{\"text\":\"b\"},{\"text\":\"c\"}],\"text\":\"a\"}",
+   "name": "{\"extra\":[{\"text\":\"b\"},{\"text\":\"c\"}],\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"extra\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"extra\":[\"a\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"translate\":\"a\",\"text\":\"b\"}": {
+   "argument": "{\"text\":\"b\"}",
+   "name": "{\"text\":\"b\"}"
+  },
+  "{\"text\":\"a\",\"unknown\":1}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"type\":\"text\",\"text\":\"a\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"type\":\"nope\",\"text\":\"a\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"type\":\"translatable\",\"text\":\"a\",\"translate\":\"b\"}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"translate\":5}": {
+   "argument": "{\"translate\":\"5\"}",
+   "name": "{\"translate\":\"5\"}"
+  },
+  "{\"translate\":\"%s\",\"with\":[5]}": {
+   "argument": "{\"translate\":\"%s\",\"with\":[\"5\"]}",
+   "name": "{\"translate\":\"%s\",\"with\":[\"5\"]}"
+  },
+  "{\"translate\":\"%s%s\",\"with\":[true,\"a\"]}": {
+   "argument": "{\"translate\":\"%s%s\",\"with\":[\"true\",\"a\"]}",
+   "name": "{\"translate\":\"%s%s\",\"with\":[\"true\",\"a\"]}"
+  },
+  "{\"translate\":\"a\",\"with\":[]}": {
+   "argument": "{\"translate\":\"a\"}",
+   "name": "{\"translate\":\"a\"}"
+  },
+  "{\"translate\":\"%s\",\"with\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\",\"color\":\"nocolor\"}]}": {
+   "argument": "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\"}]}",
+   "name": "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\"}]}"
+  },
+  "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\"}]}": {
+   "argument": "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\"}]}",
+   "name": "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\"}]}"
+  },
+  "{\"translate\":\"a\",\"fallback\":5}": {
+   "argument": "{\"translate\":\"a\",\"fallback\":\"5\"}",
+   "name": "{\"translate\":\"a\",\"fallback\":\"5\"}"
+  },
+  "{\"translate\":\"a\",\"fallback\":\"b\"}": {
+   "argument": "{\"translate\":\"a\",\"fallback\":\"b\"}",
+   "name": "{\"translate\":\"a\",\"fallback\":\"b\"}"
+  },
+  "{\"translate\":\"a\",\"fallback\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"translate\":\"%s\",\"with\":[[\"a\",\"b\"]]}": {
+   "argument": "{\"translate\":\"%s\",\"with\":[{\"extra\":[{\"text\":\"b\"}],\"text\":\"a\"}]}",
+   "name": "{\"translate\":\"%s\",\"with\":[{\"extra\":[{\"text\":\"b\"}],\"text\":\"a\"}]}"
+  },
+  "{\"translate\":\"%s\",\"with\":[null]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}": {
+   "argument": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}",
+   "name": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}"
+  },
+  "{\"score\":{\"name\":\"a\",\"objective\":\"b\",\"value\":\"3\"}}": {
+   "argument": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}",
+   "name": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}"
+  },
+  "{\"score\":{\"name\":5,\"objective\":6}}": {
+   "argument": "{\"score\":{\"name\":\"5\",\"objective\":\"6\"}}",
+   "name": "{\"score\":{\"name\":\"5\",\"objective\":\"6\"}}"
+  },
+  "{\"score\":{\"name\":\"a\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"score\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"selector\":\"@s\"}": {
+   "argument": "{\"selector\":\"@s\"}",
+   "name": "{\"selector\":\"@s\"}"
+  },
+  "{\"selector\":5}": {
+   "argument": "{\"selector\":\"5\"}",
+   "name": "{\"selector\":\"5\"}"
+  },
+  "{\"selector\":\"not a selector\"}": {
+   "argument": "{\"selector\":\"not a selector\"}",
+   "name": "{\"selector\":\"not a selector\"}"
+  },
+  "{\"selector\":\"@s\",\"separator\":5}": {
+   "argument": "{\"selector\":\"@s\",\"separator\":{\"text\":\"5\"}}",
+   "name": "{\"selector\":\"@s\",\"separator\":{\"text\":\"5\"}}"
+  },
+  "{\"selector\":\"@s\",\"separator\":{\"text\":\"-\",\"color\":\"nocolor\"}}": {
+   "argument": "{\"selector\":\"@s\",\"separator\":{\"text\":\"-\"}}",
+   "name": "{\"selector\":\"@s\",\"separator\":{\"text\":\"-\"}}"
+  },
+  "{\"selector\":\"@s\",\"separator\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"keybind\":\"key.jump\"}": {
+   "argument": "{\"keybind\":\"key.jump\"}",
+   "name": "{\"keybind\":\"key.jump\"}"
+  },
+  "{\"keybind\":5}": {
+   "argument": "{\"keybind\":\"5\"}",
+   "name": "{\"keybind\":\"5\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\"}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":false,\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":false,\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"interpret\":true}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"interpret\":\"true\"}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"interpret\":1}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":false,\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":false,\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"B C\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":5,\"storage\":\"b:c\"}": {
+   "argument": "{\"nbt\":\"5\",\"interpret\":false,\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"5\",\"interpret\":false,\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"entity\":\"@s\"}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":false,\"entity\":\"@s\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":false,\"entity\":\"@s\"}"
+  },
+  "{\"nbt\":\"a\",\"block\":\"~ ~ ~\"}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":false,\"block\":\"~ ~ ~\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":false,\"block\":\"~ ~ ~\"}"
+  },
+  "{\"nbt\":\"a[\",\"entity\":\"@s\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":\"a\",\"entity\":\"@s\",\"storage\":\"b:c\"}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":false,\"entity\":\"@s\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":false,\"entity\":\"@s\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"separator\":5}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":false,\"separator\":{\"text\":\"5\"},\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":false,\"separator\":{\"text\":\"5\"},\"storage\":\"b:c\"}"
+  },
+  "{\"text\":\"a\",\"insertion\":5}": {
+   "argument": "{\"insertion\":\"5\",\"text\":\"a\"}",
+   "name": "{\"insertion\":\"5\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"insertion\":true}": {
+   "argument": "{\"insertion\":\"true\",\"text\":\"a\"}",
+   "name": "{\"insertion\":\"true\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"insertion\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"insertion\":[\"b\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"font\":\"minecraft:uniform\"}": {
+   "argument": "{\"font\":\"minecraft:uniform\",\"text\":\"a\"}",
+   "name": "{\"font\":\"minecraft:uniform\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"font\":\"uniform\"}": {
+   "argument": "{\"font\":\"minecraft:uniform\",\"text\":\"a\"}",
+   "name": "{\"font\":\"minecraft:uniform\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"font\":\"Not Valid\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"font\":5}": {
+   "argument": "{\"font\":\"minecraft:5\",\"text\":\"a\"}",
+   "name": "{\"font\":\"minecraft:5\",\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"font\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":\"/say a\"}}": {
+   "argument": "{\"clickEvent\":{\"action\":\"run_command\",\"value\":\"/say a\"},\"text\":\"a\"}",
+   "name": "{\"clickEvent\":{\"action\":\"run_command\",\"value\":\"/say a\"},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":5}}": {
+   "argument": "{\"clickEvent\":{\"action\":\"run_command\",\"value\":\"5\"},\"text\":\"a\"}",
+   "name": "{\"clickEvent\":{\"action\":\"run_command\",\"value\":\"5\"},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"nope\",\"value\":\"a\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"value\":\"a\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"open_file\",\"value\":\"a\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"change_page\",\"value\":2}}": {
+   "argument": "{\"clickEvent\":{\"action\":\"change_page\",\"value\":\"2\"},\"text\":\"a\"}",
+   "name": "{\"clickEvent\":{\"action\":\"change_page\",\"value\":\"2\"},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":5,\"value\":\"a\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":null}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"RUN_COMMAND\",\"value\":\"a\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":\"b\"}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":5}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"5\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"5\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\",\"color\":\"nocolor\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"value\":\"b\"}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"value\":{\"text\":\"b\",\"bold\":\"true\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"bold\":true,\"text\":\"b\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"bold\":true,\"text\":\"b\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"nope\",\"contents\":\"b\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"contents\":\"b\"}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{}}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":\"minecraft:stick\"}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"count\":\"2\"}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:nope\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:air\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:air\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:grass\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:grass\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:grass\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a:1b}\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a:1b}\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a:1b}\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"value\":\"{id:\\\"minecraft:stick\\\",Count:1b}\"}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\"}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\"}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\"}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\",\"name\":{\"text\":\"b\",\"color\":\"nocolor\"}}}}": {
+   "argument": "{\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\",\"name\":{\"text\":\"b\"}}},\"text\":\"a\"}",
+   "name": "{\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\",\"name\":{\"text\":\"b\"}}},\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"nope\"}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{'text':'a'}": {
+   "argument": null,
+   "name": null
+  },
+  "{text:\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":a}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",}": {
+   "argument": null,
+   "name": null
+  },
+  "[\"a\",]": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\"} b": {
+   "argument": null,
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"color\":True}": {
+   "argument": "{\"text\":\"a\"}",
+   "name": "{\"text\":\"a\"}"
+  },
+  "{\"text\":\"a\",\"bold\":TRUE}": {
+   "argument": "{\"bold\":true,\"text\":\"a\"}",
+   "name": "{\"bold\":true,\"text\":\"a\"}"
+  },
+  "{\"text\"=\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\";\"bold\":true}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":tru}": {
+   "argument": null,
+   "name": null
+  }
+ },
+ "1.20.4": {
+  "5": {
+   "argument": null,
+   "name": null
+  },
+  "\"a\"": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\"}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",\"color\":\"red\"}": {
+   "argument": "{\"text\":\"a\",\"color\":\"red\"}",
+   "name": "{\"text\":\"a\",\"color\":\"red\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#FF0000\"}": {
+   "argument": "{\"text\":\"a\",\"color\":\"#FF0000\"}",
+   "name": "{\"text\":\"a\",\"color\":\"#FF0000\"}"
+  },
+  "{\"text\":\"a\",\"bold\":true}": {
+   "argument": "{\"text\":\"a\",\"bold\":true}",
+   "name": "{\"text\":\"a\",\"bold\":true}"
+  },
+  "{\"text\":\"a\",\"bold\":false}": {
+   "argument": "{\"text\":\"a\",\"bold\":false}",
+   "name": "{\"text\":\"a\",\"bold\":false}"
+  },
+  "{\"text\":\"a\",\"color\":\"nocolor\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"reset\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"RED\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"bold\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"#fff\"}": {
+   "argument": "{\"text\":\"a\",\"color\":\"#000FFF\"}",
+   "name": "{\"text\":\"a\",\"color\":\"#000FFF\"}"
+  },
+  "{\"text\":\"a\",\"color\":\"#GGGGGG\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"#\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"#1234567\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"#-1\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":true}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":null}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",\"color\":[\"red\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"nocolor\",\"bold\":true,\"extra\":[{\"text\":\"b\",\"color\":\"nocolor\"}]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":\"red\",\"extra\":[{\"text\":\"b\",\"color\":\"nocolor\"},{\"text\":\"c\",\"color\":\"reset\"}]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":\"true\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":\"TRUE\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":\"false\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":\"yes\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":\"\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":1}": {
+   "argument": "{\"text\":\"a\",\"bold\":true}",
+   "name": "{\"text\":\"a\",\"bold\":true}"
+  },
+  "{\"text\":\"a\",\"bold\":0}": {
+   "argument": "{\"text\":\"a\",\"bold\":false}",
+   "name": "{\"text\":\"a\",\"bold\":false}"
+  },
+  "{\"text\":\"a\",\"bold\":1.0}": {
+   "argument": "{\"text\":\"a\",\"bold\":true}",
+   "name": "{\"text\":\"a\",\"bold\":true}"
+  },
+  "{\"text\":\"a\",\"bold\":null}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",\"bold\":[true]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":[\"true\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"italic\":\"true\",\"underlined\":\"false\",\"strikethrough\":\"TRUE\",\"obfuscated\":1}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":1.50}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":1e3}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":true}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":null}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":[\"b\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "1.50": {
+   "argument": null,
+   "name": null
+  },
+  "true": {
+   "argument": null,
+   "name": null
+  },
+  "null": {
+   "argument": null,
+   "name": null
+  },
+  "[]": {
+   "argument": null,
+   "name": null
+  },
+  "{}": {
+   "argument": null,
+   "name": null
+  },
+  "[\"a\"]": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "[\"a\",5,true,1.50]": {
+   "argument": null,
+   "name": null
+  },
+  "[[\"a\"],\"b\"]": {
+   "argument": "{\"text\":\"a\",\"extra\":[\"b\"]}",
+   "name": "{\"text\":\"a\",\"extra\":[\"b\"]}"
+  },
+  "[5]": {
+   "argument": null,
+   "name": null
+  },
+  "[\"a\",null]": {
+   "argument": null,
+   "name": null
+  },
+  "[{\"text\":\"a\",\"bold\":\"true\"},{\"text\":\"b\",\"bold\":\"false\"}]": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":[]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":\"b\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":{\"text\":\"b\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":[5,true]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":[[\"b\",\"c\"]]}": {
+   "argument": "{\"text\":\"a\",\"extra\":[{\"text\":\"b\",\"extra\":[\"c\"]}]}",
+   "name": "{\"text\":\"a\",\"extra\":[{\"text\":\"b\",\"extra\":[\"c\"]}]}"
+  },
+  "{\"text\":\"a\",\"extra\":[\"b\",{\"text\":\"c\",\"color\":\"nocolor\"}]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"extra\":null}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"extra\":[\"a\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"translate\":\"a\",\"text\":\"b\"}": {
+   "argument": "\"b\"",
+   "name": "\"b\""
+  },
+  "{\"text\":\"a\",\"unknown\":1}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"type\":\"text\",\"text\":\"a\"}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"type\":\"nope\",\"text\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"type\":\"translatable\",\"text\":\"a\",\"translate\":\"b\"}": {
+   "argument": "{\"translate\":\"b\"}",
+   "name": "{\"translate\":\"b\"}"
+  },
+  "{\"translate\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"translate\":\"%s\",\"with\":[5]}": {
+   "argument": "{\"translate\":\"%s\",\"with\":[5]}",
+   "name": "{\"translate\":\"%s\",\"with\":[5]}"
+  },
+  "{\"translate\":\"%s%s\",\"with\":[true,\"a\"]}": {
+   "argument": "{\"translate\":\"%s%s\",\"with\":[true,\"a\"]}",
+   "name": "{\"translate\":\"%s%s\",\"with\":[true,\"a\"]}"
+  },
+  "{\"translate\":\"a\",\"with\":[]}": {
+   "argument": "{\"translate\":\"a\"}",
+   "name": "{\"translate\":\"a\"}"
+  },
+  "{\"translate\":\"%s\",\"with\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\",\"color\":\"nocolor\"}]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\"}]}": {
+   "argument": "{\"translate\":\"%s\",\"with\":[\"a\"]}",
+   "name": "{\"translate\":\"%s\",\"with\":[\"a\"]}"
+  },
+  "{\"translate\":\"a\",\"fallback\":5}": {
+   "argument": "{\"translate\":\"a\"}",
+   "name": "{\"translate\":\"a\"}"
+  },
+  "{\"translate\":\"a\",\"fallback\":\"b\"}": {
+   "argument": "{\"translate\":\"a\",\"fallback\":\"b\"}",
+   "name": "{\"translate\":\"a\",\"fallback\":\"b\"}"
+  },
+  "{\"translate\":\"a\",\"fallback\":null}": {
+   "argument": "{\"translate\":\"a\"}",
+   "name": "{\"translate\":\"a\"}"
+  },
+  "{\"translate\":\"%s\",\"with\":[[\"a\",\"b\"]]}": {
+   "argument": "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\",\"extra\":[\"b\"]}]}",
+   "name": "{\"translate\":\"%s\",\"with\":[{\"text\":\"a\",\"extra\":[\"b\"]}]}"
+  },
+  "{\"translate\":\"%s\",\"with\":[null]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}": {
+   "argument": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}",
+   "name": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}"
+  },
+  "{\"score\":{\"name\":\"a\",\"objective\":\"b\",\"value\":\"3\"}}": {
+   "argument": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}",
+   "name": "{\"score\":{\"name\":\"a\",\"objective\":\"b\"}}"
+  },
+  "{\"score\":{\"name\":5,\"objective\":6}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"score\":{\"name\":\"a\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"score\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"selector\":\"@s\"}": {
+   "argument": "{\"selector\":\"@s\"}",
+   "name": "{\"selector\":\"@s\"}"
+  },
+  "{\"selector\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"selector\":\"not a selector\"}": {
+   "argument": "{\"selector\":\"not a selector\"}",
+   "name": "{\"selector\":\"not a selector\"}"
+  },
+  "{\"selector\":\"@s\",\"separator\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"selector\":\"@s\",\"separator\":{\"text\":\"-\",\"color\":\"nocolor\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"selector\":\"@s\",\"separator\":null}": {
+   "argument": "{\"selector\":\"@s\"}",
+   "name": "{\"selector\":\"@s\"}"
+  },
+  "{\"keybind\":\"key.jump\"}": {
+   "argument": "{\"keybind\":\"key.jump\"}",
+   "name": "{\"keybind\":\"key.jump\"}"
+  },
+  "{\"keybind\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\"}": {
+   "argument": "{\"nbt\":\"a\",\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"interpret\":true}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"interpret\":\"true\"}": {
+   "argument": "{\"nbt\":\"a\",\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"interpret\":1}": {
+   "argument": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"interpret\":true,\"storage\":\"b:c\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"B C\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":5,\"storage\":\"b:c\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":\"a\",\"entity\":\"@s\"}": {
+   "argument": "{\"nbt\":\"a\",\"entity\":\"@s\"}",
+   "name": "{\"nbt\":\"a\",\"entity\":\"@s\"}"
+  },
+  "{\"nbt\":\"a\",\"block\":\"~ ~ ~\"}": {
+   "argument": "{\"nbt\":\"a\",\"block\":\"~ ~ ~\"}",
+   "name": "{\"nbt\":\"a\",\"block\":\"~ ~ ~\"}"
+  },
+  "{\"nbt\":\"a[\",\"entity\":\"@s\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"nbt\":\"a\",\"entity\":\"@s\",\"storage\":\"b:c\"}": {
+   "argument": "{\"nbt\":\"a\",\"entity\":\"@s\"}",
+   "name": "{\"nbt\":\"a\",\"entity\":\"@s\"}"
+  },
+  "{\"nbt\":\"a\",\"storage\":\"b:c\",\"separator\":5}": {
+   "argument": "{\"nbt\":\"a\",\"storage\":\"b:c\"}",
+   "name": "{\"nbt\":\"a\",\"storage\":\"b:c\"}"
+  },
+  "{\"text\":\"a\",\"insertion\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"insertion\":true}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"insertion\":null}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",\"insertion\":[\"b\"]}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"font\":\"minecraft:uniform\"}": {
+   "argument": "{\"text\":\"a\",\"font\":\"minecraft:uniform\"}",
+   "name": "{\"text\":\"a\",\"font\":\"minecraft:uniform\"}"
+  },
+  "{\"text\":\"a\",\"font\":\"uniform\"}": {
+   "argument": "{\"text\":\"a\",\"font\":\"minecraft:uniform\"}",
+   "name": "{\"text\":\"a\",\"font\":\"minecraft:uniform\"}"
+  },
+  "{\"text\":\"a\",\"font\":\"Not Valid\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"font\":5}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"font\":null}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":\"/say a\"}}": {
+   "argument": "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":\"/say a\"}}",
+   "name": "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":\"/say a\"}}"
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":5}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"nope\",\"value\":\"a\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"value\":\"a\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"open_file\",\"value\":\"a\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"change_page\",\"value\":2}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":5,\"value\":\"a\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":null}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"run_command\",\"value\":null}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{\"action\":\"RUN_COMMAND\",\"value\":\"a\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"clickEvent\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":\"b\"}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":\"b\",\"action\":\"show_text\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":\"b\",\"action\":\"show_text\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":5}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"contents\":{\"text\":\"b\",\"color\":\"nocolor\"}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"value\":\"b\"}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":\"b\",\"action\":\"show_text\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":\"b\",\"action\":\"show_text\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\",\"value\":{\"text\":\"b\",\"bold\":\"true\"}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_text\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"nope\",\"contents\":\"b\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"contents\":\"b\"}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":\"a\"}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":null}": {
+   "argument": "\"a\"",
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":\"minecraft:stick\"}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\"},\"action\":\"show_item\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\"},\"action\":\"show_item\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\"}}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\"},\"action\":\"show_item\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\"},\"action\":\"show_item\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"count\":\"2\"}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:nope\"}}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:air\"},\"action\":\"show_item\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:air\"},\"action\":\"show_item\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:grass\"}}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:air\"},\"action\":\"show_item\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:air\"},\"action\":\"show_item\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a:1b}\"}}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a:1b}\"},\"action\":\"show_item\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a:1b}\"},\"action\":\"show_item\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"contents\":{\"id\":\"minecraft:stick\",\"tag\":\"{a\"}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_item\",\"value\":\"{id:\\\"minecraft:stick\\\",Count:1b}\"}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\"},\"action\":\"show_item\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"id\":\"minecraft:stick\"},\"action\":\"show_item\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\"}}}": {
+   "argument": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"type\":\"minecraft:pig\",\"id\":[1,2,3,4]},\"action\":\"show_entity\"}}",
+   "name": "{\"text\":\"a\",\"hoverEvent\":{\"contents\":{\"type\":\"minecraft:pig\",\"id\":[1,2,3,4]},\"action\":\"show_entity\"}}"
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"00000001-0000-0002-0000-000300000004\",\"name\":{\"text\":\"b\",\"color\":\"nocolor\"}}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"hoverEvent\":{\"action\":\"show_entity\",\"contents\":{\"type\":\"minecraft:pig\",\"id\":\"nope\"}}}": {
+   "argument": null,
+   "name": null
+  },
+  "{'text':'a'}": {
+   "argument": null,
+   "name": "\"a\""
+  },
+  "{text:\"a\"}": {
+   "argument": null,
+   "name": "\"a\""
+  },
+  "{\"text\":a}": {
+   "argument": null,
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\",}": {
+   "argument": null,
+   "name": null
+  },
+  "[\"a\",]": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\"} b": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"color\":True}": {
+   "argument": null,
+   "name": null
+  },
+  "{\"text\":\"a\",\"bold\":TRUE}": {
+   "argument": "{\"text\":\"a\",\"bold\":true}",
+   "name": "{\"text\":\"a\",\"bold\":true}"
+  },
+  "{\"text\"=\"a\"}": {
+   "argument": null,
+   "name": "\"a\""
+  },
+  "{\"text\":\"a\";\"bold\":true}": {
+   "argument": null,
+   "name": "{\"text\":\"a\",\"bold\":true}"
+  },
+  "{\"text\":\"a\",\"bold\":tru}": {
+   "argument": null,
+   "name": null
+  }
+ }
+}

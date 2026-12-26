@@ -2,7 +2,7 @@
 // (#906) and reports what does not reach BE. What Chunker 1.21.0 keeps and drops was measured with BDS
 // (poc/terrain-converter/container-items.servers.test.ts).
 import {
-  blockEntities, child, parseJsonText, profileText, textFormatFor,
+  blockEntities, child, NAMED_EFFECTS_DATA_VERSION, parseJsonText, profileText, textFormatFor, upgrade1_20_2Data,
   type MappingLookup, type NbtCompound, type NbtTag, type TextFormat,
 } from "@je2be/core";
 import { editBlockEntities } from "./bedrock-db.ts";
@@ -222,8 +222,10 @@ const SINGLE_ITEMS = ["Book", "item", "RecordItem"];
 /** Add the items of one chunk's containers and lecterns to the report. Returns the data to put back after Chunker ran. */
 export function placedItemsInChunk(chunk: NbtCompound, dimension: string, worldDataVersion: number | undefined, report: PlacedItemReport, mappings?: MappingLookup): PlacedItemRestore[] {
   const version = num(child(chunk, "DataVersion"));
-  const textFormat = textFormatFor(Number.isFinite(version) ? version : worldDataVersion);
-  return blockEntities(chunk).flatMap(be => {
+  const saved = Number.isFinite(version) ? version : worldDataVersion, textFormat = textFormatFor(saved);
+  return blockEntities(chunk).flatMap(blockEntity => {
+    // The effects of potions and stews had other keys, which would pass for the map's own data (#1668).
+    const be = saved !== undefined && saved < NAMED_EFFECTS_DATA_VERSION ? upgrade1_20_2Data(blockEntity) : blockEntity;
     const container = string(child(be, "id"));
     if (!container) return [];
     const stacks = [...ITEM_LISTS.flatMap(key => list(child(be, key))), ...SINGLE_ITEMS.flatMap(key => child(be, key) ?? [])]

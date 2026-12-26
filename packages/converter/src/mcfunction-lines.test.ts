@@ -33,6 +33,12 @@ it("numbers logical lines by their first physical line across CRLF, CR and LF", 
   ]});
 });
 
+it("ends a line at its line break before Java 1.20.2 (#1668)", () => {
+  expect(readFunctionLines(" say a\\ \n b\nsay 2\\", false)).toEqual({ok: true, lines: [
+    {text: "say a\\", line: 1, indent: 1}, {text: "b", line: 2, indent: 1}, {text: "say 2\\", line: 3, indent: 0},
+  ]});
+});
+
 it("rejects a continuation on the last line unless a blank line follows", () => {
   expect(readFunctionLines("say 1\nsay 2\\\n")).toEqual({ok: false, line: 2, reason: "line continuation at end of file"});
   expect(readFunctionLines("say 2\\")).toEqual({ok: false, line: 1, reason: "line continuation at end of file"});

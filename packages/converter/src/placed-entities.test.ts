@@ -53,6 +53,28 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
     expect(deserializeStorage(entities[0]!.displayNbt!).value.get("block_state")).toEqual(nbt.compound({ id: nbt.string("minecraft:iron_chain"), properties: nbt.compound({ axis: nbt.string("x") }) }));
   });
 
+  it("1.20.2 以前に保存された grass を今の名前にし、1.20.3 以降の値は直さない (#1667)", () => {
+    const read = (dataVersion: number) => {
+      const { entities } = collectPlacedEntities(world([
+        base("minecraft:block_display", { block_state: nbt.compound({ Name: nbt.string("minecraft:grass") }) }),
+        base("minecraft:marker", { data: nbt.compound({ Item: nbt.compound({ id: nbt.string("minecraft:grass") }) }) }),
+      ]), false, dataVersion, []);
+      return entities.map(entity => entity.displayNbt ?? entity.markerNbt).join();
+    };
+    expect(read(3578)).toContain("minecraft:short_grass");
+    // The marker's data is the map's own.
+    expect(read(3578)).toContain("minecraft:grass");
+    expect(read(3698)).not.toContain("minecraft:short_grass");
+  });
+
+  it("1.20.1 以前に保存されたエフェクトを、今のキーの名前で報告する (#1668)", () => {
+    const fields = (dataVersion: number) => collectPlacedEntities(world([
+      base("minecraft:armor_stand", { ActiveEffects: nbt.list("compound", [nbt.compound({ Id: nbt.int(1) })]) }),
+    ]), false, dataVersion, []).report.fields.map(({ field }) => field);
+    expect(fields(3465)).toContain("active_effects");
+    expect(fields(3578)).not.toContain("active_effects");
+  });
+
   it("1.21.5 より前の JSON テキストを読み、読めない表示は理由付きでスキップする", () => {
     const { entities, report } = collectPlacedEntities(world([
       base("minecraft:text_display", { text: nbt.string('{"text":"Old"}') }),

@@ -1,0 +1,38 @@
+{
+  "java": "1.20.1",
+  "state": {
+    "scores": {
+      "t": {
+        "#other": 0,
+        "#predicate": 2,
+        "#unknown": 0,
+        "#weakness": 0,
+        "#cloud_new_pigs": 1,
+        "#not_empty": 3,
+        "#two": 1,
+        "#block": 1,
+        "#not_byte": 3,
+        "#not_one_of_two": 3,
+        "#lower": 0,
+        "#not_unknown": 3,
+        "#not_twice": 1,
+        "#cloud": 1,
+        "#not_weakness": 3,
+        "#not_two": 2,
+        "#not_text": 3,
+        "#not_int": 1,
+        "#after_comment": 1,
+        "#byte": 0,
+        "#text": 0,
+        "#unless": 1,
+        "#empty": 0,
+        "#twice": 2,
+        "#not_other": 3,
+        "#not_lower": 3,
+        "#after_backslash": 1,
+        "#int": 2,
+        "#one_of_two": 0
+      }
+    }
+  }
+}

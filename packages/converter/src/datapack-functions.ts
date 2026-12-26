@@ -1,5 +1,5 @@
 import {
-  blockItemValueRejection, blockItemWarnings, entityItemValueRejection, equipmentReadWarnings, itemWriteReplaces, itemWriteWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMacroFallingBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR, unconvertedLine, wholeItemReadWarnings,
+  blockItemValueRejection, blockItemWarnings, entityItemValueRejection, equipmentReadWarnings, itemWriteReplaces, itemWriteWarnings, compileMacroTemplate, customDimensions, executeSummonWarnings, frameSelectorWarnings, functionHostProfile, isEarlierJavaRelease, isItemLoss, itemCommandRejection, itemCommandWarnings, lecternJavaVersion, lecternPlacement, lineJumps, lostStateWarnings, lootCommandRejection, lootCommandTable, macroLineRejection, macroLineWarnings, macroRecipes, macroStaticBlocks, normalizeCommandIR, predicateReferences, prepareBlockPlacement, prepareBlockPredicates, prepareClickText, prepareFallingBlocks, prepareItemBlocks, prepareMacroFallingBlocks, prepareMovingBlocks, runtimeBlockTable, runtimeFamilies, runtimeLineRejection, selectorNameWarnings, serializeCommandIR, setIrTextFormat, textCommandPlan, toCommandIR, unconvertedLine, wholeItemReadWarnings,
   type ArgumentValue, type CommandIR,
 } from "@je2be/core";
 import type { FunctionCall, NativeLine, PackReader } from "./datapack-collection.ts";
@@ -48,13 +48,15 @@ function calledFunctions(ir: CommandIR): Set<string> {
 export function compileFunction(reader: PackReader, key: string, id: string, bytes: Buffer): void {
   const { name, pack, collection, rewrite } = reader;
   const draft: FunctionDraft = { lines: [], numbers: [], lecterns: [], nativeLines: [], calls: [] };
-  const source = readFunctionLines(bytes.toString("utf8"));
+  // Java 1.20.2 added the continuation of a line and macros. Before it, a line with `$` is a command that Java cannot read (#1668).
+  const modern = !isEarlierJavaRelease(reader.grammar.version, "1.20.2");
+  const source = readFunctionLines(bytes.toString("utf8"), modern);
   let valid = source.ok;
   if (!source.ok) collection.diagnostics.push({ pack: name, path: `${key}:${source.line}`, reason: source.reason });
   for (const line of source.ok ? source.lines : []) {
     if (!line.text || line.text.startsWith("#")) continue;
     const site = { pack: name, path: `${key}:${line.line}`, command: line.text };
-    const compile = line.text.startsWith("$") ? compileMacroLine : compileLine;
+    const compile = modern && line.text.startsWith("$") ? compileMacroLine : compileLine;
     if (!compile(reader, draft, line, site)) valid = false;
   }
   collection.functionStatus.set(id, valid);

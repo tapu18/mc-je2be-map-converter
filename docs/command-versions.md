@@ -162,9 +162,29 @@ node tools/parse-corpus.ts /tmp/commands.jsonl --java
 対象は predicate と進捗のアイテム・ブロック（`nbt` の中のスタックの ID を含む）、ルートテーブルの項目と `can_break`・`can_place_on`
 （1.20.4 以前の `set_nbt` の `CanDestroy`・`CanPlaceOn`）、レシピの材料と結果、ブロックタグ。改名後の版の JSON にある古い名前は、
 Java が読み込まないため直さない。作品が自分で決めた `custom_data` の値も直さない。
+コマンドの `grass` は 1.20.2 → 1.20.3 の境界（`normalize-1-20-3.ts`）で直す（#1667）。対象は、ブロック・アイテム・アイテム述語・粒子の引数と、
+`summon`・`data`・`setblock`・`fill`・`nbt=`・`if data`・`if block` の NBT のうち Java が読む位置（スタックの `id`、`BlockState` などの `Name`、
+`CanPlaceOn`・`CanDestroy`、入れ子の `BlockEntityTag`・`EntityTag`・`Passengers`）。保存されたエンティティも同じ規則で直す（`placed-entities.ts`）。
+marker の `data`、アイテムの独自のキー、storage は作品のデータなので直さない。
+頭蓋骨類の `powered` と `barrier` の `waterlogged` は 1.20.2 で増えた。1.20・1.20.1 の `blocks.json` にはないので、`false` を補う（`block-defaults.ts`）。
+
 エンティティの NBT の中のブロック名は、変換が読む落下ブロックの `BlockState` とブロック表示の `block_state` を直す。対象は
 `summon`・`data merge|modify entity` が書く値と、`nbt=`・`if data entity` の条件（`normalize1_21_9NbtChain`）、保存されたブロック表示
 （`placed-entities.ts`）（#1545）。storage に入れた値は、作品のデータなので直さない。
+
+エフェクトの NBT は 1.20.2 で、数値の `Id` から名前の `id` に、キーも小文字に変わった（[実測](findings/23-Java-版別シナリオの記録-216/1668-effect-nbt.md)、#1668）。
+1.20.1 → 1.20.2 の境界（`normalize-1-20-2.ts`）で、`summon`・`data`・`setblock`・`nbt=`・`if data`・アイテムの `tag` の
+`ActiveEffects`・`Effects`・`CustomPotionEffects`・`EffectId`・`Primary`・`Secondary` を新しい形にする。predicate の `nbt`、ルートテーブルの `set_nbt`、
+保存されたエンティティとコンテナのアイテムも同じ規則で直す。1.20.1 で成り立たない条件（`{Id:1b}` など）は、成り立たない形に直す。
+効果の値をそのまま読み書きするパス（`data get entity @s ActiveEffects` など）は、数値の `Id` を保てないため報告する。storage と marker の `data` は直さない。
+雲の `effects`・`Potion`・`Color` は、1.20.4 → 1.20.5 の境界で `potion_contents` にする。
+1.20.1 以前の `.mcfunction` は、行末の `\` をつながず、`$` の行をマクロとして読まない（`readFunctionLines`、`compileFunction`）。
+
+1.20.2 までの Java は JSON テキストを寛容に読む（[実測](findings/23-Java-版別シナリオの記録-216/1667-lenient-text.md)、#1667）。知らない色・クリック・ホバーは
+なかったものにし、真偽値の欄は `true` という文字だけを真とし（`"true"` は真、`1` は偽）、数値と真偽値は書かれたままの文字にする。
+1.20.3 からはその多くを拒否する。`lenient-text.ts` が 1.20.2 の読み方の結果を、後の版も同じに読む JSON に直す。
+コマンドの引数はパーサが版を見て、NBT の中の文字列（`CustomName`・看板の `messages`・表示エンティティの `text`・アイテムの `display`・本の `pages`）は境界の正規化が、
+ルートテーブルの `set_name`・`set_lore`・`set_nbt` は `readLootTable` が直す。`{"text":null}` など 1.20.2 も読まないテキストの行は、構文エラーとして報告する。
 
 テキスト形式の境目は安定リリース1.21.4と1.21.5で確認した。`textFormatFor` は
 DataVersion 4325、パック形式71を境にする。スナップショットでの最初の導入版は対象外。
