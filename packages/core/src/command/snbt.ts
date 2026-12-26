@@ -133,8 +133,8 @@ function numberOf(t: NbtTag, r: StringReader): number {
 }
 
 /**
- * 型が混ざったリストは、複合タグ以外の要素をキー "" の複合タグに包む（1.21.5 以降の Java の保存形式。
- * 未確認、#13）
+ * 型が混ざったリストは、複合タグ以外の要素をキー "" の複合タグに包む（1.21.5 以降の Java の保存形式）。
+ * パスと条件で読むときは unwrapListElement で外す（#1533）
  */
 export function nbtList(items: NbtTag[]): NbtTag {
   const types = new Set(items.map((t) => t.type));

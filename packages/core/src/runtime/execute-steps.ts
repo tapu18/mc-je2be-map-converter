@@ -12,6 +12,7 @@ import {
 import { ambiguousBlock, blockCandidates, blockPosition, compareBlockRegions, namesBlock } from "./world.ts";
 import { getNbtPath, matchesNbt } from "./nbt-path.ts";
 import { setNbtPath } from "./nbt-mutation.ts";
+import { storageLists } from "../features/storage/runtime.ts";
 import { isNoResult, UNKNOWN_FUNCTION, type Frame, type Outcome, type RuntimeState } from "./command.ts";
 import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
@@ -383,12 +384,13 @@ const stores = new Map<string, Compile>([
       return [{...branch, stores: [...branch.stores, store]}];
     };
   }],
-  ["storage", step => {
+  ["storage", (step, _host, textFormat) => {
+    const lists = storageLists(textFormat);
     const id = step.nodes[2]?.value;
     const store = numericStore(step);
     if (id?.kind !== "resource" || !store) return;
     return function* (state, branch) {
-      const apply: Store = outcome => { setNbtPath(state.storage.writable(id.id), store.path, store.value(outcome)); };
+      const apply: Store = outcome => { setNbtPath(state.storage.writable(id.id), store.path, store.value(outcome), lists); };
       return [{...branch, stores: [...branch.stores, apply]}];
     };
   }],

@@ -1,0 +1,55 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#built_same": 0,
+        "#deep_ok": 1,
+        "#if_same": 1,
+        "#filter": 1,
+        "#merge_same_ok": 0,
+        "#built_ok": 1,
+        "#same_literal": 0,
+        "#if_any": 0,
+        "#same_literal_ok": 0,
+        "#filter_ok": 1,
+        "#merge_same": 0,
+        "#built": 1,
+        "#built_same_ok": 0,
+        "#if_number": 1,
+        "#deep": 1,
+        "#if_with_compound": 0,
+        "#if_swapped": 1
+      }
+    },
+    "storage": {
+      "t:c": {
+        "deep": [
+          [
+            1,
+            "x"
+          ],
+          "x"
+        ],
+        "built": [
+          1,
+          "x"
+        ],
+        "f": [
+          {
+            "hit": 1,
+            "l": [
+              1,
+              "x"
+            ]
+          }
+        ],
+        "l": [
+          1,
+          "x"
+        ],
+        "first": 1
+      }
+    }
+  }
+}

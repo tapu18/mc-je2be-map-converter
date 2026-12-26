@@ -1,0 +1,41 @@
+{
+  "description": "型の混ざったリストのリテラルを、値・条件・フィルタに書いたときの扱いを照合する。1.21.5 以降だけが読める（#1533）",
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "t:literal": [
+        "data modify storage t:c l set value [1,\"x\"]",
+        "execute store success score #if_same t if data storage t:c {l:[1,\"x\"]}",
+        "execute store success score #if_swapped t if data storage t:c {l:[\"x\",1]}",
+        "execute store success score #if_with_compound t if data storage t:c {l:[1,{}]}",
+        "execute store success score #if_number t if data storage t:c {l:[1]}",
+        "execute store success score #if_any t if data storage t:c {l:[{}]}",
+        "data modify storage t:c first set from storage t:c l[0]",
+        "execute store success score #same_literal_ok t store result score #same_literal t run data modify storage t:c l set value [1,\"x\"]",
+        "data modify storage t:c built set value [1]",
+        "execute store success score #built_ok t store result score #built t run data modify storage t:c built append value \"x\"",
+        "execute store success score #built_same_ok t store result score #built_same t run data modify storage t:c built set value [1,\"x\"]",
+        "execute store success score #merge_same_ok t store result score #merge_same t run data merge storage t:c {l:[1,\"x\"]}",
+        "execute store success score #filter_ok t store result score #filter t run data modify storage t:c f[{l:[1,\"x\"]}].hit set value 1",
+        "data modify storage t:c deep set value [[1,\"x\"],[2]]",
+        "execute store success score #deep_ok t store result score #deep t run data modify storage t:c deep[1] set from storage t:c deep[0][1]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:literal"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:c"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

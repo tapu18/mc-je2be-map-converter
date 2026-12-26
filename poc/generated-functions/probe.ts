@@ -6,18 +6,18 @@ import { RuntimeSession } from "../../packages/runtime-host/src/host.ts";
 import { runTick } from "../../packages/runtime-host/src/loop.ts";
 import * as module from "./generated.js";
 import { blockStates, datapacks, nativeCommands } from "./fixture.js";
-import { generated, installGenerated, type GeneratedModule } from "./runtime.ts";
+import { closureModule, nesting } from "./closures.ts";
+import { generated, installGenerated, modes, useMode, type GeneratedModule, type Mode } from "./runtime.ts";
 import { call, entityTags, initialize, stubState } from "./stub.ts";
 
 const packs = datapacks as Datapacks;
-installGenerated(module as GeneratedModule);
-type Mode = "interpreted" | "generated";
+installGenerated(module as GeneratedModule, closureModule);
 const MARK = "GENERATED ";
 const answer = (id: number, result: unknown) => { console.warn(MARK + JSON.stringify({id, ...result as object})); };
 
 /** Script API のないホストで、`ms` 以上かかるまで関数を呼び続ける。1 命令の時間は解釈か生成コードの費用だけになる。 */
 function stub({name, mode, ms, entities}: {name: string; mode: Mode; ms: number; entities: number}) {
-  generated.enabled = mode === "generated";
+  useMode(mode);
   const state = stubState(packs, {entities}), id = `bench:${name}`;
   // 1 回目は行の復元を含むので、計時しない。
   call(state, id);
@@ -34,9 +34,9 @@ function stub({name, mode, ms, entities}: {name: string; mode: Mode; ms: number;
   return {calls, ms: elapsed, instructions, branches, us: elapsed * 1000 / calls / instructions};
 }
 
-/** 新しい状態で 1 回目の呼び出しを測る。解釈は行の復元、生成コードは関数の組み立てを含む。 */
+/** 新しい状態で 1 回目の呼び出しを測る。解釈は行の復元、生成コードは関数の組み立て、クロージャは復元と組み立てを含む。 */
 function first({name, mode, entities, rounds}: {name: string; mode: Mode; entities: number; rounds: number}) {
-  generated.enabled = mode === "generated";
+  useMode(mode);
   const times: {first: number; second: number}[] = [];
   for (let i = 0; i < rounds; i++) {
     const state = stubState(packs, {entities}), a = Date.now();
@@ -49,17 +49,36 @@ function first({name, mode, entities, rounds}: {name: string; mode: Mode; entiti
 }
 
 function stopped({name, entities}: {name: string; entities: number}) {
-  const run = (enabled: boolean) => {
-    generated.enabled = enabled;
+  const run = (mode: Mode) => {
+    useMode(mode);
     delete generated.stopped;
     const start = Date.now(), {result} = call(stubState(packs, {entities}), `bench:${name}`);
-    return {result: enabled ? generated.stopped ?? result : result, ms: Date.now() - start};
+    return {result: mode === "interpreted" ? result : generated.stopped ?? result, ms: Date.now() - start};
   };
-  return {interpreted: run(false), generated: run(true)};
+  return Object.fromEntries(modes.map(mode => [mode, run(mode)]));
+}
+
+/** ネイティブのスタックに収まる、いちばん深い再帰。`#depth` の初期値で深さを決める（120 で止まる関数）。 */
+function deepest({name, limit}: {name: string; limit?: number}) {
+  const before = nesting.limit;
+  nesting.limit = limit ?? before;
+  const fits = (mode: Mode, depth: number) => {
+    useMode(mode);
+    const state = stubState(packs, {entities: 1});
+    state.scores.set("#depth", "bench", 120 - depth);
+    try { return "success" in call(state, `bench:${name}`).result; } catch { return false; }
+  };
+  const found = Object.fromEntries(modes.map(mode => {
+    let low = 0, high = 121;
+    while (high - low > 1) { const middle = low + high >> 1; if (fits(mode, middle)) low = middle; else high = middle; }
+    return [mode, low];
+  }));
+  nesting.limit = before;
+  return found;
 }
 
 const dimension = () => world.getDimension("overworld");
-/** 製品のセッションで、tick 関数を 1 tick に 1 回動かす。両方の方式を交互に測り、計時は runTick の外側だけにする。 */
+/** 製品のセッションで、tick 関数を 1 tick に 1 回動かす。3 つの方式を順番に測り、計時は runTick の外側だけにする。 */
 function session({name, ticks, warmup, entities, id}: {name: string; ticks: number; warmup: number; entities: number; id: number}) {
   const overworld = dimension();
   for (const entity of overworld.getEntities()) entity.remove();
@@ -82,19 +101,19 @@ function session({name, ticks, warmup, entities, id}: {name: string; ticks: numb
   const warnings: string[] = [], host = state.host!, used: number[] = [];
   host.executionCharged = instructions => { used.push(instructions); };
   projectAllScores(state);
-  const samples: Record<Mode, number[]> = {interpreted: [], generated: []}, instructions: Record<Mode, number[]> = {interpreted: [], generated: []};
+  const samples: Record<Mode, number[]> = {interpreted: [], generated: [], closure: []}, instructions: Record<Mode, number[]> = {interpreted: [], generated: [], closure: []};
   let tick = 0;
   const handle = system.runInterval(() => {
-    const mode: Mode = tick % 2 ? "generated" : "interpreted";
-    generated.enabled = mode === "generated";
+    const mode = modes[tick % modes.length]!;
+    useMode(mode);
     used.length = 0;
     const start = Date.now();
     let error: string | undefined;
     try { runTick(runtime); } catch (thrown) { error = String(thrown); }
     const took = Date.now() - start;
-    if (tick >= warmup * 2) { samples[mode].push(took); instructions[mode].push(used.reduce((a, b) => a + b, 0)); }
+    if (tick >= warmup * modes.length) { samples[mode].push(took); instructions[mode].push(used.reduce((a, b) => a + b, 0)); }
     tick++;
-    if (!error && tick < (warmup + ticks) * 2) return;
+    if (!error && tick < (warmup + ticks) * modes.length) return;
     system.clearRun(handle);
     const scores = [...state.scores.objectives].map(([objective, values]) => [objective, [...values].filter(([holder]) => holder.startsWith("#")).sort()]);
     answer(id, {error, samples, instructions, scores, warnings, block: overworld.getBlock({x: 20, y: -59, z: 0})?.typeId});
@@ -110,6 +129,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
       if (request.op === "stub") answer(request.id, stub(request as never));
       else if (request.op === "first") answer(request.id, first(request as never));
       else if (request.op === "stopped") answer(request.id, stopped(request as never));
+      else if (request.op === "deepest") answer(request.id, deepest(request as never));
       else if (request.op === "session") session(request as never);
       else if (request.op === "eval") {
         // 実行時に IR から生成できるか。パックの形式を変えずに済む案の可否になる。
