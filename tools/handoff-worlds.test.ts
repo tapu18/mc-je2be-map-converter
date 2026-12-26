@@ -1,6 +1,7 @@
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
-import { parseActions, readActions } from "./handoff-actions.ts";
+import type { PlayerAction } from "../packages/bridge/src/probe-contract.ts";
+import { describeAction, parseActions, readActions } from "./handoff-actions.ts";
 import { markdown, passes } from "./handoff-worlds.ts";
 
 type Measured = Parameters<typeof passes>[0];
@@ -50,11 +51,25 @@ it("手順があれば、どの操作の後にも止まらないことを条件�
 it("操作の手順の誤りを、何件目かと一緒に知らせる (#1520)", () => {
   const parse = (...actions: unknown[]) => () => parseActions(JSON.stringify({ actions }));
   expect(parse({ do: "stand", at: [0, 1, 2], hold: 3 })()).toEqual([{ do: "stand", at: [0, 1, 2], hold: 3, ticks: 20 }]);
-  expect(parse()).toThrow("1〜200 件");
-  expect(parse({ do: "wait", ticks: 1 }, { do: "jump" })).toThrow("2 件目: do は");
+  expect(parse()).toThrow("1〜1000 件");
+  expect(parse({ do: "wait", ticks: 1 }, { do: "fly" })).toThrow("2 件目: do は");
   expect(parse({ do: "wait" })).toThrow("ticks が必要");
   expect(parse({ do: "press", at: [0.5, 1, 2] })).toThrow("at は [x, y, z]");
   expect(parse({ do: "stand", at: [0, 1, 2] })).toThrow("hold は");
   expect(parse({ do: "press", at: [0, 1, 2], hold: 3 })).toThrow("使えない項目があります: hold");
+  // 判定・着地・道具の操作 (#1595)
+  const steps = [
+    { do: "move", to: [0.5, 1, 2.5], land: true, ticks: 20 }, { do: "hold", item: "minecraft:iron_pickaxe", ticks: 20 },
+    { do: "break", at: [0, 1, 2], ticks: 20 }, { do: "jump", ticks: 12 },
+    { do: "expect", storage: "demo:", key: "solved", value: 2, ticks: 100 }, { do: "expect", at: [0, 1, 2], block: "minecraft:air", ticks: 20 },
+  ];
+  expect(parse(...steps)()).toEqual(steps);
+  expect(steps.map((step) => describeAction(step as PlayerAction))).toEqual([
+    "移動 0.5 1 2.5（着地を確かめる）", "持つ minecraft:iron_pickaxe", "壊す 0 1 2", "跳ぶ", "判定 demo: solved = 2", "判定 0 1 2 = minecraft:air",
+  ]);
+  expect(parse({ do: "expect", storage: "demo:", key: "solved" })).toThrow("storage・key・value か、at・block の組");
+  expect(parse({ do: "expect", storage: "demo:", key: "a", value: 1, at: [0, 1, 2], block: "minecraft:air" })).toThrow("の組");
+  expect(parse({ do: "hold", item: "" })).toThrow("item は空でない文字列");
+  expect(parse({ do: "move", to: [0, 1, 2], land: 1 })).toThrow("land は");
   expect(() => readActions(fileURLToPath(new URL("../packages/bridge/src/representative-map/handoff-actions.json", import.meta.url)))).not.toThrow();
 });
