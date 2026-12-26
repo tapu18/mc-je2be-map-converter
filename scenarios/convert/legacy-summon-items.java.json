@@ -1,0 +1,26 @@
+{
+  "java": "1.20.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#z.exists": 0,
+        "#a.other": 0,
+        "#g.item": 0,
+        "#g.exists": 1,
+        "#c.exists": 1,
+        "#f.nbt": 1,
+        "#b.count": 5,
+        "#d.exists": 1,
+        "#f.key": 9,
+        "#a.nbt": 1,
+        "#b.key": 3,
+        "#a.count": 1,
+        "#a.key": 7,
+        "#f.item": 1,
+        "#e.exists": 1,
+        "#n.exists": 0,
+        "#a.exists": 1
+      }
+    }
+  }
+}

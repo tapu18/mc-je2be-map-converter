@@ -497,6 +497,20 @@ it("reports the 1.20.4 item counts that the runtime cannot read or write (#1524)
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports a summoned tool of Java 1.20.4 as an action only when its blocks are lost (#1606)", () => {
+  const summon = (tag: string, type = "item") => `summon ${type} ~ ~ ~ {Item:{id:"minecraft:stick",Count:1b,tag:{${tag}}}}`;
+  const lines = [summon("key:1b,display:{Name:'\"Key\"'}"), summon('CanDestroy:["#minecraft:logs"]'), summon('CanPlaceOn:["chest{Lock:\'a\'}"]', "item_frame"), summon("RepairCost:1")];
+  const withStick = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [],
+    items: [{javaId: "minecraft:stick", bedrockId: "minecraft:stick"}]});
+  const world = packWorld([["one", 26, "functions", { "a.mcfunction": `${lines.join("\n")}\n` }]], 3700);
+  try {
+    const { report } = collectDatapacks(world, { mappings: withStick, blocksJson: "" });
+    const warnings = collectWarnings({ datapacks: report, entities: { skipped: [], fields: [] }, scores: { skipped: [] }, storage: { errors: [] } } as unknown as ConvertReport);
+    expect(warnings.map(w => [w.what, w.code, w.severity])).toEqual([[lines[1], "DP_SUMMON_ITEM_ADVENTURE", "action"], [lines[2], "DP_SUMMON_ITEM_ADVENTURE", "action"], [lines[3], "DP_SUMMON_NBT", "caution"]]);
+    expect(warnings.map(w => /Item\.\S+/.exec(w.detail!)?.[0])).toEqual(["Item.components.minecraft:can_break", "Item.tag.CanPlaceOn", "Item.tag.RepairCost"]);
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
 it("judges equipment conditions by the target's type and warns when the type is open (#1180)", () => {
   const components = 'equipment.mainhand.components."minecraft:custom_data"{id:"memo"}', probe = 'equipment.mainhand{id:"minecraft:paper"}.count';
   const lines = [
