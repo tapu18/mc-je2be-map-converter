@@ -7,6 +7,7 @@ import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { copyNbt, mergeNbt, removeNbtPath, setNbtPath } from "../../runtime/nbt-mutation.ts";
 import { componentJson, normalizeComponent, parseComponent } from "../text/component.ts";
 import { toRawText } from "../text/rawtext.ts";
+import { storageLists } from "../storage/runtime.ts";
 
 export const entityFields = [...displayFields, "pose", "CustomName", "Tags", "Fire", "OnGround", "Invisible", "NoGravity", "data", "interaction", "attack", "width", "height", "response", "Health", "Invulnerable", "Owner", "Thrower", "PickupDelay", "Age", "fall_distance", "FallDistance", legacyFallDistance, "SleepTimer", "NoAI", "weather_state", "variant", "facing"] as const;
 export type EntityField = typeof entityFields[number];
@@ -125,7 +126,7 @@ export function updateEntityField(
   if (edit) changed = edit(root);
   else if (!value) changed = removeNbtPath(root, path);
   else if (merge && current?.type === "compound" && value.type === "compound") changed = Number(mergeNbt(current, value));
-  else changed = setNbtPath(root, path, value, {mixed: interactionData});
+  else changed = setNbtPath(root, path, value, storageLists(textFormat));
   if (typeof changed === "string" || !changed) return changed;
   const next = root.value.get(key);
   if (["interaction", "attack", "width", "height", "response"].includes(key)) {
