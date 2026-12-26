@@ -113,7 +113,7 @@ const click = (attack = false, other = false): Section["steps"][number] => ({inp
   },
 }});
 // The third button makes the station player hungry, so a client can eat the apple without an external command (#806).
-const buttons = ["Grant flag", "Revoke flag", "Hunger"].map((label, i) => ({pos: [13 + i * 3, -57, 31] as Vec3, facing: "up" as const, label}));
+const buttons = ["旗を付ける", "旗を外す", "空腹にする"].map((label, i) => ({pos: [13 + i * 3, -57, 31] as Vec3, facing: "up" as const, label}));
 const station = "@a[x=12,y=-57,z=30,dx=10,dy=3,dz=20]";
 const buttonCommands = [
   `as ${station} at @s run function ${fn}/grant`, `as ${station} at @s run function ${fn}/revoke`,
@@ -130,8 +130,8 @@ export const advancementSection: Section = {
     'summon interaction 14.5 -57 36.5 {Tags:["repr_adv_target"],width:2.5f,height:1.5f,response:1b}',
     'summon interaction 19.5 -57 36.5 {Tags:["repr_adv_control"],width:2.5f,height:1.5f,response:1b}',
     'setblock 20 -58 40 minecraft:emerald_block',
-    'setblock 14 -57 32 minecraft:oak_sign{front_text:{messages:[{text:"1. Grant"},{text:"2. Revoke"},{text:"3. Grant again"},{text:"Hunger: right"}]}}',
-    'setblock 17 -57 32 minecraft:oak_sign{front_text:{messages:[{text:"Emerald, bow,"},{text:"apple when hungry"},{text:"Stand on green"},{text:"Use and hit left pad"}]}}',
+    'setblock 14 -57 32 minecraft:oak_sign{front_text:{messages:[{text:"1 左のボタン"},{text:"2 中央のボタン"},{text:"3 もう一度左"},{text:"右で空腹→リンゴ"}]}}',
+    'setblock 17 -57 32 minecraft:oak_sign{front_text:{messages:[{text:"樽の物を全部取る"},{text:"弓を引き緑の床へ"},{text:"黄緑の羊毛の上を"},{text:"右と左クリック"}]}}',
     'setblock 14 -58 36 minecraft:lime_wool', 'setblock 19 -58 36 minecraft:red_wool',
     'setblock 17 -57 33 minecraft:barrel{Items:[{Slot:0b,id:"minecraft:emerald",count:1},{Slot:1b,id:"minecraft:bow",count:1},{Slot:2b,id:"minecraft:arrow",count:4},{Slot:3b,id:"minecraft:apple",count:4}]}',
   ],
