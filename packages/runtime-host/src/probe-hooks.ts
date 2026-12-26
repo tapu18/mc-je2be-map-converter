@@ -36,6 +36,6 @@ export interface ReuseObserver {
   /** `kept` is about to be used for `what`. `again` reads the same thing without anything kept, and changes nothing. */
   hit(kind: ReuseKind, what: string, kept: unknown, again: () => unknown): void;
 }
-export type ReuseKind = "entities" | "entity" | "block states" | "block nbt" | "decoded nbt" | "java uuid" | "scores";
+export type ReuseKind = "entities" | "entity" | "block states" | "block nbt" | "decoded nbt" | "java uuid" | "scores" | "no pots";
 
 export const probeHooks: { smoke?: SmokeObserver; tick?: TickObserver; reuse?: ReuseObserver } = {};
