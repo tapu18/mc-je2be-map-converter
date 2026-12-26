@@ -8,8 +8,8 @@ import { usesPosition } from "./line-source.ts";
 // lines that called them, so a kept line costs one lookup. Whether a line is left out is decided when its turn comes: the
 // order within the tick stays. Only lines that changed nothing are kept, so nothing has to be written in their place.
 //
-// Between ticks Bedrock and players change things without telling. What the kept lines read of the world is read again
-// before the first line of a tick, and after an operation that may have changed it.
+// Between ticks Bedrock and players change things without telling, and so do some operations within one. What the kept
+// lines read of the world is then read again, but only once a line that relies on that kind of thing may be left out.
 
 /** One thing that lines read. */
 class Cell {
@@ -39,11 +39,14 @@ class StorageCell {
   #count = 0;
   #version = 0;
   written = true;
-  constructor(current: () => NbtTag | undefined) { this.#current = current; }
+  /** How often the value was spelled out, over all cells. */
+  readonly #spelled: () => void;
+  constructor(current: () => NbtTag | undefined, spelled: () => void) { this.#current = current; this.#spelled = spelled; }
   /** The same number for the same value. */
   get version(): number {
     if (!this.written) return this.#version;
     this.written = false;
+    this.#spelled();
     const value = spell(this.#current());
     let version = this.#versions.get(value);
     if (version === undefined) {
@@ -94,6 +97,8 @@ class Kept {
   readonly called = new Set<Kept>();
   /** The storage read by this line and by those below it, whose own records may since be of another value. */
   storage = new Map<StorageCell, number>();
+  /** The kinds of things of the world read by this line and by those below it, as in `effects`. */
+  groups = 0;
   /** The storage writes up to which `storage` is known to hold. */
   checked = -1;
   outcome: Outcome | undefined;
@@ -128,6 +133,8 @@ export interface SkipCounts {
   reads: number; linked: number;
   /** Changes told to the cells, and the records they dropped. */
   changes: number; dropped: number;
+  /** Storage values spelled out after a write, to give them a version. */
+  spelled: number;
   /** Things of the world compared, and full or partial comparisons of the entities. */
   compared: number; listings: number; settles: number;
   /** At the end: records, those that would be left out, cells and links between both. */
@@ -147,6 +154,9 @@ export interface SkipCounts {
 /** Records of one line and executor: at other places, and with other values in storages. */
 const PLACES = 8, VARIANTS = 4;
 const ENTITIES = 1, TAGS = 2, PLACE = 4, FIELDS = 8, BLOCKS = 16, OTHER = 32, ALL = 63;
+const LISTS = ENTITIES | TAGS;
+/** An entity with a body came or went: with it go its riders and drops, and it can change blocks. */
+const BODIES = ENTITIES | PLACE | FIELDS | BLOCKS;
 /** What each host operation that writes may change besides what `after` tells exactly. Others may change everything. */
 const effects: Readonly<Record<string, number>> = {
   random: 0, shuffle: 0, broadcast: 0, worldTime: 0, showClickText: 0, readEntityAttributes: 0,
@@ -250,7 +260,7 @@ export interface SkipOptions {
 }
 
 export class LineSkips implements LineSkipper {
-  readonly counts: SkipCounts = {ticks: 0, ran: 0, unkept: 0, skipped: 0, checked: 0, mismatches: 0, reads: 0, linked: 0, changes: 0, dropped: 0, compared: 0, listings: 0, settles: 0,
+  readonly counts: SkipCounts = {ticks: 0, ran: 0, unkept: 0, skipped: 0, checked: 0, mismatches: 0, reads: 0, linked: 0, changes: 0, dropped: 0, spelled: 0, compared: 0, listings: 0, settles: 0,
     kept: 0, valid: 0, cells: 0, links: 0, ms: {start: 0, settle: 0, tell: 0, list: 0}, reasons: {}, causes: {}, kinds: {}, spent: {}};
   readonly #options: SkipOptions;
   readonly #host: ExecutionHost;
@@ -260,10 +270,11 @@ export class LineSkips implements LineSkipper {
   readonly #byExecutor = new Map<string, Set<Kept>>();
   #frame: Frame | undefined;
   #ticking = false;
-  #first = false;
   /** Depth of running host operations that write. Lines inside one are not followed. */
   #writing = 0;
+  /** What may have changed since it was compared, as in `effects`, and the part of it that the runtime itself may have changed. */
   #dirty = 0;
+  #soiled = 0;
   readonly #doubtful = new Set<string>();
   #selected: "unchanged" | "retagged" | undefined;
   #reached: readonly string[] | undefined;
@@ -297,10 +308,11 @@ export class LineSkips implements LineSkipper {
   // The tick
 
   begin(): void {
-    this.#ticking = this.#first = true;
+    this.#ticking = true;
     this.#frame = undefined;
     this.#writing = 0;
     this.#dirty = ALL;
+    this.#soiled = 0;
     this.counts.ticks++;
   }
   end(): void { this.#ticking = false; this.#frame = undefined; }
@@ -309,7 +321,8 @@ export class LineSkips implements LineSkipper {
     this.#frame = undefined;
     try { return run(); } finally { this.#frame = frame; }
   }
-  worldChanged(): void { if (!this.#writing) this.#dirty = ALL; }
+  worldChanged(): void { if (!this.#writing) this.#soil(ALL); }
+  #soil(groups: number): void { this.#dirty |= groups; this.#soiled |= groups; }
 
   // Function lines
 
@@ -317,7 +330,6 @@ export class LineSkips implements LineSkipper {
 
   enter(ir: CommandIR, context: ExecutionContext, keep: boolean, name: string, number: number): Outcome | undefined {
     if (!this.#following) return;
-    if (this.#dirty || this.#doubtful.size) this.#settle();
     const caller = this.#frame;
     let kept = keep ? this.#find(ir, context) : undefined;
     // A line of an expanded macro is new every time, and a line that calls itself has one record: the caller's gets the reads.
@@ -343,6 +355,7 @@ export class LineSkips implements LineSkipper {
     // Callers with another value in a storage still rely on them.
     if (++kept.runs % 32 === 0) { this.#drop(kept, "renewed"); this.#unlink(kept); }
     kept.storage = new Map();
+    kept.groups = 0;
     kept.running = kept.quiet = true;
     kept.changed = false;
     this.#frame = {kept, ir, caller, storage: undefined, hidden, start: this.#options.timed ? Date.now() : 0, below: 0, reason: ""};
@@ -391,6 +404,10 @@ export class LineSkips implements LineSkipper {
     let line = this.#lines.get(ir);
     if (!line) this.#lines.set(ir, line = {positional: usesPosition(ir.source) || /\b(?:function|over)\b/.test(ir.source), kept: new Map()});
     const {executor} = context, chain = this.#host.nativeBlockConditions === true;
+    let groups = 0;
+    for (const kept of line.kept.get(executor) ?? []) if (kept.valid) groups |= kept.groups;
+    this.#settle(groups);
+    // That can have removed records.
     let list = line.kept.get(executor);
     if (!list) line.kept.set(executor, list = []);
     let same = 0, spare: Kept | undefined;
@@ -426,6 +443,7 @@ export class LineSkips implements LineSkipper {
     return true;
   }
   #call(caller: Kept, called: Kept): void {
+    if (caller.running && caller !== called) caller.groups |= called.groups;
     if (caller.running && caller !== called) for (const [cell, version] of called.storage) caller.storage.set(cell, version);
     if (!caller.running || caller === called || called.callers.has(caller)) return;
     called.callers.add(caller);
@@ -458,9 +476,10 @@ export class LineSkips implements LineSkipper {
 
   // Reads and writes
 
-  #note(cell: Cell): void {
+  #note(cell: Cell, groups = 0): void {
     const kept = this.#frame?.kept;
     if (!kept?.running) return;
+    kept.groups |= groups;
     this.counts.reads++;
     if (kept.cells.has(cell)) return;
     this.counts.linked++;
@@ -486,15 +505,20 @@ export class LineSkips implements LineSkipper {
     this.#lastReason = reason;
     this.counts.reasons[reason] = (this.counts.reasons[reason] ?? 0) + 1;
   }
-  #noteWorld(cell: WorldCell, value: unknown): void {
+  /** A line read `value`. If the others may have seen another one, they are told now: later it could be back to theirs. */
+  #noteWorld(cell: WorldCell, groups: number, value: () => unknown, id?: string): void {
     if (!this.#frame) return;
-    if (cell.stale) { cell.seen = encode(value); cell.stale = false; }
-    this.#note(cell);
+    if (cell.stale) { cell.seen = encode(value()); cell.stale = false; }
+    else if (this.#dirty & groups || id !== undefined && this.#doubtful.has(id)) {
+      const now = encode(value());
+      if (now !== cell.seen) { cell.seen = now; this.#tell(cell, "read again"); }
+    }
+    this.#note(cell, groups);
   }
   #compare(cell: WorldCell, cause: string): void {
     if (cell.stale) return;
     let used = false;
-    for (const kept of cell.readers) if (kept.valid) { used = true; break; }
+    for (const kept of cell.readers) if (kept.valid || kept.running) { used = true; break; }
     if (!used) { cell.stale = true; return; }
     this.counts.compared++;
     this.counts.kinds[cell.kind] = (this.counts.kinds[cell.kind] ?? 0) + 1;
@@ -509,13 +533,14 @@ export class LineSkips implements LineSkipper {
     if (!cells) this.#entities.set(id, cells = {world: new Map()});
     return cells;
   }
-  readTags(id: string): void { if (this.#frame) this.#note(this.#cellsOf(id).allTags ??= new Cell()); }
+  readTags(id: string): void { if (!this.#frame) return; this.#settle(LISTS); this.#note(this.#cellsOf(id).allTags ??= new Cell(), LISTS); }
   readTag(id: string, tag: string): void {
     if (!this.#frame) return;
+    this.#settle(LISTS);
     const cells = this.#cellsOf(id), tags = cells.tags ??= new Map<string, Cell>();
     let cell = tags.get(tag);
     if (!cell) tags.set(tag, cell = new Cell());
-    this.#note(cell);
+    this.#note(cell, LISTS);
   }
   readEntity(id: string, attribute: Attribute): void {
     if (!this.#frame) return;
@@ -525,8 +550,7 @@ export class LineSkips implements LineSkipper {
       const find = this.#entityById;
       world.set(attribute, cell = new WorldCell(attribute, () => { const entity = find(id); return entity && (attribute === "position" ? `${entity.position} ${entity.dimension}` : entity[attribute]); }));
     }
-    if (cell.stale) { cell.seen = encode(cell.read()); cell.stale = false; }
-    this.#note(cell);
+    this.#noteWorld(cell, PLACE | FIELDS, cell.read, id);
   }
 
   #followScores(scores: RuntimeState["scores"]): void {
@@ -640,7 +664,7 @@ export class LineSkips implements LineSkipper {
     if (!cells) this.#storage.set(id, cells = new Map());
     for (const key of use.reads.get(id) ?? [""]) {
       let cell = cells.get(key);
-      if (!cell) cells.set(key, cell = new StorageCell(() => { const root = this.#storageOf(id); return key === "" || root?.type !== "compound" ? root : root.value.get(key); }));
+      if (!cell) cells.set(key, cell = new StorageCell(() => { const root = this.#storageOf(id); return key === "" || root?.type !== "compound" ? root : root.value.get(key); }, () => { this.counts.spelled++; }));
       const kept = this.#frame?.kept;
       if (kept?.running) kept.storage.set(cell, cell.version);
     }
@@ -676,13 +700,15 @@ export class LineSkips implements LineSkipper {
     host.entities = (hint?: EntityHint) => {
       const found = entities(hint);
       if (!this.#frame) return found;
-      this.#note(this.#query(hint));
+      this.#settle(LISTS);
+      this.#note(this.#query(hint), LISTS);
       return found.map(entity => new Followed(entity, this, hint));
     };
     host.entityById = (id: string) => {
       const found = entityById(id);
       if (!this.#frame) return found;
-      this.#note(this.#cellsOf(id).exists ??= new Cell());
+      this.#settle(LISTS);
+      this.#note(this.#cellsOf(id).exists ??= new Cell(), LISTS);
       return found && new Followed(found, this);
     };
     host.takeRewards = () => {
@@ -711,7 +737,7 @@ export class LineSkips implements LineSkipper {
       let cell = cells.get(key);
       if (!cell) cells.set(key, cell = new WorldCell(name === "readEntityField" ? `field ${String(args[1])}` : name, () => states ? blockStates(run(...args)) : run(...args), name === "readEntityField" && this.#ownField(id, String(args[1])),
         group === BLOCKS && Array.isArray(args[1]) ? [id, ...args[1] as [number, number, number]] : undefined));
-      this.#noteWorld(cell, states ? blockStates(value) : value);
+      this.#noteWorld(cell, group === FIELDS ? PLACE | FIELDS : group, () => states ? blockStates(value) : value, group === FIELDS ? id : undefined);
       if (!states || !value || "error" in (value as object)) return value;
       // The NBT of a state is read when it is asked for, after the comparison above could see it.
       const follow = (block: {nbt?: unknown}) => Object.create(block, {nbt: {get: () => { const {nbt} = block; if (nbt !== undefined) this.#changed("block nbt"); return nbt; }}}) as object;
@@ -738,14 +764,14 @@ export class LineSkips implements LineSkipper {
       try { result = run(...args); done = true; }
       finally {
         this.#writing--;
-        if (!done) { this.#changed(name); this.#dirty = ALL; }
+        if (!done) { this.#changed(name); this.#soil(ALL); }
         else if (name === "runNative") this.#ranNative(args, result as Outcome | undefined);
-        else { this.#changed(name); this.#dirty |= effects[name] ?? ALL; this.#wrote(name, args, result as {success?: boolean; entity?: string} | undefined); }
+        else { this.#changed(name); this.#soil(effects[name] ?? ALL); this.#wrote(name, args, result as {success?: boolean; entity?: string} | undefined); }
         if (this.#dirty & ENTITIES & ~before) { const after = `entities after ${name === "runNative" ? (args[0] as {name: string}).name : name}`; this.counts.kinds[after] = (this.counts.kinds[after] ?? 0) + 1; }
       }
       // A bound store writes later.
       return typeof result !== "function" ? result : (...later: unknown[]) => {
-        try { return (result as (...args: unknown[]) => unknown)(...later); } finally { this.#changed(name); this.#dirty |= BLOCKS | ENTITIES; }
+        try { return (result as (...args: unknown[]) => unknown)(...later); } finally { this.#changed(name); this.#soil(BLOCKS | ENTITIES); }
       };
     };
   }
@@ -759,32 +785,32 @@ export class LineSkips implements LineSkipper {
     // Bedrock counted no target.
     const nothing = result?.success === false && result.error === NATIVE_FAILED;
     if (nothing && /^(?:tag|kill|effect|tp|teleport)$/.test(name)) return;
-    if (name === "tag") this.#dirty |= ENTITIES | TAGS;
+    if (name === "tag") this.#soil(LISTS);
     else if (name === "kill") this.#killed(reached);
-    else if (name === "effect") { if (reached) { for (const id of reached) this.#doubtful.add(id); if (nodes.some(({value}) => value?.kind === "resource" && value.id.includes("instant_"))) this.#dirty |= ENTITIES | PLACE | FIELDS; } else this.#dirty = ALL; }
-    else if (name === "gamerule") this.#dirty |= OTHER;
+    else if (name === "effect") { if (reached) { for (const id of reached) this.#doubtful.add(id); if (nodes.some(({value}) => value?.kind === "resource" && value.id.includes("instant_"))) this.#soil(BODIES); } else this.#soil(ALL); }
+    else if (name === "gamerule") this.#soil(OTHER);
     else if (name === "tp" || name === "teleport") {
       const moved = reached ?? (context.executor !== undefined && !nodes.some(node => node.name === "targets") ? [context.executor] : undefined);
-      if (moved) for (const id of moved) this.#moved(id); else this.#dirty |= ENTITIES | PLACE | FIELDS;
-    } else if (/^(?:setblock|fill|clone|place)$/.test(name)) this.#dirty |= BLOCKS | ENTITIES;
-    else this.#dirty = ALL;
+      if (moved) for (const id of moved) this.#moved(id); else this.#soil(ENTITIES | PLACE | FIELDS);
+    } else if (/^(?:setblock|fill|clone|place)$/.test(name)) this.#soil(BLOCKS | ENTITIES);
+    else this.#soil(ALL);
   }
   /** One entity moved, with what rides it. */
   #moved(id: string): void {
     if (this.#doubtful.has(id)) return;
     this.#doubtful.add(id);
-    if (this.#entityById(id)?.dimension !== this.#known.get(id)?.dimension) this.#dirty |= ENTITIES;
+    if (this.#entityById(id)?.dimension !== this.#known.get(id)?.dimension) this.#soil(ENTITIES);
     for (const rider of this.#ridersOf(id)) this.#moved(rider);
   }
   /** Entities without a body leave nothing behind, and what rode them is on its own. */
   #killed(ids: readonly string[] | undefined): void {
-    if (!ids?.every(id => inert.test(this.#known.get(id)?.type ?? ""))) { this.#dirty |= ENTITIES | PLACE | FIELDS; return; }
+    if (!ids?.every(id => inert.test(this.#known.get(id)?.type ?? ""))) { this.#soil(BODIES); return; }
     // Bedrock can still give an entity by its ID when no selection finds it any more.
     const left = new Map<string, readonly RuntimeEntity[]>();
     for (const id of ids) {
       const known = this.#known.get(id)!, key = known.tags.join("\n");
       if (this.#entityById(id)) {
-        if (!known.tags.length) { this.#dirty |= ENTITIES; continue; }
+        if (!known.tags.length) { this.#soil(ENTITIES); continue; }
         let same = left.get(key);
         if (!same) left.set(key, same = this.#options.list({tags: known.tags, playersOnly: false}));
         if (same.some(entity => entity.id === id)) { this.#doubtful.add(id); continue; }
@@ -809,17 +835,17 @@ export class LineSkips implements LineSkipper {
     if (name.startsWith("summon")) {
       const entity = result?.entity === undefined ? undefined : this.#entityById(result.entity);
       if (entity && inert.test(entity.type) && args[5] === undefined) this.#add(entity);
-      else this.#dirty |= ENTITIES | PLACE | FIELDS;
+      else this.#soil(BODIES);
     } else if (name === "writeEntityFields") {
       const fields = Object.entries(args[1] as object).flatMap(([key, value]) => value === undefined ? [] : [key]);
       this.#doubtful.add(id);
-      if (fields.some(key => key !== "data" && key !== "name" && key !== "display" && key !== "interactionFields")) this.#dirty = ALL;
+      if (fields.some(key => key !== "data" && key !== "name" && key !== "display" && key !== "interactionFields")) this.#soil(ALL);
     } else if (name === "writeEntityTransform") this.#moved(id);
     else if (name === "killEntity") this.#killed([id]);
     else if (name === "editBlockNbt") this.#blockChanged(args[0], args[1]);
     else if (name === "settleTeleport") {
       const type = this.#known.get(id)?.type;
-      if (type === undefined || /painting|frame/.test(type)) this.#dirty = ALL; else this.#doubtful.add(id);
+      if (type === undefined || /painting|frame/.test(type)) this.#soil(ALL); else this.#doubtful.add(id);
     }
   }
   unchanged(): void { this.#selected = "unchanged"; }
@@ -828,7 +854,7 @@ export class LineSkips implements LineSkipper {
     this.#selected = "retagged";
     for (const id of ids) {
       const known = this.#known.get(id);
-      if (!known) { this.#dirty |= ENTITIES | TAGS; continue; }
+      if (!known) { this.#soil(LISTS); continue; }
       if (known.tags.includes(tag) === add) continue;
       known.tags = add ? [...known.tags, tag] : known.tags.filter(other => other !== tag);
       this.#tagChanged(id, known, tag);
@@ -856,7 +882,6 @@ export class LineSkips implements LineSkipper {
     this.#tell(this.#entities.get(id)?.exists, "entity");
   }
   #listChanged(known: Known): void {
-    if (!inert.test(known.type)) this.#dirty |= BLOCKS;
     for (const query of this.#queries.values()) if (query.readers.size && query.matches(known)) this.#tell(query, "list");
   }
   #remove(id: string, known: Known): void {
@@ -874,21 +899,22 @@ export class LineSkips implements LineSkipper {
     this.#byExecutor.delete(id);
   }
 
-  /** Compare what may have changed with what the kept lines saw. */
-  #settle(): void {
-    const start = this.#options.timed ? Date.now() : 0, first = this.#first;
-    const dirty = this.#dirty;
-    this.#dirty = 0;
-    this.#first = false;
+  /** Compare what may have changed, of these kinds, with what the kept lines saw. */
+  #settle(groups: number): void {
+    const dirty = this.#dirty & groups, doubtful = (groups & (PLACE | FIELDS)) !== 0 && this.#doubtful.size > 0;
+    if (!dirty && !doubtful) return;
+    const start = this.#options.timed ? Date.now() : 0, soiled = this.#soiled & dirty, first = !soiled && !doubtful;
+    this.#dirty &= ~dirty;
+    this.#soiled &= ~dirty;
     this.counts.settles++;
-    if (dirty & ENTITIES) this.#compareEntities((dirty & TAGS) !== 0);
-    if (dirty & (PLACE | FIELDS)) for (const cells of this.#entities.values()) this.#compareAll(cells.world, first, "entity attribute");
-    else for (const id of this.#doubtful) { const cells = this.#entities.get(id); if (cells) this.#compareAll(cells.world, false, "entity attribute"); }
-    this.#doubtful.clear();
-    // Entities that came or went can have changed blocks.
-    if ((dirty | this.#dirty) & BLOCKS) this.#compareAll(this.#blocks, first, "block");
-    if (dirty & OTHER) this.#compareAll(this.#others, first, "other");
-    this.#dirty = 0;
+    if (dirty & LISTS) this.#compareEntities((dirty & TAGS) !== 0);
+    if (dirty & (PLACE | FIELDS)) for (const cells of this.#entities.values()) this.#compareAll(cells.world, !(soiled & (PLACE | FIELDS)), "entity attribute");
+    if (doubtful) {
+      for (const id of this.#doubtful) { const cells = this.#entities.get(id); if (cells) this.#compareAll(cells.world, false, "entity attribute"); }
+      this.#doubtful.clear();
+    }
+    if (dirty & BLOCKS) this.#compareAll(this.#blocks, false, "block");
+    if (dirty & OTHER) this.#compareAll(this.#others, false, "other");
     if (start) this.counts.ms[first ? "start" : "settle"] += Date.now() - start;
   }
   #compareAll(cells: Map<string, WorldCell>, first: boolean, cause: string): void {
@@ -929,6 +955,9 @@ export class LineSkips implements LineSkipper {
       for (let i = 0; i < rounds; i++) for (const cell of cells) if (encode(cell.read()) !== cell.seen) differing++;
       result[`read again: ${kind} (${cells.length})`] = (Date.now() - start) * 1000 / (rounds * cells.length) + differing * 0;
     }
+    const stored = [...this.#storage.values()].flatMap(cells => [...cells.values()]), start = Date.now();
+    for (let i = 0; i < rounds; i++) for (const cell of stored) { cell.written = true; void cell.version; }
+    if (stored.length) result[`storage value given its version (${stored.length})`] = (Date.now() - start) * 1000 / (rounds * stored.length);
     return result;
   }
 
