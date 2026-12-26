@@ -9,7 +9,7 @@ import { executionHost } from "./execution-host.ts";
 import { holderTarget, FakePlayers, onlinePlayers, projectHolder, readDisplaySlots, readScores } from "./holders.ts";
 import { nativeCommand } from "./host-api.ts";
 import { executeNative, scoreBlindTerminal, type NativeCommand, type NativeCommandResolver } from "./native.ts";
-import { probeHooks, type ReuseObserver } from "./probe-hooks.ts";
+import { probeHooks, type LineSkipper, type ReuseObserver } from "./probe-hooks.ts";
 import { rememberedWrite } from "./remembered-blocks.ts";
 import { forgetPots } from "./decorated-pot.ts";
 import { runRewrite, type RewriteHost } from "./rewrites.ts";
@@ -177,6 +177,7 @@ export class RuntimeSession {
   private readonly roster = new EntityRoster();
   /** Player names online at the last writable sync; undefined before the first one. */
   private online: Set<string> | undefined;
+  private readonly skips: LineSkipper | undefined;
   private chainCommands: ReadonlyMap<string, string> | undefined;
   private pendingNative: { changes: ScoreChanges | undefined; after: Scores; run: () => CommandResult; source: string }[] = [];
   /** Inside `executeWritable`: what projects the scores changed so far before a native command. */
@@ -203,7 +204,7 @@ export class RuntimeSession {
     this.diagnostics = options.diagnostics ?? new Diagnostics(options.warn);
     state.host ??= executionHost((terminal, context, source, origin) => {
       const withArea = (native: NativeCommand): NativeCommand => ({...native, ...fillArea(terminal, context, source, state.host), ...clearedItems(terminal, context, source, state), ...resolvedLocals(terminal, native.command, context, source, state.host), ...rememberedWrite(terminal, native.command, context, source, state.host!)});
-      const run = (native: NativeCommand) => runSelected(state, this.roster, terminal, context) ?? this.native(context, withArea(native));
+      const run = (native: NativeCommand) => runSelected(state, this.roster, terminal, context, this.skips) ?? this.native(context, withArea(native));
       const defer = (command: string) => this.deferChainCommand(source, withArea({command, completion: "synchronous"}), context);
       // A command-block chain delegates what the converter planned. In the launcher callback, other global delegates
       // would leave an unknown result the converter has not accounted for, so only a runtime rewrite runs, in order
@@ -310,6 +311,7 @@ export class RuntimeSession {
       }
       return forms.display(ir, context);
     };
+    state.lines = this.skips = probeHooks.skip?.(state, this.roster);
   }
   get isConsistent(): boolean { return this.consistent; }
   /** Run one tick's work: between `beginTick` and `endTick`, BE changes only through this session (#770). */
@@ -320,8 +322,10 @@ export class RuntimeSession {
     this.timeExpired = timeExpired;
     forgetPots();
     this.blockReads.begin();
+    this.skips?.begin();
   }
   endTick(): void {
+    this.skips?.end();
     this.blockReads.end();
     forgetPots();
     this.ticking = false;
@@ -338,6 +342,7 @@ export class RuntimeSession {
   }
   /** Run a delegated command and forget the kept block reads and entity listings that it may change. */
   private runTracked(context: ExecutionContext, native: NativeCommand): CommandResult {
+    this.skips?.worldChanged();
     probeHooks.reuse?.ran(native.command);
     const run = () => this.roster.native(native.command, () => this.events.native(native.command, () => executeNative(context, native)));
     return blockBlindNative(native.command) ? run() : this.blockReads.changing(run);
@@ -534,6 +539,7 @@ export class RuntimeSession {
     if (!this.consistent) return { status: "inconsistent" as const };
     if (this.unknownNative) return { status: "unknown-native" as const };
     if (!scoreBlindNative(command)) this.observed = false;
+    this.skips?.worldChanged();
     const result = this.roster.changing(() => this.blockReads.changing(() => nativeCommand(dimension, command, completion)));
     if (result.ok && result.value.status === "unknown") this.unknownNative = true;
     return { status: "executed" as const, result };
@@ -562,7 +568,7 @@ export class RuntimeSession {
       if (!projection.ok) return projection;
       // Without a change through the scoreboard's methods there is nothing to project (#770).
       const changes = watch.take();
-      if (changes) projection = project(changes, scores, this.deferred);
+      if (changes) projection = this.skips ? this.skips.aside(() => project(changes, scores, this.deferred)) : project(changes, scores, this.deferred);
       if (!projection.ok) this.consistent = false;
       return projection;
     };

@@ -43,6 +43,8 @@ export interface RuntimeEntity {
   name?: string | undefined;
   type: string;
   tags: readonly string[];
+  /** The same as `tags.includes`, for a wrapper that follows which tags are looked at (#1593). */
+  hasTag?(tag: string): boolean;
   /** Absent for an entity without a team. */
   team?: string;
   /** Supplied for player candidates when the host knows their game mode. */
@@ -246,6 +248,8 @@ export interface ExecutionHost {
 
 /** A line of a loaded function: its ID and the 1-based line of the .mcfunction file, as in the conversion report (#905). */
 export type FunctionLine = { function: string; line: number };
+
+export const hasTag = (entity: RuntimeEntity, tag: string): boolean => entity.hasTag ? entity.hasTag(tag) : entity.tags.includes(tag);
 
 /** Resolve one entity by ID through the host's direct lookup, or by enumeration when the host has none (#647). */
 export function findEntity(host: ExecutionHost | undefined, id: string): RuntimeEntity | undefined {

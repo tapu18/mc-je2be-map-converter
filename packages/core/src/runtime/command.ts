@@ -97,9 +97,22 @@ export class RuntimeState {
   /** The function line whose frame is running, so a host report without an origin can name it (#905). Not saved. */
   executing: FunctionLine | undefined;
 
+  /** Sees the borders of every function line, and may answer for one (#1593). Absent in converted worlds. */
+  lines: LineObserver | undefined;
+
   constructor(host?: ExecutionHost) {
     this.host = host;
   }
+}
+
+/** For each function line, `enter` and, unless it gave an outcome, `leave` after the line and everything it called. */
+export interface LineObserver {
+  /**
+   * An outcome replaces running the line: it would have the same one and change nothing. `kept` tells that later calls of
+   * the function use the same `ir` object, which lines expanded from a macro do not.
+   */
+  enter(ir: CommandIR, context: ExecutionContext, kept: boolean, name: string, number: number): Outcome | undefined;
+  leave(outcome: Outcome): void;
 }
 
 /** Advance one tick and yield its callbacks in registration order. */
@@ -432,7 +445,13 @@ function* executeTerminal(state: RuntimeState, ir: CommandIR, depth: number, con
           let returned: Outcome | undefined;
           for (const [index, line] of expanded.entries()) {
             const number = numbers?.[index] ?? index + 1;
-            const result = yield {kind: "command", ir: line, depth: depth + 1, context, origin: {function: name, line: number}};
+            const {lines} = state;
+            let result = lines?.enter(line, context, stored.ok && stored.lines[index] === line, name, number);
+            if (!result) {
+              const ran = yield {kind: "command", ir: line, depth: depth + 1, context, origin: {function: name, line: number}};
+              lines?.leave(ran);
+              result = ran;
+            }
             if (!result.success && !result.explicitReturn && !isNoResult(result)
                 && result.error !== "condition failed" && result.error !== "no execution targets" && result.error !== "return fail") {
               state.host?.functionFailure?.(name, number, result.error, line.source);

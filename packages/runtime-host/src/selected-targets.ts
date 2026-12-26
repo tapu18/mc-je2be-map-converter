@@ -1,4 +1,4 @@
-import { entityTarget, selectRuntimeEntities, type CommandIR, type CommandResult, type ExecutionContext, type RuntimeState } from "@je2be/core/host";
+import { entityTarget, hasTag, selectRuntimeEntities, type CommandIR, type CommandResult, type ExecutionContext, type RuntimeState } from "@je2be/core/host";
 import { NATIVE_FAILED } from "./diagnostics.ts";
 import type { EntityRoster } from "./entity-roster.ts";
 import { attempt } from "./host-result.ts";
@@ -38,21 +38,33 @@ function changedBy(target: Plan["target"], tag: string, add: boolean): Plan["tar
   return {...target, selector: {...selector, arguments: [...args, {key: "tag", negated: add, value: {kind: "string", value: tag}}]}};
 }
 
+/** Hears what `runSelected` did (#1593). */
+export interface SelectionObserver {
+  /** The command changed nothing, and what it looked at went through the host. */
+  unchanged(): void;
+  /** Only this tag of these entities changed. */
+  retagged(tag: string, add: boolean, ids: readonly string[]): void;
+}
+
 /**
  * Run a command without Bedrock's own selection, or return undefined for one that Bedrock must run: any other command, a
  * selector that the runtime cannot evaluate, and a `kill` with a target. Only for a phase that can write to the world.
  */
-export function runSelected(state: RuntimeState, roster: EntityRoster, command: Command, context: ExecutionContext): CommandResult | undefined {
+export function runSelected(state: RuntimeState, roster: EntityRoster, command: Command, context: ExecutionContext, observer?: SelectionObserver): CommandResult | undefined {
   const plan = readPlan(command);
   if (!plan) return;
   const entities = selectRuntimeEntities(state, context, plan.target);
   if (!Array.isArray(entities)) return;
   const none = {success: false, error: NATIVE_FAILED} as const;
-  if (!plan.tag) return entities.length ? undefined : none;
+  if (!plan.tag) {
+    if (entities.length) return;
+    observer?.unchanged();
+    return none;
+  }
   const {name, add} = plan.tag;
   // Java counts, and Bedrock is told of, only the entities that change.
-  const changing = entities.filter(entity => entity.tags.includes(name) !== add);
-  if (!changing.length) return none;
+  const changing = entities.filter(entity => hasTag(entity, name) !== add);
+  if (!changing.length) { observer?.unchanged(); return none; }
   let changed = 0;
   const result = attempt(() => roster.retag(name, () => {
     for (const {id} of changing) {
@@ -60,6 +72,7 @@ export function runSelected(state: RuntimeState, roster: EntityRoster, command: 
       if (entity && (add ? entity.addTag(name) : entity.removeTag(name))) changed++;
     }
   }));
+  observer?.retagged(name, add, changing.map(entity => entity.id));
   if (!result.ok) return {success: false, error: result.error.message};
   return changed ? {success: true, result: changed} : none;
 }

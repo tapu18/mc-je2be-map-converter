@@ -42,7 +42,11 @@ export interface SmokeConfig {
 export interface ReuseConfig { mismatch: string; counts: string; request: string }
 
 /** The measurements of `packages/runtime-host/src/probe/tick-profile.ts`. */
-export type ProfileMode = "plain" | "lines" | "calls" | "capacity" | "unchanged";
+export type ProfileMode = "plain" | "lines" | "calls" | "capacity" | "unchanged" | "skip" | "skipTimed" | "skipCheck";
+/** Leaving out function lines that would change nothing (#1593): the counts of `probe/line-skips.ts`, and mismatches of a check. */
+export interface SkippedLines { counts: Record<string, unknown>; mismatches: string[]; /** Mean µs of single steps, measured after the window. */ steps?: Record<string, number> }
+/** `check` runs every line and compares those that would be left out. */
+export interface SkipConfig { mode: "skip" | "check"; mismatch: string; counts: string; request: string }
 /** One kind of host operation, summed over the window. `repeated`: the same arguments earlier in the tick; `unchanged`: and no changing operation in between. */
 export interface HostCalls { ms: number; calls: number; repeated: number; repeatedMs: number; unchanged: number; unchangedMs: number; changing: boolean }
 /** One member of a Script API class. `repeated`: the same object and arguments earlier in the tick; `marker`: on a marker entity; `core`: outside every host operation, such as an entity's position. */
@@ -116,6 +120,8 @@ export interface TickProfile {
   enumerations?: { kind: string; count: number; withMarkers: number; withoutMarkers: number }[];
   /** "unchanged" */
   unchanged?: UnchangedLines;
+  /** "skip", "skipTimed", "skipCheck" */
+  skipped?: SkippedLines;
   /** "capacity" */
   capacity?: CapacityLevel[];
 }
@@ -201,6 +207,7 @@ export interface ProbeConfigs {
   "tick-end": SnapshotConfig & { ticks: number };
   "runtime-actions": ActionsConfig;
   "reuse-check": ReuseConfig;
+  "skip-lines": SkipConfig;
 }
 
 /** Requests of `runtime-probe`, sent as the message of `scriptevent je2be:probe`. */

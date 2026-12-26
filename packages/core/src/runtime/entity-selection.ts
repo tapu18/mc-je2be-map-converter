@@ -4,7 +4,7 @@ import { matchesEntityName } from "../features/entity/name.ts";
 import { matchesEntityNbt, unsupportedSelectorNbt } from "../features/entity_nbt/selector.ts";
 import type { RuntimeState } from "./command.ts";
 import type { EntityTypeTags } from "./datapacks.ts";
-import { findEntity, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity } from "./execution-host.ts";
+import { findEntity, hasTag, type ExecutionContext, type ExecutionHost, type Position, type Rotation, type RuntimeEntity } from "./execution-host.ts";
 import type { ExecutionResult } from "./index.ts";
 import { dimensionId, inRange } from "./position.ts";
 import type { PredicateState } from "./predicates.ts";
@@ -125,7 +125,7 @@ export function selectEntities(host: ExecutionHost | undefined, context: Executi
       if (key === "type" && value.kind === "resource") {
         return value.tag || (entity.type === value.id) !== negated;
       }
-      if (key === "tag" && value.kind === "string") return (value.value ? entity.tags.includes(value.value) : entity.tags.length === 0) !== negated;
+      if (key === "tag" && value.kind === "string") return (value.value ? hasTag(entity, value.value) : entity.tags.length === 0) !== negated;
       if (key === "team" && value.kind === "string") return ((entity.team ?? "") === value.value) !== negated;
       if (key === "gamemode" && value.kind === "string") {
         return entity.type === "minecraft:player" && entity.gamemode !== undefined && (entity.gamemode === value.value) !== negated;

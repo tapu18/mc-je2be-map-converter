@@ -2,23 +2,26 @@
 //
 //   npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity]
 //   npm run profile:tick -- --input <配布ZIP> --out … --modes unchanged   前の tick と同じ状態を読んだ行（#1518）
+//   npm run profile:tick -- --input <配布ZIP> --out … --modes plain,skip,skipTimed,skipCheck   何も変えない行を飛ばす（#1593）
 //   npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out …
 //
-// 変換は 1 回だけ行い、計測の種類ごとに BDS を起動し直す。plain・lines・unchanged はプレイヤーなし・ありを交互に --runs 回ずつ、
-// calls と capacity は 1 回ずつ。出力は作品の関数名を含むため、リポジトリに入れない。
+// 変換は 1 回だけ行い、計測の種類ごとに BDS を起動し直す。calls・capacity・skipCheck は 1 回ずつ、
+// ほかはプレイヤーなし・ありを交互に --runs 回ずつ。出力は作品の関数名を含むため、リポジトリに入れない。
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
-import type { LineTotals, ProfileMode, TickLines, TickProfile, UnchangedLines } from "../packages/bridge/src/probe-contract.ts";
+import type { LineTotals, ProfileMode, SkippedLines, TickLines, TickProfile, UnchangedLines } from "../packages/bridge/src/probe-contract.ts";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { DirLock } from "../packages/bridge/src/resources.ts";
 import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
 import { convert, observe, prepareBedrockDir, type Observation } from "./smoke-corpus.ts";
 
 export interface ProfileRun { mode: ProfileMode; player: boolean; round: number; load: string; observation: Observation & { profile?: TickProfile } }
-const modes: readonly ProfileMode[] = ["plain", "lines", "calls", "capacity"], knownModes: readonly ProfileMode[] = [...modes, "unchanged"];
+const modes: readonly ProfileMode[] = ["plain", "lines", "calls", "capacity"], knownModes: readonly ProfileMode[] = [...modes, "unchanged", "skip", "skipTimed", "skipCheck"];
+/** Measured once: their numbers are counts. */
+const onceModes: ReadonlySet<ProfileMode> = new Set(["calls", "capacity", "skipCheck"]);
 
 /** Sums per tick by part, and by function: the parts of every function add up to runTick. */
 export function splitLines(lines: TickLines, ticks: number) {
@@ -77,6 +80,19 @@ export function unchangedMarkdown(name: string, runs: readonly UnchangedLines[])
     ...Object.keys(runs[0]!.checks ?? {}).map(key => `| ${key} | ${range(runs.map(run => run.checks?.[key] ?? 0), 2)} |`)];
 }
 
+/** Lines left out (#1593): counts per tick of the window, for each run. */
+export function skippedMarkdown(mode: ProfileMode, name: string, runs: readonly SkippedLines[]): string[] {
+  if (!runs.length) return [];
+  const flat = ({counts}: SkippedLines): Record<string, number> => Object.fromEntries(Object.entries(counts).flatMap(([key, value]): [string, number][] => typeof value === "number" ? [[key, value]]
+    : Object.entries(value as Record<string, number>).map(([part, n]) => [`${key} ${part}`, n])));
+  const all = runs.map(flat), ends = new Set(["ticks", "kept", "valid", "cells", "links", "mismatches"]);
+  const keys = [...new Set(all.flatMap(run => Object.keys(run)))], steps = [...new Set(runs.flatMap(run => Object.keys(run.steps ?? {})))];
+  return ["", `## 何も変えない行を飛ばす（${mode}、プレイヤー${name}、1 tick の平均。${[...ends].join("・")} は合計か窓の終わりの数）`, "", "| 数 | 値 |", "| --- | ---: |",
+    ...keys.map(key => `| ${key} | ${range(all.map(run => (run[key] ?? 0) / (ends.has(key) ? 1 : run.ticks!)), key.startsWith("ms ") ? 2 : 1)} |`),
+    "", "| 1 回の費用（計測窓の後） | µs |", "| --- | ---: |", ...steps.map(key => `| ${key} | ${range(runs.map(run => run.steps?.[key] ?? 0), 2)} |`),
+    ...runs.flatMap(run => run.mismatches.map(text => `- 違った行：${text}`))];
+}
+
 export function markdown(runs: readonly ProfileRun[]): string {
   const out = ["# tick の内訳", "", "## 回ごとの時間", "", "| 種類 | プレイヤー | 回 | 開始時の負荷 | runTick 中央値 / 95% / 最大 | tick の間隔の平均 − 保存までの中央値（ms） | TPS | 開始した関数 |", "| --- | --- | ---: | --- | --- | ---: | ---: | --- |"];
   for (const { mode, player, round, load, observation: { stats, player: seen } } of runs) {
@@ -97,6 +113,9 @@ export function markdown(runs: readonly ProfileRun[]): string {
     out.push("", "| 関数 | ms | うち core |", "| --- | ---: | ---: |", ...functions.map(({ name, total, core }) => `| ${name} | ${range(total, 2)} | ${range(core, 2)} |`));
   }
   for (const player of [false, true]) out.push(...unchangedMarkdown(label(player), runs.flatMap(run => run.player === player && run.observation.profile?.unchanged || [])));
+  for (const mode of ["skip", "skipTimed", "skipCheck"] as const) for (const player of [false, true]) {
+    out.push(...skippedMarkdown(mode, label(player), runs.flatMap(run => run.mode === mode && run.player === player && run.observation.profile?.skipped || [])));
+  }
   for (const { mode, player, observation: { profile, stats } } of runs) {
     if (mode === "calls" && profile?.host && profile.api && stats) {
       const per = (n: number) => (n / stats.runTick.ticks).toFixed(2);
@@ -128,7 +147,7 @@ async function main() {
     runs: { type: "string", default: "3" }, ticks: { type: "string", default: "100" }, modes: { type: "string", default: modes.join(",") } } });
   const rounds = Number(values.runs), ticks = Number(values.ticks), chosen = values.modes.split(",") as ProfileMode[];
   if (!values.out || !values.input === !values.converted || !(rounds >= 1) || !(ticks >= 1) || chosen.some(mode => !knownModes.includes(mode))) {
-    throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity,unchanged から選びます");
+    throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity,unchanged,skip,skipTimed,skipCheck から選びます");
   }
   const out = resolve(values.out), temp = mkdtempSync(join(tmpdir(), "je2be-profile-"));
   let release: (() => void) | undefined, lock: DirLock | undefined;
@@ -151,7 +170,7 @@ async function main() {
     lock = servers;
     const bds = join(temp, "bds"), runs: ProfileRun[] = [];
     prepareBedrockDir(bds);
-    const plan = [...Array(rounds).keys()].flatMap(i => chosen.filter(mode => i === 0 || mode !== "calls" && mode !== "capacity").map(mode => ({ mode, round: i + 1 })));
+    const plan = [...Array(rounds).keys()].flatMap(i => chosen.filter(mode => i === 0 || !onceModes.has(mode)).map(mode => ({ mode, round: i + 1 })));
     for (const { mode, round } of plan) for (const player of [false, true]) {
       const world = join(temp, "world");
       cpSync(converted, world, { recursive: true });
