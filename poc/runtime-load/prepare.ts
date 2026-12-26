@@ -3,10 +3,17 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 const scripts = new URL("./pack/scripts/", import.meta.url);
 mkdirSync(scripts, { recursive: true });
-for (const name of ["parser", "command-tree", "arguments", "reader", "snbt"]) {
+// Follow the imports left after type stripping, so a new runtime import cannot be missing from the pack.
+const modules = ["parser"];
+for (const name of modules) {
   const source = readFileSync(new URL(`../../packages/core/src/command/${name}.ts`, import.meta.url), "utf8");
-  const js = stripTypeScriptTypes(source).replaceAll('.ts"', '.js"');
-  writeFileSync(new URL(`${name}.js`, scripts), js);
+  const js = stripTypeScriptTypes(source);
+  for (const [, specifier] of js.matchAll(/\bfrom\s+"([^"]+)"/g)) {
+    const imported = /^\.\/([\w-]+)\.ts$/.exec(specifier!)?.[1];
+    if (!imported) throw new Error(`${name}.ts imports ${specifier}, which this pack cannot hold (only ./*.ts in command/)`);
+    if (!modules.includes(imported)) modules.push(imported);
+  }
+  writeFileSync(new URL(`${name}.js`, scripts), js.replaceAll('.ts"', '.js"'));
 }
 const { java } = JSON.parse(readFileSync(new URL("../../tools/servers.json", import.meta.url), "utf8"));
 const grammar = readFileSync(new URL(`../../servers/reports-${java.version}/reports/commands.json`, import.meta.url), "utf8");

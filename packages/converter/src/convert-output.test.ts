@@ -271,7 +271,10 @@ it("版を決められないワールドでは、明示した --commands を黙�
 
 it.each([
   [3700, /未導入.*DataVersion 3700、Java 1\.20\.4.*npm run setup:converter -- --accept-mojang-eula 1\.20\.4 /],
-  [3465, /対象外の版.*DataVersion 3465.*Java 1\.20\.4〜/],
+  [3698, /未導入.*DataVersion 3698、Java 1\.20\.3.*npm run setup:converter -- --accept-mojang-eula 1\.20\.3 /],
+  [3463, /対象外の版.*DataVersion 3463.*Java 1\.20\.3〜/],
+  [3465, /対象外の版.*DataVersion 3465.*Java 1\.20\.3〜/],
+  [3578, /対象外の版.*DataVersion 3578.*Java 1\.20\.3〜/],
 ])("文法のないワールド（DataVersion %s）は、未導入の対応版と対象外の版を分けて案内する（#944）", (dataVersion, message) => {
   const { dir, world } = fixture();
   writeFileSync(join(world, "level.dat"), levelDat(dataVersion));
