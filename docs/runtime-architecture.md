@@ -234,6 +234,8 @@ BDS のホストは、tick の中では列挙したエンティティの並び�
 
 marker・interaction の `data`、interaction の欄、表示エンティティの NBT は、動的プロパティの文字列を毎回読み、前と同じ間だけ復号した値を使い回す（#1508、`packages/runtime-host/src/decoded-nbt.ts`）。書き込みの後に捨てる処理は要らない。`data` の書き込みの記録（`…_nbt`）は 2 回書くと同じ文字列に戻るので、本文の文字列全体で比べる。返す値は写しではないため、呼び出し側は書き換えない。書き換えるときは `copyNbt` で写しを取る。
 
+Java の UUID の重なりは、召喚の NBT で `UUID` を指定したときだけ確かめる（#1509、`packages/runtime-host/src/java-uuid.ts` の `summonUuid`）。乱数で作った UUID は照合しない。全エンティティの索引は持たず、最後に見つけた相手の ID だけを手がかりに覚える。使うたびに、相手がまだいて同じ UUID を持つことと、`getEntities` の列挙に出ることを確かめ、外れたら全エンティティを探す。`kill` した marker は、同じ tick の中では ID で引けるが列挙に出ず、その UUID は空いている。UUID を持つエンティティを増減・変更するコードから知らせる必要はない。
+
 `scores=` はランタイムのスコアボードを参照する。候補の保持者名にはプレイヤー名またはプレイヤー以外のエンティティ ID を使い、指定された全 objective の値が揃って範囲に入る候補を選ぶ。`team=` と `gamemode=` は候補のチームとプレイヤーのゲームモードを参照する。いずれも並べ替えと件数制限の前に評価する。
 
 変換器は初期化パックの `scripts/datapacks.js` に `datapacks` を出力する。`schemaVersion: 1` と保存された有効順の `packs` を持ち、各パックの `functions` は関数 ID から行順の IR codec JSON 文字列の配列への対応、`tags` は関数タグ ID から元の JSON への対応である。ワールドの版で選んだオーバーレイを順に適用する。パック順とタグの `replace`・任意参照を保持し、ワールド起動時にホストが入れ子のタグを解決する。`minecraft:load` と `minecraft:tick` も通常のタグとして保存する。版を選べないパックや、通常行を解析できない関数、マクロの穴の書式が不正な関数は、レポートに理由を記録して除外する。構文の正しいマクロを型紙にできない場合は、元のソースと行番号を関数に残し、実行時にその行を失敗させて後続行を実行する（#1057）。除外した関数を必須で参照するタグの値は省略可能（`required: false`）に変えて残りを呼び、レポートに `DP_TAG_ENTRY_OMITTED` を出す。Java でも読み込まれない関数・タグを必須で参照するタグは、Java と同じくそのタグだけを読み込まず（`DP_TAG_NOT_LOADED`）、ホストの起動は止めない（#630、`docs/findings/09-コマンドの文法-Java-26-3/630-function-tag-missing-reference.md`）。
@@ -254,6 +256,7 @@ marker・interaction の `data`、interaction の欄、表示エンティティ�
 | `entity` | ID での解決（`EntityRoster.byId`、#1507） | 有無と、そのオブジェクトがもう読んである属性 |
 | `block states`・`block nbt` | ブロックの状態と NBT（`BlockReads`、#1320） | 候補の ID と状態、NBT |
 | `decoded nbt` | marker・interaction・表示エンティティの復号した NBT（`DecodedNbt.read`、#1508） | 同じ文字列をもう一度復号した値 |
+| `java uuid` | Java の UUID から前に見つけたエンティティを引く手がかり（`entityByUuid`、#1509） | 全エンティティを走査して見つけた相手の ID |
 | `scores` | tick の中で BE のスコアを読み直さないこと（`syncScores`、#770） | BE から読んだスコア |
 
 - 比較は `packages/runtime-host/src/probe/reuse-check.ts`（比べ方は `reuse-compare.ts`）がパックの外から足す。`BedrockServer.start` の `verifyReuse: true` で入り、停止・再起動のときに比べた回数を `JE2BE_REUSE_COUNTS` の行に出す。不一致があれば停止が失敗し、種類・対象・関数と行・直前の書き込みの操作・最初に違った場所と両方の値を示す
@@ -266,8 +269,6 @@ marker・interaction の `data`、interaction の欄、表示エンティティ�
 2. 覚えた値を返す直前に `probeHooks.reuse?.hit(種類, 対象, 覚えた値, () => 取り直した値)` を呼ぶ。取り直しは覚えた値を一切使わず、世界も、覚えた値も変えない。遅延して読む属性は、もう読んであるものだけを渡す
 3. 覚えた値を捨てない書き込みの経路を足したら、その前に `probeHooks.reuse?.ran(操作)` を呼ぶ。`runTracked` と `changingEntities` を通る操作には要らない
 4. `reuse-check.test.ts` に、わざと古くした値で不一致が報告されるテストを足し、関係するシナリオを検証モードで流して、その種類の回数が 0 でなく、不一致が 0 件であることを確かめる
-
-#1509（Java の UUID から前に見つけたエンティティを引く手がかり）はまだ入っていない。入れるときに、手がかりが当たったときの答えを、全エンティティを走査した答えとこの手順で比べる。
 
 全件を流した結果と時間の増分は `docs/findings/08-性能/1517-reuse-check.md`。
 
