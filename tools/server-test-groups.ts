@@ -24,6 +24,7 @@ export const MEASUREMENT_TESTS = [
   "poc/attribute-command/bedrock.servers.test.ts",
   "poc/attribute-command/java.servers.test.ts",
   "poc/block-nbt-keys/java.servers.test.ts",
+  "poc/block-values/block-values.servers.test.ts",
   "poc/chiseled-bookshelf/java.servers.test.ts",
   "poc/command-forms/command-forms.servers.test.ts",
   "poc/container-lock/java.servers.test.ts",
