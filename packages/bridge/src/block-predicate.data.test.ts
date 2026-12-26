@@ -4,7 +4,7 @@ import {
   blockStateKey, CommandParser, executeCommand, isAirId, MappingLookup, prepareBlockPredicates, RuntimeState, toCommandIR,
   type BedrockBlockState, type Block, type CommandTreeNode, type ExecutionHost, type MappingTables,
 } from "@je2be/core";
-import { commandMappings } from "../../converter/src/chunker-block-mappings.ts";
+import { commandMappings } from "@je2be/converter";
 import { paths } from "./paths.ts";
 
 // #676: which `if|unless block` conditions the converter hands to the Bedrock block check, with the fixed Geyser tables.
