@@ -1,4 +1,4 @@
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { expect, it } from "vitest";
@@ -61,8 +61,9 @@ it("records every block puzzle and compares the converted section on BDS", async
       scores: { repr_stage: { stage: 1 } },
       blocks: { "55,-57,8": air },
     });
-    const expected = readFileSync(new URL("./blocks.java.json", import.meta.url), "utf8");
-    expect(actual).toBe(expected);
+    const golden = new URL("./blocks.java.json", import.meta.url);
+    if (process.env.JE2BE_RECORD === "1") writeFileSync(golden, actual);
+    expect(actual).toBe(readFileSync(golden, "utf8"));
 
     // #420 owns full agreement; the baseline below protects existing matched checkpoints.
     expect(result.sections).toHaveLength(1);

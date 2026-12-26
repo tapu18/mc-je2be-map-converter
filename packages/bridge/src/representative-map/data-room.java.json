@@ -119,18 +119,18 @@
                   "slot": 0,
                   "id": "minecraft:shears",
                   "count": 1,
-                  "name": "Relay shears",
+                  "name": "中継のハサミ",
                   "lore": [
-                    "Keep this in your inventory"
+                    "持ち物に入れておく"
                   ]
                 },
                 {
                   "slot": 1,
                   "id": "minecraft:wooden_sword",
                   "count": 1,
-                  "name": "Relay handle",
+                  "name": "中継の取っ手",
                   "lore": [
-                    "Select this to open the passage"
+                    "手に持つと通路が開く"
                   ]
                 }
               ]
@@ -179,18 +179,18 @@
                   "slot": 0,
                   "id": "minecraft:shears",
                   "count": 1,
-                  "name": "Relay shears",
+                  "name": "中継のハサミ",
                   "lore": [
-                    "Keep this in your inventory"
+                    "持ち物に入れておく"
                   ]
                 },
                 {
                   "slot": 1,
                   "id": "minecraft:wooden_sword",
                   "count": 1,
-                  "name": "Relay handle",
+                  "name": "中継の取っ手",
                   "lore": [
-                    "Select this to open the passage"
+                    "手に持つと通路が開く"
                   ]
                 }
               ]
@@ -239,18 +239,18 @@
                   "slot": 0,
                   "id": "minecraft:shears",
                   "count": 1,
-                  "name": "Relay shears",
+                  "name": "中継のハサミ",
                   "lore": [
-                    "Keep this in your inventory"
+                    "持ち物に入れておく"
                   ]
                 },
                 {
                   "slot": 1,
                   "id": "minecraft:wooden_sword",
                   "count": 1,
-                  "name": "Relay handle",
+                  "name": "中継の取っ手",
                   "lore": [
-                    "Select this to open the passage"
+                    "手に持つと通路が開く"
                   ]
                 }
               ]
