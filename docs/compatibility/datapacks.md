@@ -73,6 +73,7 @@ Java で一度も開けていない容器は、中身の代わりにルートテ
 | 値によってコマンド名やサブコマンドが変わる（例：`$execute $(mode) …`） | 動かない | `DP_MACRO_SHAPE` |
 | 値が引数の区切りをまたぐ（例：`$setblock $(pos) stone` に `1 2 3` を渡す） | 動かない | `DP_MACRO_BOUNDARY` |
 | 値がブロック・アイテム・エンティティの種類・効果など、BE の ID への対応付けが必要な引数に入る（`recipe` のレシピは除く） | 動かない | `DP_MACRO_ARGUMENT_TYPE` |
+| `summon falling_block` の `BlockState` を決め得る場所に入る（値そのもの、NBT 全体、キー名） | 砂以外のブロックで動かない | `DP_MACRO_ARGUMENT_TYPE` |
 | 固定アイテム ID の `clear` にある単一の `custom_data~{…}` で、トップレベルの値全体またはその引用符内に穴がある | 使える。[BE のアイテムデータ保持の制限](items-and-text.md#アイテムのコンポーネント)が適用される | — |
 | `function … with storage` | 使える | — |
 | `function … with entity` | [読み取れる NBT](entities.md#data-と-nbt-の条件)のパスだけ | `DP_ENTITY_NBT` |
