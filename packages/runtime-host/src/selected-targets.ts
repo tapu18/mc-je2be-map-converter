@@ -7,7 +7,8 @@ import { currentEntity } from "./replaced-entities.ts";
 // 対象をランタイムで選ぶ `tag … add|remove` と、対象が 0 体の `kill`（#1506）。どちらも BE のコマンドを呼ばない。
 
 type Command = NonNullable<CommandIR["command"]>;
-type Plan = {target: NonNullable<ReturnType<typeof entityTarget>>; tag?: {name: string; add: boolean}};
+type Target = NonNullable<ReturnType<typeof entityTarget>>;
+type Plan = {target: Target; tag?: {name: string; add: boolean}};
 
 const plans = new WeakMap<Command, Plan | null>();
 function readPlan(command: Command): Plan | null {
@@ -27,6 +28,21 @@ function compile({name, nodes}: Command): Plan | null {
   return {target: changedBy(target, changed, add), tag: {name: changed, add}};
 }
 
+/** Commands that Bedrock runs, for an observer only: every entity that one may change besides the executor. */
+const reaches = new WeakMap<Command, Target | null>();
+function reachOf(command: Command): Target | null {
+  let reach = reaches.get(command);
+  if (reach === undefined) reaches.set(command, reach = findReach(command));
+  return reach;
+}
+function findReach({name, nodes}: Command): Target | null {
+  if (!/^(?:kill|tp|teleport|effect)$/.test(name)) return null;
+  const value = nodes.find(node => node.name === "targets")?.value, target = value?.kind === "selector" ? entityTarget(value) : undefined;
+  if (target?.kind !== "selector" || !["a", "e", "s"].includes(target.selector.variable)) return null;
+  // Which ones a limit leaves is Bedrock's choice.
+  return {...target, selector: {...target.selector, arguments: target.selector.arguments.filter(({key}) => key !== "limit" && key !== "sort")}};
+}
+
 /**
  * Leave out the entities that already are as the command makes them, so that the index drops them before any is wrapped.
  * A selector with a limit counts them, and `@s` needs no enumeration.
@@ -44,6 +60,8 @@ export interface SelectionObserver {
   unchanged(): void;
   /** Only this tag of these entities changed. */
   retagged(tag: string, add: boolean, ids: readonly string[]): void;
+  /** Bedrock is about to run a command that changes no other entities than these, and what rides them. */
+  reaches(ids: readonly string[]): void;
 }
 
 /**
@@ -51,6 +69,11 @@ export interface SelectionObserver {
  * selector that the runtime cannot evaluate, and a `kill` with a target. Only for a phase that can write to the world.
  */
 export function runSelected(state: RuntimeState, roster: EntityRoster, command: Command, context: ExecutionContext, observer?: SelectionObserver): CommandResult | undefined {
+  const reach = observer && reachOf(command);
+  if (reach) {
+    const reached = selectRuntimeEntities(state, context, reach);
+    if (Array.isArray(reached)) observer.reaches(reached.map(entity => entity.id));
+  }
   const plan = readPlan(command);
   if (!plan) return;
   const entities = selectRuntimeEntities(state, context, plan.target);

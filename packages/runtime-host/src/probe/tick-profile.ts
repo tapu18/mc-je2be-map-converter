@@ -300,7 +300,7 @@ function skip(mode: ProfileMode): TickProfiler {
       const counts = since(before!, skips!.result());
       session!.halt();
       await system.waitTicks(5);
-      return {skipped: {counts, mismatches, steps: skipSteps(skips!)}};
+      return {skipped: {counts, mismatches, steps: {...skips!.rereads(20), ...skipSteps(skips!)}}};
     },
   };
 }

@@ -4,7 +4,7 @@ type Fake = {id: string; typeId: string; tags: Set<string>; location: {x: number
 const fake = vi.hoisted(() => ({entities: [] as unknown[], commands: [] as string[], block: "stone"}));
 vi.mock("@minecraft/server", () => {
   const live = () => fake.entities as Fake[];
-  const chosen = (command: string) => live().filter(e => e.tags.has(/tag=(\w+)/.exec(command.slice(command.lastIndexOf("@e")))?.[1] ?? "?"));
+  const chosen = (command: string) => { const tags = [...command.slice(command.lastIndexOf("@e")).matchAll(/tag=(\w+)/g)].map(([, tag]) => tag!); return live().filter(e => tags.length && tags.every(tag => e.tags.has(tag))); };
   // The few commands that the lines below delegate.
   const runCommand = (command: string) => {
     fake.commands.push(command);
@@ -100,7 +100,7 @@ it("follows storage by its top-level keys, also through a store before the calle
   const w = world({"t:main": ["data modify storage s:s a set value 1", "execute if data storage s:s {a:1} run scoreboard players set whole o 1", "execute if data storage s:s b run scoreboard players add b o 1",
     "execute store result storage s:s c int 1 run scoreboard players get x o", "execute if data storage s:s {c:2} run scoreboard players add c o 1"]}, "skip");
   w.state.scores.set("x", "o", 1);
-  expect(quietTwice(w)).toMatchObject({skipped: 2});
+  expect(quietTwice(w)).toMatchObject({skipped: 4});
   w.state.scores.set("x", "o", 2);
   w.tick();
   expect([w.score("c"), w.score("b"), w.score("whole")]).toEqual([1, undefined, 1]);
