@@ -4,7 +4,7 @@ Java 26.3 / BDS 1.26.71.1 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 
 | 族 | 項目数 | 方式の内訳 | 台帳に対応づいた行・定義ファイル | 対応表・代表入力で出力ありと判定した項目の頻度比 | 書き換え器の出力行の割合 | 作品数 |
 | --- | ---: | --- | ---: | ---: | ---: | ---: |
-| advancement_trigger | 58 | runtime 15 / uninvestigated 43 | — 行・714 定義 | 99.58% | — | 8 |
+| advancement_trigger | 58 | runtime 16 / uninvestigated 42 | — 行・714 定義 | 99.58% | — | 8 |
 | attribute | 40 | runtime 31 / approximation 9 | 22 行・— 定義 | 100.00% | 0.00% | 4 |
 | click | 8 | uninvestigated 8 | 331 行・— 定義 | 0.00% | 0.00% | 4 |
 | command | 1489 | native 61 / rewrite 161 / runtime 290 / approximation 117 / impossible 7 / uninvestigated 853 | 198027 行・— 定義 | 70.37% | — | 18 |
@@ -23,11 +23,11 @@ Java 26.3 / BDS 1.26.71.1 / Geyser `03224e6f18805cfccff3bea37770320cb62193d2`。
 | --- | ---: |
 | native | 62 |
 | rewrite | 355 |
-| runtime | 356 |
+| runtime | 357 |
 | asset | 1 |
 | approximation | 2188 |
 | impossible | 41 |
-| uninvestigated | 1167 |
+| uninvestigated | 1166 |
 | 合計 | 4170 |
 
 入力があったアーカイブ 19 本、進捗・predicate・ルートテーブル定義 1325 ファイル。

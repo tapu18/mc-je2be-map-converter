@@ -4,19 +4,24 @@ import type { RuntimeState } from "../../runtime/command.ts";
 import { defaultExecutionContext, scoreHolder, type Position, type RuntimeEntity } from "../../runtime/context.ts";
 import { predicateProblems, readPredicate, type Predicate } from "../../runtime/predicates.ts";
 import { matchesItem, readItemTest, type EquippedItem, type ItemTest } from "../../runtime/item-predicate.ts";
-import { bounds, inBounds, keys, object, type Bounds } from "../../runtime/predicate-json.ts";
+import { bounds, inBounds, keys, object, resourceIds, type Bounds } from "../../runtime/predicate-json.ts";
+import type { Craft, CraftingRecipe } from "./crafting.ts";
 import type { AdvancementDefinition } from "./state.ts";
 import { bedrockEntityType } from "../../command/bedrock-command-ids.ts";
 
 /** Triggers the runtime grants naturally. The compatibility ledger reads this list. */
 export const runtimeTriggers = ["tick", "using_item", "inventory_changed", "location", "consume_item", "player_interacted_with_entity", "player_hurt_entity", "player_killed_entity", "entity_hurt_player",
-  "used_totem", "item_durability_changed", "item_used_on_block", "default_block_use", "any_block_use"] as const;
+  "used_totem", "item_durability_changed", "item_used_on_block", "default_block_use", "any_block_use", "recipe_crafted"] as const;
 export type Trigger = typeof runtimeTriggers[number];
 export type AdvancementTrigger = {trigger: Trigger; player?: Predicate; entity?: Predicate;
   /** The entity that caused the damage, and the one that dealt it (a projectile). */
   source?: Predicate; direct?: Predicate; item?: ItemTest;
   /** Conditions at the center of the used block. */
   block?: Predicate;
+  /** Recipes of recipe_crafted, and the items that the ingredients must hold, each a different one. */
+  recipes?: string[]; ingredients?: ItemTest[];
+  /** What the listed crafting recipes take and make. The converter adds it, since Bedrock names no recipe (#1633). */
+  crafts?: Record<string, CraftingRecipe>;
   /** Uses left after the change, and the (negative) change. */
   durability?: Bounds; delta?: Bounds;
   items?: ItemTest[]; slots?: Partial<Record<"occupied" | "empty" | "full", Bounds>>} | {reason: string};
@@ -31,6 +36,7 @@ export interface AdvancementEvent {
   direct?: RuntimeEntity;
   /** Center of the used block. */
   block?: Position;
+  craft?: Craft;
   wear?: {durability: number; delta: number};
 }
 // Native consumables with a matching Bedrock completion event. Shared by conversion and the host.
@@ -76,6 +82,7 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
       inventory_changed: ["items", "slots"], player_interacted_with_entity: ["item", "entity"], player_hurt_entity: ["entity"],
       player_killed_entity: ["entity", "killing_blow"], entity_hurt_player: ["damage"],
       used_totem: ["item"], item_durability_changed: ["item", "durability", "delta"], item_used_on_block: ["location"], default_block_use: ["location"], any_block_use: ["location"],
+      recipe_crafted: ["recipes", "recipe_id", "ingredients"],
     };
     keys(c, ["player", ...fields[trigger]]);
     const result: Exclude<AdvancementTrigger, {reason: string}> = {trigger};
@@ -136,6 +143,18 @@ export function readAdvancementTrigger(raw: unknown, mappings?: MappingLookup, s
       if (!Array.isArray(c.items)) throw Error("expected items array");
       result.items = c.items.map(v => item(v, mappings, sourceVersion));
     }
+    if (trigger === "recipe_crafted") {
+      // One recipe ID before `recipes`, which is an ID or a list.
+      const recipes = c.recipes ?? c.recipe_id;
+      if (recipes === undefined) throw Error("recipe_crafted names no recipe");
+      result.recipes = resourceIds(recipes);
+      if (c.ingredients !== undefined) {
+        if (!Array.isArray(c.ingredients)) throw Error("expected ingredients array");
+        result.ingredients = c.ingredients.map(v => item(v, mappings, sourceVersion));
+        // Java counts the stack that lies in the cell, which Bedrock does not show.
+        if (result.ingredients.some(test => test.count !== undefined)) throw Error("unsupported ingredient count");
+      }
+    }
     if (c.slots !== undefined) {
       const slots = object(c.slots); keys(slots, ["occupied", "empty", "full"]);
       if (slots.empty !== undefined && sourceVersion !== "26.3") throw Error("empty slot count is only measured for Java 26.3");
@@ -168,6 +187,16 @@ export function achievableAdvancements(command: NonNullable<CommandIR["command"]
 }
 const matchItem = (p: ItemTest, stack?: TriggerItem) => !!stack && matchesItem(p, stack) === true;
 
+/** Java takes the first ingredient left that passes each test. */
+function holdsAll(ingredients: readonly TriggerItem[], tests: readonly ItemTest[]): boolean {
+  const left = [...ingredients];
+  return tests.every(test => {
+    const at = left.findIndex(stack => matchItem(test, stack));
+    if (at >= 0) left.splice(at, 1);
+    return at >= 0;
+  });
+}
+
 /** Player and event conditions are tested when the next criterion is asked for, so a grant in between counts. */
 export function* metCriteria(state: RuntimeState, event: AdvancementEvent): Generator<[advancement: string, criterion: string]> {
   const {player} = event, context = playerContext(player);
@@ -178,6 +207,7 @@ export function* metCriteria(state: RuntimeState, event: AdvancementEvent): Gene
     if (!test(p.player, player) || !test(p.entity, event.entity) || !test(p.source, event.source) || !test(p.direct, event.direct)
       || p.item && !matchItem(p.item, event.item)) continue;
     if (p.block && !(event.block && state.predicates.evaluateValue(p.block, {...context, position: event.block}, state.host, player) === true)) continue;
+    if (p.recipes && !(event.craft && p.recipes.includes(event.craft.recipe) && holdsAll(event.craft.ingredients, p.ingredients ?? []))) continue;
     if (p.durability && !(event.wear && inBounds(event.wear.durability, p.durability)) || p.delta && !(event.wear && inBounds(event.wear.delta, p.delta))) continue;
     if (p.items || p.slots) {
       const inventory = event.inventory;

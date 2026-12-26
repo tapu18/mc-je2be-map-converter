@@ -25,7 +25,7 @@ import type { RuntimeSession } from "./host.ts";
 import { StartupQueue } from "./startup-queue.ts";
 
 const halt = vi.fn();
-const session = {state: {}, halt} as unknown as RuntimeSession;
+const session = {state: {advancements: {crafts: new Map()}}, halt} as unknown as RuntimeSession;
 const fire = (name: string, event: unknown) => { for (const listener of fake.listeners.get(name) as Listener[]) listener(event); };
 /** The trigger, the tool and the wear of each event, in order. */
 const events = () => vi.mocked(advancementGrants).mock.calls.map(([, event]: [unknown, AdvancementEvent]) =>

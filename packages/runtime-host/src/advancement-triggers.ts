@@ -5,6 +5,7 @@ import type { RuntimeSession } from "./host.ts";
 import type { StartupQueue } from "./startup-queue.ts";
 import { throwOnBudget, launchDeadline } from "./tick-budget.ts";
 import { attackerOf, carried, creditedPlayer, creditHit, damage, entity, hits, inventoryOf, item, sameStack } from "./advancement-events.ts";
+import { carriedChange, craftsOf, endCraftingTick, registerCrafting } from "./crafting.ts";
 import { achievedChange, achievedDeath, achievedHit, noteCommandHit } from "./command-events.ts";
 
 /** The tick of each player's last action that can wear the held item. The inventory event of the wear follows in the same tick (#897). */
@@ -45,6 +46,7 @@ export function runAdvancementTick(runtime: RuntimeSession): void {
   for (const p of world.getPlayers()) {
     online.add(p.id);
     const player = entity(p);
+    for (const craft of craftsOf(p, runtime.state.advancements.crafts)) dispatchAdvancement(runtime, {trigger: "recipe_crafted", player, craft});
     dispatchAdvancement(runtime, {trigger: "tick", player});
     const stack = using.get(p.id);
     if (stack) dispatchAdvancement(runtime, {trigger: "using_item", player, item: stack});
@@ -52,10 +54,13 @@ export function runAdvancementTick(runtime: RuntimeSession): void {
     ages.set(p.id, age);
     if (age % 20 === 0) dispatchAdvancement(runtime, {trigger: "location", player});
   }
+  endCraftingTick();
   for (const id of ages.keys()) if (!online.has(id)) { ages.delete(id); using.delete(id); }
 }
 
 export function registerAdvancementTriggers(session: () => RuntimeSession | undefined, startup: StartupQueue): void {
+  const watchesCrafts = () => !!session()?.state.advancements.crafts.size;
+  registerCrafting(watchesCrafts);
   const safe = (fn: (runtime: RuntimeSession) => void) => {
     const runtime = session();
     if (!runtime) return;
@@ -164,6 +169,7 @@ export function registerAdvancementTriggers(session: () => RuntimeSession | unde
   world.afterEvents.playerInventoryItemChange.subscribe(e => {
     // A command's own change has been granted. It stays in the batch, because the replay needs it (#1239).
     const achieved = achievedChange(e), worn = !achieved && wear(e);
+    if (!achieved && watchesCrafts()) carriedChange(e);
     if (worn) emit(e.player, () => ({trigger: "item_durability_changed", player: entity(e.player), item: item(e.beforeItemStack)!, wear: worn}));
     pending.push({e, achieved});
     if (pending.length !== 1) return;
