@@ -14,6 +14,11 @@ on:
         description: Same scope as the 3-hourly run (used by the agent runner when cron is late)
         type: boolean
         default: false
+      skip_lines:
+        description: Leave out function lines that would change nothing (#1593, experiment)
+        type: choice
+        options: ["", skip, check]
+        default: ""
   schedule:
     # 夜間（03:23 JST）：計測専用の PoC と隔離中も含む全件。tools/server-test-plan.ts の nightlyCron と同じ値にする
     - cron: "23 18 * * *"
@@ -151,6 +156,8 @@ jobs:
           JE2BE_RETRY_REPORT: servers/test-retries.jsonl
           # 定期の全件は使い回しの検証モード（#1517）。夜間・手動・PR は製品と同じ動きで流す
           JE2BE_VERIFY_REUSE: ${{ (inputs.periodic || (github.event_name == 'schedule' && github.event.schedule != '23 18 * * *')) && '1' || '' }}
+          # 手動の指定だけで入れる試作（#1593）
+          JE2BE_SKIP_LINES: ${{ inputs.skip_lines }}
         run: node tools/run-server-test-job.ts
       - name: ログと実測結果を保存
         if: always()
