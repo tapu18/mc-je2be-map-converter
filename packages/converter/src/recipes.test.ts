@@ -3,7 +3,7 @@ import { expect, it } from "vitest";
 import { convertRecipes, recipeLockItem } from "./recipes.ts";
 import type { VanillaRecipes } from "./vanilla-recipes.ts";
 
-const items = ["stick", "flint", "brick", "diamond", "paper", "gunpowder", "oak_planks", "birch_planks", "gold_block", "iron_sword", "water_bucket", "potion", "red_dye", "leather_boots"]
+const items = ["stick", "flint", "brick", "diamond", "paper", "gunpowder", "oak_planks", "birch_planks", "gold_block", "iron_sword", "water_bucket", "potion", "red_dye", "leather_boots", "short_grass"]
   .map(id => ({ javaId: `minecraft:${id}`, bedrockId: `minecraft:${id}` }));
 const mappings = new MappingLookup({ schemaVersion: 1, source: { repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {} }, blocks: [],
   items: [...items, { javaId: "minecraft:red_bed", bedrockId: "minecraft:bed", data: 14 }, { javaId: "minecraft:blue_bed", bedrockId: "minecraft:bed", data: 11 }] });
@@ -88,4 +88,15 @@ it("converts but reports when the game's own recipes are not installed", () => {
   const { known, problems } = convert({ "a:x": loose(["gold_block"]) }, { game: null });
   expect(known).toEqual({ "a:x": true });
   expect(problems["a:x"]).toContain("確認していない");
+});
+
+it("reads the item names of the source version in ingredients and results (#1680)", () => {
+  const recipes = { "a:in": { type: "minecraft:crafting_shapeless", ingredients: [{ item: "minecraft:grass" }], result: { item: "minecraft:flint" } },
+    "a:out": { type: "minecraft:crafting_shaped", pattern: ["B"], key: { B: { item: "minecraft:brick" } }, result: { item: "grass", count: 2 } } };
+  const old = convert(recipes, { version: "1.20.2" });
+  expect(old.problems).toEqual({});
+  expect(old.files["a:in"]!["minecraft:recipe_shapeless"]).toMatchObject({ ingredients: [{ item: "minecraft:short_grass" }] });
+  expect(old.files["a:out"]!["minecraft:recipe_shaped"]).toMatchObject({ result: { item: "minecraft:short_grass", count: 2 } });
+  // Java 1.20.3 does not load these.
+  expect(convert(recipes, { version: "1.20.3" }).problems).toEqual({ "a:in": "a:in: 材料 minecraft:grass: BE に同じアイテムがない", "a:out": "a:out: 結果 minecraft:grass: BE に同じアイテムがない" });
 });

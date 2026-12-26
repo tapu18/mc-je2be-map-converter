@@ -2,6 +2,7 @@ import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
 import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
 import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
+import { renamedAt } from "./renamed-ids.ts";
 
 /** 1.21.8 → 1.21.9: スポーンの yaw を保ち、明示した角度に絶対 pitch 0 を加える。 */
 export function normalize1_21_9SpawnRotation(ir: CommandIR): CommandIR {
@@ -20,7 +21,7 @@ export function normalize1_21_9SpawnRotation(ir: CommandIR): CommandIR {
 }
 
 /** The ID since Java 1.21.9 of a block or item that an earlier release names. */
-export const renamed1_21_9Chain = (id: string): string => id === "minecraft:chain" ? "minecraft:iron_chain" : id;
+export const renamed1_21_9Chain = (id: string): string => renamedAt(id, "1.21.9");
 
 /**
  * 1.21.8 → 1.21.9: ブロックとアイテムの `chain` が `iron_chain` に改名された。ブロックの状態の構成は同じ
