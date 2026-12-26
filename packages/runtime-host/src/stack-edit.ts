@@ -1,6 +1,6 @@
 import type { ItemStack } from "@minecraft/server";
 import {
-  child, componentStackSpec, copyNbt, equalNbt, javaEnchantmentId, nbt, nbtOrigin, setNbtOrigin,
+  child, componentStackSpec, copyNbt, equalNbt, javaEnchantmentId, nbt, nbtOrigin, setNbtOrigin, unwrapListElement,
   type ItemBlocks, type NbtCompound, type NbtTag,
 } from "@je2be/core/host";
 import { buildStack } from "./item-command.ts";
@@ -190,7 +190,8 @@ export function stackEditor(itemIds: ReadonlyMap<string, string>, kind: "block" 
     }
     if (nextLore ? !lore || !equalNbt(nextLore, lore) : lore) {
       if (nextLore && nextLore.type !== "list") return unsupported("expected a list of lore lines");
-      setItemLore(next, (nextLore?.value ?? []).map(line => {
+      setItemLore(next, (nextLore?.value ?? []).map(element => {
+        const line = unwrapListElement(element);
         const same = stands.findIndex(stand => equalNbt(stand, line));
         return same < 0 ? read({[loreKey]: nbt.list(line.type, [line])}).lore![0]! : lines[same]!;
       }));
