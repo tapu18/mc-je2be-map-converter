@@ -2,6 +2,7 @@
 import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import type { CommandIR } from "../../command/parser.ts";
 import type { RewriteContext } from "../../command/rewrite.ts";
+import { vinePart } from "../block/vine.ts";
 import { compileSignClicks, signFacing } from "./sign-click.ts";
 import { compileSignPlacement } from "./sign.ts";
 
@@ -29,7 +30,7 @@ export function prepareSignPlacement(ir: CommandIR, ctx: RewriteContext): SignCo
     for (const step of ir.context) {
       if ((step.kind !== "if" && step.kind !== "unless") || step.nodes[0]?.name !== "block") continue;
       const predicate = step.nodes[2]?.value;
-      if (predicate?.kind !== "block" || predicate.nbt || predicate.tag) continue;
+      if (predicate?.kind !== "block" || predicate.nbt || predicate.tag || vinePart(predicate.id)) continue;
       const mapped = ctx.mappings.blockPredicate(predicate.id, predicate.states);
       if (mapped.status === "mapped") predicate.bedrockPredicate = mapped.target;
     }
