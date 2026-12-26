@@ -85,9 +85,10 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
 afterAll(async () => { await bds?.stop(); rmSync(root, {recursive: true, force: true}); });
 
 const report = async (event: string, name: string): Promise<unknown> => {
+  const from = bds.log.length; // A retry uses the same names on the same server.
   bds.console(`scriptevent je2be:${event} ${name}`);
-  await waitForLog(bds.log, line => line.includes(`BY_ID_${name} `)).catch(() => { throw Error(bds.log.join("\n")); });
-  const [found] = jsonLines(bds.log, `BY_ID_${name}`);
+  await waitForLog(bds.log, line => line.includes(`BY_ID_${name} `), undefined, from).catch(() => { throw Error(bds.log.join("\n")); });
+  const [found] = jsonLines(bds.log, `BY_ID_${name}`, from);
   expect(found).not.toHaveProperty("error");
   return found;
 };
@@ -117,15 +118,20 @@ it("keeps a Dimension usable and current while its chunks load, change and unloa
   };
   expect((await compare("unloaded"))[1]).toBe(false);
   expect((await bds.exec("execute in nether run tickingarea add 0 100 0 15 100 15 by_id_nether")).result?.successCount).toBe(1);
-  await loaded("nether", true);
-  await bds.exec("execute in nether run setblock 8 100 8 gold_block");
-  await bds.exec("execute in nether run summon armor_stand 4 100 4");
-  const [, , block, entities] = await compare("loaded");
-  expect(block).toBe("minecraft:gold_block");
-  expect(entities.length).toBeGreaterThan(0);
-  await bds.exec("execute in nether run setblock 8 100 8 stone");
-  expect((await compare("changed"))[2]).toBe("minecraft:stone");
-  await bds.exec("execute in nether run tickingarea remove by_id_nether");
-  await loaded("nether", false);
+  // Removed even after a failure: a retry on the same server starts from the unloaded chunk and adds the area again.
+  try {
+    await loaded("nether", true);
+    // The pig sent here by the test above makes setblock fail for a few ticks after the chunk reads as loaded (#1555).
+    await expect.poll(async () => (await bds.exec("execute in nether run setblock 8 100 8 gold_block")).result?.successCount, {timeout: 30_000}).toBe(1);
+    await bds.exec("execute in nether run summon armor_stand 4 100 4");
+    const [, , block, entities] = await compare("loaded");
+    expect(block).toBe("minecraft:gold_block");
+    expect(entities.length).toBeGreaterThan(0);
+    expect((await bds.exec("execute in nether run setblock 8 100 8 stone")).result?.successCount).toBe(1);
+    expect((await compare("changed"))[2]).toBe("minecraft:stone");
+  } finally {
+    await bds.exec("execute in nether run tickingarea remove by_id_nether");
+    await loaded("nether", false);
+  }
   expect((await compare("gone"))[1]).toBe(false);
 });
