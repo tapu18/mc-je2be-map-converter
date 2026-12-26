@@ -46,6 +46,8 @@ class QueryCell extends Cell {
 class Kept {
   readonly line: Line;
   readonly context: ExecutionContext;
+  /** Called from a command-block chain, which can run a block condition as a command. */
+  readonly chain: boolean;
   readonly cells = new Set<Cell>();
   /** Lines that called this one, and those that it called, when either was kept. */
   readonly callers = new Set<Kept>();
@@ -58,7 +60,7 @@ class Kept {
   runs = 0;
   /** Verification: the outcome it would have had if left out. */
   expected: Outcome | undefined;
-  constructor(line: Line, context: ExecutionContext) { this.line = line; this.context = context; }
+  constructor(line: Line, context: ExecutionContext, chain: boolean) { this.line = line; this.context = context; this.chain = chain; }
 }
 interface Line { positional: boolean; kept: Map<string | undefined, Kept[]> }
 interface StorageUse { reads: Map<string, Set<string>>; target?: {id: string; keys: string[]; op: string}; stores: Map<string, Set<string>> }
@@ -254,7 +256,7 @@ export class LineSkips implements LineSkipper {
 
   // Function lines
 
-  get #following(): boolean { return this.#ticking && this.#writing === 0 && this.#host.nativeBlockConditions !== true; }
+  get #following(): boolean { return this.#ticking && this.#writing === 0; }
 
   enter(ir: CommandIR, context: ExecutionContext, keep: boolean, name: string, number: number): Outcome | undefined {
     if (!this.#following) return;
@@ -265,7 +267,7 @@ export class LineSkips implements LineSkipper {
     if (!kept || kept.running) {
       this.counts.unkept++;
       // Without a caller there is nothing to keep, so an unused record takes them.
-      kept = caller?.kept ?? new Kept({positional: false, kept: new Map()}, context);
+      kept = caller?.kept ?? new Kept({positional: false, kept: new Map()}, context, false);
       this.#frame = {kept, ir, caller, storage: undefined, hidden: caller?.hidden ?? false};
       return;
     }
@@ -319,12 +321,12 @@ export class LineSkips implements LineSkipper {
   #find(ir: CommandIR, context: ExecutionContext): Kept {
     let line = this.#lines.get(ir);
     if (!line) this.#lines.set(ir, line = {positional: usesPosition(ir.source) || /\b(?:function|over)\b/.test(ir.source), kept: new Map()});
-    const {executor} = context;
+    const {executor} = context, chain = this.#host.nativeBlockConditions === true;
     let list = line.kept.get(executor);
     if (!list) line.kept.set(executor, list = []);
-    for (const kept of list) if (this.#sameContext(line, kept.context, context)) return kept;
+    for (const kept of list) if (kept.chain === chain && this.#sameContext(line, kept.context, context)) return kept;
     if (list.length === PLACES) this.#forget(list.find(kept => !kept.running) ?? list[0]!);
-    const kept = new Kept(line, context);
+    const kept = new Kept(line, context, chain);
     list.push(kept);
     this.#all.add(kept);
     if (executor !== undefined) {
