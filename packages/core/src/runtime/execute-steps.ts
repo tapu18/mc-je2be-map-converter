@@ -425,7 +425,7 @@ const stores = new Map<string, Compile>([
         const root = readBlockRoot(state, branch.context, position, source);
         if ("success" in root) return root;
         const apply: Store = outcome => reportStoreFailure(host, editContainer(host, dimension, target, edited =>
-          setNbtPath(edited, store.path, store.value(outcome)) ? {success: true, result: 1} : {success: false, error: "nothing changed"}, textFormat ?? "snbt", store.path));
+          setNbtPath(edited, store.path, store.value(outcome), storageLists(textFormat)) ? {success: true, result: 1} : {success: false, error: "nothing changed"}, textFormat ?? "snbt", store.path));
         return [{...branch, stores: [...branch.stores, apply]}];
       }
       const write = host.blockNbtStore!(dimension, target, store.path);
