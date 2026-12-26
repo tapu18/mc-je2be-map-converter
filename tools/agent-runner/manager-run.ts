@@ -64,7 +64,7 @@ export function createManagerRun(context: Context, github: GitHub, { state, save
     await save(); // Record before spawning: restarting must not repeatedly launch PM.
     const logfile = join(stateDir, `manager-${manager.lastStartedAt}.log`);
     log(`[PM] ${reasons.length ? `前倒し（${reasons.join('、')}）` : idle ? '着手可能な作業なし' : '定期巡回'}: ${config.manager.agent} 起動（本日 ${manager.runs}/${config.manager.maxRunsPerDay}）、log=${logfile}`);
-    const stuck = stuckPrs(state.tasks);
+    const stuck = [...stuckPrs(state.tasks), ...(state.quarantineStuck ?? [])];
     const progress = await followProgress(logfile, message => log(`[PM] ${message}`));
     try {
       await command(config.manager.agent, managerArgs, {

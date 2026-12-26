@@ -25,7 +25,7 @@ async function fixture() {
   const bin = join(root, 'bin');
   await mkdir(bin);
   const dataPath = join(root, 'fixture.json');
-  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** Unfinished or finished workflow_dispatch runs on the PR branch, from any workflow. */ manualRuns?: WorkflowRun[]; /** The worker leaves its PR as a draft and starts a manual run without pushing. */ workerDispatches?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; fullRuns?: (WorkflowRun & { createdAt: string })[]; /** Converter OS runs on main, and the jobs of a run from the Actions API. */ converterRuns?: WorkflowRun[]; converterJobs?: Record<string, object[]>; jobLogs?: Record<string, string>; baseJobs?: Record<string, { name: string; conclusion: string | null; databaseId?: number; url?: string }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: { headSha: string; event: string; status: string; conclusion: string | null }[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }>; /** Commits on the base missing from the PR head. */ behindBy?: number; /** `gh pr reopen` fails this many times. */ reopenFails?: number } = {
+  const initial: { issues: (Issue & { milestone?: { title: string } })[]; prs: PullRequest[]; calls: string[][]; tree?: string; branch?: string; baseCode?: string; headCode?: string; checkoutBranch?: string; dirty?: boolean; ffFails?: boolean; lockChanged?: boolean; remoteHead?: string; pushHead?: string; workerFails?: boolean; /** Unfinished or finished workflow_dispatch runs on the PR branch, from any workflow. */ manualRuns?: WorkflowRun[]; /** The worker leaves its PR as a draft and starts a manual run without pushing. */ workerDispatches?: boolean; /** The worker reruns the failed CI jobs of its PR without pushing. */ workerRerunsCi?: boolean; managerLog?: string[]; launchFails?: boolean; managerFails?: boolean; managerPrompts?: string[]; workerPrompts?: string[]; baseRuns?: WorkflowRun[]; fullRuns?: (WorkflowRun & { createdAt: string })[]; /** Converter OS runs on main, and the jobs of a run from the Actions API. */ converterRuns?: WorkflowRun[]; converterJobs?: Record<string, object[]>; jobLogs?: Record<string, string>; baseJobs?: Record<string, { name: string; conclusion: string | null; databaseId?: number; url?: string }[]>; baseDiff?: string[]; workerLog?: string[]; /** Per issue: what its worker does. `hold` waits for release(). */ workers?: Record<number, { hold?: boolean; log?: string[]; launchFails?: boolean }>; running?: number[]; branches?: Record<string, string>; runs?: WorkflowRun[]; /** Actions jobs by ID, with their check-run annotations. */ jobs?: Record<string, JobDetails & { annotations: { message: string }[] }>; actionRuns?: Record<string, { status: string; run_attempt: number }>; /** Commits on the base missing from the PR head. */ behindBy?: number; /** `gh pr reopen` fails this many times. */ reopenFails?: number; /** Files the PR changes, the quarantine list by commit, and the merge base (default: the base's tip). */ prDiff?: string[]; quarantine?: Record<string, string>; mergeBase?: string } = {
     issues: [{ number: 7, title: 'Task', body: '### 完了条件\n- [ ] Tested', state: 'OPEN', labels: [{ name: 'status:ready' }], comments: [] }],
     prs: [], calls: [],
   };
@@ -64,7 +64,9 @@ if (tool === 'git') {
   else if (args[0] === 'diff' && args[1] === '--quiet') { if (d.lockChanged) { save(d); process.exit(1); } }
   else if (args[0] === 'merge' && args[1] === '--ff-only') d.headCode = d.baseCode;
   else if (args[0] === 'rev-parse' && args[1].startsWith('origin/')) out(args[1] === 'origin/main' ? 'base' : 'abc');
-  else if (args[0] === 'merge-base') out('base');
+  else if (args[0] === 'merge-base') out(d.mergeBase ?? 'base');
+  else if (args[0] === 'show') process.stdout.write(d.quarantine[args[1].split(':')[0]]);
+  else if (args[0] === 'diff' && d.prDiff && args.at(-1) === 'abc') process.stdout.write(d.prDiff.map(path => path + '\0').join(''));
   else if (args[0] === 'diff') { if (args.at(-1) === 'base') process.stdout.write((d.baseDiff ?? []).map(path => path + '\0').join('')); }
   else if (args[0] === 'ls-remote') out(args[1] === '--heads' ? (d.remoteHead ? d.remoteHead + ' refs/heads/' + d.branch : '') : 'base refs/heads/main');
   else if (args[0] === 'worktree' && args[1] === 'list') out(d.tree ? 'worktree ' + d.tree + '\nbranch refs/heads/' + d.branch + '\n' : '');
@@ -80,7 +82,8 @@ if (tool === 'git') {
   else if (args[0] === 'run' && args[1] === 'list') out(value('--event') === 'schedule' ? (d.fullRuns ?? [{databaseId:41,attempt:1,headSha:'base',event:'schedule',status:'completed',conclusion:'success',createdAt:new Date().toISOString()}]) : value('--branch') === 'main' ? (d.baseRuns ?? [{databaseId:42,attempt:1,headSha:'base',event:'push',status:'completed',conclusion:'success'}]) : (d.runs ?? [{headSha:'abc',event:'pull_request',status:'completed',conclusion:'success'}]));
   else if (args[0] === 'run' && args[1] === 'view') out({ jobs: (d.baseJobs ?? {})[args[2]] ?? [] });
   else if (args[0] === 'run' && args[1] === 'rerun') { /* The API may still report the old attempt on the next poll. */ }
-  else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => pr.headRefName === value('--head')));
+  else if (args[0] === 'pr' && args[1] === 'list') out(d.prs.filter(pr => args.includes('--head') ? pr.headRefName === value('--head') : pr.state === 'OPEN'));
+  else if (args[0] === 'pr' && args[1] === 'view') out(d.prs.find(pr => pr.number === Number(args[2])));
   else if (args[0] === 'pr' && args[1] === 'update-branch') { /* A new head and its CI arrive later. */ }
   else if (args[0] === 'pr' && args[1] === 'close') d.prs.find(pr => pr.number === Number(args[2])).state = 'CLOSED';
   else if (args[0] === 'pr' && args[1] === 'reopen') {
@@ -93,6 +96,7 @@ if (tool === 'git') {
     pr.state = 'MERGED';
     for (const ref of pr.closingIssuesReferences) d.issues.find(item => item.number === ref.number).state = 'CLOSED';
   }
+  else if (args[0] === 'api' && args[1].startsWith('repos/owner/repo/git/')) out(args[1].includes('/git/commits/') ? { tree: { sha: 'tree' } } : { sha: 'made' });
   else if (args[0] === 'api' && args[1].includes('/commits/')) out([]);
   else if (args[0] === 'api' && /^repos\/owner\/repo\/actions\/jobs\/\d+$/.test(args[1])) out(d.jobs[args[1].split('/').at(-1)]);
   else if (args[0] === 'api' && /^repos\/owner\/repo\/check-runs\/\d+\/annotations$/.test(args[1])) out(d.jobs[args[1].split('/').at(-2)].annotations);
@@ -592,28 +596,96 @@ it('claims, resumes in its own worktree, waits for all CI, and merges with a SHA
   expect((await f.state()).tasks[0].phase).toBe('done');
 });
 
-it('merges a quarantine PR through its own issue and leaves the claimed tracking issue open (#1554)', async () => {
+const quarantineFixture = async () => {
   const f = await fixture();
   const tracking = { number: 7, title: 'Flaky a.servers.test.ts', body: '', state: 'OPEN', labels: [{ name: 'status:in-progress' }],
     comments: [issueComment('claim: other-worker (branch 7-fix)')] };
+  const list = (files: Record<string, number>) => JSON.stringify({ files, scenarios: {}, playtests: {} });
   await f.update(d => {
-    d.issues = [tracking, { number: 8, title: '隔離: a.servers.test.ts（#7）', body: '追跡: #7', state: 'OPEN',
-      labels: [{ name: 'status:ready' }, { name: 'priority:high' }], comments: [] }];
-    d.workers = {}; // The worker's PR closes #8 only and has passing checks.
+    d.issues = [tracking];
+    d.prs = [{ number: 9, state: 'OPEN', isDraft: false, baseRefName: 'main', headRefName: 'quarantine/files-a', headRefOid: 'abc', mergeStateStatus: 'CLEAN',
+      reviewDecision: '', labels: [], closingIssuesReferences: [], statusCheckRollup: greenChecks, author: { login: 'collaborator' }, isCrossRepository: false } as PullRequest];
+    d.prDiff = ['tools/server-test-quarantine.json'];
+    d.quarantine = { base: list({}), abc: list({ 'a.servers.test.ts': 7 }) };
   });
-  await f.run(); // claim
-  await f.run(); // worker opens the PR
-  // A PR that only refers to its issue never merges, however green it is (the shape of #1541).
-  await f.update(d => { d.prs[0]!.closingIssuesReferences = []; });
-  await f.run();
-  expect(merges((await f.load()).calls)).toHaveLength(0);
-  await f.update(d => { d.prs[0]!.closingIssuesReferences = [{ number: 8 }]; });
+  return { ...f, tracking, list };
+};
+
+it('merges a registration-only quarantine PR without a worker and leaves the claimed tracking issue alone (#1554, #1636)', async () => {
+  const f = await quarantineFixture();
   await f.run();
   const data = await f.load();
-  expect(merges(data.calls)).toHaveLength(1);
-  expect(data.workerPrompts).toHaveLength(1);
-  expect(data.issues.find(item => item.number === 8)!.state).toBe('CLOSED');
-  expect(data.issues.find(item => item.number === 7)).toEqual(tracking);
+  expect(merges(data.calls)).toEqual([['gh', 'pr', 'merge', '9', '--merge', '--match-head-commit', 'abc', '--repo', 'owner/repo']]);
+  expect(data.workerPrompts).toBeUndefined();
+  expect(data.issues).toEqual([f.tracking]);
+});
+
+it('never merges a quarantine PR that does more than add entries, or that an outsider opened (#1636)', async () => {
+  const f = await quarantineFixture();
+  const cases: [string, (d: Awaited<ReturnType<typeof f.load>>) => void][] = [
+    ['another file', d => { d.prDiff!.push('package.json'); }],
+    ['a removed entry', d => { d.quarantine!.base = f.list({ 'b.servers.test.ts': 7 }); }],
+    ['an issue it would close', d => { d.prs[0]!.closingIssuesReferences = [{ number: 7 }]; }],
+    ['an outsider', d => { Object.assign(d.prs[0]!, { author: { login: 'outsider' } }); }],
+    ['a fork', d => { Object.assign(d.prs[0]!, { isCrossRepository: true }); }],
+  ];
+  const original = await f.load();
+  for (const [name, change] of cases) {
+    await f.update(d => { Object.assign(d, structuredClone({ prs: original.prs, prDiff: original.prDiff, quarantine: original.quarantine })); change(d); });
+    await f.run();
+    expect(merges((await f.load()).calls), name).toHaveLength(0);
+    expect((await f.state()).quarantineStuck, name).toEqual([expect.stringContaining('隔離の PR #9')]);
+  }
+  // The usual holds and a red base stop it too, without a report.
+  for (const change of [d => { d.prs[0]!.labels = [{ name: 'needs-approval' }]; }, d => { d.baseRuns = [{ ...failedBaseRun, attempt: 2 }]; }] as typeof cases[number][1][]) {
+    await f.update(d => { Object.assign(d, structuredClone({ prs: original.prs, prDiff: original.prDiff, quarantine: original.quarantine })); change(d); });
+    await f.run();
+    expect(merges((await f.load()).calls)).toHaveLength(0);
+    expect((await f.state()).quarantineStuck).toBeUndefined();
+  }
+});
+
+it('reruns the failed CI of a quarantine PR twice, then reports it to PM (#1636)', async () => {
+  const f = await quarantineFixture();
+  const fail = (attempt: number) => f.update(d => {
+    d.prs[0]!.statusCheckRollup = [{ name: 'servers / result', status: 'COMPLETED', conclusion: 'FAILURE' }];
+    d.runs = [{ databaseId: 50, attempt, headSha: 'abc', event: 'pull_request', status: 'completed', conclusion: 'failure' }];
+  });
+  const reruns = async () => (await f.load()).calls.filter(call => call[2] === 'rerun').length;
+  await fail(1);
+  await f.run();
+  await f.run(); // GitHub still reports the first attempt.
+  expect(await reruns()).toBe(1);
+  await fail(2);
+  await f.run();
+  expect(await reruns()).toBe(2);
+  await fail(3);
+  await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', manager: { enabled: true } }));
+  await f.run();
+  expect(await reruns()).toBe(2);
+  const data = await f.load();
+  expect(merges(data.calls)).toHaveLength(0);
+  expect(data.managerPrompts?.[0]).toContain('隔離の PR #9：CI が試行 3 でも失敗');
+});
+
+it('redoes a conflicting quarantine PR on the base, and closes one whose tracking issue is closed (#1636)', async () => {
+  const f = await quarantineFixture();
+  await f.update(d => {
+    d.prs[0]!.mergeStateStatus = 'DIRTY';
+    d.mergeBase = 'old';
+    d.quarantine = { old: f.list({}), base: f.list({ 'b.servers.test.ts': 8 }), abc: f.list({ 'a.servers.test.ts': 7 }) };
+  });
+  await f.run();
+  const { calls } = await f.load();
+  const content = calls.find(call => call[2]?.endsWith('/git/trees'))!.find(arg => arg.startsWith('tree[][content]='))!;
+  expect(JSON.parse(content.slice(content.indexOf('=') + 1))).toEqual({ files: { 'a.servers.test.ts': 7, 'b.servers.test.ts': 8 }, scenarios: {}, playtests: {} });
+  const commit = calls.find(call => call[2]?.endsWith('/git/commits'))!;
+  expect(commit.filter(arg => arg.startsWith('parents[]='))).toEqual(['parents[]=abc', 'parents[]=base']);
+  expect(calls).toContainEqual(['gh', 'api', 'repos/owner/repo/git/refs/heads/quarantine/files-a', '-X', 'PATCH', '-f', 'sha=made']);
+  await f.update(d => { d.issues[0]!.state = 'CLOSED'; });
+  await f.run();
+  expect((await f.load()).prs[0]!.state).toBe('CLOSED');
+  expect(merges((await f.load()).calls)).toHaveLength(0);
 });
 
 const failedBaseRun: WorkflowRun = {
