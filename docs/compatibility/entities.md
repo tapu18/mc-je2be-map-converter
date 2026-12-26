@@ -36,7 +36,7 @@
 | `painting` | `variant`・`facing` | 独自の絵柄は失敗する。壁のない位置では失敗する（Java はしばらく残ってから落ちる） |
 | `area_effect_cloud` | `Duration`・`WaitTime`・`Age`・`Radius`・`custom_effects` など | 雲の見た目の大きさと色は変わらない。`potion_contents.potion` の効果は付かない |
 | `trident`・`shulker_bullet` | `Motion`・`NoGravity` | 三叉槍の `item` と、シュルカーの弾の `Target` は反映しない |
-| `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。`BlockState` をマクロで埋める行と、BE に対応するブロックがない行は失敗する |
+| `falling_block` | `BlockState`・`Motion`・`NoGravity`・`HurtEntities`・`FallHurtAmount`・`FallHurtMax` | `DropItem`・`CancelDrop`・`TileEntityData` は反映しない。金床は着地で欠けない。マクロ行は、`BlockState` が固定なら座標やほかのキーを値で埋めても使える（[実測](../findings/33-マクロを使う仕掛けのランタイム照合-374/1584-macro-falling-block.md)）。`BlockState` を値で埋める行（NBT 全体やキー名を埋める行を含む）は砂以外のブロックで失敗し、`DP_MACRO_ARGUMENT_TYPE` で警告する。BE に対応するブロックがない行は失敗する |
 | `fireball` | 位置・タグ・`Motion` | 動く火の玉は加速しない（警告あり）。BE の定義を召喚できる写しに置き換える |
 | `item_frame`・`glow_item_frame` | `Facing`・`Item`・`ItemRotation`・タグ。`type=`・`nbt={Item:{…}}` での選択、`if items entity … contents`、`data` での `Item` の読み取りと[書き換え](#額縁の中身) | `Fixed`・`Invulnerable`・`Invisible`・`ItemDropChance` は反映しない（警告あり）。プレイヤーが置いた額縁は選べない（`tag=` のない `type=` のセレクタに警告 `CHAIN_FRAME_SELECTOR`・`DP_FRAME_SELECTOR`） |
 
@@ -228,7 +228,19 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | チェスト付きエンティティの `Items[…].Count` | 不可（要対応） | 不可（要対応） |
 
 - 読んだ値は、Java 1.20.4 と同じく byte（`5b`）になる。
-- JSON テキストの `nbt`、`data merge entity` と `summon` に書く `HandItems` などの `Count` は、まだ直していない（未確認、[#1571](https://github.com/tapu18/silkport/issues/1571)）。
+- チェーンや関数で動く `tellraw`・`title`・`bossbar` の JSON テキストの `nbt`（`entity` と `block`）にある `Count` も同じ（[実測](../findings/09-コマンドの文法-Java-26-3/1571-legacy-loaded-counts.md)）。読めるパスは上の表の「読み取り」と、容器の `Items[…].Count`。旧 `tag` を参照するパスは変換できない（要対応）。`interpret` で storage などから読んだテキストの中の `nbt` は直さない。
+
+### 旧形式の `HandItems`・`ArmorItems`・`Inventory` の値
+
+1.21.4 以前のワールド・パックの `summon`・`data merge entity`・`data modify entity … set value` に書く値（[実測](../findings/09-コマンドの文法-Java-26-3/1571-legacy-loaded-counts.md)）。1.20.4 以前では Java と同じく、`Count` を byte に切り詰め、`Count` がないか 0 以下のアイテムは空にする。リストに足りないスロットは空になる。
+
+| 命令 | 使える | 使えない |
+| --- | --- | --- |
+| `summon` の `HandItems`・`ArmorItems`（表示エンティティの `Passengers` の中も） | `equipment` と同じ。全部のスロットの ID・個数 | 独自のデータ・名前などは省く（警告あり）。`Inventory` は省く（警告あり） |
+| `data merge entity` と `set value` の `HandItems`・`ArmorItems` | 防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレム。1 回の命令で変わるスロットが 1 つのとき | アイテムを 2 つ以上書く値、`tag`・`components` を持つアイテム、`type=` でほかの種類とわかる対象、`merge` でほかのキーと一緒に書く値（どれも要対応）。変わるスロットが 2 つ以上になるかを変換時に判断できない行（1 つを書き、もう 1 つを空にする）は、実行時に失敗することがある |
+| `data merge entity` と `set value` の `Inventory` | 村人・ピグリン | `merge` でほかのキーと一緒に書く値（要対応） |
+
+- 空のスロットに空のアイテムを書く `HandItems` は、Java では成功することがあるが、BE では「変更なし」で失敗する。
 
 ## 代替エンティティの近似
 

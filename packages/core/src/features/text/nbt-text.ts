@@ -1,9 +1,10 @@
 // The `nbt` components of tellraw and title (#840): the runtime reads the values, and BE shows them as rawtext.
-import { ARGUMENT_PARSERS, readNbtPath, readSelector, type ArgumentValue, type NbtPathNode } from "../../command/arguments.ts";
+import { ARGUMENT_PARSERS, readSelector, type ArgumentValue, type NbtPathNode } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import { CommandSyntaxError, StringReader } from "../../command/reader.ts";
 import { rewriteSelectorString } from "../../command/rewrite-ir.ts";
 import { rewriteRuntimeNative } from "../../command/runtime-native.ts";
+import { authoredTextPath, readTextPath } from "../../command/text-nbt-paths.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import type { RuntimeState } from "../../runtime/command.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext } from "../../runtime/context.ts";
@@ -14,6 +15,7 @@ import type { CapabilityInput, CapabilityResult } from "../capability.ts";
 import { invalidCapability } from "../capability.ts";
 import { noAiRejection } from "../entity_nbt/fields.ts";
 import { canStopType } from "../entity/no-ai.ts";
+import { endsAtLegacyCount, readLegacyCount } from "../item/legacy-count.ts";
 import { equipmentTargetRejection, matchVirtualEntityPath, unsupportedEntityPath } from "../entity_nbt/virtual.ts";
 import { componentChildren, normalizeComponent, unwrapElement, withChildren } from "./component.ts";
 import { profileText } from "./components.ts";
@@ -51,7 +53,7 @@ function whole<T>(text: string, parse: (reader: StringReader) => T): T | undefin
 
 function reference(component: NbtCompound): Reference | string {
   const pathText = stringOf(component.value.get("nbt")) ?? "";
-  const path = whole(pathText, readNbtPath);
+  const path = readTextPath(pathText);
   if (!path) return `invalid NBT path ${pathText}`;
   const [entity, block, storage] = ["entity", "block", "storage"].map(key => stringOf(component.value.get(key)));
   if (entity !== undefined) {
@@ -75,7 +77,7 @@ function referenceRejection({source, path, pathText}: Reference): string | undef
     const {target} = source, first = path[0];
     if (first?.kind === "key" && first.key === "NoAI" && !(target.kind === "selector" && target.selector.arguments.some(({key, negated, value}) =>
       key === "type" && !negated && value.kind === "resource" && !value.tag && canStopType(value.id)))) return noAiRejection;
-    return unsupportedEntityPath(path, pathText) ?? equipmentTargetRejection(path, source.target);
+    return unsupportedEntityPath(path, authoredTextPath(pathText)) ?? equipmentTargetRejection(path, source.target);
   }
   return source.kind === "block" ? blockPathRejection(path) : undefined;
 }
@@ -95,7 +97,8 @@ function readReference(state: RuntimeState, context: ExecutionContext, component
     // Java shows nothing for a position without block entity data.
     const root = state.host.readBlockNbt(context.dimension, blockPosition(source.position, source.text, context, state.host));
     if (root && "success" in root) throw new Unreadable(root.error);
-    return root ? getNbtPath(root, path) : [];
+    const values = root ? getNbtPath(root, path) : [];
+    return endsAtLegacyCount(path) ? values.map(readLegacyCount) : values;
   }
   const entities = selectRuntimeEntities(state, context, entityTarget(source.target)!);
   if (!Array.isArray(entities)) throw new Unreadable(entities.error);
@@ -153,6 +156,19 @@ function referenceProblem(value: NbtTag): string | undefined {
     return nbt.string("");
   });
   return problem;
+}
+
+/** The entity paths that the text of a line shows, with the argument that holds it. */
+export function textEntityReads(ir: CommandIR): {node: ParsedNode; target: ArgumentValue; path: NbtPathNode[]}[] {
+  return (ir.command?.nodes ?? []).flatMap(node => {
+    const reads: {node: ParsedNode; target: ArgumentValue; path: NbtPathNode[]}[] = [];
+    if (node.value?.kind === "text") mapComponent(normalizeComponent(node.value.value), component => {
+      const found = component.value.has("nbt") ? reference(component) : undefined;
+      if (typeof found === "object" && found.source.kind === "entity") reads.push({node, target: found.source.target, path: found.path});
+      return found === undefined ? undefined : nbt.string("");
+    });
+    return reads;
+  });
 }
 
 /** Why the runtime cannot show a text with nbt components, judged from the line alone. */
