@@ -44,7 +44,7 @@ function simulatedPlayerManifest(pack: string): { header: { uuid: string; versio
 /**
  * A pack that puts one simulated player at `spawn` in `gameMode` when a converted world loads (#1300), like a player
  * who joins at the world spawn. `scriptevent je2be:smoke_sim {"name","id"}` makes it right-click the entity `id`. With
- * `op` "press" (`block`) or "attack" (`id`), it answers with `je2be:smoke_sim_done {"ok","error"}` (#1520).
+ * `op` "press", "break" (`block`), "attack" (`id`), "jump" or "stop_breaking", it answers with `je2be:smoke_sim_done {"ok","error"}` (#1520).
  * The world needs the Beta APIs experiment.
  */
 export function createSpawnedPlayerPack(dir: string, name: string, spawn: { x: number; y: number; z: number }, gameMode: "Survival" | "Creative" | "Adventure" | "Spectator"): { pack_id: string; version: number[] } {
@@ -72,6 +72,9 @@ system.afterEvents.scriptEventReceive.subscribe(({id, message}) => {
   try {
     if (request.op === "press") { player.lookAtBlock(request.block); ok = player.interactWithBlock(request.block); }
     else if (request.op === "attack") ok = player.attackEntity(world.getEntity(request.id));
+    else if (request.op === "break") { player.lookAtBlock(request.block); ok = player.breakBlock(request.block); }
+    else if (request.op === "stop_breaking") { player.stopBreakingBlock(); ok = true; }
+    else if (request.op === "jump") ok = player.jump();
     else error = "unknown op " + request.op;
   } catch (e) { error = String(e); }
   system.sendScriptEvent("je2be:smoke_sim_done", JSON.stringify({ok, error}));
