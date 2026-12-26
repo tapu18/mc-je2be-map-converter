@@ -72,6 +72,7 @@ export { macroLineRejection, macroLineWarnings, prepareMacroFallingBlocks, type 
 export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";
 export { achievableAdvancements, runtimeTriggers } from "./features/advancement/triggers.ts";
+export type { CraftingRecipe } from "./features/advancement/crafting.ts";
 export { readAdvancementDefinition, type AdvancementDefinition } from "./features/advancement/state.ts";
 export { readAdvancementCommand } from "./features/advancement/command.ts";
 

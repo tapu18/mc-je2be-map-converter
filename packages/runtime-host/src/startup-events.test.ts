@@ -29,7 +29,7 @@ let session: RuntimeSession | undefined, queue: StartupQueue;
 const queueScoreEvent = vi.fn(), halt = vi.fn(), execute = vi.fn(() => ({status: "executed", projection: {ok: true}, core: {success: true, result: 1}}));
 const fire = (name: string, event: unknown) => { for (const listener of fake.listeners.get(name) as Listener[]) listener(event); };
 const runLater = () => { for (const callback of fake.later.splice(0)) callback(); };
-const start = () => { session = {state: {}, queueScoreEvent, halt, execute, isConsistent: true} as unknown as RuntimeSession; queue.open(); };
+const start = () => { session = {state: {advancements: {crafts: new Map()}}, queueScoreEvent, halt, execute, isConsistent: true} as unknown as RuntimeSession; queue.open(); };
 const events = () => vi.mocked(advancementGrants).mock.calls.map(([, event]) => event);
 const being = (id: string, typeId: string) => ({id, typeId, name: id, isValid: true, isSneaking: false, location: {x: 0, y: 0, z: 0}, dimension: {id: "minecraft:overworld"},
   getTags: () => [], getRotation: () => ({x: 0, y: 0}), getComponent: (_: string): unknown => undefined});

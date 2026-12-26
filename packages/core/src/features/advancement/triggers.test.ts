@@ -132,6 +132,24 @@ it("tests the causing and the direct entity of damage, and fails when either is 
   expect(read("entity_hurt_player", {damage: {dealt: {min: 1}}})).toEqual({reason: "unsupported damage field dealt"});
   expect(read("player_killed_entity", {killing_blow: {tags: []}})).toEqual({reason: "unsupported damage source field tags"});
 });
+it("tests the recipe and its ingredients, each with an item of its own (#1633)", () => {
+  const read = (conditions: object, version?: string) => readAdvancementTrigger({trigger: "recipe_crafted", conditions}, undefined, version);
+  const state = new RuntimeState({entities: () => [player], readBlock: () => undefined});
+  const add = (id: string, conditions: object) => state.advancements.definitions.set(id, readAdvancementDefinition({criteria: {a: {trigger: "recipe_crafted", conditions}}})!);
+  add("r:any", {recipes: "stick"});
+  add("r:old", {recipe_id: "minecraft:stick"});
+  add("r:list", {recipes: ["a:other", "minecraft:stick"], ingredients: [{items: "oak_planks"}]});
+  add("r:two", {recipes: "stick", ingredients: [{items: "oak_planks"}, {items: "oak_planks"}]});
+  add("r:both", {recipes: "stick", ingredients: [{items: ["birch_planks"]}, {items: "oak_planks"}]});
+  add("r:other", {recipes: "a:other"});
+  const fire = (recipe: string, ...ids: string[]) => [...advancementGrants(state, {trigger: "recipe_crafted", player, craft: {recipe, ingredients: ids.map(id => stack(id))}})].map(g => g.ir.source.split(" ").at(-2));
+  expect(fire("minecraft:stick", "oak_planks", "birch_planks")).toEqual(["r:any", "r:old", "r:list", "r:both"]);
+  expect(fire("minecraft:stick", "oak_planks", "oak_planks")).toEqual(["r:any", "r:old", "r:list", "r:two"]);
+  expect(fire("a:other", "birch_planks")).toEqual(["r:other"]);
+  expect(read({})).toEqual({reason: "recipe_crafted names no recipe"});
+  expect(read({recipes: "#a:tag"})).toHaveProperty("reason");
+  expect(read({recipes: "stick", ingredients: [{count: {min: 2}}]})).toEqual({reason: "unsupported ingredient count"});
+});
 
 it("reads the item names of the source version, whatever the icon is (#1680)", () => {
   const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [],

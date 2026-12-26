@@ -1,6 +1,7 @@
 import { system, world, type Entity, type EntityDamageSource, type ItemStack, type Player, type PlayerInventoryItemChangeAfterEvent } from "@minecraft/server";
 import { achieveAdvancements, itemComponentsProperty, type AdvancementEvent, type EventCriterion, type ExecutionResult, type ItemOperation, type RewardCall, type RuntimeState } from "@je2be/core/host";
 import { attackerOf, carried, credited, creditedPlayer, creditHit, damage, entity, inventoryOf, item, sameStack } from "./advancement-events.ts";
+import { craftingOpen } from "./crafting.ts";
 import { hurtByCommand } from "./damage.ts";
 
 // Java grants an advancement inside the command that achieves it and runs the reward before the next line. Bedrock's
@@ -93,7 +94,8 @@ export class CommandEvents {
   }
 
   private inventories<T>(players: () => Player[], run: () => T): T {
-    if (!this.state.advancements.triggers.has("inventory_changed")) return run();
+    // What a command gives is no crafting result.
+    if (!this.state.advancements.triggers.has("inventory_changed") && !craftingOpen()) return run();
     const before = players().map(player => ({player, stacks: carried(player)}));
     const result = run();
     for (const {player, stacks} of before) {

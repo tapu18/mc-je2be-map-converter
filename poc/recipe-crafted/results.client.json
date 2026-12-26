@@ -1,0 +1,19 @@
+{
+  "table_click": {"stick":1,"stick_oak":1,"stick_oak_oak":1},
+  "table_click_twice": {"stick":2,"stick_oak":2,"stick_oak_oak":2},
+  "table_shift": {"stick":2,"stick_oak":2,"stick_oak_oak":2},
+  "table_mixed": {"stick":1,"stick_oak":1,"stick_oak_birch":1},
+  "hand_click": {"stick":1,"stick_oak":1,"stick_oak_oak":1},
+  "hand_shift": {"stick":2,"stick_oak":2,"stick_oak_oak":2},
+  "hand_table": {"table":1},
+  "pack_shaped": {"shaped":1,"either":1},
+  "pack_shapeless": {"shapeless":1,"shapeless_flint":1,"either":1},
+  "throw_result": {"stick":1,"stick_oak":1,"stick_oak_oak":1},
+  "laid_back": {},
+  "give": {},
+  "pickup": {},
+  "crafter": {},
+  "furnace": {},
+  "recipe_book": {"stick":1,"stick_oak":1,"stick_oak_oak":1},
+  "left_in_grid": {"stick":1,"stick_oak":1,"stick_oak_oak":1}
+}
