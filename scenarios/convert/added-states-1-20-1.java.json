@@ -1,0 +1,17 @@
+{
+  "java": "1.20.1",
+  "state": {
+    "scores": {
+      "t": {
+        "#player_head": 1,
+        "#piglin_head": 1,
+        "#creeper_wall_head": 1,
+        "#native": 1,
+        "#filled": 1,
+        "#barrier": 1,
+        "#skeleton_skull": 1,
+        "#block_if": 1
+      }
+    }
+  }
+}

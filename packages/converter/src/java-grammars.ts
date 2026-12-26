@@ -98,6 +98,13 @@ export function testableJavaSources(): JavaGrammarRelease[] {
   return validated([...readCatalog().testOnlyVersions, ...javaGrammarSources()]);
 }
 
+let testOnlyInstalled = false;
+/** Tests only: the conversion that `run` starts also takes the versions that are not published yet (#1670). */
+export function withTestOnlyJava<T>(run: () => T): T {
+  testOnlyInstalled = true;
+  try { return run(); } finally { testOnlyInstalled = false; }
+}
+
 function validated(sources: JavaGrammarRelease[]): JavaGrammarRelease[] {
   for (const source of sources) {
     assertSource(source);
@@ -211,7 +218,7 @@ export async function setupJavaGrammar(source: JavaGrammarSource & Partial<JavaG
 }
 
 export function loadJavaGrammars(directory = grammarRoot): JavaGrammarInstallation[] {
-  return javaGrammarSources().flatMap((source) => {
+  return (testOnlyInstalled ? testableJavaSources() : javaGrammarSources()).flatMap((source) => {
     const file = join(directory, source.version, "grammar.json");
     if (!existsSync(file)) return [];
     const installation = installationFromDescriptor(JSON.parse(readFileSync(file, "utf8")) as GrammarDescriptor, directory);

@@ -52,6 +52,17 @@ it("gives JSON numbers of custom_data the smallest type and keeps the types of S
   expect(snbt?.kind === "data" && deserializeStorage(snbt.tag)).toEqual(parseSnbt("{a:1,b:2d}"));
 });
 
+it("reads the texts of set_name, set_lore and set_nbt as Java before 1.20.3 does (#1667)", () => {
+  const stack = (version: string, ...list: object[]) => roll({"a:main": one(item("stick", {functions: list}))}, version);
+  // Recorded from Java 1.20.2 in packages/bridge/src/lenient-text-1-20/java.json.
+  expect(stack("1.20.2", {function: "set_name", name: {text: "a", color: "nocolor", bold: "true"}}, {function: "set_lore", lore: [5, {text: "b", bold: 1}]}))
+    .toMatchObject([{name: "§la", lore: ["5", "b"]}]);
+  expect(stack("1.20.2", {function: "set_nbt", tag: `{display:{Name:'{"text":7,"italic":"TRUE"}'}}`})).toMatchObject([{name: "§o7"}]);
+  // Java does not load the file.
+  const broken = one(item("stick", {functions: [{function: "set_name", name: {text: "a", color: null}}]}));
+  expect(readLootTable(broken, undefined, "1.20.2")).toMatchObject({problems: ["定義を読めない: invalid text component"]});
+});
+
 it("turns set_nbt of 1.20.4 into components, and reports the other keys (#894, #1012)", () => {
   const read = readLootTable(one(item("potion", {functions: [{function: "set_nbt", tag: "{mine:1b,CustomPotionColor:3}"}]})), undefined, "1.20.4");
   expect(read.problems).toEqual(["旧アイテム NBT の CustomPotionColor は未対応"]);
@@ -187,4 +198,23 @@ it("splits and scatters the stacks of a container table and loses what does not 
   expect(scatterStacks(Array(30).fill(1), 5, random).map(part => part.slot).sort()).toEqual([0, 1, 2, 3, 4]);
   expect(scatterStacks(Array(27).fill(64), 27, random).every(part => part.amount === 64)).toBe(true);
   expect(scatterStacks([], 27, random)).toEqual([]);
+});
+
+it("reads the item and block names of the source version (#1680)", () => {
+  const mappings = {scriptItem: (id: string) => ["minecraft:short_grass", "minecraft:stick"].includes(id) ? id : undefined,
+    placementRows: (id: string) => id === "minecraft:short_grass" ? [{java: {id, states: {}}, bedrock: {id, states: {}}}] : []} as unknown as MappingLookup;
+  const read = (version: string, id = "minecraft:grass") => readLootTable(one(item(id)), mappings, version);
+  for (const id of ["grass", "minecraft:grass", "short_grass"]) {
+    expect(read("1.20.2", id)).toMatchObject({problems: [], table: {pools: [{entries: [{kind: "item", id: "minecraft:short_grass"}]}]}});
+  }
+  // Java 1.20.3 does not load this table.
+  expect(read("1.20.3").problems).toEqual(["Script API で一意に扱える BE のアイテム ID がない: minecraft:grass"]);
+
+  const placeable = (version: string) => readLootTable(one(item("stick", {functions: [{function: "set_nbt", tag: "{CanPlaceOn:['minecraft:grass'],mine:'minecraft:grass'}"}]})), mappings, version);
+  expect(placeable("1.20.2").problems).toEqual([]);
+  const read1 = placeable("1.20.2").table!.pools[0]!.entries[0]!.functions!;
+  expect(read1).toMatchObject([{kind: "data"}, {kind: "set", blocks: {"minecraft:can_place_on": ["minecraft:short_grass"]}}]);
+  // The map's own data keeps what it wrote.
+  expect(read1[0]!.kind === "data" && deserializeStorage(read1[0]!.tag)).toEqual(parseSnbt("{mine:'minecraft:grass'}"));
+  expect(JSON.stringify(placeable("1.20.3").table)).not.toContain("short_grass");
 });

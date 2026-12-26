@@ -29,7 +29,7 @@ function atOrigin(id: string): CommandIR {
   return ir;
 }
 
-function load(version: string, dataVersion: number, chain = "chain") {
+function load(version: string, dataVersion: number, chain = "chain", grass = "short_grass") {
   const current = dataVersion >= 3953, directory = current ? "block" : "blocks";
   const reports = join(dir, "reports");
   mkdirSync(reports);
@@ -39,7 +39,7 @@ function load(version: string, dataVersion: number, chain = "chain") {
     source: {version, functionDirectory: current ? "function" : "functions", url: "", sha1: ""},
   };
   writeFileSync(join(reports, "registries.json"), JSON.stringify({"minecraft:block": {entries: Object.fromEntries(
-    ["stone", "dirt", "sand", "red_sand", chain].map(id => [`minecraft:${id}`, {}]))}}));
+    ["stone", "dirt", "sand", "red_sand", chain, grass].map(id => [`minecraft:${id}`, {}]))}}));
   const vanilla = new AdmZip();
   vanilla.addFile(`data/minecraft/tags/${directory}/ground.json`, Buffer.from('{"values":["dirt"]}'));
   const bundle = new AdmZip();
@@ -107,4 +107,10 @@ it("names the states that Bedrock loses in a tag condition (#1421)", () => {
   expect(tags.warnings(ir)).toEqual([]);
   Object.assign(ir.context[0]!.nodes[2]!.value!, {states: {distance: "1"}});
   expect(tags.warnings(ir)).toEqual(["ambiguous block tag: #t:leaves (状態の違いが残らない BE のブロック: minecraft:oak_leaves（distance）)"]);
+});
+
+it("reads grass in a tag as short_grass before Java 1.20.3, and drops the tag from then on (#1680)", () => {
+  expect(load("1.20.2", 3578, "chain", "grass").members("t:broken")).toEqual(["minecraft:stone", "minecraft:short_grass"]);
+  rmSync(join(dir, "reports"), {recursive: true});
+  expect(load("1.20.3", 3698).members("t:broken")).toEqual([]);
 });
