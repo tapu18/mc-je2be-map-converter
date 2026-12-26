@@ -78,7 +78,7 @@ export interface ScenarioDatapack {
   predicates?: Record<string, unknown>;
   /** 名前空間:パス → ルートテーブル JSON */
   lootTables?: Record<string, unknown>;
-  /** 名前空間:パス → レシピ JSON */
+  /** 名前空間:パス → レシピ JSON（書式はシナリオの Java 版に合わせる） */
   recipes?: Record<string, unknown>;
   /** 名前空間:パス → 進捗 JSON。 */
   advancements?: Record<string, unknown>;
@@ -102,7 +102,7 @@ export interface Scenario {
   /** ファイル名から付ける（JSON には書かなくてよい） */
   id?: string;
   description: string;
-  /** Java の記録と、変換に渡すワールドに使う版。省略時は固定版。players・bedrockRuntime とは併用できない */
+  /** Java の記録と、変換に渡すワールドに使う版。省略時は固定版。bedrockRuntime とは併用できない。players は legacy-carpet.json の版だけ（#1630） */
   java?: ScenarioJava;
   /** 初期化。読み込み範囲（0..63）の中で行う */
   setup: string[];
