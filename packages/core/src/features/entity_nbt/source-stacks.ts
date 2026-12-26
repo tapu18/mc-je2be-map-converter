@@ -1,6 +1,7 @@
 import type { NbtPathNode } from "../../command/arguments.ts";
 import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import { VANILLA_ITEM_KEYS } from "../../command/legacy-item-keys.ts";
+import { currentId } from "../../command/renamed-ids.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { bedrockItemName } from "../item/name.ts";
 import { legacySelectorNbt } from "./equipment.ts";
@@ -60,6 +61,9 @@ export function legacyItemTag(tag: NbtCompound): {model?: number; name?: string;
 function convertStack(stack: NbtTag, sourceVersion: string): NbtTag {
   if (stack.type !== "compound") return stack;
   const result = new Map(stack.value), legacy = isEarlierJavaRelease(sourceVersion, "1.20.5");
+  // Java saves the namespace, so an ID without it matches nothing.
+  const id = result.get("id");
+  if (id?.type === "string") result.set("id", nbt.string(currentId(id.value, sourceVersion)));
   const components = result.get(legacy ? "tag" : "components");
   if (legacy) {
     const count = result.get("Count");
