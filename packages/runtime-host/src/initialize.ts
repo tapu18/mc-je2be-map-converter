@@ -1,8 +1,9 @@
 import { system, world } from "@minecraft/server";
-import { deserializeStorage, RuntimeState } from "@je2be/core/host";
+import { deserializeStorage, RESTORE_AREA_SIDE, RuntimeState } from "@je2be/core/host";
 import { restoreOrInitialize } from "./persistence.ts";
 import { restoreEntities } from "./restore.ts";
 import { projectAllScores } from "./holders.ts";
+import { chunkCount } from "./restore-batches.ts";
 import { loadTickingArea } from "./ticking-area.ts";
 import type { ObjectiveData, PlacedEntity, SavedForceloadArea } from "@je2be/core/host";
 
@@ -28,11 +29,14 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
     return state;
   }
   const count = objectives.reduce((total, [, scores]) => total + scores.length, 0);
+  // Before the entities: releasing their temporary area and loading the same chunks again right after it sometimes
+  // left the entities of a chunk out until the next world load (#1604).
+  await restoreSavedForceload(savedForceload, RESTORE_AREA_SIDE ** 2);
   const {failures, pending, missing, loaded, elapsedMs} = await restoreEntities(entities);
   if (pending === 0) {
     world.setDynamicProperty(INIT_PROPERTY, true);
-    if (savedForceload.length) {
-      // Let BDS release the temporary entity area before allocating saved areas.
+    if (savedForceload.some((_, index) => !world.tickingAreaManager.hasTickingArea(forceloadId(index)))) {
+      // Let BDS release the temporary entity area before allocating the areas that left it no room.
       await system.waitTicks(1);
       await restoreSavedForceload(savedForceload);
     }
@@ -45,12 +49,17 @@ export async function initialize(objectives: ObjectiveData, entities: PlacedEnti
   return state;
 }
 
-async function restoreSavedForceload(areas: SavedForceloadArea[]): Promise<void> {
+const forceloadId = (index: number) => `je2be_saved_forceload_${index}`;
+
+/** Skips the areas that would leave fewer than `reserve` chunks for the restore of entities. */
+async function restoreSavedForceload(areas: SavedForceloadArea[], reserve = 0): Promise<void> {
   // Script API areas are scoped to this pack and disappear when the world closes.
   for (const [index, area] of areas.entries()) {
-    const id = `je2be_saved_forceload_${index}`;
+    const id = forceloadId(index);
     try {
-      if (world.tickingAreaManager.hasTickingArea(id)) continue;
+      const manager = world.tickingAreaManager;
+      if (manager.hasTickingArea(id)) continue;
+      if (reserve && manager.chunkCount + chunkCount(area) + reserve > manager.maxChunkCount) continue;
       const dimension = world.getDimension(area.dimension);
       const from = {x: area.min.x * 16, y: 0, z: area.min.z * 16};
       const to = {x: area.max.x * 16, y: 0, z: area.max.z * 16};
