@@ -1,4 +1,4 @@
-import { system, world, type Entity, type Player } from "@minecraft/server";
+import { GameMode, system, world, type Entity, type Player } from "@minecraft/server";
 import type { ActionResult, PlayerAction, ProbeConfigs, SmokeClick, SmokeItem, SmokeStats, TickStages } from "../../../bridge/src/probe-contract.ts";
 import { entities } from "../data.js";
 import { dispatchEntityInteraction, probeHooks, RuntimeSession, session } from "../main.js";
@@ -203,6 +203,10 @@ async function perform(player: Player, action: PlayerAction): Promise<void> {
     const type = blockAt(player, at)?.typeId;
     if (!type || type === "minecraft:air") throw Error(`nothing to break: ${type ?? "unloaded"}`);
     checkReach(player, [at[0] + 0.5, at[1] + 0.5, at[2] + 0.5]);
+    const held = player.getComponent("minecraft:inventory")?.container?.getItem(player.selectedSlotIndex);
+    if (player.getGameMode() === GameMode.Adventure && !held?.getCanDestroy().some(id => bare(id) === bare(type))) {
+      throw Error(`${held?.typeId ?? "an empty hand"} cannot break ${type} in Adventure`);
+    }
     await simulate({op: "break", block: vector(at)});
     for (let tick = 0; tick < 100 && !halted(); tick++) {
       if (blockAt(player, at)?.typeId !== type) return;
