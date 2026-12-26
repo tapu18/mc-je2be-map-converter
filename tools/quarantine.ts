@@ -6,6 +6,7 @@ import { parseArgs } from "node:util";
 import { loadPlaytestScenarios, loadScenarios } from "../packages/bridge/src/scenario/load.ts";
 import { commitQuarantine, parseQuarantine, quarantineBranchPrefix, quarantineColumns, quarantinePath, withEntries } from "./agent-runner/quarantine.ts";
 import type { QuarantineColumn, QuarantineEntry } from "./agent-runner/quarantine.ts";
+import { fullQueueJob } from "./agent-runner/policy.ts";
 import { command } from "./agent-runner/process.ts";
 import { isFailedJob, parseFailedTests, playtestOf } from "./flaky-tests.ts";
 import type { FailedTest } from "./flaky-tests.ts";
@@ -71,8 +72,12 @@ async function verifyFailure({ repo, api, jobLog }: Services, entry: QuarantineE
   const ref = parseRunUrl(url, repo);
   const run = await api<{ event: string; path: string }>(`repos/${repo}/actions/runs/${ref.run}`);
   if (run.event !== "pull_request" || !run.path.startsWith(".github/workflows/ci.yml")) throw new Error(`PR の CI の実行ではない: ${url}`);
-  const jobs = ref.job ? [await api<Job>(`repos/${repo}/actions/jobs/${ref.job}`)]
-    : (await api<{ jobs: Job[] }>(`repos/${repo}/actions/runs/${ref.run}/attempts/${ref.attempt}/jobs?per_page=100`)).jobs;
+  const jobsOf = async (attempt: number): Promise<Job[]> => {
+    const { jobs } = await api<{ jobs: Job[] }>(`repos/${repo}/actions/runs/${ref.run}/attempts/${attempt}/jobs?per_page=100`);
+    // 全件の順番待ちで終わった attempt の実機テストは、次の attempt で初めて流れる（#1689）
+    return jobs.some(({ name, conclusion }) => name === fullQueueJob && conclusion === "failure") ? jobsOf(attempt + 1) : jobs;
+  };
+  const jobs = ref.job ? [await api<Job>(`repos/${repo}/actions/jobs/${ref.job}`)] : await jobsOf(ref.attempt!);
   for (const job of jobs.filter(isFailedJob)) {
     const tests = parseFailedTests(await jobLog(job.id)).filter((test) => matchesEntry(test, entry));
     if (tests.length) return { id: `${job.run_id}/${job.run_attempt}`, url: job.html_url, tests: tests.map(({ test }) => test) };
