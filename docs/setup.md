@@ -98,3 +98,11 @@ node packages/converter/src/cli.ts convert <配布ZIP>
 確かめていないもの: Intel の Mac、Arm 版 Windows、日本語を含むワールドのディレクトリのパス（ZIP の名前と ZIP の中の名前は #1174 で確かめた）、Windows・macOS での配布マップの変換。
 
 同じ確認は [Converter OS ワークフロー](../.github/workflows/converter-os.yml)が自動的に行う。関係するパスを変えた PR では Windows だけを確かめ、macOS は関係するパスを変えた main への push と夜間（毎日 03:47 JST）で確かめる。PR が macOS ランナーの割り当てを数時間待ったため、macOS をマージの条件から外した（#1293、[findings](findings/01-環境-サーバー/1293-converter-os-macos-runner.md)）。手動では `gh workflow run converter-os.yml --ref <ブランチ>` で両方の OS を実行する。
+
+## 同梱リソースパックの素材の権利
+
+ワールドに `resources.zip` が同梱されていると、`item_display` が見せるアイテムのモデルとテクスチャが、形を変えて出力の `resource_packs/je2be_display/` に入る（#1639）。
+
+- 素材の権利は、元の作品の作者（または作品が使う素材の作者）にある。Silkport の MIT ライセンスは及ばない
+- 変換できることは、配布してよいことを意味しない。出力を人に渡すときは、ワールド本体と同じく作品の利用条件に従う。著作権表示や許諾文が条件なら、それも添える。変換器は、パックの中の `LICENSE` などを出力に写さない
+- 開発に使う作品は[許諾台帳](world-permissions.md)の条件に従い、変換結果をリポジトリに入れない
