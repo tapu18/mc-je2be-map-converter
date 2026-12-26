@@ -1,6 +1,5 @@
-import { comparePackVersions, readPackFormatRange, selectCommandGrammar } from "@je2be/core";
+import { comparePackVersions, readPackFormatRange, selectCommandGrammar, type CommandGrammar } from "@je2be/core";
 import type { DatapackCollection } from "./datapack-collection.ts";
-import type { JavaGrammarInstallation } from "./java-grammars.ts";
 
 export type PackEntries = Map<string, Buffer>;
 
@@ -31,7 +30,7 @@ function blocksResource(rule: unknown, namespace: string, path: string): boolean
 }
 
 /** Lay the overlays the world's version selects over the pack's own files. */
-export function applyOverlays(name: string, metadata: unknown, entries: PackEntries, grammars: readonly JavaGrammarInstallation[], dataVersion: number | undefined, { diagnostics, omitted }: DatapackCollection): void {
+export function applyOverlays(name: string, metadata: unknown, entries: PackEntries, grammars: readonly CommandGrammar[], dataVersion: number | undefined, { diagnostics, omitted }: Pick<DatapackCollection, "diagnostics" | "omitted">): void {
   if (!metadata || typeof metadata !== "object" || !("overlays" in metadata)) return;
   const reject = (reason: string) => {
     omitted.add("overlays");
