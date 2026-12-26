@@ -126,7 +126,7 @@ export function toRawText(value: NbtTag, opts: RawTextOptions): { rawtext: RawTe
     if (color !== undefined) {
       if (color === "reset") delete style.color;
       else if (COLORS[color]) style.color = COLORS[color];
-      else if (/^#[0-9a-fA-F]{6}$/.test(color)) {
+      else if (/^#[0-9a-fA-F]{1,6}$/.test(color)) {
         style.color = nearestColor(parseInt(color.slice(1), 16));
         note("warning", `16進の色 ${color} を近い書式コードの色に寄せた`);
       } else note("warning", `不明な色 '${color}' を無視した`);

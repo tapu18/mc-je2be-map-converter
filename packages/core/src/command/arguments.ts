@@ -3,7 +3,8 @@
 // 個々の引数の中身の書き方はここで実装する。レジストリ（ID が実在するか）は確かめない。
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { isEarlierJavaRelease } from "./java-release.ts";
-import { StringReader } from "./reader.ts";
+import { lenientJsonText, readsLenientText } from "./lenient-text.ts";
+import { CommandSyntaxError, StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts, type SnbtFormat } from "./snbt.ts";
 
 import type { BedrockBlockCheck, BedrockBlockState } from "../mappings/mappings.ts";
@@ -603,8 +604,11 @@ const MIRRORS = new Set(["none", "front_back", "left_right"]);
 const ROTATIONS = new Set(["none", "clockwise_90", "counterclockwise_90", "180"]);
 const LEGACY_COLORS = new Set(["black", "dark_blue", "dark_green", "dark_aqua", "dark_red", "dark_purple", "gold", "gray", "dark_gray", "blue", "green", "aqua", "red", "light_purple", "yellow", "white", "reset"]);
 
-/** JSON の値の終端を見つける。SNBT で先に読むと JSON 固有の \/ 等を拒否してしまう。 */
-export function readJsonText(r: StringReader): NbtTag {
+/**
+ * JSON の値の終端を見つける。SNBT で先に読むと JSON 固有の \/ 等を拒否してしまう。
+ * version が 1.20.3 より前なら、その版の寛容な読み方の結果を、後の版も同じに読む形で返す（#1667）。
+ */
+export function readJsonText(r: StringReader, version?: string): NbtTag {
   r.skipWhitespace();
   const start = r.cursor;
   let end = start;
@@ -632,12 +636,20 @@ export function readJsonText(r: StringReader): NbtTag {
   }
   let normalized: string;
   try {
-    const raw = r.input.slice(start, end);
+    let raw = r.input.slice(start, end);
     JSON.parse(raw);
+    if (readsLenientText(version)) {
+      const text = lenientJsonText(raw);
+      if (!text) throw r.error("Java が読まないテキスト", start);
+      if (text.changed) raw = JSON.stringify(text.value);
+    }
     // 文字列だけを正規化し、1.0 等の元の数値表記・型を変えない。
     normalized = raw.replace(/"(?:\\.|[^"\\])*"/g, (quoted) => JSON.stringify(JSON.parse(quoted)));
   }
-  catch { throw r.error("JSON 形式のテキストが必要", start); }
+  catch (error) {
+    if (error instanceof CommandSyntaxError) throw error;
+    throw r.error("JSON 形式のテキストが必要", start);
+  }
   r.cursor = end;
   // JSON.stringify は \/ を通常の / に戻す。既存のテキスト用 NBT 表現へ正規化する。
   return readSnbtValue(new StringReader(normalized));
@@ -719,7 +731,7 @@ export const ARGUMENT_PARSERS: Record<string, ArgumentParser> = {
   "minecraft:nbt_tag": (r, _p, o) => ({ kind: "nbt", value: readSnbtValue(r, o.textFormat) }),
   "minecraft:nbt_path": (r, _p, o) => ({ kind: "nbtPath", path: readNbtPath(r, o.textFormat) }),
   "minecraft:component": (r, _p, o) => {
-    const value = o.textFormat === "json" ? readJsonText(r) : readSnbtValue(r, o.textFormat);
+    const value = o.textFormat === "json" ? readJsonText(r, o.version) : readSnbtValue(r, o.textFormat);
     return { kind: "text", format: o.textFormat, value };
   },
   "minecraft:style": (r, _p, o) => ({ kind: "nbt", value: readSnbtCompound(r, o.textFormat) }),

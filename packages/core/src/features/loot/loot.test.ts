@@ -52,6 +52,17 @@ it("gives JSON numbers of custom_data the smallest type and keeps the types of S
   expect(snbt?.kind === "data" && deserializeStorage(snbt.tag)).toEqual(parseSnbt("{a:1,b:2d}"));
 });
 
+it("reads the texts of set_name, set_lore and set_nbt as Java before 1.20.3 does (#1667)", () => {
+  const stack = (version: string, ...list: object[]) => roll({"a:main": one(item("stick", {functions: list}))}, version);
+  // Recorded from Java 1.20.2 in packages/bridge/src/lenient-text-1-20/java.json.
+  expect(stack("1.20.2", {function: "set_name", name: {text: "a", color: "nocolor", bold: "true"}}, {function: "set_lore", lore: [5, {text: "b", bold: 1}]}))
+    .toMatchObject([{name: "§la", lore: ["5", "b"]}]);
+  expect(stack("1.20.2", {function: "set_nbt", tag: `{display:{Name:'{"text":7,"italic":"TRUE"}'}}`})).toMatchObject([{name: "§o7"}]);
+  // Java does not load the file.
+  const broken = one(item("stick", {functions: [{function: "set_name", name: {text: "a", color: null}}]}));
+  expect(readLootTable(broken, undefined, "1.20.2")).toMatchObject({problems: ["定義を読めない: invalid text component"]});
+});
+
 it("turns set_nbt of 1.20.4 into components, and reports the other keys (#894, #1012)", () => {
   const read = readLootTable(one(item("potion", {functions: [{function: "set_nbt", tag: "{mine:1b,CustomPotionColor:3}"}]})), undefined, "1.20.4");
   expect(read.problems).toEqual(["旧アイテム NBT の CustomPotionColor は未対応"]);
