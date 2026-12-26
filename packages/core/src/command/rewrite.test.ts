@@ -123,8 +123,10 @@ const tree: CommandTreeNode = {
         }),
       },
     }),
+    fill: lit({ children: { from: arg("minecraft:block_pos", { children: { to: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true, children: {
+      replace: lit({ executable: true, children: { filter: arg("minecraft:block_predicate", { executable: true }) } }) } }) } }) } }) } }),
     clone: lit({ children: { begin: arg("minecraft:block_pos", { children: { end: arg("minecraft:block_pos", { children: { destination: arg("minecraft:block_pos", { executable: true, children: {
-      filtered: lit({ children: { filter: arg("minecraft:block_predicate", { executable: true, children: { move: lit({ executable: true }), normal: lit({ executable: true }) } }) } }),
+      filtered: lit({ children: { filter: arg("minecraft:block_predicate", { executable: true, children: { move: lit({ executable: true }), normal: lit({ executable: true }), force: lit({ executable: true }) } }) } }),
       masked: lit({ executable: true, children: { normal: lit({ executable: true }), force: lit({ executable: true }) } }),
       replace: lit({ executable: true }),
     } }) } }) } }) } }),
@@ -163,6 +165,8 @@ const tables: MappingTables = {
   blocks: [
     { java: { id: "minecraft:stone", states: {} }, bedrock: { id: "minecraft:stone", states: {} } },
     ...["sand", "red_sand", "coarse_dirt", "dirt"].map((name) => ({ java: { id: `minecraft:${name}`, states: {} }, bedrock: { id: `minecraft:${name}`, states: {} } })),
+    { java: { id: "minecraft:torch", states: {} }, bedrock: { id: "minecraft:torch", states: { torch_facing_direction: "top" } } },
+    ...["east", "west"].map((facing) => ({ java: { id: "minecraft:wall_torch", states: { facing } }, bedrock: { id: "minecraft:torch", states: { torch_facing_direction: facing } } })),
     { java: { id: "minecraft:oak_sign", states: { rotation: "4" } },
       bedrock: { id: "minecraft:standing_sign", states: { ground_sign_direction: 4 } } },
     ...["east", "west"].flatMap((facing, d) =>
@@ -339,6 +343,23 @@ describe("command rewrite", () => {
     for (const kind of ["if", "unless"]) {
       expect(rw(`execute ${kind} block ~ ~ ~ minecraft:red_sand run kill @s`)).toMatchObject({ status: "unchanged" });
     }
+  });
+
+  it("keeps a Bedrock block condition from matching another Java block of the same ID (#1568)", () => {
+    const states = (direction: string) => `minecraft:torch ["torch_facing_direction"="${direction}"]`;
+    expect(rw("execute if block ~ ~1 ~ wall_torch run kill @s")).toMatchObject({ status: "rewritten",
+      command: `execute if block ~ ~1 ~ minecraft:torch unless block ~ ~1 ~ ${states("top")} run kill @s` });
+    expect(rw("execute if block ~ ~1 ~ wall_torch[facing=east]")).toMatchObject({ command: `execute if block ~ ~1 ~ ${states("east")}` });
+    const fill = "fill 0 0 0 1 0 0 stone replace", clone = "clone 0 0 0 1 0 0 5 0 0 filtered";
+    for (const command of ["execute unless block ~ ~1 ~ wall_torch run kill @s", `${fill} wall_torch`, `${clone} wall_torch`]) {
+      expect(rw(command), command).toMatchObject({ status: "unsupported", issues: [{ message: expect.stringContaining("別のブロック") }] });
+    }
+    // The runtime runs one command for each state.
+    const each = (prefix: string) => ["east", "west"].map(direction => `${prefix} ${states(direction)}`).join("\n");
+    expect(rewriteNativeCommand(`${fill} wall_torch`, ctx)).toMatchObject({ command: each("fill 0 0 0 1 0 0 minecraft:stone replace") });
+    expect(rewriteNativeCommand(`${clone} wall_torch`, ctx)).toMatchObject({ command: each(`${clone} normal`) });
+    expect(rewriteNativeCommand(`${clone} wall_torch move`, ctx)).toMatchObject({ command: each(`${clone} move`) });
+    expect(rewriteNativeCommand("clone 0 0 0 1 0 0 1 0 0 filtered wall_torch force", ctx)).toMatchObject({ status: "unsupported" });
   });
 
   it("leaves a filtered clone that Bedrock would apply to other blocks to the runtime (#1547)", () => {

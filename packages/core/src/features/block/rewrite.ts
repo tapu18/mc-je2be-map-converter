@@ -60,6 +60,7 @@ export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed
       overlap: "共通する BE プロパティでは別の状態にも一致する",
       "collapsed-states": "条件に一致する状態と一致しない状態が同じ BE 主層の状態になる",
       waterlogged: "BE 主層の状態では水没の有無を区別できない",
+      "other-blocks": "BE で同じ ID になる別のブロックにも一致する",
     }[m.reason];
     return ed.unsupported(`ブロックの条件 ${v.id}${JSON.stringify(v.states)} を BE では同じ範囲に書けない（${reason}）`), undefined;
   }
@@ -77,10 +78,18 @@ const shortNames = (ids: readonly string[]): string => ids.map(id => id.replace(
 /**
  * The block of an `if|unless block` step. Bedrock's condition also holds for other blocks that once shared the ID, such as
  * granite for stone (#1500). `if` excludes them with further conditions at `position`. One command cannot say "not stone,
- * or granite", so `unless` is left to the runtime.
+ * or granite", so `unless` is left to the runtime. The same goes for a Java block that shares its Bedrock ID with another
+ * one of other states, such as wall_torch with torch (#1568).
  */
 export function rewriteBlockCondition(kind: "if" | "unless", position: string, v: Value<"block">, ctx: RewriteContext, ed: BlockEditor): string | undefined {
   if (!v.tag && vinePart(v.id)) return ed.unsupported(`${v.id} の先端と茎は BE で同じブロックになる。続きの有無を見るためランタイムで判定する`), undefined;
+  if (kind === "if" && !v.tag && !v.nbt) {
+    const mapped = ctx.mappings.blockPredicate(v.id, v.states);
+    if (mapped.status === "inexact" && mapped.reason === "other-blocks") {
+      const {id, states} = mapped.target;
+      return id + beStates(states) + mapped.except.map(other => ` unless block ${position} ${id}${beStates(other)}`).join("");
+    }
+  }
   const text = rewriteBlockPredicate(v, ctx, ed);
   if (text === undefined) return;
   const others = othersMatched(v, ctx);
@@ -149,6 +158,19 @@ export function fillFilters(nodes: ParsedNode[], ctx: RewriteContext, ed: BlockE
     .map(target => target.id + beStates(target.states));
 }
 
+/**
+ * The BE filters of a `clone … filtered` that the runtime runs, one command each, for a block that one BE condition cannot
+ * tell from another Java block (#1568).
+ */
+export function cloneFilters(nodes: ParsedNode[], ctx: RewriteContext): string[] | undefined {
+  const filter = arg(nodes, "filter")?.value;
+  if (!ctx.delegated || filter?.kind !== "block" || filter.tag || filter.nbt) return;
+  const single = ctx.mappings.blockPredicate(filter.id, filter.states);
+  if (single.status !== "inexact" || single.reason !== "other-blocks") return;
+  const split = ctx.mappings.blockPredicateTargets(filter.id, filter.states);
+  return split.status === "mapped" ? split.targets.map(target => target.id + beStates(target.states)) : undefined;
+}
+
 /** Compare bounds only when coordinates share a world-axis origin. Local coordinates rotate. */
 function cloneOverlap(nodes: ParsedNode[]): boolean | undefined {
   const points = ["begin", "end", "destination"].map(name => arg(nodes, name)?.value);
@@ -190,6 +212,15 @@ export function rewriteClone(nodes: ParsedNode[], ctx: RewriteContext, ed: Block
     const overlap = cloneOverlap(nodes);
     if (overlap) return ed.unsupported("BE の clone move はコピー元とコピー先が重なると移動しない。重なる領域の移動は変換できない");
     if (overlap === undefined) ed.warn("BE の clone move はコピー元とコピー先が重なると移動しない。実行時に領域が重ならないことを確認する必要がある");
+  }
+  if (cloneFilters(nodes, ctx)) {
+    // The filters run one after another, so an earlier copy must not land on what a later one reads. Without `force`, the
+    // runtime refuses areas that overlap (#1587).
+    if (!lits.includes("force")) return;
+    const overlap = cloneOverlap(nodes);
+    if (overlap) return ed.unsupported("clone の条件が BE の複数の条件に分かれ、コピー元とコピー先が重なる。1 回でコピーできない");
+    if (overlap === undefined) ed.warn("clone の条件が BE の複数の条件に分かれる。実行時に領域が重ならないことを確認する必要がある");
+    return;
   }
   const filter = arg(nodes, "filter");
   const block = filter?.value?.kind === "block" ? rewriteBlockPredicate(filter.value, ctx, ed) : undefined;

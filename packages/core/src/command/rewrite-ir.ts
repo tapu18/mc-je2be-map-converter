@@ -10,7 +10,7 @@ import { setIrTextFormat } from "./ir-codec.ts";
 // 確度：出力する BE の書き方は BDS 1.26.63.1 が構文として受理することを実測した（rewrite.servers.test.ts）。
 // 意味が Java と一致することは、変換を通すシナリオ（scenarios/convert/）で確かめたものだけが実測で、残りは未確認。
 import { volumeIssue } from "../features/block/volume.ts";
-import { rewriteBlockState, rewriteBlockCondition, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, rewriteClone, type BlockTagSource } from "../features/block/rewrite.ts";
+import { rewriteBlockState, rewriteBlockCondition, rewriteBlockPredicate, rewriteSetblock, rewriteFill, fillFilters, cloneFilters, rewriteClone, type BlockTagSource } from "../features/block/rewrite.ts";
 import { rewriteClear, rewriteExperience, rewriteSpawn } from "../features/player/rewrite.ts";
 import { rewriteEffect } from "../features/effect/rewrite.ts";
 import { executeSummonWarnings } from "../features/entity/execute-summon.ts";
@@ -641,12 +641,17 @@ export function rewriteIR(ir: CommandIR, head: ParsedNode, ctx: RewriteIRContext
   }
   const filters = delegated && ir.command?.name === "fill" ? fillFilters(ir.command.nodes, ctx, ed) : undefined;
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
-  // rewriteFill accepts nothing after the filter, so each command ends with its own.
-  if (filters) ed.replace(arg(ir.command!.nodes, "filter")!.start, ed.source.length, "");
+  const copied = delegated && ir.command?.name === "clone" ? cloneFilters(ir.command.nodes, ctx) : undefined;
+  // rewriteFill accepts nothing after the filter, so each command ends with its own. BE takes the mode of a clone before it.
+  if (filters ?? copied) ed.replace(arg(ir.command!.nodes, "filter")!.start, ed.source.length, "");
   for (const node of ir.command?.nodes ?? []) rewriteNode(node, ctx, ed);
   if (ed.failed) return { status: "unsupported", issues: ed.issues };
   let command = ed.result().slice(start);
   if (command.startsWith("/")) command = command.slice(1);
   if (filters) command = filters.map(filter => command + filter).join("\n");
+  if (copied) {
+    const nodes = ir.command!.nodes, mode = nodes[nodes.indexOf(arg(nodes, "filter")!) + 1]?.name ?? "normal";
+    command = copied.map(filter => `${command}${mode} ${filter}`).join("\n");
+  }
   return { status: ed.changed ? "rewritten" : "unchanged", command, issues: ed.issues };
 }

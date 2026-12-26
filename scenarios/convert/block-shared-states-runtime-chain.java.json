@@ -1,0 +1,37 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "unless": {
+        "zombie_wall_head.2": 1,
+        "zombie_wall_head.8": 1,
+        "wall_torch.12": 1,
+        "water_cauldron.2": 1,
+        "wall_torch.2": 1,
+        "water_cauldron.10": 1
+      },
+      "after": {
+        "fill.water_cauldron.10.cauldron": 1,
+        "fill.zombie_wall_head.8.zombie_head": 1,
+        "fill.wall_torch.2.torch": 1,
+        "fill.wall_torch.12.torch": 1,
+        "fill.water_cauldron.4.gold_block": 1,
+        "clone.water_cauldron.4.water_cauldron": 1,
+        "fill.wall_torch.4.gold_block": 1,
+        "fill.water_cauldron.8.gold_block": 1,
+        "fill.water_cauldron.6.gold_block": 1,
+        "clone.water_cauldron.6.water_cauldron": 1,
+        "fill.zombie_wall_head.6.gold_block": 1,
+        "fill.water_cauldron.2.cauldron": 1,
+        "fill.wall_torch.6.gold_block": 1,
+        "clone.water_cauldron.8.water_cauldron": 1,
+        "clone.water_cauldron.10.air": 1,
+        "clone.water_cauldron.2.air": 1,
+        "fill.wall_torch.10.gold_block": 1,
+        "fill.zombie_wall_head.2.zombie_head": 1,
+        "fill.zombie_wall_head.4.gold_block": 1,
+        "fill.wall_torch.8.gold_block": 1
+      }
+    }
+  }
+}
