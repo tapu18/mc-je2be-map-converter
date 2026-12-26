@@ -1,7 +1,7 @@
 import { isEarlierJavaRelease } from "../command/java-release.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
 import type { ExecutionHost, Position } from "./context.ts";
-import { bounds, inBounds, keys, object, resourceId, resourceIds, type Bounds } from "./predicate-json.ts";
+import { bounds, convertsJsonValues, inBounds, keys, object, resourceId, resourceIds, type Bounds } from "./predicate-json.ts";
 
 // Location predicates of location_check and entity_properties (#414, #914), compared with Java in
 // scenarios/datapack/predicates and predicate-location-state.
@@ -44,6 +44,23 @@ function fluid(v: unknown, sourceVersion: string): NonNullable<LocationTest["flu
   return {ids: (Array.isArray(o.fluids) ? o.fluids : [o.fluids]).map(fluidId)};
 }
 
+/** The integer values that a block's property has within the limits. Undefined when all of them are. */
+function valuesWithin(id: string, name: string, range: Record<string, unknown>, mappings: MappingLookup): string[] | undefined {
+  keys(range, ["min", "max"], "block state range field");
+  const limits = [range.min, range.max].map(limit => {
+    if (limit === undefined) return;
+    if (typeof limit !== "string" && typeof limit !== "number" || !/^\d+$/.test(String(limit))) throw Error("unsupported block state range");
+    return String(limit);
+  });
+  const values = [...new Set(mappings.placementRows(id).flatMap(row => row.java.states[name] ?? []))];
+  if (!values.length || values.some(value => !/^\d+$/.test(value))) throw Error("unsupported block state range");
+  // Java matches nothing with a limit that the property cannot have.
+  if (limits.some(limit => limit !== undefined && !values.includes(limit))) return [];
+  const [min = -Infinity, max = Infinity] = limits.map(limit => limit === undefined ? undefined : Number(limit));
+  const within = values.filter(value => Number(value) >= min && Number(value) <= max);
+  return within.length === values.length ? undefined : within;
+}
+
 export function readLocation(v: unknown, mappings?: MappingLookup, sourceVersion = "26.3"): LocationTest {
   const o = object(v); keys(o, ["position", "dimension", "block", "fluid"]);
   const result: LocationTest = {};
@@ -51,16 +68,33 @@ export function readLocation(v: unknown, mappings?: MappingLookup, sourceVersion
   if (o.dimension !== undefined) result.dimension = resourceId(o.dimension);
   if (o.block !== undefined) {
     const b = object(o.block); keys(b, ["blocks", "state"]);
-    const state = b.state === undefined ? {} : object(b.state);
+    const converts = convertsJsonValues(sourceVersion), ranges: [name: string, range: Record<string, unknown>][] = [];
+    const state = b.state === undefined ? {} : Object.fromEntries(Object.entries(object(b.state)).flatMap(([name, value]) => {
+      if (!converts) return [[name, value]];
+      if (typeof value === "number" || typeof value === "boolean") return [[name, String(value)]];
+      if (typeof value === "string") return [[name, value]];
+      ranges.push([name, object(value)]);
+      return [];
+    }));
     if (Object.values(state).some(v => typeof v !== "string")) throw Error("unsupported block state range");
-    const blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks);
-    const block: NonNullable<LocationTest["block"]> = {...(blocks === undefined ? {} : {blocks}), state: state as Record<string, string>};
-    if (blocks === undefined && Object.keys(state).length) throw Error("block state without blocks");
-    if (mappings) block.bedrock = (blocks ?? []).flatMap(id => {
-      const mapped = mappings.blockPredicateTargets(id, block.state);
-      if (mapped.status !== "mapped") throw Error(`block mapping ${id}: ${mapped.status}`);
-      return mapped.targets;
-    });
+    if (ranges.length && !mappings) throw Error("unsupported block state range");
+    let blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks);
+    if (blocks === undefined && (ranges.length || Object.keys(state).length)) throw Error("block state without blocks");
+    let bedrock: BedrockBlockState[] | undefined;
+    if (mappings) {
+      const conditions = (blocks ?? []).map(id => ({id, states: ranges.reduce((states, [name, range]) => {
+        const values = valuesWithin(id, name, range, mappings);
+        return values ? states.flatMap(one => values.map(value => ({...one, [name]: value}))) : states;
+      }, [state as Record<string, string>])}));
+      bedrock = conditions.flatMap(({id, states}) => states.flatMap(one => {
+        const mapped = mappings.blockPredicateTargets(id, one);
+        if (mapped.status !== "mapped") throw Error(`block mapping ${id}: ${mapped.status}`);
+        return mapped.targets;
+      }));
+      // No block at all never matches, while no Bedrock state would.
+      if (ranges.length) blocks = conditions.filter(({states}) => states.length).map(({id}) => id);
+    }
+    const block: NonNullable<LocationTest["block"]> = {...(blocks === undefined ? {} : {blocks}), state: state as Record<string, string>, ...(bedrock && {bedrock})};
     result.block = block;
   }
   if (o.fluid !== undefined) result.fluid = fluid(o.fluid, sourceVersion);

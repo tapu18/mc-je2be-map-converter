@@ -12,7 +12,7 @@ import { bedrockEffect } from "../features/effect/ids.ts";
 import type { EntityTypeTags } from "./datapacks.ts";
 import { equipmentSlots, matchesItem, readEquipmentTest, readSlotsTest, type EquipmentTest, type EquippedItem, type ItemTest, type SlotName, type SlotsTest } from "./item-predicate.ts";
 import { matchLocation, ranges, readLocation, type LocationTest } from "./location-predicate.ts";
-import { bounds, inBounds, keys, number, object, resourceId, type Bounds } from "./predicate-json.ts";
+import { bounds, convertedBoolean, convertsJsonValues, inBounds, keys, number, object, resourceId, type Bounds } from "./predicate-json.ts";
 import type { Scoreboard } from "./scores.ts";
 
 const gameModes = ["survival", "creative", "adventure", "spectator"];
@@ -62,7 +62,9 @@ function scoreLimit(v: unknown): ScoreLimit {
   if (type === "minecraft:context" && target.target === "this") { keys(target, ["type", "target"]); return {objective: o.score}; }
   throw Error("unsupported score provider target");
 }
-function scoreRange(v: unknown): ScoreRange {
+function scoreRange(v: unknown, sourceVersion: string): ScoreRange {
+  // The limits of an object are never converted.
+  if (typeof v === "string" && /^-?\d+$/.test(v) && convertsJsonValues(sourceVersion)) v = Number(v);
   if (typeof v === "number") { const limit = scoreLimit(v); return {min: limit, max: limit}; }
   const o = object(v); keys(o, ["min", "max"], "score range field");
   return {...(o.min === undefined ? {} : {min: scoreLimit(o.min)}), ...(o.max === undefined ? {} : {max: scoreLimit(o.max)})};
@@ -80,8 +82,11 @@ function playerTest(raw: unknown, mappings: MappingLookup | undefined, sourceVer
   if (o.looking_at !== undefined) test.looking_at = within("looking_at", () => readProperties(o.looking_at, mappings, sourceVersion));
   return test;
 }
-function typeSpecific(raw: unknown, mappings: MappingLookup | undefined, sourceVersion: string): PlayerTest {
-  const {type, ...fields} = object(raw), id = resourceId(type);
+function typeSpecific(raw: unknown, mappings: MappingLookup | undefined, sourceVersion: string): PlayerTest | undefined {
+  const {type, ...fields} = object(raw);
+  // Without a type there is no condition, whatever the other fields are.
+  if (type === undefined && convertsJsonValues(sourceVersion)) return;
+  const id = resourceId(type);
   if (id !== "minecraft:player") throw Error(`unsupported type ${id}`);
   return playerTest(fields, mappings, sourceVersion);
 }
@@ -105,14 +110,19 @@ function readProperties(raw: unknown, mappings: MappingLookup | undefined, sourc
   if (e.distance !== undefined) properties.distance = ranges(e.distance, ["x", "y", "z", "absolute", "horizontal"]);
   if (e.location !== undefined) properties.location = readLocation(e.location, mappings, sourceVersion);
   if (e.flags !== undefined) {
-    const flags = object(e.flags); keys(flags, ["is_on_ground", "is_on_fire", "is_sneaking", "is_sprinting", "is_swimming", "is_baby"]);
+    const raw = object(e.flags);
+    const flags = convertsJsonValues(sourceVersion) ? Object.fromEntries(Object.entries(raw).map(([k, v]) => [k, convertedBoolean(v)])) : raw;
+    keys(flags, ["is_on_ground", "is_on_fire", "is_sneaking", "is_sprinting", "is_swimming", "is_baby"]);
     if (Object.values(flags).some(v => typeof v !== "boolean")) throw Error("expected boolean flags");
     properties.flags = flags as Record<string, boolean>;
   }
   if (e.equipment !== undefined) properties.equipment = within("equipment", () => readEquipmentTest(e.equipment, mappings, sourceVersion));
   if (e.slots !== undefined) properties.slots = within("slots", () => readSlotsTest(e.slots, mappings, sourceVersion));
   if (e.effects !== undefined) properties.effects = within("effects", () => effects(e.effects));
-  if (e.type_specific !== undefined) properties.player = within("type_specific", () => typeSpecific(e.type_specific, mappings, sourceVersion));
+  if (e.type_specific !== undefined) {
+    const player = within("type_specific", () => typeSpecific(e.type_specific, mappings, sourceVersion));
+    if (player) properties.player = player;
+  }
   if (e["type_specific/player"] !== undefined) properties.player = within("type_specific", () => playerTest(e["type_specific/player"], mappings, sourceVersion));
   for (const relation of ["vehicle", "passenger"] as const) {
     if (e[relation] !== undefined) properties[relation] = within(relation, () => readProperties(e[relation], mappings, sourceVersion));
@@ -162,21 +172,21 @@ export function readPredicate(raw: unknown, mappings?: MappingLookup, sourceVers
       case "entity_scores":
         check("entity", "scores"); if (o.entity !== "this") throw Error("unsupported entity target");
         return {kind: "scores", scores: within("entity_scores", () =>
-          Object.fromEntries(Object.entries(object(o.scores)).map(([objective, range]) => [objective, scoreRange(range)])))};
+          Object.fromEntries(Object.entries(object(o.scores)).map(([objective, range]) => [objective, scoreRange(range, sourceVersion)])))};
       case "entity_properties": {
         check("entity", "predicate"); if (o.entity !== "this") throw Error("unsupported entity target");
         return {kind: "entity", properties: readProperties(o.predicate ?? {}, mappings, sourceVersion)};
       }
       case "int_value_check": {
         const range = legacyValue ? "range" : "test"; check("value", range);
-        return {kind: "value", value: scoreLimit(o.value), range: scoreRange(o[range])};
+        return {kind: "value", value: scoreLimit(o.value), range: scoreRange(o[range], sourceVersion)};
       }
       case "time_check": {
         check("value", "period", "clock");
         if (o.clock !== undefined && resourceId(o.clock) !== "minecraft:overworld") throw Error(`unsupported clock ${String(o.clock)}`);
         const period = o.period === undefined ? undefined : number(o.period);
         if (period !== undefined && !(Number.isInteger(period) && period > 0)) throw Error("expected positive integer period");
-        return {kind: "time", range: scoreRange(o.value), ...(period !== undefined && {period})};
+        return {kind: "time", range: scoreRange(o.value, sourceVersion), ...(period !== undefined && {period})};
       }
       case undefined: throw Error(`unsupported condition ${condition}`);
     }

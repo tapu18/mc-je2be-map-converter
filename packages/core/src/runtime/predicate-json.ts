@@ -1,3 +1,5 @@
+import { isEarlierJavaRelease } from "../command/java-release.ts";
+
 // Field readers shared by the predicate compilers. Anything outside the measured forms throws, and the caller reports it.
 export type Bounds = number | {min?: number; max?: number};
 export const object = (v: unknown): Record<string, unknown> => {
@@ -16,6 +18,10 @@ export const number = (v: unknown): number => {
   if (typeof v !== "number" || !Number.isFinite(v)) throw Error("expected finite number");
   return v;
 };
+/** Java before 1.20.2 converts some values of another type, and later versions reject or ignore them (measured on 1.20 to 1.20.3, #1682). */
+export const convertsJsonValues = (sourceVersion: string) => isEarlierJavaRelease(sourceVersion, "1.20.2");
+/** A boolean as those versions read it: a string can say true, and a number is always false. */
+export const convertedBoolean = (v: unknown): unknown => typeof v === "string" ? v.toLowerCase() === "true" : typeof v === "number" ? false : v;
 export function bounds(v: unknown): Bounds {
   if (typeof v === "number") return number(v);
   const o = object(v); keys(o, ["min", "max"]);
