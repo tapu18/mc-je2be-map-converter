@@ -291,7 +291,7 @@ function skip(mode: ProfileMode): TickProfiler {
   let skips: LineSkips | undefined, before: SkipCounts | undefined;
   const mismatches: string[] = [];
   probeHooks.skip = (state, roster) => skips = new LineSkips(state, {
-    mode: mode === "skipCheck" ? "check" : "skip", timed: mode === "skipTimed", list: () => roster.select(), report: message => { if (mismatches.length < 50) mismatches.push(message); },
+    mode: mode === "skipCheck" ? "check" : "skip", timed: mode === "skipTimed", list: hint => roster.select(hint), report: message => { if (mismatches.length < 50) mismatches.push(message); },
   });
   return {
     start() { before ??= structuredCopy(skips!.result()); },

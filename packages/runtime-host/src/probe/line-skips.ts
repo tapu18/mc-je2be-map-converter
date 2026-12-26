@@ -110,7 +110,7 @@ class Kept {
 }
 interface Line { positional: boolean; kept: Map<string | undefined, Kept[]> }
 interface StorageUse { reads: Map<string, Set<string>>; target?: {id: string; keys: string[]; op: string}; stores: Map<string, Set<string>> }
-interface Frame { kept: Kept; ir: CommandIR; caller: Frame | undefined; storage: string[] | undefined; hidden: boolean }
+interface Frame { kept: Kept; ir: CommandIR; caller: Frame | undefined; storage: string[] | undefined; hidden: boolean; start: number; below: number; reason: string }
 interface Known { type: string; tags: readonly string[]; dimension: string; seen: number }
 /** The cells of one entity. */
 interface EntityCells { exists?: Cell; allTags?: Cell; tags?: Map<string, Cell>; world: Map<string, WorldCell> }
@@ -140,6 +140,8 @@ export interface SkipCounts {
   causes: Record<string, number>;
   /** Things of the world compared, by what is read. */
   kinds: Record<string, number>;
+  /** With `timed`: own ms of the lines that ran, without those below them, by the reason they were not kept. */
+  spent: Record<string, number>;
 }
 
 /** Records of one line and executor: at other places, and with other values in storages. */
@@ -243,13 +245,13 @@ export interface SkipOptions {
   /** Measure the parts, which costs some time itself. */
   timed?: boolean;
   /** Entities as Bedrock has them, in any order. */
-  list: () => readonly RuntimeEntity[];
+  list: (hint?: EntityHint) => readonly RuntimeEntity[];
   report?: (message: string) => void;
 }
 
 export class LineSkips implements LineSkipper {
   readonly counts: SkipCounts = {ticks: 0, ran: 0, unkept: 0, skipped: 0, checked: 0, mismatches: 0, reads: 0, linked: 0, changes: 0, dropped: 0, compared: 0, listings: 0, settles: 0,
-    kept: 0, valid: 0, cells: 0, links: 0, ms: {start: 0, settle: 0, tell: 0, list: 0}, reasons: {}, causes: {}, kinds: {}};
+    kept: 0, valid: 0, cells: 0, links: 0, ms: {start: 0, settle: 0, tell: 0, list: 0}, reasons: {}, causes: {}, kinds: {}, spent: {}};
   readonly #options: SkipOptions;
   readonly #host: ExecutionHost;
   readonly #lines = new WeakMap<CommandIR, Line>();
@@ -323,7 +325,7 @@ export class LineSkips implements LineSkipper {
       this.counts.unkept++;
       // Without a caller there is nothing to keep, so an unused record takes them.
       kept = caller?.kept ?? new Kept({positional: false, kept: new Map()}, context, false);
-      this.#frame = {kept, ir, caller, storage: undefined, hidden: caller?.hidden ?? false};
+      this.#frame = {kept, ir, caller, storage: undefined, hidden: caller?.hidden ?? false, start: this.#options.timed ? Date.now() : 0, below: 0, reason: ""};
       return;
     }
     let hidden = caller?.hidden ?? false;
@@ -343,7 +345,7 @@ export class LineSkips implements LineSkipper {
     kept.storage = new Map();
     kept.running = kept.quiet = true;
     kept.changed = false;
-    this.#frame = {kept, ir, caller, storage: undefined, hidden};
+    this.#frame = {kept, ir, caller, storage: undefined, hidden, start: this.#options.timed ? Date.now() : 0, below: 0, reason: ""};
     this.#place = `${name}:${number}`;
     return;
   }
@@ -358,6 +360,11 @@ export class LineSkips implements LineSkipper {
     // The store itself comes after the line's reads.
     for (const [id, keys] of this.#uses.get(frame.ir)?.stores ?? []) this.#tellStorage(id, keys);
     if (outcome.rewards?.length) this.#changed("rewards", kept);
+    if (frame.start) {
+      const ms = Date.now() - frame.start, reason = frame.reason || (kept.changed ? "a line below changed something" : "kept");
+      if (caller) caller.below += ms;
+      this.counts.spent[reason] = (this.counts.spent[reason] ?? 0) + ms - frame.below;
+    }
     if (!kept.running || kept === caller?.kept) return;
     kept.running = false;
     if (caller) this.#call(caller.kept, kept);
@@ -473,6 +480,7 @@ export class LineSkips implements LineSkipper {
   #changed(reason: string, kept = this.#frame?.kept): void {
     if (!kept) return;
     kept.changed = true;
+    if (this.#frame?.kept === kept) this.#frame.reason ||= reason;
     if (!kept.quiet) return;
     kept.quiet = false;
     this.#lastReason = reason;
@@ -771,7 +779,18 @@ export class LineSkips implements LineSkipper {
   /** Entities without a body leave nothing behind, and what rode them is on its own. */
   #killed(ids: readonly string[] | undefined): void {
     if (!ids?.every(id => inert.test(this.#known.get(id)?.type ?? ""))) { this.#dirty |= ENTITIES | PLACE | FIELDS; return; }
-    for (const id of ids) if (this.#entityById(id)) this.#dirty |= ENTITIES; else this.#remove(id, this.#known.get(id)!);
+    // Bedrock can still give an entity by its ID when no selection finds it any more.
+    const left = new Map<string, readonly RuntimeEntity[]>();
+    for (const id of ids) {
+      const known = this.#known.get(id)!, key = known.tags.join("\n");
+      if (this.#entityById(id)) {
+        if (!known.tags.length) { this.#dirty |= ENTITIES; continue; }
+        let same = left.get(key);
+        if (!same) left.set(key, same = this.#options.list({tags: known.tags, playersOnly: false}));
+        if (same.some(entity => entity.id === id)) { this.#doubtful.add(id); continue; }
+      }
+      this.#remove(id, known);
+    }
     // Too late to ask who rode them: compare every entity whose riders or vehicle a line has read.
     for (const [id, {world}] of this.#entities) if (world.size && [...world.values()].some(cell => cell.kind === "relatedEntities")) this.#doubtful.add(id);
   }
