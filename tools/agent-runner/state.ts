@@ -44,6 +44,8 @@ export interface State {
   fullRecovery?: Record<number, { rerunRequested?: true; rerunAt?: number; issues?: number[] }>;
   /** Closed recovery issues already announced to the open issues about the same tests (#1493). */
   fullClosed?: number[];
+  /** PR runs given a turn to run every server test (#1689): run ID → the attempt that may run them. Deleted when it ends. */
+  fullTurns?: Record<string, { pr: number; attempt: number; at: number }>;
   /** When this runner last requested a full run because cron was late (#1445). */
   fullStart?: { at: number };
   /**
