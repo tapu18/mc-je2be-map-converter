@@ -16,8 +16,8 @@ test("forges a chest key, consumes a click once, and requires the issued handle 
       scores: { repr_data: { clicks: 1, pending: 0, issued: 1, owned: 1, held: 0 } },
       blocks: { "29,-57,16": "minecraft:iron_block" },
       players: { [dataPlayer]: { slots: [
-        { id: "minecraft:shears", count: 1, name: "Relay shears", lore: ["Keep this in your inventory"] },
-        { slot: 1, id: "minecraft:wooden_sword", count: 1, name: "Relay handle", lore: ["Select this to open the passage"] },
+        { id: "minecraft:shears", count: 1, name: "中継のハサミ", lore: ["持ち物に入れておく"] },
+        { slot: 1, id: "minecraft:wooden_sword", count: 1, name: "中継の取っ手", lore: ["手に持つと通路が開く"] },
       ] } },
     });
     expect(cleared).toEqual(wrongSlot);
