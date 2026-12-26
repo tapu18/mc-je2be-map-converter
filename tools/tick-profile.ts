@@ -1,12 +1,13 @@
 // 変換したワールド 1 本の tick の内訳を測る（#1443、docs/smoke-corpus.md「tick の内訳」）。
 //
-//   npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity]
+//   npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity] [--retries 2]
 //   npm run profile:tick -- --input <配布ZIP> --out … --modes unchanged   前の tick と同じ状態を読んだ行（#1518）
 //   npm run profile:tick -- --input <配布ZIP> --out … --modes plain,skip,skipTimed,skipCheck   何も変えない行を飛ばす（#1593）
 //   npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out …
 //
 // 変換は 1 回だけ行い、計測の種類ごとに BDS を起動し直す。calls・capacity・skipCheck は 1 回ずつ、
-// ほかはプレイヤーなし・ありを交互に --runs 回ずつ。出力は作品の関数名を含むため、リポジトリに入れない。
+// ほかはプレイヤーなし・ありを交互に --runs 回ずつ。計測以外のプロセスの CPU 時間が多かった回は --retries 回まで測り直す（#1560）。
+// 出力は作品の関数名を含むため、リポジトリに入れない。
 import { execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { loadavg, tmpdir } from "node:os";
@@ -16,9 +17,16 @@ import type { LineTotals, ProfileMode, SkippedLines, TickLines, TickProfile, Unc
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { DirLock } from "../packages/bridge/src/resources.ts";
 import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
+import { otherCores, remeasure, type OtherCpu } from "./other-cpu.ts";
 import { convert, observe, prepareBedrockDir, type Observation } from "./smoke-corpus.ts";
 
-export interface ProfileRun { mode: ProfileMode; player: boolean; round: number; load: string; observation: Observation & { profile?: TickProfile } }
+/** 計測以外の CPU 時間が平均でこれを超えたら、ほかの作業と重なったとみなすコア数。根拠は docs/findings/08-性能/1560-overlap-detection.md */
+export const OVERLAP_CORES = 1;
+export interface ProfileRun { mode: ProfileMode; player: boolean; round: number; load: string; observation: Observation & { profile?: TickProfile; otherCpu?: OtherCpu };
+  /** 測り直しの上限まで、ほかのプロセスの CPU 時間がしきい値を超えた（#1560） */
+  overlapped: boolean;
+  /** 採らなかった回も含む、測った順の CPU 時間。測れなかった回は null */
+  attempts: (OtherCpu | null)[] }
 const modes: readonly ProfileMode[] = ["plain", "lines", "calls", "capacity"], knownModes: readonly ProfileMode[] = [...modes, "unchanged", "skip", "skipTimed", "skipCheck"];
 /** Measured once: their numbers are counts. */
 const onceModes: ReadonlySet<ProfileMode> = new Set(["calls", "capacity", "skipCheck"]);
@@ -40,6 +48,7 @@ const range = (values: number[], digits = 1) => {
   const low = Math.min(...values).toFixed(digits), high = Math.max(...values).toFixed(digits);
   return low === high ? low : `${low}〜${high}`;
 };
+const cpuCell = (other: OtherCpu | null | undefined) => other ? `${(other.cpuMs / 1000).toFixed(1)} s（${otherCores(other).toFixed(2)}）` : "—";
 const label = (player: boolean) => player ? "あり" : "なし";
 
 const timedMean = ({ timed }: UnchangedLines) => (timed.outside + Object.values(timed.strict).reduce((n, [, ms]) => n + ms, 0)) / timed.ticks;
@@ -94,11 +103,13 @@ export function skippedMarkdown(mode: ProfileMode, name: string, runs: readonly 
 }
 
 export function markdown(runs: readonly ProfileRun[]): string {
-  const out = ["# tick の内訳", "", "## 回ごとの時間", "", "| 種類 | プレイヤー | 回 | 開始時の負荷 | runTick 中央値 / 95% / 最大 | tick の間隔の平均 − 保存までの中央値（ms） | TPS | 開始した関数 |", "| --- | --- | ---: | --- | --- | ---: | ---: | --- |"];
-  for (const { mode, player, round, load, observation: { stats, player: seen } } of runs) {
+  const out = ["# tick の内訳", "", "## 回ごとの時間", "", "| 種類 | プレイヤー | 回 | 計測以外の CPU 時間（コア数） | 重なり | 開始時の負荷 | runTick 中央値 / 95% / 最大 | tick の間隔の平均 − 保存までの中央値（ms） | TPS | 開始した関数 |", "| --- | --- | ---: | ---: | --- | --- | --- | ---: | ---: | --- |"];
+  for (const { mode, player, round, load, overlapped, attempts, observation: { stats, player: seen, otherCpu } } of runs) {
     const window = stats?.window, t = stats?.runTick;
-    out.push(`| ${mode} | ${label(player)}${player && !seen?.spawned ? "（入れず）" : ""} | ${round} | ${load} | ${t ? `${t.median} / ${t.p95} / ${t.max}` : "—"} | ${window && stats?.withCommit?.median != null ? (window.ms / window.ticks - stats.withCommit.median).toFixed(1) : "—"} | ${window ? (window.ticks * 1000 / window.ms).toFixed(1) : "—"} | ${stats ? `${stats.started.tick} / ${stats.functions}` : "—"} |`);
+    out.push(`| ${mode} | ${label(player)}${player && !seen?.spawned ? "（入れず）" : ""} | ${round} | ${cpuCell(otherCpu)} | ${overlapped ? "**重なり**" : otherCpu ? "なし" : "—"}${attempts.length > 1 ? `（${attempts.length} 回測定）` : ""} | ${load} | ${t ? `${t.median} / ${t.p95} / ${t.max}` : "—"} | ${window && stats?.withCommit?.median != null ? (window.ms / window.ticks - stats.withCommit.median).toFixed(1) : "—"} | ${window ? (window.ticks * 1000 / window.ms).toFixed(1) : "—"} | ${stats ? `${stats.started.tick} / ${stats.functions}` : "—"} |`);
   }
+  const marked = runs.filter(run => run.overlapped).length;
+  if (marked) out.push("", `**${marked} 回は、測り直しても計測以外の CPU 時間が ${OVERLAP_CORES} コアを超えた。ほかの作業と重なって時間が大きく出ているので、前後の比較に使わない。**`);
   for (const player of [false, true]) {
     const split = runs.filter(run => run.mode === "lines" && run.player === player && run.observation.profile?.lines && run.observation.stats)
       .map(run => splitLines(run.observation.profile!.lines!, run.observation.stats!.runTick.ticks));
@@ -144,10 +155,10 @@ export function markdown(runs: readonly ProfileRun[]): string {
 
 async function main() {
   const { values } = parseArgs({ options: { input: { type: "string" }, converted: { type: "string" }, out: { type: "string" },
-    runs: { type: "string", default: "3" }, ticks: { type: "string", default: "100" }, modes: { type: "string", default: modes.join(",") } } });
-  const rounds = Number(values.runs), ticks = Number(values.ticks), chosen = values.modes.split(",") as ProfileMode[];
-  if (!values.out || !values.input === !values.converted || !(rounds >= 1) || !(ticks >= 1) || chosen.some(mode => !knownModes.includes(mode))) {
-    throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity,unchanged,skip,skipTimed,skipCheck から選びます");
+    runs: { type: "string", default: "3" }, ticks: { type: "string", default: "100" }, modes: { type: "string", default: modes.join(",") }, retries: { type: "string", default: "2" } } });
+  const rounds = Number(values.runs), ticks = Number(values.ticks), retries = Number(values.retries), chosen = values.modes.split(",") as ProfileMode[];
+  if (!values.out || !values.input === !values.converted || !(rounds >= 1) || !(ticks >= 1) || !(Number.isInteger(retries) && retries >= 0) || chosen.some(mode => !knownModes.includes(mode))) {
+    throw new Error("--out と、--input か --converted のどちらか一方が要ります。--modes は plain,lines,calls,capacity,unchanged,skip,skipTimed,skipCheck から選びます。--retries は 0 以上の整数です");
   }
   const out = resolve(values.out), temp = mkdtempSync(join(tmpdir(), "je2be-profile-"));
   let release: (() => void) | undefined, lock: DirLock | undefined;
@@ -172,14 +183,18 @@ async function main() {
     prepareBedrockDir(bds);
     const plan = [...Array(rounds).keys()].flatMap(i => chosen.filter(mode => i === 0 || !onceModes.has(mode)).map(mode => ({ mode, round: i + 1 })));
     for (const { mode, round } of plan) for (const player of [false, true]) {
-      const world = join(temp, "world");
-      cpSync(converted, world, { recursive: true });
-      const load = loadavg()[0]!.toFixed(1);
-      const observation = await observe(world, bds, ticks, player ? { clicks: 0 } : undefined, mode);
-      runs.push({ mode, player, round, load, observation });
+      const { value, overlapped, attempts } = await remeasure(async () => {
+        const world = join(temp, "world");
+        cpSync(converted, world, { recursive: true });
+        const load = loadavg()[0]!.toFixed(1);
+        const observation = await observe(world, bds, ticks, player ? { clicks: 0 } : undefined, mode);
+        return { value: { load, observation }, other: observation.otherCpu };
+      }, retries, OVERLAP_CORES);
+      const { observation } = value;
+      runs.push({ mode, player, round, ...value, overlapped, attempts: attempts.map(one => one ?? null) });
       writeFileSync(join(out, "report.json"), JSON.stringify(runs, null, 1), { mode: 0o600 });
       writeFileSync(join(out, "report.md"), markdown(runs), { mode: 0o600 });
-      console.log(`${mode} ${label(player)} ${round}: runTick 中央値 ${observation.stats?.runTick.median ?? "—"} ms${mode !== "plain" && !observation.profile ? "（内訳を受け取れず）" : ""}`);
+      console.log(`${mode} ${label(player)} ${round}: runTick 中央値 ${observation.stats?.runTick.median ?? "—"} ms${mode !== "plain" && !observation.profile ? "（内訳を受け取れず）" : ""}、計測以外の CPU ${attempts.map(one => cpuCell(one)).join(" → ")}${overlapped ? "、重なり" : ""}`);
     }
   } finally {
     rmSync(temp, { recursive: true, force: true });

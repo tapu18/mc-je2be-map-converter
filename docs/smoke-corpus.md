@@ -42,7 +42,7 @@ npm run smoke:corpus -- --input worlds --player --out /tmp/smoke-2 --previous /t
 1 本のワールドが 1 tick に何へ時間を使うかは、`npm run profile:tick` で測る。性能の変更の前後を比べるときも、これを使う。
 
 ```sh
-npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity,unchanged,skip,skipTimed,skipCheck]
+npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity,unchanged,skip,skipTimed,skipCheck] [--retries 2]
 npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out <新しいディレクトリ>
 ```
 
@@ -57,7 +57,15 @@ npm run profile:tick -- --converted <変換済みワールドのディレクト�
 | `unchanged` | 前の tick と同じ状態を読んだ行の数と時間（#1518）。`--modes` に書いたときだけ流す。前半の tick で行ごとに読んだ値・結果・書き込みを記録し、後半は行の時間だけを測って、前半の区分で分ける。区分の意味は [`poc/unchanged-lines`](../poc/unchanged-lines/README.md) | `--runs` |
 | `skip`・`skipTimed`・`skipCheck` | 何も変えない行を飛ばす試作（#1593）。`skip` は飛ばした数と `runTick`、`skipTimed` はさらに比べ直しなどの部分の時間と、走らせた行の時間を理由ごとに、`skipCheck` は飛ばすはずの行も動かして結果の違いを出す。`--modes` に書いたときだけ流す。`plain` と比べるのは `skip` | `--runs`（`skipCheck` は 1） |
 
-ロックで避けられるのは、ほかの実サーバーテストと計測だけ。`npm run check` とは重なることがあり、重なると中央値が 1〜2 割以上大きく出る（[実測](findings/08-性能/1553-check-overlap.md)）。計測中は自分の check を流さず、前後を交互に 3 巡以上測り、外れた回は測り直す。記録される「開始時の負荷」では重なりを見分けられない。
+ロックで避けられるのは、ほかの実サーバーテストと計測だけ。`npm run check` などとは重なることがあり、重なると中央値が 1〜2 割以上大きく出る（[実測](findings/08-性能/1553-check-overlap.md)）。そのため回ごとに、観測窓の間に計測以外（計測の Node プロセスと BDS を除く全プロセス）が使った CPU 時間を `/proc` から求め、`report.json`（`observation.otherCpu`）と `report.md` に出す（#1560）。
+
+- 平均で 1 コア分（`tools/tick-profile.ts` の `OVERLAP_CORES`）を超えた回は、ほかの作業と重なったとみなし、`--retries` 回（既定 2）まで測り直す。しきい値の根拠は[実測](findings/08-性能/1560-overlap-detection.md)
+- 上限まで超えたら、いちばん少なかった回を「重なり」の印（`overlapped`）付きで残す。印の付いた回は前後の比較に使わず、空いてから測り直す
+- 採らなかった回の CPU 時間も `attempts` に残る
+- `capacity` は観測窓の後に測るため、その計測の終わりまでを含める
+- 「開始時の負荷」では重なりを見分けられない
+- 印がない回にも 1 コア未満の作業は混ざる。前後の比較は、計測中に自分の check を流さず、交互に 3 巡以上測る
+- 測り直しの間も実サーバーテストのロックを持つ。印が付いてもよい計測では `--retries 0` を指定する
 
 結果の例は[許諾作品 1 本目の実測](findings/08-性能/1443-permitted-work-1-breakdown.md)。
 
