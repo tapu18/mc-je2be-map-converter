@@ -1,0 +1,1555 @@
+{
+ "1.20": {
+  "predicates": {
+   "state_string": true,
+   "state_string_other": false,
+   "state_number": true,
+   "state_number_other": false,
+   "state_boolean": true,
+   "state_boolean_other": false,
+   "range_string": true,
+   "range_string_other": false,
+   "range_number": true,
+   "range_number_other": false,
+   "range_min": true,
+   "range_max": false,
+   "range_beyond": false,
+   "range_empty": true,
+   "flag_true": false,
+   "flag_false": true,
+   "flag_string_true": false,
+   "flag_string_false": true,
+   "flag_string_upper": false,
+   "flag_string_other": true,
+   "flag_one": true,
+   "flag_zero": true,
+   "score": true,
+   "score_other": false,
+   "score_string": true,
+   "score_string_other": false,
+   "score_string_fraction": "not loaded",
+   "score_string_word": "not loaded",
+   "score_min_string": "not loaded",
+   "score_min_string_other": "not loaded",
+   "check_string": true,
+   "check_string_other": false,
+   "time_string": false,
+   "type_player": false,
+   "type_empty": true,
+   "type_missing": true,
+   "type_null": true,
+   "type_empty_vehicle": false
+  },
+  "lootTables": {
+   "count_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_string_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_other": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_one": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_zero": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "enchant_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "damage_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "lore_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   }
+  },
+  "advancements": {
+   "missing": {
+    "start": false,
+    "a": false,
+    "both": true,
+    "revoked": false
+   },
+   "any": {
+    "start": false,
+    "a": true,
+    "both": true,
+    "revoked": true
+   },
+   "empty": {
+    "start": false,
+    "a": false,
+    "both": true,
+    "revoked": false
+   }
+  }
+ },
+ "1.20.1": {
+  "predicates": {
+   "state_string": true,
+   "state_string_other": false,
+   "state_number": true,
+   "state_number_other": false,
+   "state_boolean": true,
+   "state_boolean_other": false,
+   "range_string": true,
+   "range_string_other": false,
+   "range_number": true,
+   "range_number_other": false,
+   "range_min": true,
+   "range_max": false,
+   "range_beyond": false,
+   "range_empty": true,
+   "flag_true": false,
+   "flag_false": true,
+   "flag_string_true": false,
+   "flag_string_false": true,
+   "flag_string_upper": false,
+   "flag_string_other": true,
+   "flag_one": true,
+   "flag_zero": true,
+   "score": true,
+   "score_other": false,
+   "score_string": true,
+   "score_string_other": false,
+   "score_string_fraction": "not loaded",
+   "score_string_word": "not loaded",
+   "score_min_string": "not loaded",
+   "score_min_string_other": "not loaded",
+   "check_string": true,
+   "check_string_other": false,
+   "time_string": false,
+   "type_player": false,
+   "type_empty": true,
+   "type_missing": true,
+   "type_null": true,
+   "type_empty_vehicle": false
+  },
+  "lootTables": {
+   "count_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_string_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_other": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_one": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_zero": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "enchant_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "damage_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "lore_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   }
+  },
+  "advancements": {
+   "missing": {
+    "start": false,
+    "a": false,
+    "both": true,
+    "revoked": false
+   },
+   "any": {
+    "start": false,
+    "a": true,
+    "both": true,
+    "revoked": true
+   },
+   "empty": {
+    "start": false,
+    "a": false,
+    "both": true,
+    "revoked": false
+   }
+  }
+ },
+ "1.20.2": {
+  "predicates": {
+   "state_string": true,
+   "state_string_other": false,
+   "state_number": "not loaded",
+   "state_number_other": "not loaded",
+   "state_boolean": "not loaded",
+   "state_boolean_other": "not loaded",
+   "range_string": true,
+   "range_string_other": false,
+   "range_number": "not loaded",
+   "range_number_other": "not loaded",
+   "range_min": "not loaded",
+   "range_max": "not loaded",
+   "range_beyond": "not loaded",
+   "range_empty": true,
+   "flag_true": false,
+   "flag_false": true,
+   "flag_string_true": "not loaded",
+   "flag_string_false": "not loaded",
+   "flag_string_upper": "not loaded",
+   "flag_string_other": "not loaded",
+   "flag_one": false,
+   "flag_zero": true,
+   "score": true,
+   "score_other": false,
+   "score_string": "not loaded",
+   "score_string_other": "not loaded",
+   "score_string_fraction": "not loaded",
+   "score_string_word": "not loaded",
+   "score_min_string": "not loaded",
+   "score_min_string_other": "not loaded",
+   "check_string": "not loaded",
+   "check_string_other": "not loaded",
+   "time_string": "not loaded",
+   "type_player": false,
+   "type_empty": "not loaded",
+   "type_missing": "not loaded",
+   "type_null": true,
+   "type_empty_vehicle": "not loaded"
+  },
+  "lootTables": {
+   "count_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_other": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_one": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_zero": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "enchant_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "damage_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "lore_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   },
+   "lore_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "{\"text\":\"a\"}",
+       "{\"text\":\"b\"}"
+      ]
+     }
+    }
+   }
+  },
+  "advancements": {
+   "missing": {
+    "start": false,
+    "a": false,
+    "both": true,
+    "revoked": false
+   },
+   "any": {
+    "start": false,
+    "a": true,
+    "both": true,
+    "revoked": true
+   },
+   "empty": {
+    "start": false,
+    "a": false,
+    "both": true,
+    "revoked": false
+   }
+  }
+ },
+ "1.20.3": {
+  "predicates": {
+   "state_string": true,
+   "state_string_other": false,
+   "state_number": "not loaded",
+   "state_number_other": "not loaded",
+   "state_boolean": "not loaded",
+   "state_boolean_other": "not loaded",
+   "range_string": true,
+   "range_string_other": false,
+   "range_number": "not loaded",
+   "range_number_other": "not loaded",
+   "range_min": "not loaded",
+   "range_max": "not loaded",
+   "range_beyond": "not loaded",
+   "range_empty": true,
+   "flag_true": false,
+   "flag_false": true,
+   "flag_string_true": "not loaded",
+   "flag_string_false": "not loaded",
+   "flag_string_upper": "not loaded",
+   "flag_string_other": "not loaded",
+   "flag_one": false,
+   "flag_zero": true,
+   "score": true,
+   "score_other": false,
+   "score_string": "not loaded",
+   "score_string_other": "not loaded",
+   "score_string_fraction": "not loaded",
+   "score_string_word": "not loaded",
+   "score_min_string": "not loaded",
+   "score_min_string_other": "not loaded",
+   "check_string": "not loaded",
+   "check_string_other": "not loaded",
+   "time_string": "not loaded",
+   "type_player": false,
+   "type_empty": "not loaded",
+   "type_missing": "not loaded",
+   "type_null": true,
+   "type_empty_vehicle": "not loaded"
+  },
+  "lootTables": {
+   "count_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_true": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_false": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_string_other": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "count_one": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 6
+   },
+   "count_zero": {
+    "Slot": 0,
+    "id": "minecraft:stone",
+    "Count": 5
+   },
+   "enchant_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 3,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "enchant_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "Enchantments": [
+      {
+       "lvl": 1,
+       "id": "minecraft:sharpness"
+      }
+     ]
+    }
+   },
+   "damage_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "damage_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 62
+    }
+   },
+   "damage_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 187
+    }
+   },
+   "lore_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"b\""
+      ]
+     }
+    }
+   },
+   "lore_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"a\"",
+       "\"b\""
+      ]
+     }
+    }
+   },
+   "lore_string_true": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"a\"",
+       "\"b\""
+      ]
+     }
+    }
+   },
+   "lore_string_upper": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"a\"",
+       "\"b\""
+      ]
+     }
+    }
+   },
+   "lore_string_false": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"a\"",
+       "\"b\""
+      ]
+     }
+    }
+   },
+   "lore_string_other": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"a\"",
+       "\"b\""
+      ]
+     }
+    }
+   },
+   "lore_one": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"b\""
+      ]
+     }
+    }
+   },
+   "lore_zero": {
+    "Slot": 0,
+    "id": "minecraft:iron_sword",
+    "Count": 1,
+    "tag": {
+     "Damage": 0,
+     "display": {
+      "Lore": [
+       "\"a\"",
+       "\"b\""
+      ]
+     }
+    }
+   }
+  },
+  "advancements": {
+   "missing": {
+    "start": false,
+    "a": false,
+    "both": true,
+    "revoked": false
+   },
+   "any": {
+    "start": false,
+    "a": true,
+    "both": true,
+    "revoked": true
+   },
+   "empty": "not loaded"
+  }
+ }
+}
