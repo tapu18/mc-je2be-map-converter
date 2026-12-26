@@ -47,7 +47,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
 - `java: {version, enabledPacks}`：作品の版と有効パックのサーバーで記録する（#1448）。`version` は `tools/java-grammars.json` か固定版の版、`enabledPacks` は `vanilla` のほかに有効にする組み込みのパック（1.20.4 の `bundle`・`update_1_21` など、省略可）。`play` で変換に渡すワールドも同じサーバーで作る。サーバーは実行時に取得する。値は `node packages/converter/src/cli.ts extract <ワールド> --summary` の `java` で得られる。
   - 正解は `<名前>.java.json` に、記録した版と一緒に残る。シナリオの版と違う記録は BE の照合で失敗する。`JE2BE_JAVA_VERSION` の版別の記録では飛ばす
   - 改名されたブロック（1.21.9 の `chain` → `iron_chain`）は、記録には元の名前を残し、BE と比べるときに今の名前へ直す。エンティティの種類の改名は直さない
-  - `players`・`bedrockRuntime` とは併用できない。ボタンで操作する検証用マップにも入れない
+  - `bedrockRuntime` とは併用できない。`players` は、Carpet を固定した版（1.20.4・1.20.5。`packages/bridge/src/scenario/legacy-carpet.json`）だけで使える（#1630）。旧版の Carpet は初回の実行時に取得する。例は `convert/macro-lines-players-1-20-4`。ボタンで操作する検証用マップにも入れない
   - 例は `tier3/legacy-item-key`（旧形式のアイテムと有効パックのブロック）と `convert/renamed-block-1-20-4`
 - `knownDiffs`：調査済みの差分と理由。ここにない差分はテストの失敗になる。差分がなくなったら消す（残っていると失敗になる）。理由には受け持ちの Issue 番号を添える。storage の入れ子の compound は、その下のキー（`storage.probe:result.values.align_xyz`）を書くとキーごとに分けて比べ、書いていないキーの差分は失敗のまま残る（#584）。
 
@@ -81,6 +81,7 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
     - `convert/deferred-block-reads`・`datapack/execute-conditions`：未読み込みの位置に対する条件の結果を確かめる（読み取りだけ）。
 - `datapack.predicates` は名前空間付き ID から predicate JSON への対応。指定した Java 版の predicate(s) ディレクトリへ配置する。例は `datapack/predicates`。
 - `datapack.lootTables` は名前空間付き ID からルートテーブル JSON への対応。指定した Java 版の loot_table(s) ディレクトリへ配置する。例は `datapack/loot`。
+- `datapack.recipes` は名前空間付き ID からレシピ JSON への対応。指定した Java 版の recipe(s) ディレクトリへ配置する。JSON の書式は版に合わせて書く（1.20.4 の結果は `item`、1.20.5 以降は `id`）。例は `convert/macro-lines-players`。
 - `datapack.structures` は構造物 ID からルート compound の SNBT への対応。Java に渡す際に gzip 圧縮した NBT として `structure`（旧版は `structures`）に書く。例は `convert/place-template`。
 - `datapack.functions` は、名前空間付きの関数 ID から .mcfunction の行の配列への対応。先頭の `/` を省き、マクロ行は `$` で始める。
 - `datapack.functionTags` は、名前空間付きのタグ ID から Java のタグ JSON への対応。入れ子のタグは `"#example:other"` で参照する。`minecraft:load` と `minecraft:tick` も同じ形式で書く。
@@ -153,7 +154,7 @@ JE2BE_JAVA_VERSION=1.20.6 JE2BE_RECORD=1 npx vitest run --config vitest.servers.
 
 ### 試験プレイヤーとワールドのスポーン（#358）
 
-`players: ["Probe"]` を指定すると Java は固定版 Carpet の偽プレイヤー、BE は GameTest の試験プレイヤーを生成する。位置は 8.5 -59 8.5。Java の setup 前、BE の setup/play 前に生成し、GameTest が自動設定する個人リスポーン地点は API で解除する。旧版 Java の実行や Vanilla/Carpet の同値性比較には使わない。
+`players: ["Probe"]` を指定すると Java は固定版 Carpet の偽プレイヤー、BE は GameTest の試験プレイヤーを生成する。位置は 8.5 -59 8.5。Java の setup 前、BE の setup/play 前に生成し、GameTest が自動設定する個人リスポーン地点は API で解除する。旧版は、Carpet を固定した 1.20.4・1.20.5 だけで使える（#1630）。Vanilla/Carpet の同値性比較には使わない。
 
 `bedrockRuntime: "actions"` でも `players` を使える。BE は試験プレイヤーの生成・初期位置への移動完了後に操作を開始する。
 
