@@ -12,7 +12,7 @@ import { entityTarget } from "../../runtime/context.ts";
 import { isListEditable } from "./fields.ts";
 import { selfTypeAfter } from "../../runtime/self-type.ts";
 import { equipmentTargetRejection, isSettledItemKey, itemPathKey, itemType, targetEntityType, unsupportedEntityCondition, unsupportedEntityPath, unsupportedEntityWrite } from "./virtual.ts";
-import { legacyEquipmentSlots, legacyFallDistance } from "./equipment.ts";
+import { legacyEquipmentSlots, legacyFallDistance, legacyItemFields, probedEquipmentTypes } from "./equipment.ts";
 
 /** Where an entity is read in a `data` command: the target of `data get entity`, or the `from entity` source of a storage modification. */
 export interface EntityNbtRead { kind: "get" | "storage"; target: ParsedNode; path?: ParsedNode }
@@ -115,7 +115,17 @@ export function entityNbtForm(ir: CommandIR): EntityNbtForm | undefined {
   return readable("storage", nodes[source + 2], nodes[source + 3]);
 }
 
-/** A value written in the command that no display can hold. Macro lines have stand-ins there, so they fail when they run. */
+/** Why the runtime cannot put a value written in the command into the hands or armor of a mob (`writeEquipment` in the host, #1571). */
+function equipmentValueRejection(field: string, value: NbtTag, type: string | undefined): string | undefined {
+  const name = [...legacyItemFields].find(([, internal]) => internal === field)?.[0] ?? field;
+  if (type && !probedEquipmentTypes.has(type)) return `${name}: the runtime has no slots to write on ${type}`;
+  const stacks = (value.type === "list" ? value.value : [value]).filter(stack => stack.type === "compound" && stack.value.size);
+  if (stacks.length > 1) return `${name}: only one slot can change in a command; write each slot with its own data modify`;
+  const [stack] = stacks;
+  if (stack?.type === "compound" && ["tag", "components"].some(key => stack.value.has(key))) return `${name}: only the id and count of a stack can be written`;
+}
+
+/** A value written in the command that no display and no hand or armor slot can hold. Macro lines have stand-ins there, so they fail when they run. */
 function literalRejection(ir: CommandIR): string | undefined {
   const form = entityNbtForm(ir);
   if (ir.macro || form?.status !== "runtime" || !("write" in form) || form.write === "remove") return;
@@ -124,9 +134,10 @@ function literalRejection(ir: CommandIR): string | undefined {
   const path = form.write === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
   const key = path[0]?.kind === "key" ? path[0].key : undefined;
   const entries: [string, NbtTag][] = key === undefined ? value.value.type === "compound" ? [...value.value.value] : []
-    : path.length === 1 && nodes[4]?.name === "set" ? [[key, value.value]] : [];
+    : (path.length === 1 || path.length === 2 && legacyEquipmentSlots.has(key)) && nodes[4]?.name === "set" ? [[key, value.value]] : [];
   for (const [name, tag] of entries) {
-    const reason = isDisplayField(name) && displayValueRejection(name, tag, irTextFormat(ir));
+    const reason = legacyEquipmentSlots.has(name) ? equipmentValueRejection(name, tag, typeOf(ir, form.target))
+      : isDisplayField(name) && displayValueRejection(name, tag, irTextFormat(ir));
     if (reason) return reason;
   }
 }
