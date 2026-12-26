@@ -10,3 +10,42 @@ packages/bridge-pack/pack/scripts/
 poc/*/pack/scripts/
 poc/*/pack/structures/
 packages/runtime-host/pack/scripts/
+
+# 作品に由来する生成物とワールド本体（docs/world-permissions.md の運用 4、#1634）
+# 変換の出力とレポート（convert:world の既定は、入力の隣の <名前>.mcworld・<名前>.mcworld.report.json・.md）
+*.mcworld
+*.mcpack
+*.mcaddon
+*.mctemplate
+*.report.json
+*.report.md
+.je2be-output-*/
+# handoff:worlds の一覧（既定の出力先はリポジトリの外）
+handoff.json
+handoff.md
+SHA256SUMS
+# 配布 ZIP と、展開した Java 版・統合版のワールド
+*.zip
+*.dat
+*.dat_old
+*.mca
+*.mcc
+session.lock
+datapacks/
+levelname.txt
+db/
+behavior_packs/
+resource_packs/
+world_behavior_packs.json
+world_resource_packs.json
+world_behavior_pack_history.json
+world_resource_pack_history.json
+world_icon.jpeg
+icon.png
+*.nbt
+# 統計・進捗（<プレイヤーの UUID>.json）
+????????-????-????-????-????????????.json
+# 変換の出力に入る第三者の表示。リポジトリ自身の THIRD_PARTY_NOTICES.md は追跡する
+*.geyser.txt
+THIRD_PARTY_NOTICES.md
+!/THIRD_PARTY_NOTICES.md
