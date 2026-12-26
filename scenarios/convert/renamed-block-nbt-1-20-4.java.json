@@ -18,6 +18,8 @@
     "blocks": {
       "10,-60,10": "minecraft:chain[axis=x,waterlogged=false]",
       "13,-60,10": "minecraft:chain[axis=y,waterlogged=false]",
+      "16,-60,10": "minecraft:chain[axis=x,waterlogged=false]",
+      "16,-60,13": "minecraft:chain[axis=y,waterlogged=false]",
       "19,-60,10": "minecraft:chain[axis=x,waterlogged=false]"
     }
   }
