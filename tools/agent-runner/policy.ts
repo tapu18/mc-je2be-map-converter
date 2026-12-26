@@ -113,15 +113,32 @@ export function ownerDependenciesMarker(deps: number[]): string {
   return `<!-- agent-runner-owner-dependencies-closed:${[...new Set(deps)].sort((a, b) => a - b).join(',')} -->`;
 }
 
-/** The latest checks that failed. */
-export function failures(pr: PullRequest): Check[] {
+/** Same value as `fullLabel` in tools/server-test-plan.ts: the PR must pass every server test before it merges. */
+export const fullPrLabel = 'ci:full';
+/** The ci.yml job that fails until the runner gives the PR its turn to run every server test (#1689). */
+export const fullQueueJob = '全件の順番待ち';
+/** The commit status that gives the turn. Its description names the one run attempt that may start. */
+export const fullTurnContext = 'ci:full turn';
+export const fullTurnText = (run: number, attempt: number) => `run ${run} attempt ${attempt}`;
+
+/** The outcome of the queue job on the PR's head: SUCCESS once the full run had its turn, or needed none. */
+export function fullQueueResult(pr: Pick<PullRequest, 'statusCheckRollup'>): 'waiting' | 'passed' | 'pending' | undefined {
+  const checks = latestChecks(pr.statusCheckRollup).filter(check => check.name === fullQueueJob);
+  if (checks.some(checkPending)) return 'pending';
+  if (checks.some(check => check.conclusion === 'FAILURE')) return 'waiting';
+  return checks.length && checks.every(check => check.conclusion === 'SUCCESS') ? 'passed' : undefined;
+}
+
+/** The latest checks that failed. Waiting for a turn is not a failure a worker could fix. */
+export function failures(pr: Pick<PullRequest, 'statusCheckRollup'>): Check[] {
   return latestChecks(pr.statusCheckRollup).filter(check =>
+    !(check.name === fullQueueJob && check.conclusion === 'FAILURE') &&
     ['FAILURE', 'ERROR', 'CANCELLED', 'TIMED_OUT', 'ACTION_REQUIRED', 'STARTUP_FAILURE'].includes((check.conclusion ?? check.state ?? '').toUpperCase()));
 }
 
 const checkName = (check: Check) => check.name ?? check.context ?? '名前不明のチェック';
 
-export function failedChecks(pr: PullRequest): string[] {
+export function failedChecks(pr: Pick<PullRequest, 'statusCheckRollup'>): string[] {
   return failures(pr).map(checkName);
 }
 
@@ -133,7 +150,7 @@ export function failedCheckLinks(pr: PullRequest): string[] {
   });
 }
 
-export function checksFailed(pr: PullRequest): boolean {
+export function checksFailed(pr: Pick<PullRequest, 'statusCheckRollup'>): boolean {
   return failedChecks(pr).length > 0;
 }
 
@@ -150,9 +167,11 @@ export function needsWorkerNow(pr: PullRequest): boolean {
 /**
  * CI for the head is still running and only its result can move the PR (#1345). A failure seen
  * meanwhile also waits: the list is complete, and `gh run rerun` accepted, only after the run ends.
+ * A PR queued for its full run waits too, unless something else failed: full-queue.ts moves it (#1689).
  */
 export function waitsForCi(pr: PullRequest, runs: WorkflowRun[]): boolean {
   if (needsWorkerNow(pr)) return false;
+  if (fullQueueResult(pr) === 'waiting' && !checksFailed(pr)) return true;
   const run = headRun(pr, runs);
   return (run !== undefined && run.status !== 'completed') || latestChecks(pr.statusCheckRollup).some(checkPending);
 }
@@ -178,6 +197,8 @@ export function mergeablePr(pr: PullRequest, base: string, runs: WorkflowRun[]):
   // Do not accept a previous success when a rerun is pending or failed.
   const run = headRun(pr, runs);
   if (!run || run.status !== 'completed' || run.conclusion !== 'success' || !pr.statusCheckRollup.length) return false;
+  // A success from before the label was added ran only the smoke tests.
+  if (hasLabel(pr, fullPrLabel) && fullQueueResult(pr) !== 'passed') return false;
   return checksSucceeded(pr.statusCheckRollup);
 }
 
