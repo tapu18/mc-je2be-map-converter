@@ -23,29 +23,14 @@ type ResourceKind = {
   read(reader: PackReader, file: ResourceFile): void;
 };
 
-const predicates: ResourceKind = { pattern: /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]+)\.json$/, directories: ["predicates", "predicate"], read: readPredicateFile };
-const advancements: ResourceKind = { pattern: /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/, directories: ["advancements", "advancement"], read: readAdvancement };
-
 const resourceKinds: ResourceKind[] = [
   { pattern: /^data\/([a-z0-9_.-]+)\/(recipes?)\/([a-z0-9_./-]+)\.json$/, directories: ["recipes", "recipe"], needsRewrite: true, read: readRecipe },
   { pattern: entityTypeTagPath, directories: ["entity_types", "entity_type"], parent: "tags/", read: readEntityTypes },
   { pattern: blockTagPath, directories: ["blocks", "block"], parent: "tags/", read: readBlockTag },
-  predicates,
+  { pattern: /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]+)\.json$/, directories: ["predicates", "predicate"], read: readPredicateFile },
   { pattern: /^data\/([a-z0-9_.-]+)\/(loot_tables?)\/([a-z0-9_./-]+)\.json$/, directories: ["loot_tables", "loot_table"], read: readLootTableFile },
-  advancements,
+  { pattern: /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/, directories: ["advancements", "advancement"], read: readAdvancement },
 ];
-
-type FunctionDirectory = "function" | "functions";
-const directoryFor = (kind: ResourceKind, functions: FunctionDirectory) => kind.directories[functions === "functions" ? 0 : 1];
-const functionPath = /^data\/([^/]+)\/(?:(functions?)\/(.+)\.mcfunction|(tags\/functions?)\/(.+)\.json)$/;
-
-/** Which corpus source a file is, if a version with this function directory reads it (`tools/select-pack-files.ts`, #1641). */
-export function corpusSource(key: string, functions: FunctionDirectory): "fn" | "predicate" | "advancement" | undefined {
-  if (functionPath.exec(key)?.[2] === functions) return "fn";
-  if (predicates.pattern.exec(key)?.[2] === directoryFor(predicates, functions)) return "predicate";
-  if (advancements.pattern.exec(key)?.[2] === directoryFor(advancements, functions)) return "advancement";
-  return undefined;
-}
 
 /** Read one file of a pack. Resources that are not converted are named in the report by directory. */
 export function readPackFile(reader: PackReader, key: string, bytes: Buffer): void {
@@ -73,6 +58,19 @@ export function readPackFile(reader: PackReader, key: string, bytes: Buffer): vo
   if (directory) omitted.add(directory);
 }
 
+type FunctionDirectory = "function" | "functions";
+const directoryFor = (kind: ResourceKind, functions: FunctionDirectory) => kind.directories[functions === "functions" ? 0 : 1];
+
+/** Which corpus source a file is, if a version with this function directory reads it (`tools/select-pack-files.ts`, #1641). */
+export function corpusSource(key: string, functions: FunctionDirectory): "fn" | "predicate" | "advancement" | undefined {
+  // Java also reads `functions/.mcfunction`, as the function `<namespace>:` (#1637).
+  const [, directory] = /^data\/[^/]+\/(functions?)\/.*\.mcfunction$/.exec(key) ?? [];
+  if (directory) return directory === functions ? "fn" : undefined;
+  const kind = resourceKinds.find(kind => kind.pattern.test(key));
+  const source = (["predicate", "advancement"] as const).find(name => name === kind?.directories[1]);
+  return source && kind!.pattern.exec(key)![2] === directoryFor(kind!, functions) ? source : undefined;
+}
+
 /**
  * The directory of a resource Java would read but the converter leaves out. Notes such as `ReadMe.md`
  * are not resources, and function directories hold only `.mcfunction` files (#1062).
@@ -85,7 +83,7 @@ export function unreadResourceDirectory(key: string): string | undefined {
 
 /** Functions and function tags. False when the file is neither. */
 function readFunctionFile(reader: PackReader, key: string, bytes: Buffer): boolean {
-  const match = functionPath.exec(key);
+  const match = /^data\/([^/]+)\/(?:(functions?)\/(.+)\.mcfunction|(tags\/functions?)\/(.+)\.json)$/.exec(key);
   if (!match) return false;
   const directory = (match[2] ?? match[4])!, id = `${match[1]}:${match[3] ?? match[5]}`;
   if (directory.replace("tags/", "") !== reader.grammar.source.functionDirectory) reader.collection.omitted.add(directory);

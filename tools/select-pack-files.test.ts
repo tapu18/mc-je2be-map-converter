@@ -16,6 +16,7 @@ const pack: Record<string, string> = {
   "older/data/demo/functions/shared.mcfunction": "say later entry wins\n$say $(x)",
   "old/data/demo/functions/only.mcfunction": "say only old",
   "old/data/demo/function/unread.mcfunction": "say unread name",
+  "old/data/demo/functions/.mcfunction": "say empty name",
   "new/data/demo/function/shared.mcfunction": "say new",
   "unlisted/data/demo/functions/a.mcfunction": "say unlisted",
   "notes/a.mcfunction": "say outside data",
@@ -55,7 +56,7 @@ function dump(files: Record<string, string | Buffer>) {
 }
 
 const legacy = {
-  commands: ["$say $(x)", "say base legacy", "say later entry wins", "say only old"],
+  commands: ["$say $(x)", "say base legacy", "say empty name", "say later entry wins", "say only old"],
   definitions: ["advancement: old", "predicate: old predicate"],
 };
 const current = { commands: ["say base current", "say new"], definitions: ["advancement: new"] };
