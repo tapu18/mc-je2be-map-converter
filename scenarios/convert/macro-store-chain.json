@@ -1,0 +1,114 @@
+{
+  "description": "#1638。コマンドブロックから呼ぶ関数の奥に、store を持つマクロの行がある。store の行き先（スコア・storage・エンティティ・ブロック・ボスバー）ごとに、終端をランタイムが受け持つ場合と BE に委譲する場合の成否・結果を、成功と失敗の両方で比べる。マクロの行を含む関数の成否を、後ろの条件付きブロックと execute store が使う形も並べる",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "setblock 20 -59 20 minecraft:chest{Items:[{Slot:0b,id:\"minecraft:stone\",count:9},{Slot:1b,id:\"minecraft:stone\",count:9},{Slot:2b,id:\"minecraft:stone\",count:9},{Slot:3b,id:\"minecraft:stone\",count:9}]}",
+    "summon marker 20.5 -59 22.5 {Tags:[\"probe\"]}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "bossbar add t:bar \"bar\"",
+        "data modify storage t:args pick set value {num:3,x:24}",
+        "function t:middle",
+        "scoreboard players add #after_all r 1"
+      ],
+      "t:middle": [
+        "function t:pick with storage t:args pick",
+        "function t:pick with storage t:args pick",
+        "function t:sinks {num:3,name:\"x\",x:26}",
+        "function t:results {num:7,x:28}",
+        "function t:read"
+      ],
+      "t:pick": [
+        "$execute store success score #owned r run data modify storage t:out used[$(num)] set value 1",
+        "$execute store success score #first r run data modify storage t:out used_$(num) set value 1",
+        "$execute if score #first r matches 0 run scoreboard players add #repeated r $(num)",
+        "$execute store success score #placed r run setblock $(x) -59 20 minecraft:gold_block",
+        "execute if score #placed r matches 1 run scoreboard players add #placed_count r 1",
+        "$execute if score #placed r matches 0 run scoreboard players add #unplaced_count r $(num)"
+      ],
+      "t:sinks": [
+        "$execute store success storage t:out owned.$(name) int 5 run data modify storage t:out a set value $(num)",
+        "$execute store success storage t:out native.$(name) int 5 run setblock $(x) -59 20 minecraft:gold_block",
+        "$execute store success storage t:out failed.$(name) int 5 run setblock $(x) -59 20 minecraft:gold_block",
+        "$execute store success entity @e[type=marker,tag=probe,limit=1] data.owned int 5 run data modify storage t:out b set value $(num)",
+        "$execute store success entity @e[type=marker,tag=probe,limit=1] data.native int 5 run setblock $(x) -59 21 minecraft:gold_block",
+        "$execute store success entity @e[type=marker,tag=probe,limit=1] data.failed int 5 run setblock $(x) -59 21 minecraft:gold_block",
+        "$execute store success block 20 -59 20 Items[0].count int 5 run data modify storage t:out c set value $(num)",
+        "$execute store success block 20 -59 20 Items[1].count int 5 run setblock $(x) -59 22 minecraft:gold_block",
+        "$execute store success bossbar t:bar value run data modify storage t:out d set value $(num)",
+        "execute store result score #bar_owned r run bossbar get t:bar value",
+        "bossbar set t:bar value 9",
+        "$execute store success bossbar t:bar value run setblock $(x) -59 23 minecraft:gold_block",
+        "execute store result score #bar_native r run bossbar get t:bar value"
+      ],
+      "t:results": [
+        "$execute store result score #get r run scoreboard players set #tmp r $(num)",
+        "$execute store result storage t:out result.owned int 2 run scoreboard players add #tmp r $(num)",
+        "$execute store result block 20 -59 20 Items[2].count int 1 run scoreboard players set #block r $(num)",
+        "$execute store result score #set r run setblock $(x) -59 20 minecraft:gold_block",
+        "$execute store result score #fill r run fill $(x) -59 22 $(x) -59 25 minecraft:gold_block",
+        "$execute store result score #say r run say $(num)",
+        "$execute store result score #tag r run tag @e[type=marker,tag=probe,limit=1] add n$(num)",
+        "$execute store result score #hollow r run fill $(x) -59 28 $(x) -59 31 minecraft:gold_block hollow",
+        "$execute store result score #call r run function t:value {num:$(num)}",
+        "$execute store success score #both r store result storage t:out both int 1 run setblock $(x) -59 26 minecraft:gold_block"
+      ],
+      "t:value": ["$return $(num)"],
+      "t:read": [
+        "execute store result score #storage_owned r run data get storage t:out owned.x",
+        "execute store result score #storage_native r run data get storage t:out native.x",
+        "execute store result score #storage_failed r run data get storage t:out failed.x",
+        "execute store result score #entity_owned r run data get entity @e[type=marker,tag=probe,limit=1] data.owned",
+        "execute store result score #entity_native r run data get entity @e[type=marker,tag=probe,limit=1] data.native",
+        "execute store result score #entity_failed r run data get entity @e[type=marker,tag=probe,limit=1] data.failed",
+        "execute store result score #block_owned r run data get block 20 -59 20 Items[0].count",
+        "execute store result score #block_native r run data get block 20 -59 20 Items[1].count",
+        "execute store result score #block_result r run data get block 20 -59 20 Items[2].count",
+        "execute store result score #result_owned r run data get storage t:out result.owned",
+        "execute store result score #both_result r run data get storage t:out both"
+      ],
+      "t:silent": [
+        "function t:quiet {x:30}"
+      ],
+      "t:quiet": [
+        "$execute store success score #quiet r run setblock $(x) -59 20 minecraft:gold_block",
+        "scoreboard players add #quiet_count r 1"
+      ],
+      "t:answer": [
+        "function t:quiet {x:32}",
+        "return 4"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:start" },
+        { "pos": [2, -58, 3], "kind": "chain", "facing": "south", "command": "scoreboard players set #chain_after r 1" },
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:silent" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #after_silent r 1" },
+        { "pos": [10, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "function t:answer" },
+        { "pos": [10, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players set #after_answer r 1" },
+        { "pos": [14, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "execute store result score #stored_answer r run function t:answer" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 },
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 },
+    { "run": "setblock 10 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 },
+    { "run": "setblock 14 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": { "scores": ["r"], "blocks": [{ "from": [24, -59, 20], "to": [32, -59, 26] }] },
+  "requiredObservations": ["scores.r", "blocks"],
+  "knownDiffs": {
+    "scores.r.#hollow": "Java は変えたブロックの数を返す。BE の fill … hollow からは得られないため、チェーンから呼ぶマクロの行は失敗させて 0 にし、変換レポートに CHAIN_MACRO_RESULT を出す（#1638）"
+  }
+}

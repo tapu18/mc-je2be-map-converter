@@ -883,7 +883,8 @@ it("fails what neither the runtime nor BE can run instead of rejecting the chain
   expect(compile("function t:macro")).toMatchObject({deferred: "macro", skipped: [], chain: {deferred: true}});
   // A later block or store that uses the outcome still rejects the chain.
   expect(compile("function t:fx", "?scoreboard players set #ok flag 1")).toMatchObject({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: say"});
-  expect(compile("function t:macro", "?scoreboard players set #ok flag 1")).toMatchObject({at: at(0), reason: expect.stringMatching(/^呼び出し先のマクロ命令の結果/)});
+  // A function hands on only what it returns, so a macro line matters to the caller only as a `return` (#1638).
+  expect(compile("function t:macro", "?scoreboard players set #ok flag 1")).toMatchObject({deferred: "macro", skipped: []});
   expect(compile("function t:stored")).toMatchObject({at: at(0), reason: "ランタイム実行・BE への委譲ともに未対応: say"});
 
   // A block of a longer chain fails and is reported; the other blocks run.
@@ -1030,7 +1031,7 @@ it("follows functions that call themselves and rejects only the outcomes the run
   define("t:pong", "function t:ping", read);
   define("t:stored", say, "execute store result score #s flag run function t:stored");
   define("t:macro", again("t:macro"));
-  functions.functions.get("t:macro")!.push({...parse(score), macro: {version: fixedJavaVersion, textFormat: "snbt", arguments: []}});
+  functions.functions.get("t:macro")!.push({source: "return 1", context: [], command: {name: "return", nodes: [], run: {source: "return run team list", context: [], command: {name: "team", nodes: []}}}, macro: {version: fixedJavaVersion, textFormat: "snbt", arguments: []}});
   // Every function calls every other one, so following each path would not end.
   const mesh = Array.from({length: 24}, (_, index) => `t:mesh${index}`);
   for (const id of mesh) define(id, ...mesh.map(again));

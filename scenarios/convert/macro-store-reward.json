@@ -1,0 +1,48 @@
+{
+  "description": "#1638。コマンドブロックの advancement grant の報酬から呼ぶ関数の奥に、store を持つマクロの行がある。終端をランタイムが受け持つ行と BE に委譲する行の成否を比べる",
+  "players": ["Probe"],
+  "setup": ["scoreboard objectives add r dummy"],
+  "datapack": {
+    "advancements": {
+      "t:go": { "criteria": { "go": { "trigger": "minecraft:impossible" } }, "rewards": { "function": "t:reward" } }
+    },
+    "functions": {
+      "t:reward": [
+        "advancement revoke @s only t:go",
+        "data modify storage t:args pick set value {num:3,x:24}",
+        "function t:middle",
+        "scoreboard players add #rewards r 1"
+      ],
+      "t:middle": ["function t:pick with storage t:args pick"],
+      "t:pick": [
+        "$execute store success score #owned r run data modify storage t:out used_$(num) set value 1",
+        "$execute if score #owned r matches 1 run scoreboard players add #owned_count r $(num)",
+        "$execute store success score #placed r run setblock $(x) -59 20 minecraft:gold_block",
+        "$execute if score #placed r matches 1 run scoreboard players add #placed_count r $(num)",
+        "$execute store result score #title r run title @s actionbar \"$(num)\"",
+        "$execute store result score #tellraw r run tellraw @s \"$(num)\"",
+        "$execute store result score #spawnpoint r as @a[limit=1,tag=!n$(x)] run spawnpoint @s 24 -59 24",
+        "$execute store result score #tag r run tag @s add n$(num)"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        { "pos": [2, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "advancement grant @a only t:go" },
+        { "pos": [2, -58, 3], "kind": "chain", "facing": "south", "command": "scoreboard players add #chain_after r 1" },
+        { "pos": [6, -58, 2], "kind": "impulse", "facing": "south", "alwaysActive": false, "command": "advancement grant @a only t:go" },
+        { "pos": [6, -58, 3], "kind": "chain", "facing": "south", "conditional": true, "command": "scoreboard players add #granted r 1" }
+      ]
+    }
+  ],
+  "play": [
+    { "run": "setblock 2 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 },
+    { "run": "setblock 6 -58 1 minecraft:redstone_block" },
+    { "ticks": 10 }
+  ],
+  "chainRoute": "runtime",
+  "observe": { "scores": ["r"], "blocks": [{ "from": [24, -59, 20], "to": [24, -59, 20] }] },
+  "requiredObservations": ["scores.r", "blocks"]
+}

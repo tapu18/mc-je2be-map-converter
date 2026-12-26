@@ -1,7 +1,7 @@
 import type { BlockTags } from "./block-tags.ts";
 import type { LecternStructures } from "./lectern-structures.ts";
 import {
-  achievableAdvancements, blockItemValueRejection, entityItemValueRejection, itemWriteWarnings, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, uncompilableStep, unconvertedOutcomes, wholeItemReadWarnings,
+  achievableAdvancements, blockItemValueRejection, entityItemValueRejection, itemWriteWarnings, blockNbtNeedsWritablePhase, equipmentReadWarnings, chainHostProfile, clickRelationError, countsFilledBlocks, delegatedResultKnown, entityNbtNeedsWritablePhase, frameSelectorWarnings, executorAfter, executorKinds, followExecutor, gameRuleSettingResult, irGrammarVersion, irTextFormat, isBlockDataStep, isGameRuleQuery, isItemCondition, itemCommandRejection, itemRuntime, lecternJavaVersion, lecternPlacement, lootCommandRejection, lostStateWarnings, noAiLineRejection, nativeBlockConditionSource, nbtTextRuntime, ownedTerminalRejection, predicateReferences, profileText, profileHost, readAdvancementCommand, rewriteCommand, rewriteNativeCommand, rewritesAtRunTime, runtimeFamilies, selectorNameWarnings, staticExecuteRejection, terminalRoute, uncompilableStep, unconvertedOutcomes, wholeItemReadWarnings,
   volumeIssue,
   type CommandIR, type ExecutorKinds, type RewriteContext, type RuntimeState,
 } from "@je2be/core";
@@ -10,6 +10,12 @@ import {
 export const delegatedResult = "BE に任せた命令の結果の値（execute store result など）を後ろの命令が使う。BE では成否の数しか得られない";
 /** A function line in an old form that the converter could not bring to the current version (#1384). */
 export const unconvertedOutcome = "呼び出し先の関数に、新しい版の形に直せない旧版の行があり、その行の結果（execute store の書き込み先か、return で終わる関数の戻り値）を静的に判定できない";
+/** A macro line whose outcome a caller uses cannot run, or returns a number Bedrock does not tell. */
+const macroOutcome = "呼び出し先のマクロ命令の結果を後ろの命令が使い、静的に判定できない";
+/** A macro line in a called function that may store such a value. It fails alone at run time (#1638). */
+export const macroDelegatedResult = "マクロ命令が、BE に任せた命令の結果の値を execute store result で使う";
+/** A macro line whose called function depends on its values, so what the call returns is unknown (#1638). */
+export const macroCallResult = "マクロ命令が、値で決まる関数の結果を execute store result で使う";
 /**
  * In the launcher callback, delegated commands run at the next writable phase, so a later runtime read would see the
  * world before them (#364). A chain whose runtime reads entities after a delegation moves whole to the writable phase,
@@ -48,6 +54,23 @@ function readsWorld(nodes: Nodes, blocks: boolean, written: Writes): Writes {
 const forks = (step: CommandIR["context"][number]) => (step.kind === "on" && step.nodes[0]?.name === "passengers")
   || (["as", "at", "positioned", "rotated", "facing"].includes(step.kind)
     && step.nodes.some(node => node.value?.kind === "selector" && node.value.selector.variable !== "s"));
+
+/** What the line's stores and its caller together use of the terminal's outcome. */
+function storeConsumer(ir: CommandIR, consumes: Consumer): Consumer {
+  for (const step of ir.context) {
+    if (step.kind === "store") consumes = step.nodes[0]?.name === "success" && consumes !== "result" ? "success" : "result";
+  }
+  return consumes;
+}
+
+/** The function of a macro line, and the line as written. Its IR holds a sample value in each hole. */
+function macroSite(ir: CommandIR, { stack }: Frame): string {
+  let line = ir.source;
+  for (const { start, end, parts } of [...ir.macro!.arguments].sort((a, b) => b.start - a.start)) {
+    line = line.slice(0, start) + parts.map(part => typeof part === "string" ? part : `$(${part.key})`).join("") + line.slice(end);
+  }
+  return `${[...stack].at(-1)}: $${line}`;
+}
 
 const isCondition = (step: ExecuteStep) => step.kind === "if" || step.kind === "unless";
 const isBlockCondition = (step: ExecuteStep) => ["block", "blocks"].includes(step.nodes[0]?.name ?? "");
@@ -177,16 +200,9 @@ export class ChainAssessment {
     // The line fails alone (#1384). Only what it stores, or whether and with what it ends its function, stays unknown.
     const unknown = unconvertedOutcomes(ir);
     if (unknown) return unknown.has("store") || unknown.has("return") && frame.consumes ? unconvertedOutcome : undefined;
+    if (ir.macro) return this.assessMacro(ir, frame);
     // A store consumes the line's outcome even when the caller does not.
     const own: Frame = ir.context.some(step => step.kind === "store") ? { ...frame, consumes: "result" } : frame;
-    if (ir.macro) {
-      if (own.consumes) return "呼び出し先のマクロ命令の結果を後ろの命令が使い、静的に判定できない";
-      // The runtime instantiates the line and delegates its terminal at run time (#452). Its writes are unknown, and
-      // the writable phase runs the delegation synchronously.
-      this.deferred = this.macroDeferred = true;
-      this.delegated.entities = this.delegated.blocks = true;
-      return;
-    }
     const rejection = this.staticRejection(ir, frame);
     if (rejection) return this.skip(rejection, own);
     // As for click relations, a function line's open target is in the data pack report (#1180).
@@ -211,6 +227,42 @@ export class ChainAssessment {
     // The runtime runs the rest of the line per selected entity, so a later fork reads after an earlier fork's delegation.
     const fork = ir.context.findIndex(forks);
     if (fork >= 0 && (before.entities !== this.delegated.entities || before.blocks !== this.delegated.blocks)) return this.assessLine(ir, fork + 1, frame);
+  }
+
+  /**
+   * The runtime instantiates a macro line and delegates its terminal at run time (#452). Its writes are unknown, and
+   * the writable phase runs the delegation synchronously, so the line's own stores get its outcome (#1638).
+   */
+  private assessMacro(line: CommandIR, frame: Frame): string | undefined {
+    this.deferred = this.macroDeferred = true;
+    this.delegated.entities = this.delegated.blocks = true;
+    let ir = line;
+    let consumes = storeConsumer(ir, false);
+    // Only a `return` hands the outcome to the caller (#468).
+    let returned: Consumer = false;
+    while (ir.command?.name === "return") {
+      if (!ir.command.run) return;
+      ir = ir.command.run;
+      returned = frame.consumes;
+      consumes = storeConsumer(ir, consumes === "result" ? consumes : returned || consumes);
+    }
+    const { command } = ir;
+    if (!consumes || !command) return;
+    const holes = line.macro!.arguments;
+    if (command.name === "function") {
+      const target = command.nodes[0];
+      const open = holes.some(hole => target && hole.start < target.end && hole.end > target.start);
+      if (!open) return this.assessFunction(target?.value, { ...frame, consumes, executor: executorKinds.unknown });
+      if (returned) return macroOutcome;
+      if (consumes === "result") this.blockUnresolved ??= `${macroCallResult}: ${macroSite(line, frame)}`;
+      return;
+    }
+    const route = terminalRoute(ir).kind;
+    // The data pack report has a line that always fails. Its own stores see the failure, but a caller would act on it.
+    if (route === "rejected" || route === "world" && !rewritesAtRunTime(command.name)) return returned ? macroOutcome : undefined;
+    if (consumes !== "result" || route !== "world" || delegatedResultKnown(command, holes)) return;
+    if (returned) return macroOutcome;
+    this.blockUnresolved ??= `${macroDelegatedResult}: ${macroSite(line, frame)}`;
   }
 
   /** The line's executor and the rejections shared with data pack lines (`line-capability.ts`). */
@@ -269,10 +321,7 @@ export class ChainAssessment {
         if (reason) return reason;
       }
     }
-    let { consumes } = frame;
-    for (const step of ir.context) {
-      if (step.kind === "store") consumes = step.nodes[0]?.name === "success" && consumes !== "result" ? "success" : "result";
-    }
+    const consumes = storeConsumer(ir, frame.consumes);
     if (!ir.command) return;
     return this.assessCommand(ir, ir.command, { ...frame, consumes, executor: executorAfter(ir.context, frame.executor) });
   }

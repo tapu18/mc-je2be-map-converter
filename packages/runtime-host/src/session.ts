@@ -1,4 +1,4 @@
-import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, entityTarget, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, selectRuntimeEntities, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable, type ScoreChanges, type ScoreWatch } from "@je2be/core/host";
+import { BEDROCK_BLOCK_LIMIT, BLOCK_LIMIT_RULE, countsFilledBlocks, DELEGATED_RESULT, delegatedResultKnown, entityTarget, executeCommand, functionCall, readsResult, resolvePosition, rewriteRuntimeNative, selectRuntimeEntities, storesResult, RuntimeState, type BlockReadTable, type ChainOrder, type CommandIR, type CommandResult, type EventCriterion, type ExecutionBudget, type ExecutionContext, type ExecutionHost, type ExecutionResult, type FunctionLine, type RecipeTable, type RuntimeBlockTable, type ScoreChanges, type ScoreWatch } from "@je2be/core/host";
 import { world, type Player } from "@minecraft/server";
 import { BlockReads } from "./block-reads.ts";
 import { Diagnostics, failureCode, UNDELEGATED } from "./diagnostics.ts";
@@ -222,6 +222,8 @@ export class RuntimeSession {
       if (options.rewriteNative) {
         const rewritten = rewriteRuntimeNative(terminal, source, options.macroBlocks, options.recipes);
         if (rewritten.status === "rewritten" || rewritten.status === "unchanged") {
+          // The chain report names these macro lines (#1638). A static line like this rejects the chain.
+          if (this.chainCommands && storesResult(terminal, source) && !delegatedResultKnown(terminal)) return this.undelegated(source, origin, DELEGATED_RESULT);
           if (chainRestricted) return defer(rewritten.command);
           return this.restricted ? {status: "unknown"} : run({command: rewritten.command, completion: "synchronous"});
         }
