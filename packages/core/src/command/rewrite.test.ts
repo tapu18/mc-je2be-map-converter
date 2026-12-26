@@ -124,7 +124,9 @@ const tree: CommandTreeNode = {
       },
     }),
     clone: lit({ children: { begin: arg("minecraft:block_pos", { children: { end: arg("minecraft:block_pos", { children: { destination: arg("minecraft:block_pos", { executable: true, children: {
-      filtered: lit({ children: { filter: arg("minecraft:block_predicate", { executable: true, children: { move: lit({ executable: true }) } }) } }),
+      filtered: lit({ children: { filter: arg("minecraft:block_predicate", { executable: true, children: { move: lit({ executable: true }), normal: lit({ executable: true }) } }) } }),
+      masked: lit({ executable: true, children: { normal: lit({ executable: true }), force: lit({ executable: true }) } }),
+      replace: lit({ executable: true }),
     } }) } }) } }) } }),
     setblock: lit({ children: { pos: arg("minecraft:block_pos", { children: { block: arg("minecraft:block_state", { executable: true, children: { strict: lit({ executable: true }) } }) } }) } }),
     give: lit({
@@ -345,6 +347,19 @@ describe("command rewrite", () => {
     expect(rw(`${clone} red_sand move`)).toMatchObject({ status: "rewritten", command: "clone 0 0 0 1 0 0 5 0 0 filtered move minecraft:red_sand" });
     // The runtime checks the source before it runs this one.
     expect(rewriteNativeCommand(`${clone} sand`, ctx)).toMatchObject({ command: `${clone} normal minecraft:sand` });
+  });
+
+  it("leaves a filtered or masked clone onto itself, which Java refuses, to the runtime (#1587)", () => {
+    for (const form of ["filtered red_sand", "filtered red_sand normal", "masked", "masked normal"]) {
+      expect(rw(`clone 0 0 0 2 0 0 1 0 0 ${form}`), form).toMatchObject({ status: "unsupported", issues: [{ message: expect.stringContaining("重なる") }] });
+      expect(rw(`clone 0 0 0 2 0 0 3 0 0 ${form}`).status, form).not.toBe("unsupported");
+      expect(rw(`clone ~ ~ ~ ~2 ~ ~ 1 0 0 ${form}`), form).toMatchObject({ issues: [{ message: expect.stringContaining("重なる") }] });
+      // The runtime compares the resolved areas.
+      expect(rewriteNativeCommand(`clone 0 0 0 2 0 0 1 0 0 ${form}`, ctx).status, form).not.toBe("unsupported");
+    }
+    expect(rw("clone 0 0 0 2 0 0 1 0 0 masked force").status).not.toBe("unsupported");
+    // Both editions refuse this one.
+    expect(rw("clone 0 0 0 2 0 0 1 0 0 replace").status).not.toBe("unsupported");
   });
 
   it("maps summon types and rejects NBT and unmapped types", () => {

@@ -110,7 +110,6 @@ it("copies only the filter's own type where Bedrock would copy others too, witho
   blocks.set("5 0 0", granite);
   expect(writeSelected("overworld", clone(5), "")).toEqual({success: true, result: 2});
   expect([5, 6, 7].map(x => get(`${x} 0 0`))).toEqual([stone, air, stone]);
-  expect(writeSelected("overworld", clone(1), "")).toMatchObject({success: false, error: expect.stringContaining("overlap")});
   expect(writeSelected("overworld", clone(1, "move"), "")).toEqual({success: true, result: 2});
   expect([0, 1, 2, 3].map(x => get(`${x} 0 0`))).toEqual([air, stone, air, stone]);
 });
