@@ -31,11 +31,12 @@ export const playerRooms = [0, 1, 2].map(index => {
   const lamp: Vec3 = [38, -58, z + 6];
   const spawn: Vec3 = [38, -57, z + 1];
   const key = ["minecraft:emerald", "minecraft:diamond", "minecraft:amethyst_shard"][index]!;
-  const name = `Relay tool ${index + 1}`;
-  const lore = `Carry to station ${index + 1}`;
+  const station = `第${index + 1}ステーション`;
+  const name = `中継の道具${index + 1}`;
+  const lore = `${station}で使う`;
   const condition = (value: string | number) => `execute if score stage repr_stage matches 4 ${index ? `if score room${index} ${objective} matches 4 ` : ""}if score ${phase} ${objective} matches ${value}`;
   const button = (x: number, label: string) => ({pos: [x, -57, z + 3] as Vec3, facing: "up" as const, label});
-  const buttons = [button(27, "Receive equipment"), button(30, "Use key"), button(33, "Restore mode"), button(44, "Reset station"), button(47, "Instructions")];
+  const buttons = [button(27, "道具を受け取る"), button(30, "鍵を使う"), button(33, "元に戻す"), button(44, "やり直す"), button(47, "説明を読む")];
   const actions = ["equip", "use", "restore", "reset", "help"];
   const checkpoint = (id: string) => check(`${phase}-${id}`, gate, lamp);
   const press = (i: number): Section["steps"][number] => ({button: buttons[i]!, ticks: 4});
@@ -57,7 +58,7 @@ export const playerRooms = [0, 1, 2].map(index => {
       `effect give @s minecraft:speed infinite ${index} true`,
       "gamemode adventure @s", `spawnpoint @s ${at(spawn)}`,
       "scoreboard players set @s repr_ready 0", "scoreboard players enable @s repr_ready",
-      `title @s title ${JSON.stringify({text: `Station ${index + 1}`})}`,
+      `title @s title ${JSON.stringify({text: station})}`,
       set(phase, 1),
     ],
     [`${prefix}/use`]: [
@@ -74,7 +75,7 @@ export const playerRooms = [0, 1, 2].map(index => {
       `setblock ${at(lamp)} minecraft:light_gray_wool`, set(phase, 0),
     ],
     [`${prefix}/help`]: [
-      `tellraw @s ${JSON.stringify({text: `Station ${index + 1}: receive, use, restore; /trigger repr_ready set 1.`})}`,
+      `tellraw @s ${JSON.stringify({text: `${station}：左側のボタンを、奥から「道具を受け取る」「鍵を使う」「元に戻す」の順に押す。次にチャットで /trigger repr_ready set 1 を実行すると扉が開く（統合版では /je2be:trigger repr_ready set 1）。右側の手前のボタンでやり直せる。`})}`,
     ],
     [`${prefix}/complete`]: [
       `fill ${at(gate)} ${gate[0]} ${gate[1] + 1} ${gate[2]} minecraft:air`, set(phase, 4),
@@ -98,7 +99,7 @@ export const playerRooms = [0, 1, 2].map(index => {
       `fill 25 -58 ${z} 51 -58 ${z + 8} minecraft:smooth_stone`,
       `fill 25 -57 ${z + 7} 51 -56 ${z + 7} minecraft:polished_andesite`,
       `setblock ${at(gate)} minecraft:iron_block`, `setblock ${at(lamp)} minecraft:light_gray_wool`,
-      `setblock 38 -57 ${z} minecraft:oak_sign{front_text:{messages:[{text:"Station ${index + 1}"},{text:"Receive / Use"},{text:"Restore / Ready"},{text:"/trigger repr_ready set 1"}]}}`,
+      `setblock 38 -57 ${z} minecraft:oak_sign{front_text:{messages:[{text:"${station}"},{text:"左の奥から順に"},{text:"3つ押したら"},{text:"右奥の説明を読む"}]}}`,
     ],
   };
 });
@@ -112,7 +113,7 @@ export const playerSection: Section = {
   setup: ["fill 25 -58 18 51 -58 50 minecraft:smooth_stone", ...playerRooms.flatMap(r => r.setup)],
   datapack: {functions: {
     ...Object.assign({}, ...playerRooms.map(r => r.functions)),
-    [`${fn}/finish`]: ["scoreboard players set stage repr_stage 5", "setblock 38 -58 49 minecraft:gold_block", `title @a title ${JSON.stringify({text: "Player relay complete"})}`],
+    [`${fn}/finish`]: ["scoreboard players set stage repr_stage 5", "setblock 38 -58 49 minecraft:gold_block", `title @a title ${JSON.stringify({text: "全ステーション完了"})}`],
   }},
   commandBlocks: [...playerRooms.flatMap(r => r.commandBlocks), {
     pos: [50, -58, 49], kind: "repeat", facing: "up", alwaysActive: true,
