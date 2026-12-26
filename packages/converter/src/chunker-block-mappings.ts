@@ -25,18 +25,29 @@ const leverTerrainMappings = ["floor", "ceiling"].flatMap(face => ["east", "sout
   },
 }))));
 
-/** 入力に同梱された Chunker の対応を保ち、レバーに独自指定がなければ電源の補正を足す。 */
+// Chunker は竹の `age`（太さ）と `stage` を取り違え、スイートベリーの齢 1〜3 を BE で自然には出ない 2・4・7 にする（#1521）。
+const bambooTerrainMappings = ["none", "small", "large"].flatMap(leaves => ["0", "1"].flatMap(age => ["0", "1"].map(stage => ({
+  old_identifier: "minecraft:bamboo",
+  old_state_values: { age, leaves, stage },
+  new_state_values: { age_bit: false, bamboo_leaf_size: leaves === "none" ? "no_leaves" : `${leaves}_leaves`, bamboo_stalk_thickness: age === "1" ? "thick" : "thin" },
+}))));
+const berryTerrainMappings = [0, 1, 2, 3].map(age => ({
+  old_identifier: "minecraft:sweet_berry_bush",
+  old_state_values: { age: String(age) },
+  new_state_values: { growth: age },
+}));
+
+/** 入力に同梱された Chunker の対応を保ち、そこに独自指定のないブロックの補正を足す。 */
 export function writeChunkerBlockMappings(input: string, output: string): void {
   const file = join(input, "block_mappings.chunker.json");
   const custom = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) as {
     identifiers?: { old_identifier?: string; new_identifier?: string }[];
   } : {};
   const rules = custom.identifiers ?? [];
-  if (rules.some(rule => [rule.old_identifier, rule.new_identifier].some(id => id === "minecraft:lever" || id === "lever"))) {
-    writeFileSync(output, readFileSync(file));
-    return;
-  }
-  writeFileSync(output, JSON.stringify({ ...custom, identifiers: [...rules, ...leverTerrainMappings] }));
+  const named = new Set(rules.flatMap(rule => [rule.old_identifier, rule.new_identifier]).map(id => id?.replace(/^minecraft:/, "")));
+  const added = [...leverTerrainMappings, ...bambooTerrainMappings, ...berryTerrainMappings]
+    .filter(rule => !named.has(rule.old_identifier.replace("minecraft:", "")));
+  writeFileSync(output, JSON.stringify({ ...custom, identifiers: [...rules, ...added] }));
 }
 
 export function terrainCommandMappings(tables: MappingTables, chunkerJar: string, format: string): MappingLookup {
@@ -53,7 +64,7 @@ export function terrainCommandMappings(tables: MappingTables, chunkerJar: string
 export function commandMappings(tables: MappingTables, alignTerrain = false): MappingLookup {
   const blocks = tables.blocks.map(row => {
     const bedrock = alignTerrain ? primary.get(blockStateKey(row.java)) ?? row.bedrock : row.bedrock;
-    return leverPowerMapping(bedrock === row.bedrock ? row : { java: row.java, bedrock });
+    return stageMapping(leverPowerMapping(bedrock === row.bedrock ? row : { java: row.java, bedrock }));
   });
   return new MappingLookup({ ...tables, blocks }, { predicateBlocks: alignTerrain ? fluidPredicateRows(tables.blocks) : [] });
 }
@@ -84,4 +95,16 @@ function leverPowerMapping(row: BlockMapping): BlockMapping {
   const open = powered === "true";
   if (row.bedrock.states.open_bit === open) return row;
   return { java: row.java, bedrock: { id: row.bedrock.id, states: { ...row.bedrock.states, open_bit: open } } };
+}
+
+/**
+ * ウツボカズラの成長と大釜の水位を、BE の値の意味に合わせる（#1521、poc/block-values）。どちらも Chunker の地形と同じ値になる。
+ * BE のウツボカズラは `growth` 0〜4 で育ち切り、Java の齢と一対一になる。Geyser の表は齢 2〜4 を 3・5・7 にする。
+ * 大釜の `fill_level` 3 はコンパレーターの出力が 2 で、Java の水位 1 に当たるのは 2。Geyser の表は水位 1 を 3 にする。
+ */
+function stageMapping(row: BlockMapping): BlockMapping {
+  const { java, bedrock } = row;
+  const states = java.id === "minecraft:pitcher_crop" ? { growth: Number(java.states.age) }
+    : /^minecraft:(water|powder_snow)_cauldron$/.test(java.id) ? { fill_level: Number(java.states.level) * 2 } : undefined;
+  return states ? { java, bedrock: { id: bedrock.id, states: { ...bedrock.states, ...states } } } : row;
 }
