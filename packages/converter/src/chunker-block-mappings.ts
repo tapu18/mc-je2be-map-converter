@@ -37,6 +37,19 @@ const berryTerrainMappings = [0, 1, 2, 3].map(age => ({
   new_state_values: { growth: age },
 }));
 
+// Chunker はつる類の茎を齢 25 にする。BE では、齢 25 の茎を切ると残りが伸びなくなる。0 なら切ったときに BE が齢を選び直す（#1569）。
+const vineTerrainMappings = [
+  ...["kelp", "twisting_vines", "weeping_vines"].map(id => ({ old_identifier: `minecraft:${id}_plant`, new_identifier: `minecraft:${id}`, old_state_values: {}, new_state_values: { [`${id}_age`]: 0 } })),
+  ...["true", "false"].map(berries => ({ old_identifier: "minecraft:cave_vines_plant", new_identifier: `minecraft:cave_vines${berries === "true" ? "_body_with_berries" : ""}`, old_state_values: { berries }, new_state_values: { growing_plant_age: 0 } })),
+];
+// Chunker は上下の面がないキノコの柄を、柄だけの面のブロックにする。対応表は、面のないものと側面だけのものを分ける（#1569）。
+const faces = ["false", "true"];
+const stemTerrainMappings = faces.flatMap(east => faces.flatMap(north => faces.flatMap(south => faces.map(west => ({
+  old_identifier: "minecraft:mushroom_stem",
+  old_state_values: { down: "false", east, north, south, up: "false", west },
+  new_state_values: { huge_mushroom_bits: [east, north, south, west].includes("true") ? 10 : 0 },
+})))));
+
 /** 入力に同梱された Chunker の対応を保ち、そこに独自指定のないブロックの補正を足す。 */
 export function writeChunkerBlockMappings(input: string, output: string): void {
   const file = join(input, "block_mappings.chunker.json");
@@ -45,7 +58,7 @@ export function writeChunkerBlockMappings(input: string, output: string): void {
   } : {};
   const rules = custom.identifiers ?? [];
   const named = new Set(rules.flatMap(rule => [rule.old_identifier, rule.new_identifier]).map(id => id?.replace(/^minecraft:/, "")));
-  const added = [...leverTerrainMappings, ...bambooTerrainMappings, ...berryTerrainMappings]
+  const added = [...leverTerrainMappings, ...bambooTerrainMappings, ...berryTerrainMappings, ...vineTerrainMappings, ...stemTerrainMappings]
     .filter(rule => !named.has(rule.old_identifier.replace("minecraft:", "")));
   writeFileSync(output, JSON.stringify({ ...custom, identifiers: [...rules, ...added] }));
 }
@@ -64,7 +77,7 @@ export function terrainCommandMappings(tables: MappingTables, chunkerJar: string
 export function commandMappings(tables: MappingTables, alignTerrain = false): MappingLookup {
   const blocks = tables.blocks.map(row => {
     const bedrock = alignTerrain ? primary.get(blockStateKey(row.java)) ?? row.bedrock : row.bedrock;
-    return stageMapping(leverPowerMapping(bedrock === row.bedrock ? row : { java: row.java, bedrock }));
+    return measuredMapping(stageMapping(leverPowerMapping(bedrock === row.bedrock ? row : { java: row.java, bedrock })));
   });
   return new MappingLookup({ ...tables, blocks }, { predicateBlocks: alignTerrain ? fluidPredicateRows(tables.blocks) : [] });
 }
@@ -106,5 +119,25 @@ function stageMapping(row: BlockMapping): BlockMapping {
   const { java, bedrock } = row;
   const states = java.id === "minecraft:pitcher_crop" ? { growth: Number(java.states.age) }
     : /^minecraft:(water|powder_snow)_cauldron$/.test(java.id) ? { fill_level: Number(java.states.level) * 2 } : undefined;
+  return states ? { java, bedrock: { id: bedrock.id, states: { ...bedrock.states, ...states } } } : row;
+}
+
+const opposite: Record<string, string> = { up_north: "up_south", up_south: "up_north", up_east: "up_west", up_west: "up_east" };
+
+/**
+ * Geyser の表の値が、BDS での意味と合わないもの（#1569、poc/terrain-states）。どれも Chunker の地形と同じ意味になる。
+ * - ホッパー：`toggle_bit=true` が、信号で止まった状態（Java の `enabled=false`）
+ * - 小さなドリップリーフ：同じ向きに置くと、Java の `facing` と同じ向きになる
+ * - crafter：上向きは、同じ向きに置くと Java と反対の名前になる
+ * - 吊り看板：`attached=false` は `facing_direction` の 4 方向を向く。壁付きは BE のプレイヤーが置いた値に合わせる
+ */
+function measuredMapping(row: BlockMapping): BlockMapping {
+  const { java, bedrock } = row;
+  const { orientation = "" } = java.states;
+  const states: BlockMapping["bedrock"]["states"] | undefined = java.id === "minecraft:hopper" ? { toggle_bit: java.states.enabled === "false" }
+    : java.id === "minecraft:small_dripleaf" ? { "minecraft:cardinal_direction": java.states.facing! }
+      : java.id === "minecraft:crafter" && opposite[orientation] ? { orientation: opposite[orientation] }
+        : java.id.endsWith("_wall_hanging_sign") ? { attached_bit: false, ground_sign_direction: 0 }
+          : java.id.endsWith("_hanging_sign") ? { facing_direction: [3, 4, 2, 5][Math.floor(Number(java.states.rotation) / 4)]! } : undefined;
   return states ? { java, bedrock: { id: bedrock.id, states: { ...bedrock.states, ...states } } } : row;
 }
