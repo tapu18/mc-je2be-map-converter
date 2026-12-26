@@ -19,13 +19,13 @@ const exit: Vec3 = [29, -57, 16];
 const indicator: Vec3 = [28, -58, 16];
 const holders = ["container", "text", "clicks", "pending", "owned", "held", "issued"];
 const set = (holder: string, value: number) => `scoreboard players set ${holder} ${objective} ${value}`;
-const shears = 'shears[custom_name={text:"Relay shears"},lore=[{text:"Keep this in your inventory"}],custom_data={relay:8}]';
-const handle = 'wooden_sword[custom_name={text:"Relay handle"},lore=[{text:"Select this to open the passage"}],custom_data={relay:8}]';
+const shears = 'shears[custom_name={text:"中継のハサミ"},lore=[{text:"持ち物に入れておく"}],custom_data={relay:8}]';
+const handle = 'wooden_sword[custom_name={text:"中継の取っ手"},lore=[{text:"手に持つと通路が開く"}],custom_data={relay:8}]';
 const keyPath = 'Items[{Slot:0b,id:"minecraft:tripwire_hook",count:1}]';
 const shearsNbt = 'Inventory:[{id:"minecraft:shears",components:{"minecraft:custom_data":{relay:8}}}]';
 const handleNbt = 'SelectedItem:{id:"minecraft:wooden_sword",components:{"minecraft:custom_data":{relay:8}}}';
-const text = '{text:"Key ready",color:"green"}';
-const button = { pos: [16, -57, 16] as Vec3, facing: "up" as const, label: "Forge key" };
+const text = '{text:"鍵ができた",color:"green"}';
+const button = { pos: [16, -57, 16] as Vec3, facing: "up" as const, label: "鍵を作る" };
 
 const checkpoint = (id: string): Checkpoint => ({
   id, observe: { scores: ["repr_stage", objective], blocks: [chestGate, exit, indicator].map(from => ({ from })) },
@@ -54,10 +54,10 @@ export const dataSection: Section = {
     "fill 20 -57 17 29 -56 17 minecraft:polished_andesite",
     `setblock ${chest} minecraft:chest{Items:[{Slot:0b,id:"minecraft:stick",count:1}]}`,
     ...[chestGate, exit].map(([x, y, z]) => `fill ${x} ${y} ${z} ${x} ${y + 1} ${z} minecraft:iron_block`),
-    `summon minecraft:text_display 18.5 -55.5 15.5 {Tags:["repr_data_display"],text:"Blank ready",billboard:"center"}`,
+    `summon minecraft:text_display 18.5 -55.5 15.5 {Tags:["repr_data_display"],text:"鍵の材料",billboard:"center"}`,
     `summon minecraft:interaction 24.5 -57 16.5 {Tags:["${targetTag}"],width:0.8f,height:1.2f,response:1b}`,
     "setblock 24 -58 16 minecraft:cyan_wool",
-    'setblock 14 -57 15 minecraft:oak_sign[rotation=0]{front_text:{messages:["Forge key","Click cyan pad","Select handle",""]}}',
+    'setblock 14 -57 15 minecraft:oak_sign[rotation=0]{front_text:{messages:["右のボタンを押し","先の水色の床の上","を右クリックして","取っ手を手に持つ"]}}',
   ],
   commandBlocks: [{ pos: [16, -58, 16], kind: "impulse", facing: "up", alwaysActive: false,
     command: `execute if score stage repr_stage matches 7 run function ${fn}/forge` }],
