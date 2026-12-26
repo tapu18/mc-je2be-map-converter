@@ -1,5 +1,5 @@
 import { execFileSync } from "node:child_process";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
@@ -24,7 +24,7 @@ it("loads grammar and mappings and parses a first command on BDS three times", a
       runs.push({ ...measurement, startToParseMs: measurement.end - start });
     } finally { await bds.stop(); }
   }
-  const sizes = Object.fromEntries(["main.js", "data.js", "parser.js", "command-tree.js", "arguments.js", "reader.js", "snbt.js"].map(name => [name, statSync(join(pack, "scripts", name)).size]));
+  const sizes = Object.fromEntries(readdirSync(join(pack, "scripts")).map(name => [name, statSync(join(pack, "scripts", name)).size]));
   writeFileSync(join(paths.servers, "runtime-load-results.json"), JSON.stringify({ sizes, runs }, null, 2));
   expect(readFileSync(join(pack, "scripts/data.js")).length).toBeGreaterThan(0);
 });
