@@ -12,12 +12,12 @@ const leverState = (on: boolean) => `minecraft:lever[face=floor,facing=north,pow
 
 const bays = [
   // 錆びない銅を使う。素の銅はランダム tick で錆び、BDS で判定が外れた (#522)。
-  { name: "Copper", probe: "waxed_copper_block", correct: 0 },
-  { name: "Quartz", probe: "quartz_block", correct: 1 },
-  { name: "Slate", probe: "deepslate", correct: 1 },
-  { name: "Brass", probe: "gold_block", correct: 0 },
-  { name: "Ceramic", probe: "terracotta", correct: 1 },
-  { name: "Archive", probe: "purpur_block", correct: 0 },
+  { name: "銅", probe: "waxed_copper_block", correct: 0 },
+  { name: "クォーツ", probe: "quartz_block", correct: 1 },
+  { name: "深層岩", probe: "deepslate", correct: 1 },
+  { name: "真鍮", probe: "gold_block", correct: 0 },
+  { name: "陶器", probe: "terracotta", correct: 1 },
+  { name: "書庫", probe: "purpur_block", correct: 0 },
 ] as const;
 
 function bay(index: number) {
@@ -43,9 +43,9 @@ function bay(index: number) {
   const loading = `${idle} if score cleared ${objective} matches 0`;
   const score = "scoreboard players";
   const buttons: PlaytestButton[] = [
-    { label: "Arm target", pos: p(2, 59), facing: "south" },
-    { label: "Clear target", pos: p(4, 59), facing: "south" },
-    ...lampOffsets.map((dx, i): PlaytestButton => ({ label: `Test ${i + 1}`, pos: p(dx, 60), facing: "north" })),
+    { label: "1 的を選ぶ", pos: p(2, 59), facing: "south" },
+    { label: "2 的を消す", pos: p(4, 59), facing: "south" },
+    ...lampOffsets.map((dx, i): PlaytestButton => ({ label: `入力${"AB"[i]}を試す`, pos: p(dx, 60), facing: "north" })),
   ];
   const sign = (pos: Vec3, block: string, lines: string[]) =>
     `setblock ${at(pos)} minecraft:${block}{front_text:{messages:${JSON.stringify(lines)}},is_waxed:1b}`;
@@ -57,8 +57,8 @@ function bay(index: number) {
     `fill ${at(gate)} ${at(top)} minecraft:iron_block`,
     `setblock ${at(lever)} ${leverState(false)}`,
     `setblock ${at(ready)} minecraft:light_gray_wool`,
-    sign(p(7, 58), "oak_sign[rotation=0]", [`${name} circuit`, "Arm, then clear.", "Lift the lever,", "then lower it."]),
-    sign(p(7, 62), "oak_sign[rotation=8]", ["Test both inputs.", "One lamp must be", "lit to open", "the gate."]),
+    sign(p(7, 58), "oak_sign[rotation=0]", [`${name}の回路`, "1と2を順に押し", "レバーを上げて", "また下げる"]),
+    sign(p(7, 62), "oak_sign[rotation=8]", ["入力AとBを試す", "どちらかで", "ランプがつくと", "門が開く"]),
     ...buttons.flatMap(({ pos: [bx, by, bz], facing, label }) => [
       `setblock ${bx} ${by + 1} ${bz + (facing === "north" ? 1 : -1)} minecraft:smooth_stone`,
       sign([bx, by + 1, bz], `oak_wall_sign[facing=${facing}]`, [label, "", "", ""]),

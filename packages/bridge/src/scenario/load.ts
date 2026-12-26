@@ -2,6 +2,7 @@
 import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
 import { repoRoot } from "../paths.ts";
+import { legacyCarpetVersions } from "./legacy-carpet-versions.ts";
 import type { NormalizedState, Scenario } from "./types.ts";
 
 /** JE2BE_SCENARIOS_DIR でリポジトリの外のシナリオを選べる。利用者の作品の断片をリポジトリに置かずに照合するため（#902） */
@@ -28,8 +29,8 @@ export function loadScenarios(dir = scenariosDir): (Scenario & { id: string })[]
       const packs = s.java?.enabledPacks ?? [];
       if (s.java && (typeof s.java.version !== "string" || !/^\d+\.\d+(?:\.\d+)?$/.test(s.java.version) || !Array.isArray(packs)
         || new Set(packs).size !== packs.length || packs.some(id => typeof id !== "string" || !/^[a-z0-9_.-]+$/.test(id) || id === "vanilla")
-        || s.players || s.bedrockRuntime)) {
-        throw new Error(`${s.id}: java は version と、vanilla 以外の組み込みのパック（enabledPacks）で書く。players、bedrockRuntime との併用はできない`);
+        || s.bedrockRuntime || (s.players && !legacyCarpetVersions.includes(s.java.version)))) {
+        throw new Error(`${s.id}: java は version と、vanilla 以外の組み込みのパック（enabledPacks）で書く。bedrockRuntime との併用はできない。players は ${legacyCarpetVersions.join("・")} だけで使える`);
       }
       if (s.players && (!s.players.length || new Set(s.players).size !== s.players.length || s.players.some(name => !/^[a-z0-9_]{1,16}$/i.test(name)))) {
         throw new Error(`${s.id}: players は重複しないプレイヤー名の配列で書く`);
