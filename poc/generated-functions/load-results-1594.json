@@ -1,0 +1,187 @@
+{
+ "date": "2026-12-26T00:48:29.409Z",
+ "lines": 10000,
+ "kinds": {
+  "full": 6669,
+  "native": 1666,
+  "family": 0,
+  "term": 1667,
+  "line": 0
+ },
+ "refused": 0,
+ "variants": {
+  "ir": {
+   "bytes": {
+    "datapacks.js": 16379049,
+    "generated.js": 0
+   },
+   "runs": [
+    {
+     "launchToStartMs": 889,
+     "evaluateDatapacksMs": 1,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 48,
+     "launchToFirstTickMs": 1742,
+     "rssBytes": 409686016,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 828,
+     "evaluateDatapacksMs": 1,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1526,
+     "rssBytes": 409047040,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 861,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1549,
+     "rssBytes": 408915968,
+     "memoryWarning": false
+    }
+   ]
+  },
+  "both": {
+   "bytes": {
+    "datapacks.js": 16379049,
+    "generated.js": 7902058
+   },
+   "runs": [
+    {
+     "launchToStartMs": 1188,
+     "evaluateDatapacksMs": 1,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 54,
+     "launchToFirstTickMs": 1912,
+     "rssBytes": 420499456,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 1250,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 50,
+     "launchToFirstTickMs": 2007,
+     "rssBytes": 422359040,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 1164,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1856,
+     "rssBytes": 421138432,
+     "memoryWarning": false
+    }
+   ]
+  },
+  "code": {
+   "bytes": {
+    "datapacks.js": 13465,
+    "generated.js": 7902058
+   },
+   "runs": [
+    {
+     "launchToStartMs": 868,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 48,
+     "launchToFirstTickMs": 1560,
+     "rssBytes": 420163584,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 841,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1557,
+     "rssBytes": 420675584,
+     "memoryWarning": false
+    },
+    {
+     "launchToStartMs": 831,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 1,
+     "worldLoadToFirstTickMs": 50,
+     "launchToFirstTickMs": 1496,
+     "rssBytes": 419319808,
+     "memoryWarning": false
+    }
+   ]
+  },
+  "closure": {
+   "bytes": {
+    "datapacks.js": 16379049,
+    "generated.js": 0
+   },
+   "runs": [
+    {
+     "launchToStartMs": 863,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1553,
+     "rssBytes": 407887872,
+     "memoryWarning": false,
+     "decodedRssBytes": 463568896,
+     "assembledRssBytes": 484925440,
+     "kinds": {
+      "full": 6669,
+      "native": 1666,
+      "family": 0,
+      "term": 1667,
+      "line": 0
+     },
+     "decodeAllMs": 2557,
+     "assembleAllMs": 339
+    },
+    {
+     "launchToStartMs": 851,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 50,
+     "launchToFirstTickMs": 1567,
+     "rssBytes": 408641536,
+     "memoryWarning": false,
+     "decodedRssBytes": 464261120,
+     "assembledRssBytes": 485347328,
+     "kinds": {
+      "full": 6669,
+      "native": 1666,
+      "family": 0,
+      "term": 1667,
+      "line": 0
+     },
+     "decodeAllMs": 2518,
+     "assembleAllMs": 354
+    },
+    {
+     "launchToStartMs": 848,
+     "evaluateDatapacksMs": 0,
+     "evaluateGeneratedMs": 0,
+     "worldLoadToFirstTickMs": 49,
+     "launchToFirstTickMs": 1563,
+     "rssBytes": 407826432,
+     "memoryWarning": false,
+     "decodedRssBytes": 463228928,
+     "assembledRssBytes": 484585472,
+     "kinds": {
+      "full": 6669,
+      "native": 1666,
+      "family": 0,
+      "term": 1667,
+      "line": 0
+     },
+     "decodeAllMs": 2441,
+     "assembleAllMs": 342
+    }
+   ]
+  }
+ }
+}

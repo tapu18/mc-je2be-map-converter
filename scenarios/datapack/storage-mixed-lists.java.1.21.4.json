@@ -1,0 +1,237 @@
+{
+  "java": "1.21.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#remove_all_3_ok": 1,
+        "#append_compound_2": 0,
+        "#if_compound_filter": 0,
+        "#remove_text_3": 1,
+        "#from_all_2": 0,
+        "#all_mixed_2": 1,
+        "#append_list_ok": 0,
+        "#all_mixed_3_ok": 0,
+        "#remove_text_2": 0,
+        "#filter_text_ok": 0,
+        "#append_byte": 0,
+        "#all_single_ok": 1,
+        "#copy_first_ok": 1,
+        "#string_first_ok": 1,
+        "#if_compound": 0,
+        "#get_list_ok": 1,
+        "#copy_again": 0,
+        "#append_compound_3_ok": 0,
+        "#from_all_3": 1,
+        "#remove_text_ok": 0,
+        "#all_mixed_3": 0,
+        "#x": 7,
+        "#if_compound_key": 0,
+        "#from_all_ok": 1,
+        "#remove_all": 0,
+        "#store_single_ok": 1,
+        "#store_single_int": 0,
+        "#append_compound_3": 0,
+        "#store_all_ok": 1,
+        "#append_compound_ok": 0,
+        "#get_all": 3,
+        "#if_empty_compound": 0,
+        "#prepend_text_ok": 0,
+        "#from_all_3_ok": 1,
+        "#if_compound_any": 0,
+        "#get_first": 6,
+        "#append_byte_ok": 0,
+        "#copy_text_ok": 0,
+        "#copy_again_ok": 0,
+        "#store_single_byte": 0,
+        "#if_number": 1,
+        "#append_number_ok": 0,
+        "#copy_first": 1,
+        "#append_list_3": 0,
+        "#append_text": 0,
+        "#all_mixed": 0,
+        "#remove_text": 0,
+        "#store_all_byte": 1,
+        "#filter_text": 0,
+        "#if_index": 0,
+        "#if_text": 0,
+        "#remove_all_2": 1,
+        "#all_single": 1,
+        "#all_mixed_ok": 0,
+        "#remove_all_2_ok": 1,
+        "#nested_2": 0,
+        "#index_text": 0,
+        "#remove_all_ok": 0,
+        "#append_list_3_ok": 0,
+        "#append_twice_ok": 1,
+        "#append_compound": 0,
+        "#string_first": 1,
+        "#store_index_byte": 0,
+        "#index_single_ok": 0,
+        "#nested_ok": 1,
+        "#append_twice": 1,
+        "#all_mixed_2_ok": 1,
+        "#append_list_2_ok": 0,
+        "#append_list": 0,
+        "#index_text_2": 0,
+        "#store_single": 7,
+        "#store_all_int": 0,
+        "#store_index": 7,
+        "#remove_text_2_ok": 0,
+        "#all_text_ok": 1,
+        "#copy_text": 0,
+        "#all_partial_ok": 1,
+        "#if_filter": 0,
+        "#copy_list": 1,
+        "#from_all_2_ok": 0,
+        "#index_text_ok": 0,
+        "#append_twice_2": 0,
+        "#if_empty_list": 0,
+        "#if_byte": 0,
+        "#prepend_text": 0,
+        "#nested_2_ok": 0,
+        "#if_root_filter": 1,
+        "#if_all": 1,
+        "#append_twice_2_ok": 0,
+        "#append_compound_2_ok": 0,
+        "#get_all_ok": 1,
+        "#all_partial": 1,
+        "#index_text_2_ok": 0,
+        "#store_all": 7,
+        "#remove_text_3_ok": 1,
+        "#get_text": 0,
+        "#append_list_2": 0,
+        "#if_compound_filter_any": 0,
+        "#if_compound_number": 1,
+        "#insert_text": 0,
+        "#index_last": 0,
+        "#insert_text_ok": 0,
+        "#get_text_ok": 0,
+        "#from_all": 1,
+        "#remove_all_3": 1,
+        "#append_text_ok": 0,
+        "#copy_list_ok": 1,
+        "#if_compound_keys": 0,
+        "#index_single": 0,
+        "#nested": 2,
+        "#store_index_int": 0,
+        "#append_number": 0,
+        "#get_first_ok": 1,
+        "#store_index_ok": 1,
+        "#get_list": 1,
+        "#all_text": 2,
+        "#index_last_ok": 0
+      }
+    },
+    "storage": {
+      "t:c": {
+        "string_first": "3",
+        "append_compound": [
+          1
+        ],
+        "append_number": [
+          {
+            "a": 1
+          }
+        ],
+        "append_byte": [
+          1
+        ],
+        "all_mixed": [
+          "x"
+        ],
+        "remove_text": [
+          1,
+          2
+        ],
+        "nested": [
+          [
+            "x"
+          ],
+          [
+            "x"
+          ]
+        ],
+        "index_single": [
+          1
+        ],
+        "copy_list": [
+          3
+        ],
+        "store_index": [
+          1,
+          2
+        ],
+        "store_single": [
+          1
+        ],
+        "from_all": [
+          1,
+          1
+        ],
+        "remove_all": [
+          "y"
+        ],
+        "store_all": [
+          7,
+          7
+        ],
+        "filter_text": [
+          {
+            "a": 1
+          },
+          {
+            "b": 1
+          }
+        ],
+        "append_text": [
+          1
+        ],
+        "macro": [
+          3
+        ],
+        "all_text": [
+          "x",
+          "x"
+        ],
+        "append_twice": [
+          1
+        ],
+        "index_last": [
+          1,
+          2
+        ],
+        "insert_text": [
+          1,
+          2
+        ],
+        "filter_new": [
+          1
+        ],
+        "append_list": [
+          1
+        ],
+        "prepend_text": [
+          1
+        ],
+        "all_partial": [
+          1,
+          1
+        ],
+        "m": [
+          3
+        ],
+        "n": [
+          1
+        ],
+        "index_text": [
+          1,
+          2
+        ],
+        "copy_first": 3,
+        "all_single": [
+          "x"
+        ]
+      }
+    }
+  }
+}

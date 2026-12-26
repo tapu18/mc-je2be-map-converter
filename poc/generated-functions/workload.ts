@@ -90,6 +90,8 @@ const safety: Record<string, readonly string[]> = {
   forever: ["scoreboard players add #value bench 1", "function bench:forever"],
   ...Object.fromEntries(Array.from({length: 13}, (_, i) => [`fan${i}`, i === 12 ? ["scoreboard players add #value bench 1"] : [`function bench:fan${i + 1}`, `function bench:fan${i + 1}`, `function bench:fan${i + 1}`]])),
   branches: ["execute as @e[tag=many] as @e[tag=many] as @e[tag=many] run scoreboard players add #value bench 1"],
+  // 段と `return run` を挟んで深くする。ネイティブのスタックは、行の中のつなぎ方で決まる。
+  deep_steps: ["execute if score #depth bench matches 120.. run return 7", "scoreboard players add #depth bench 1", "execute as @e[tag=one] at @s positioned ~ ~ ~ if score #depth bench matches 1.. if entity @s run return run execute as @e[tag=one] at @s align xyz run function bench:deep_steps"],
   deep: ["execute if score #depth bench matches 120.. run return 7", "scoreboard players add #depth bench 1", "return run function bench:deep"],
 };
 
@@ -104,6 +106,33 @@ const failures: Record<string, readonly string[]> = {
     "execute as @e[tag=one] run data modify storage bench:state value set value 5",
     "execute as @e[tag=few] run function bench:failing",
   ],
+  // 条件・保持者・選択の、上の形にない組み合わせ。
+  variety: [
+    "scoreboard players set @e[tag=few] bench 4",
+    "execute as @e[tag=few,sort=nearest,limit=2] at @s rotated ~10 20 anchored eyes if score @s bench = @s bench run scoreboard players operation @s bench += #three bench",
+    "execute as @e[tag=few] unless score @s bench matches 5.. run scoreboard players remove @s bench 1",
+    "execute as @e[scores={bench=1..6},tag=!one] run scoreboard players operation #sum bench += @s bench",
+    "execute if score @e[tag=one,limit=1] bench < #three bench run scoreboard players add #value bench 1",
+    "execute if score #three bench <= #none bench run scoreboard players add #value bench 1",
+    "execute unless score #none bench matches 1 run scoreboard players add #value bench 1",
+    "execute if score #one nothing matches 1 run scoreboard players add #value bench 1",
+    "execute store result score @e[tag=few] bench store success score #ok bench store result score @e[tag=one] bench run scoreboard players get #three bench",
+    "execute as @e[tag=few] store result score #count bench store success score @s bench run function bench:give_back",
+    "execute store result score #none_back bench run function bench:leaf",
+    "execute store result score #x nothing run scoreboard players get #three bench",
+    "execute positioned as @e[tag=one] facing 0 0 0 run scoreboard players add #value bench 1",
+    "execute in minecraft:the_nether if dimension minecraft:overworld run scoreboard players add #value bench 1",
+    "execute if data storage bench:state value if data storage bench:state {value:9,phase:1} run scoreboard players add #value bench 1",
+    "execute if data entity @e[tag=few,limit=1] Pos[0] run data modify storage bench:state deep.list set value [1,2]",
+    "execute as @e[tag=few] if block ~ ~ ~ minecraft:air run setblock 20 -59 0 minecraft:gold_block",
+    "execute if entity @e[tag=few,distance=..0.6,sort=furthest] run scoreboard players add #value bench 1",
+    "scoreboard players add @s bench 1",
+    "execute as @e[tag=few] if score @s bench matches 1.. run return run scoreboard players get @s bench",
+    "scoreboard players add #unreached bench 1",
+  ],
+  give_back: ["execute if entity @s[tag=one] run return 3", "execute unless entity @s[tag=one] run return fail"],
+  calls_back: ["execute store result score #ret bench run function bench:variety", "execute store success score #ret2 bench run function bench:return_fan", "return run function bench:leaf"],
+  return_fan: ["return run execute as @e[tag=few] run scoreboard players add @s bench 1"],
   failing: ["data modify storage bench:state value set value 5", "return fail"],
 };
 
