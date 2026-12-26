@@ -4,7 +4,7 @@ import { paths } from "../packages/bridge/src/paths.ts";
 import { CommandParser } from "../packages/core/src/index.ts";
 import { FuzzComparer, type JavaStep } from "./command-fuzz-compare.ts";
 import type { FuzzSequence } from "./command-fuzz-generate.ts";
-import { classify } from "./command-fuzz-known.ts";
+import { classify, KNOWN_DIFFERENCES, planLabel } from "./command-fuzz-known.ts";
 
 const tree = JSON.parse(readFileSync(paths.commandsReport, "utf8"));
 const comparer = new FuzzComparer(new CommandParser(tree, { textFormat: "snbt" }), "26.3");
@@ -57,6 +57,12 @@ it("exits with 0 only when every difference is a known one", () => {
   expect(classify([], "snbt")).toEqual({ known: new Map(), fresh: [], exitCode: 0 });
   expect(classify(known, "snbt")).toEqual({ known: new Map([[553, 1]]), fresh: [], exitCode: 0 });
   expect(classify([...known, ...fresh], "snbt")).toEqual({ known: new Map([[553, 1]]), fresh, exitCode: 1 });
+});
+
+it("gives every excluded issue one plan", () => {
+  for (const { issue, plan } of KNOWN_DIFFERENCES) expect(KNOWN_DIFFERENCES.filter(known => known.issue === issue).every(known => known.plan === plan)).toBe(true);
+  expect([553, 1645, 1649].map(planLabel)).toEqual(["直す予定", "直す予定", "直す予定"]);
+  expect([1646, 1647, 1648].map(planLabel)).toEqual(["再現しない差", "再現しない差", "再現しない差"]);
 });
 
 it("knows a filter that stops matching once the target list is made, but not a plain path", () => {
