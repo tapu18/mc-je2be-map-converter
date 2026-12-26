@@ -4,6 +4,7 @@ import type { RuntimeState } from "../../runtime/command.ts";
 import { entityTarget, selectRuntimeEntities, type ExecutionContext, type RuntimeEntity } from "../../runtime/context.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { dataGetResult, editNbt, executeStorageCommand, modificationValues, type SourceReader } from "../storage/runtime.ts";
+import { readBlockPath } from "../item/legacy-count.ts";
 import { isDisplayField } from "../entity/display-schema.ts";
 import { displayTextSource } from "../text/resolve.ts";
 import { mergeNbt } from "../../runtime/nbt-mutation.ts";
@@ -37,7 +38,7 @@ function sourceReader(state: RuntimeState, ir: CommandIR, context: ExecutionCont
     }
     const root = kind === "block" ? state.host?.readBlockNbt?.(context.dimension, blockPosition(node, ir.source, context, state.host)) : undefined;
     if (!root) return fail("unsupported block NBT source: no block entity data exposed by the host");
-    return "success" in root ? root : getNbtPath(root, path ?? []);
+    return "success" in root ? root : readBlockPath(root, path ?? []);
   };
 }
 

@@ -3,6 +3,7 @@ import { isDisplayField } from "../features/entity/display-schema.ts";
 import { countItems, itemConditionRejection } from "../features/item/command.ts";
 import { blockStepRejection } from "../features/block_nbt/capability.ts";
 import { editContainer, readBlockRoot } from "../features/block_nbt/registration.ts";
+import { endsAtLegacyCount, writtenLegacyCount } from "../features/item/legacy-count.ts";
 import type { ArgumentValue, TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import {
@@ -424,8 +425,10 @@ const stores = new Map<string, Compile>([
         // Java binds the block entity first and fails the line without one. A path that then matches nothing is ignored.
         const root = readBlockRoot(state, branch.context, position, source);
         if ("success" in root) return root;
+        const legacy = endsAtLegacyCount(store.path);
+        const value: typeof store.value = outcome => legacy ? writtenLegacyCount(store.value(outcome)) : store.value(outcome);
         const apply: Store = outcome => reportStoreFailure(host, editContainer(host, dimension, target, edited =>
-          setNbtPath(edited, store.path, store.value(outcome), storageLists(textFormat)) ? {success: true, result: 1} : {success: false, error: "nothing changed"}, textFormat ?? "snbt", store.path));
+          setNbtPath(edited, store.path, value(outcome), storageLists(textFormat)) ? {success: true, result: 1} : {success: false, error: "nothing changed"}, textFormat ?? "snbt", store.path));
         return [{...branch, stores: [...branch.stores, apply]}];
       }
       const write = host.blockNbtStore!(dimension, target, store.path);

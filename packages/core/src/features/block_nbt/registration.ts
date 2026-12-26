@@ -6,9 +6,10 @@ import { entityTarget, selectRuntimeEntities, type ExecutionContext, type Execut
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { blockPosition } from "../../runtime/world.ts";
-import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
+import type { NbtCompound } from "../../nbt/nbt.ts";
 import { matchVirtualEntityPath } from "../entity_nbt/virtual.ts";
 import { dataGetResult, editNbt, executeStorageCommand, modificationValues, storageLists, type SourceReader } from "../storage/runtime.ts";
+import { endsAtLegacyCount, readBlockPath, settleLegacyCount, writtenLegacyCount } from "../item/legacy-count.ts";
 import { rollLoot } from "../loot/evaluate.ts";
 import { assessBlockNbt, blockNbtForm } from "./capability.ts";
 
@@ -23,20 +24,14 @@ export function readBlockRoot(state: RuntimeState, context: ExecutionContext, no
     ?? fail("the target block is not loaded or exposes no container to the Script API");
 }
 
-/** Change a container's NBT through the host. `path` is what the command writes, if it names one. */
+/** Change a container's NBT through the host. `path` is what the command writes, if it names one; a value for a legacy count goes through `writtenLegacyCount`. */
 export function editContainer(host: ExecutionHost, dimension: string, position: Position, edit: (root: NbtCompound) => ExecutionResult, textFormat: TextFormat, path?: readonly NbtPathNode[], blocks?: ItemBlocks): ExecutionResult {
   if (!host.editBlockNbt) return fail("unsupported block NBT: the host cannot write block entities");
-  // Java 1.20.4 reads `Count` as a signed byte and drops a stack without items (#380). Later versions read such a count as one.
-  if (!path?.some(node => node.kind === "key" && node.legacyCount)) return host.editBlockNbt(dimension, position, edit, textFormat, blocks);
+  // Java 1.20.4 drops a stack without items (#380). Later versions read such a count as one.
+  if (!path || !endsAtLegacyCount(path)) return host.editBlockNbt(dimension, position, edit, textFormat, blocks);
   return host.editBlockNbt(dimension, position, root => {
     const result = edit(root), items = root.value.get("Items");
-    if (result.success && items?.type === "list") items.value = items.value.filter(item => {
-      const count = item.type === "compound" ? item.value.get("count") : undefined;
-      if (item.type !== "compound" || typeof count?.value !== "number") return true;
-      const amount = (count.value << 24) >> 24;
-      item.value.set("count", nbt.int(amount));
-      return amount > 0;
-    });
+    if (result.success && items?.type === "list") items.value = items.value.filter(item => item.type !== "compound" || settleLegacyCount(item));
     return result;
   }, textFormat, blocks);
 }
@@ -46,7 +41,7 @@ function sourceReader(state: RuntimeState, ir: CommandIR, context: ExecutionCont
   return (kind, node, path) => {
     if (kind === "block") {
       const root = readBlockRoot(state, context, node, ir.source);
-      return "success" in root ? root : path ? getNbtPath(root, path) : [root];
+      return "success" in root ? root : path ? readBlockPath(root, path) : [root];
     }
     const target = kind === "entity" ? entityTarget(node.value) : undefined;
     if (!target || !path) return fail("unsupported block NBT: unsupported value source");
@@ -92,8 +87,10 @@ export const blockNbtRuntime = {
     const {host} = state;
     if (!host) return fail("unsupported block NBT: the host cannot write block entities");
     const written = nodes[3]?.value, literal = nodes.find(node => node.value?.kind === "nbt")?.value;
+    const path = written?.kind === "nbtPath" ? written.path : undefined;
+    const edits = path && endsAtLegacyCount(path) ? values.map(writtenLegacyCount) : values;
     return editContainer(host, context.dimension, blockPosition(form.target, ir.source, context, host),
-      root => editNbt(nodes, () => root, values, storageLists(irTextFormat(ir))), irTextFormat(ir), written?.kind === "nbtPath" ? written.path : undefined,
+      root => editNbt(nodes, () => root, edits, storageLists(irTextFormat(ir))), irTextFormat(ir), path,
       literal?.kind === "nbt" ? literal.bedrockBlocks : undefined);
   },
 };
