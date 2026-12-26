@@ -26,6 +26,10 @@ export interface Difference {
   /** 違った項目ごとの [Java, 中核] */
   fields: Record<string, [java: string, core: string]>;
   detail: string;
+  /** その手の Java の応答 */
+  response: string;
+  /** 同じ列の前の手で、範囲外の番号への `insert` が失敗している（#1648）。関数の列では調べない */
+  afterFailedInsert?: boolean;
 }
 
 /** `data get` の応答の値。応答の形が違えば例外にして、記録の誤りを差に数えない。 */
@@ -45,11 +49,12 @@ export function scoreValue(response: string): number | undefined {
 /**
  * 比べるための文字列。キーの順は見ない。-0 と 0 も区別しない。Java は -0.0 を 0.0 として持つ（実測）が、
  * 中核に残る符号は、比較・`string`・`data get` のどれからも読めない（マクロの穴からは読める。#1657）。
+ * 絵文字の片割れは、RCON の応答では `?` になる（実測）。
  */
 export function show(tag: NbtTag): string {
   if (tag.type === "compound") return `{${[...tag.value].sort(([a], [b]) => a < b ? -1 : 1).map(([key, value]) => `${JSON.stringify(key)}:${show(value)}`).join(",")}}`;
   if (tag.type === "list") return `[${tag.value.map(show).join(",")}]`;
-  if (tag.type === "string") return JSON.stringify(tag.value);
+  if (tag.type === "string") return JSON.stringify(tag.value.replace(/\p{Surrogate}/gu, "?"));
   if (typeof tag.value === "number") return `${tag.value}:${tag.type}`;
   return tag.type === "long" ? `${tag.value}:long` : `${tag.type}[${[...tag.value as Int32Array].join(",")}]`;
 }
@@ -69,7 +74,7 @@ export class FuzzComparer {
       if (!parsed.ok) return parsed.error.message;
       const normalized = normalizeCommandIR(toCommandIR(source, parsed.nodes), this.version);
       if (!normalized.ok) return normalized.reason;
-      const decoded = deserializeCommandIR(serializeCommandIR({ grammarVersion: this.version, textFormat: "snbt", ir: normalized.ir }));
+      const decoded = deserializeCommandIR(serializeCommandIR({ grammarVersion: this.version, textFormat: this.parser.options.textFormat, ir: normalized.ir }));
       return decoded.ok ? decoded.document.ir : decoded.diagnostic;
     } catch (error) { return `例外: ${String(error)}`; }
   }
@@ -77,12 +82,14 @@ export class FuzzComparer {
   compare(sequence: FuzzSequence, java: readonly JavaStep[]): Difference[] {
     const { index, storage, holders } = sequence, differences: Difference[] = [];
     const state = new RuntimeState();
+    let afterFailedInsert = false;
     for (const objective of OBJECTIVES) state.scores.addObjective(objective, "dummy");
     const snapshot = () => holders.length
       ? holders.map(holder => `${holder}=${state.scores.get(holder, "f") ?? "なし"}`).join(" ")
       : show(canonical(state.storage.get(storage)));
     for (const [step, { command, wrapped }] of sequence.steps.entries()) {
-      const recorded = java[step]!, before = snapshot();
+      const recorded = java[step]!, before = snapshot(), failedBefore = afterFailedInsert;
+      afterFailedInsert ||= recorded.response.startsWith("Invalid list index");
       const invalid = recorded.response.includes("<--[HERE]");
       const ir = this.read(wrapped);
       const fields: Difference["fields"] = {};
@@ -104,7 +111,7 @@ export class FuzzComparer {
         for (const [i, holder] of holders.entries()) check(holder, String(scoreValue(recorded.scores![i]!)), String(state.scores.get(holder, "f")));
       }
       if (!Object.keys(fields).length) continue;
-      differences.push({ kind, index, step, command, before, fields, detail });
+      differences.push({ kind, index, step, command, before, fields, detail, response: recorded.response, afterFailedInsert: failedBefore });
       this.resync(state, sequence, recorded);
     }
     return differences;
