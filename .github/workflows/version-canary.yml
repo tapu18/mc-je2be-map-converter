@@ -15,6 +15,7 @@ on:
       - ".github/workflows/version-canary*.yml"
       - "tools/version-canary*.ts"
       - "tools/version-series*.ts"
+      - "packages/converter/src/download.ts"
       - "packages/converter/src/geyser-source.ts"
 
 concurrency:
