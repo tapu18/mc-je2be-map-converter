@@ -61,6 +61,9 @@ function lookup(table: RuntimeBlockTable | undefined): MappingLookup {
   return found;
 }
 
+/** Whether {@link rewriteRuntimeNative} can delegate a command of this name at all. */
+export const rewritesAtRunTime = (name: string): boolean => independent.has(name) || blockCommands.has(name);
+
 /** Execute/return frames have already been evaluated by the runtime. Never pass them to BE again. */
 export function rewriteRuntimeNative(command: NonNullable<CommandIR["command"]>, source: string, blocks?: RuntimeBlockTable, recipes?: RecipeTable): RewriteResult {
   const reject = (message: string): RewriteResult => ({status: "unsupported", issues: [{severity: "unsupported", message}]});

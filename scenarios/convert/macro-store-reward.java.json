@@ -1,0 +1,23 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#placed": 0,
+        "#chain_after": 1,
+        "#placed_count": 3,
+        "#owned": 0,
+        "#granted": 1,
+        "#title": 1,
+        "#owned_count": 3,
+        "#tellraw": 1,
+        "#tag": 0,
+        "#spawnpoint": 1,
+        "#rewards": 2
+      }
+    },
+    "blocks": {
+      "24,-59,20": "minecraft:gold_block"
+    }
+  }
+}
