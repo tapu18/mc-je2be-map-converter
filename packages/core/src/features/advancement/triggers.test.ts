@@ -150,3 +150,12 @@ it("tests the recipe and its ingredients, each with an item of its own (#1633)",
   expect(read({recipes: "#a:tag"})).toHaveProperty("reason");
   expect(read({recipes: "stick", ingredients: [{count: {min: 2}}]})).toEqual({reason: "unsupported ingredient count"});
 });
+
+it("reads the item names of the source version, whatever the icon is (#1680)", () => {
+  const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [],
+    items: [{javaId: "minecraft:short_grass", bedrockId: "minecraft:short_grass"}]});
+  const read = (version: string) => readAdvancementDefinition({display: {icon: {item: "minecraft:grass"}, title: "", description: ""},
+    criteria: {a: {trigger: "minecraft:inventory_changed", conditions: {items: [{items: ["minecraft:grass"]}]}}}}, mappings, version);
+  expect(read("1.20.2")).toEqual({criteria: ["a"], requirements: [["a"]], triggers: {a: {trigger: "inventory_changed", items: [{items: ["minecraft:short_grass"]}]}}});
+  expect(read("1.20.3")!.triggers).toEqual({a: {reason: "inexact item mapping minecraft:grass"}});
+});

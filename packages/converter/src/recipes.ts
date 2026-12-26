@@ -1,6 +1,6 @@
 // データパックの定形・不定形レシピを、BE のビヘイビアーパックのレシピにする（#1043）。
 // 対応範囲の根拠は docs/findings/05-コマンドの意味の違い/1043-recipe-conversion.md。
-import { isEarlierJavaRelease, type CraftingRecipe, type MappingLookup } from "@je2be/core";
+import { currentId, isEarlierJavaRelease, type CraftingRecipe, type MappingLookup } from "@je2be/core";
 import type { VanillaRecipes } from "./vanilla-recipes.ts";
 
 /** The definition Java uses: the one of the top-most enabled pack. */
@@ -58,7 +58,7 @@ function readIngredient(raw: unknown, version: string): Choice[] {
     const id = resource(legacy ? isObject(value) && Object.keys(value).length === 1 ? value.tag ?? value.item : undefined
       : typeof value === "string" ? value.replace(/^#/, "") : undefined);
     if (!id || id === "minecraft:air") return fail("材料の書き方を読み取れない");
-    return tagged ? { tag: id } : { item: id };
+    return tagged ? { tag: id } : { item: currentId(id, version) };
   };
   const choices = Array.isArray(raw) ? raw.map(one) : [one(raw)];
   return choices.length ? choices : fail("材料の候補が空");
@@ -113,7 +113,7 @@ function bedrockIngredient(choices: Choice[], mappings: MappingLookup, changedTa
 
 function bedrockResult(raw: unknown, version: string, mappings: MappingLookup): object {
   const key = isEarlierJavaRelease(version, "1.20.5") ? "item" : "id";
-  const id = isObject(raw) ? resource(raw[key]) : undefined;
+  const named = isObject(raw) ? resource(raw[key]) : undefined, id = named && currentId(named, version);
   if (!isObject(raw) || !id || id === "minecraft:air") return fail("結果のアイテムを読み取れない");
   const components = isObject(raw.components) ? Object.keys(raw.components) : [];
   if (components.length) return fail(`結果 ${id}: コンポーネント（${components.map(name => name.replace(/^minecraft:/, "")).join("、")}）を BE のレシピで付けられない`);
