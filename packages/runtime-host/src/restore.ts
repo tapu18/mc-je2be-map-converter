@@ -11,11 +11,12 @@ import { removeRiders, spawnAged } from "./mob-age.ts";
 import { withoutLlamas } from "./trader-llamas.ts";
 import { mountDisplay } from "./passengers.ts";
 import { loadTickingArea } from "./ticking-area.ts";
-import { chunkCount, restoreBatch, restoreBatches } from "./restore-batches.ts";
+import { chunkCount, restoreBatch, restoreBatches, sharesChunks, type RestoreBatch } from "./restore-batches.ts";
 
 const PROGRESS = "je2be:entity_progress";
 const RETRY = "je2be:entity_retry:";
-const AREA = "je2be_entity_init";
+// Two names, so that an area can stay until the next one has loaded.
+const AREAS = ["je2be_entity_init", "je2be_entity_init_next"] as const;
 const ENTITIES_PER_TICK = 32;
 
 export async function restoreEntities(entities: PlacedEntity[]) {
@@ -26,17 +27,20 @@ export async function restoreEntities(entities: PlacedEntity[]) {
   let loaded = 0;
   const started = Date.now();
   const areas = world.tickingAreaManager;
-  const releaseArea = () => {
+  let waitBeforeArea = false;
+  const releaseArea = (name: string) => {
     try {
-      if (!areas.hasTickingArea(AREA)) return false;
-      areas.removeTickingArea(AREA);
-      return true;
+      if (!areas.hasTickingArea(name)) return;
+      areas.removeTickingArea(name);
+      waitBeforeArea = true;
     } catch (error) {
-      console.warn(`[je2be] could not remove entity restore ticking area ${AREA}: ${error}`);
-      return false;
+      console.warn(`[je2be] could not remove entity restore ticking area ${name}: ${error}`);
     }
   };
-  let waitBeforeArea = releaseArea();
+  /** The finished rectangle whose area is still loaded. */
+  let previous: {name: string; part: RestoreBatch} | undefined;
+  const releaseAll = () => { AREAS.forEach(releaseArea); previous = undefined; };
+  releaseAll();
   const advance = (index: number) => {
     if (index <= progress) return;
     world.setDynamicProperty(PROGRESS, index);
@@ -61,21 +65,33 @@ export async function restoreEntities(entities: PlacedEntity[]) {
       while (index < end) {
         // Normally the rest of the batch; smaller once the batch turned out not to fit in the chunk limit (#853).
         const part = restoreBatch(entities, index, end, maxChunks);
+        // A chunk loaded again right after its release sometimes comes back without its entities until the next
+        // world load (#1604), so an area that shares chunks with the next one stays until that one has loaded.
+        if (previous && !sharesChunks(previous.part, part)) releaseAll();
         // Let BDS release the previous area before reusing its identifier.
         if (waitBeforeArea) await system.waitTicks(1);
         waitBeforeArea = false;
         const from = {x: part.min.x * 16, y: 0, z: part.min.z * 16};
         const to = {x: part.max.x * 16, y: 0, z: part.max.z * 16};
+        const name = previous?.name === AREAS[0] ? AREAS[1] : AREAS[0];
         try {
-          await loadTickingArea(AREA, {dimension, from, to});
+          await loadTickingArea(name, {dimension, from, to});
         } catch (error) {
           const chunks = chunkCount(part);
-          if (chunks === 1 || !(error instanceof TickingAreaError) || error.reason !== TickingAreaErrorReason.OverChunkLimit) throw error;
+          if (!(error instanceof TickingAreaError) || error.reason !== TickingAreaErrorReason.OverChunkLimit) throw error;
+          if (previous) {
+            // There is no room for both.
+            releaseAll();
+            continue;
+          }
+          if (chunks === 1) throw error;
           const free = areas.maxChunkCount - areas.chunkCount;
           maxChunks = free < chunks ? Math.max(1, free) : chunks >> 1;
           continue;
         }
         loaded++;
+        if (previous) releaseArea(previous.name);
+        previous = {name, part};
         const findRestored = restoredIn(dimension);
         while (index < part.end) {
           const entry = entities[index]!;
@@ -93,7 +109,6 @@ export async function restoreEntities(entities: PlacedEntity[]) {
           advance(index);
           if (index % ENTITIES_PER_TICK === 0) await system.waitTicks(1);
         }
-        waitBeforeArea = releaseArea();
       }
       world.setDynamicProperty(key, undefined);
     } catch (error) {
@@ -101,15 +116,15 @@ export async function restoreEntities(entities: PlacedEntity[]) {
       // Earlier failed rectangles can be retried without replaying later placements.
       world.setDynamicProperty(key, index);
       advance(end);
+      releaseAll();
       pending++;
       missing += end - index;
       console.warn("[je2be] entity restore batch deferred " + JSON.stringify({
         dimension: batch.dimension, min, max, start: index, end, error: String(error)
       }));
-    } finally {
-      waitBeforeArea = releaseArea() || waitBeforeArea;
     }
   }
+  releaseAll();
   return {failures, pending, missing, loaded, elapsedMs: Date.now() - started};
 }
 

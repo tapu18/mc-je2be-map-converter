@@ -18,7 +18,8 @@ class FakeEntity {
   remove() { fake.entities.splice(fake.entities.indexOf(this), 1); }
 }
 const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[], setScore: vi.fn(),
-  max: 300, busy: 0, area: 0, loads: [] as number[], beforeLoad: undefined as ((chunks: number) => void) | undefined}));
+  max: 300, busy: 0, areas: new Map<string, number>(), log: [] as string[], loads: [] as number[], beforeLoad: undefined as ((chunks: number) => void) | undefined}));
+const used = () => [...fake.areas.values()].reduce((sum, chunks) => sum + chunks, 0);
 vi.mock("@minecraft/server", () => ({
   system: {waitTicks: async () => {}},
   TextPrimitive: class {},
@@ -29,10 +30,10 @@ vi.mock("@minecraft/server", () => ({
     getDynamicProperty: (key: string) => fake.properties.get(key),
     setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
     tickingAreaManager: {
-      hasTickingArea: () => fake.area > 0,
-      removeTickingArea: () => { fake.area = 0; },
+      hasTickingArea: (name: string) => fake.areas.has(name),
+      removeTickingArea: (name: string) => { fake.areas.delete(name); fake.log.push("-" + name); },
       get maxChunkCount() { return fake.max; },
-      get chunkCount() { return fake.busy + fake.area; },
+      get chunkCount() { return fake.busy + used(); },
     },
     getDimension: () => ({
       getEntities: (query?: Query) => {
@@ -48,12 +49,13 @@ vi.mock("@minecraft/server", () => ({
     }),
   },
 }));
-vi.mock("./ticking-area.ts", () => ({loadTickingArea: async (_: string, {from, to}: {from: {x: number; z: number}; to: {x: number; z: number}}) => {
+vi.mock("./ticking-area.ts", () => ({loadTickingArea: async (name: string, {from, to}: {from: {x: number; z: number}; to: {x: number; z: number}}) => {
   const chunks = ((to.x - from.x) / 16 + 1) * ((to.z - from.z) / 16 + 1);
   fake.loads.push(chunks);
   fake.beforeLoad?.(chunks);
-  if (fake.busy + fake.area + chunks > fake.max) throw new (TickingAreaError as unknown as new () => Error)();
-  fake.area = chunks;
+  if (fake.busy + used() + chunks > fake.max) throw new (TickingAreaError as unknown as new () => Error)();
+  fake.areas.set(name, chunks);
+  fake.log.push("+" + name);
 }}));
 import { TickingAreaError } from "@minecraft/server";
 import { nbt } from "@je2be/core/host";
@@ -62,7 +64,7 @@ import { spawnMarker } from "./marker.ts";
 import { restoreEntities } from "./restore.ts";
 
 beforeEach(() => { fake.properties.clear(); fake.entities.length = 0; fake.queries.length = 0;
-  fake.busy = 0; fake.area = 0; fake.loads.length = 0; fake.beforeLoad = undefined; });
+  fake.busy = 0; fake.areas.clear(); fake.log.length = 0; fake.loads.length = 0; fake.beforeLoad = undefined; });
 
 const uuid = (index: number) => `00000000-0000-4000-8000-${String(index).padStart(12, "0")}`;
 const placed = (type: string, index: number): PlacedEntity => ({
@@ -173,5 +175,26 @@ describe("chunk limit (#853)", () => {
     expect(await restoreEntities([...grid(), distant()])).toMatchObject({pending: 1, missing: 64, loaded: 1});
     expect(fake.loads).toEqual([64, 1]);
     expect(tags()).toEqual(["t64"]);
+  });
+});
+
+describe("rectangles that share chunks (#1604)", () => {
+  // In the order of the converter. The second rectangle, x 2..3 and z 8..14, covers the chunk (2, 8) of the first.
+  const entries = [[3, 5], [1, 8], [2, 8], [2, 14], [3, 8]].map(([x, z], index): PlacedEntity => ({
+    ...placed("je2be:marker", index), pos: {x: x! * 16, y: 64, z: z! * 16},
+  }));
+  const [first, second] = ["je2be_entity_init", "je2be_entity_init_next"];
+
+  it("keeps the area until the next one has loaded", async () => {
+    expect(await restoreEntities(entries)).toMatchObject({failures: 0, pending: 0, loaded: 2});
+    expect(fake.log).toEqual([`+${first}`, `+${second}`, `-${first}`, `-${second}`]);
+    expect(fake.entities).toHaveLength(5);
+  });
+
+  it("releases it first when there is no room for both", async () => {
+    fake.busy = 300 - 14;
+    expect(await restoreEntities(entries)).toMatchObject({failures: 0, pending: 0, loaded: 2});
+    expect(fake.log).toEqual([`+${first}`, `-${first}`, `+${first}`, `-${first}`]);
+    expect(fake.entities).toHaveLength(5);
   });
 });
