@@ -17,7 +17,7 @@ export function normalize26_1Time(ir: CommandIR): CommandIR {
 export function normalize26_1NbtText(ir: CommandIR): CommandIR {
   const command = ir.command;
   if (!command) return ir;
-  const nodes = ["tellraw", "title"].includes(command.name) ? command.nodes.map((node): ParsedNode =>
+  const nodes = ["tellraw", "title", "bossbar"].includes(command.name) ? command.nodes.map((node): ParsedNode =>
     node.kind === "argument" && node.value?.kind === "text" && profileText(node.value.value).kinds.has("nbt") ? { ...node, value: { ...node.value, nbtText: "compact" } } : node) : command.nodes;
   return { ...ir, command: { ...command, nodes, ...(command.run ? { run: normalize26_1NbtText(command.run) } : {}) } };
 }

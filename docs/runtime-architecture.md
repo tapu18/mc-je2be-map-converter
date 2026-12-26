@@ -297,6 +297,7 @@ BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・
 - **初期値**：初期化パックの `rememberedBlocks` に、BE の ID、保存地形の座標と向き、構造物ごとの座標と向きを入れる。
 - **更新**：ランタイムの `setblock`・`fill`・`clone` は、実行の前後のブロックを比べて更新する（`watchRemembered`）。向きが条件に出る `fill … replace`・`clone … filtered` は、BE のコマンドでは選べないため1ブロックずつ実行する（`writeSelected`）。範囲に向きのわからないブロックがあれば、何も書かずに失敗する。`structure load` は回転と反転を向きにも当てる（`rememberStructure`）。
 - **旧 ID を引き継ぐ種類の `clone … filtered`**（#1547）：BE の `clone` は `stone` の条件で花崗岩も写す（`shared-ids.ts` の 12 種類）。範囲に別の種類があるときだけ（`mixesSharedIds`）、同じ `writeSelected` で `typeId` を比べて 1 ブロックずつ写す。なければ BE のコマンドのまま実行する。
+- **範囲が重なる `clone … filtered`・`masked`**（#1587）：Java は失敗し、BE は写す。`force`・`move` がなければ、解決した座標で重なりを調べて失敗させる（`clone-area.ts` の `refusedOverlap`）。登録簿の有無によらない。
 - **破棄**：プレイヤーの設置と破壊、爆発、ほかのブロックへの置き換えで忘れる（`written-blocks.ts` の `forgetFacing`）。ピストンや支えの喪失で消えたボタンの値は残るが、ブロックの種類が違うので使わない。同じ種類を置き直す経路は、上の更新か破棄を必ず通る。
 - **BE のコマンドブロック**：対象を置くか写すチェーンはランタイムへ移す（`movesFacings`）。移せなければ `CMD_FACING_UNTRACKED` を出す。
 - **保存**：変わった座標だけを動的プロパティ `je2be:facing:<次元 x y z>` に書く。変換時の値を忘れたときは `none` を書き、再起動で戻らないようにする。
