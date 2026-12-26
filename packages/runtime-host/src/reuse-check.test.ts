@@ -20,6 +20,7 @@ import { BlockReads } from "./block-reads.ts";
 import { DecodedNbt } from "./decoded-nbt.ts";
 import { EntityRoster } from "./entity-roster.ts";
 import { RuntimeSession } from "./host.ts";
+import { entityByUuid } from "./java-uuid.ts";
 import { probeHooks } from "./probe-hooks.ts";
 import { firstDifference, reuseChecker, shown, type ReuseCounts } from "./probe/reuse-compare.ts";
 import { runtimeEntity } from "./runtime-entity.ts";
@@ -99,6 +100,23 @@ it("reports a decoded value that is not what its text says", () => {
   decoded.read("e", encoded).value.set("a", nbt.int(2));
   decoded.read("e", encoded);
   expect(reports).toEqual([expect.stringMatching(/^decoded nbt e at .*: \.value\.a\.value kept 2, read again 1$/)]);
+});
+
+it("reports a remembered Java UUID that a search answers differently", () => {
+  const uuid = "000005e5-0000-0000-0000-000000000001";
+  const holder = (n: number) => {
+    const entity = add(n);
+    entity.getDynamicProperty = (key: string) => key === "je2be:java_uuid" ? uuid : undefined;
+    entity.dimension = {id: "minecraft:overworld", getEntities: () => [entity]};
+    return entity;
+  };
+  const first = holder(1);
+  entityByUuid(uuid); entityByUuid(uuid);
+  expect([reports, counts]).toEqual([[], {hits: {"java uuid": 1}, mismatches: 0}]);
+  // The remembered entity still answers for itself, but the world no longer lists it.
+  fake.entities.unshift(holder(2)); fake.entities.pop();
+  expect(entityByUuid(uuid)).toBe(first);
+  expect(reports).toEqual([expect.stringMatching(/^java uuid 000005e5-\S+ at .*: value kept "-4294967295", read again "-4294967294"$/)]);
 });
 
 it("reports a score that Bedrock changed behind the session", () => {

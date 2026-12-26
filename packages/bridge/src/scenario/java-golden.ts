@@ -17,7 +17,7 @@ import type { Scenario } from "./types.ts";
 export async function checkJavaGolden(s: Scenario, version: string | undefined, env: NodeJS.ProcessEnv = process.env): Promise<void> {
   const fixed = (JSON.parse(readFileSync(join(repoRoot, "tools/servers.json"), "utf8")) as { java: { version: string } }).java.version;
   const record = env.JE2BE_RECORD === "1";
-  const { state, log } = await runJava(s, await scenarioJavaVersion(version ? { version } : s.java));
+  const { state, log } = await runJava(s, await scenarioJavaVersion(version ? { version } : s.java, !!s.players?.length));
   const recorded = version ?? s.java?.version ?? fixed;
   const golden = readGolden(s, undefined, version);
   if (version && !record && !golden) throw new Error(`${s.id}: Java ${version} の正解データがない`);

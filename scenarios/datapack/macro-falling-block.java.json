@@ -1,0 +1,23 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#left": 0,
+        "#other": 0,
+        "#kind": 1
+      }
+    },
+    "blocks": {
+      "4,-60,10": "minecraft:gold_block",
+      "4,-60,14": "minecraft:oak_log[axis=x]",
+      "4,-60,18": "minecraft:redstone_block",
+      "4,-60,22": "minecraft:sand",
+      "9,-60,10": "minecraft:gold_block",
+      "9,-60,14": "minecraft:oak_log[axis=x]",
+      "9,-60,18": "minecraft:redstone_block",
+      "9,-60,22": "minecraft:sand",
+      "14,-60,10": "minecraft:gold_block"
+    }
+  }
+}

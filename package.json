@@ -31,10 +31,12 @@
     "coverage:owners": "node tools/runtime-coverage-owners.ts",
     "blockers": "node tools/milestone-blockers.ts",
     "flaky": "node tools/flaky-tests.ts",
+    "quarantine": "node tools/quarantine.ts",
     "smoke:corpus": "node tools/smoke-corpus.ts",
     "profile:tick": "node tools/tick-profile.ts",
     "handoff:worlds": "node tools/handoff-worlds.ts",
-    "fuzz:commands": "node tools/command-fuzz.ts"
+    "fuzz:commands": "node tools/command-fuzz.ts",
+    "fuzz:functions": "node tools/command-fuzz-functions.ts"
   },
   "devDependencies": {
     "@minecraft/server": "2.11.0",

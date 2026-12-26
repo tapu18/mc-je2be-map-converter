@@ -171,14 +171,21 @@ export interface SmokeClick {
 /**
  * One step of a work's operations (`handoff:worlds --actions`, #1520). `ticks` is how long the runtime is watched after it.
  * `press` right-clicks a button or a lever, `stand` stays on a pressure plate for `hold` ticks and steps off, and the
- * clicks are on the interaction entity nearest to `at`.
+ * clicks are on the interaction entity nearest to `at`. `break` hits a block with the held item until it is gone, `hold`
+ * takes an item of the hotbar in hand. With `land`, a move fails unless the player stands there afterwards. `expect` does
+ * nothing in the world: it fails unless the work's own state says so within `ticks` (#1595).
  */
 export type PlayerAction = { label?: string; ticks: number } & (
-  | { do: "move"; to: [x: number, y: number, z: number]; dimension?: "overworld" | "nether" | "the_end" }
-  | { do: "press"; at: [x: number, y: number, z: number] }
+  | { do: "move"; to: [x: number, y: number, z: number]; dimension?: "overworld" | "nether" | "the_end"; land?: boolean }
+  | { do: "press" | "break"; at: [x: number, y: number, z: number] }
   | { do: "stand"; at: [x: number, y: number, z: number]; hold: number }
   | { do: "right_click" | "left_click"; at: [x: number, y: number, z: number] }
-  | { do: "wait" });
+  | { do: "hold"; item: string }
+  /** `key` is an entry at the root of the storage. `block` is a Bedrock block type. */
+  | { do: "expect"; storage: string; key: string; value: number | string }
+  | { do: "expect"; at: [x: number, y: number, z: number]; block: string }
+  | { do: "wait" }
+  | { do: "jump" });
 
 /** What happened from the start of one action to the end of its `ticks`. */
 export interface ActionResult {

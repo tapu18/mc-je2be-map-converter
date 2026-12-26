@@ -73,6 +73,7 @@ jobs:
     outputs:
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
+      full: ${{ steps.plan.outputs.full }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -188,6 +189,10 @@ jobs:
           if [[ "$PLAN_RESULT" != success ]]; then exit 1; fi
           if [[ "$HAS_JOBS" == true && "$SERVERS_RESULT" == success ]] || [[ "$HAS_JOBS" == false && "$SERVERS_RESULT" == skipped ]]; then exit 0; fi
           exit 1
+      # 上の step が成功したときだけ付く。main を取り込んだだけの次の更新で全件を省く根拠（#1688）。名前は tools/server-test-plan.ts の fullVerifiedStep
+      - name: 全件に成功した印
+        if: needs.plan.outputs.full == 'true'
+        run: echo "ci:full の全件に成功しました（全件に成功した head へ main を取り込んだだけの更新を含む）。"
       - uses: actions/checkout@v7
         if: always()
       - uses: actions/setup-node@v7

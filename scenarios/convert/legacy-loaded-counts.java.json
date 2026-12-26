@@ -1,0 +1,47 @@
+{
+  "java": "1.20.4",
+  "state": {
+    "scores": {
+      "t": {
+        "#merge_armor.now": 1,
+        "#summon_passenger": 5,
+        "#merge_short.now": 6,
+        "#summon_head": 1,
+        "#summon_uncounted": 0,
+        "#merge_uncounted.left": 0,
+        "#text_filter": 1,
+        "#text_inventory": 1,
+        "#summon_chest": 1,
+        "#text_block.same": 0,
+        "#summon_hand": 4,
+        "#summon_offhand": 9,
+        "#summon_legs": 1,
+        "#merge_root": 1,
+        "#merge_inventory.now": 6,
+        "#merge_hand.now": 4,
+        "#merge_short": 1,
+        "#text_hand.same": 0,
+        "#text_other.same": 0,
+        "#text_nested.same": 0,
+        "#merge_hand": 1,
+        "#merge_wrapped.now": 4,
+        "#merge_root.now": 2,
+        "#text_hand": 1,
+        "#text_other": 1,
+        "#summon_feet": 1,
+        "#text_nested": 1,
+        "#merge_armor": 1,
+        "#text_item.same": 0,
+        "#text_block": 1,
+        "#merge_wrapped": 1,
+        "#merge_uncounted": 1,
+        "#text_item": 1,
+        "#summon_wrapped": 4,
+        "#merge_inventory.size": 2,
+        "#merge_inventory": 1,
+        "#text_inventory.same": 0,
+        "#text_filter.same": 0
+      }
+    }
+  }
+}
