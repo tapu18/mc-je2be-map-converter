@@ -1,7 +1,10 @@
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { expect, it } from "vitest";
 import { MappingLookup, type MappingTables } from "@je2be/core";
-import { commandMappings, fluidPredicateRows, terrainCommandMappings } from "./chunker-block-mappings.ts";
+import { commandMappings, fluidPredicateRows, terrainCommandMappings, writeChunkerBlockMappings } from "./chunker-block-mappings.ts";
 import { GEYSER_SOURCE } from "./geyser-source.ts";
 
 it("keeps the Geyser state when the terrain conversion does not match the audit", () => {
@@ -51,4 +54,34 @@ it("places and reads a lever as powered exactly when open_bit is set", () => {
     expect(mappings.blockReadMappings()["minecraft:lever"]!.filter(([states]) => states.open_bit === true).map(([, , java]) => java.powered)).toEqual(["true", "true"]);
     expect(mappings.block("minecraft:lever", { face: "floor", facing: "south", powered: "true" })).toMatchObject({ target: { states: { lever_direction: "up_north_south", open_bit: true } } });
   }
+});
+
+it("places the growth of a pitcher crop and the level of a cauldron that Bedrock uses for them (#1521)", () => {
+  const row = (id: string, states: Record<string, string>, bedrock: string, be: Record<string, string | number | boolean>) =>
+    ({ java: { id: `minecraft:${id}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: be } });
+  const blocks = [
+    ...[0, 1, 3, 5, 7].map((growth, age) => row("pitcher_crop", { age: String(age), half: "lower" }, "pitcher_crop", { growth, upper_block_bit: false })),
+    row("cauldron", {}, "cauldron", { cauldron_liquid: "water", fill_level: 0 }),
+    ...[3, 4, 6].map((fill_level, i) => row("water_cauldron", { level: String(i + 1) }, "cauldron", { cauldron_liquid: "water", fill_level })),
+  ];
+  const mappings = commandMappings({ schemaVersion: 1, source: GEYSER_SOURCE, blocks, items: [] });
+  for (let age = 0; age < 5; age++) expect(mappings.block("minecraft:pitcher_crop", { age: String(age), half: "lower" })).toMatchObject({ target: { states: { growth: age, upper_block_bit: false } } });
+  for (const level of [1, 2, 3]) expect(mappings.block("minecraft:water_cauldron", { level: String(level) })).toMatchObject({ target: { states: { fill_level: level * 2 } } });
+  expect(mappings.block("minecraft:cauldron")).toMatchObject({ target: { states: { fill_level: 0 } } });
+});
+
+it("corrects the terrain of the blocks that the input's own Chunker mappings do not name", () => {
+  const dir = mkdtempSync(join(tmpdir(), "je2be-chunker-mappings-")), output = join(dir, "out.json");
+  const rules = () => (JSON.parse(readFileSync(output, "utf8")) as { identifiers: { old_identifier: string; old_state_values?: Record<string, string>; new_state_values?: Record<string, unknown> }[] }).identifiers;
+  try {
+    writeChunkerBlockMappings(dir, output);
+    expect([...new Set(rules().map(rule => rule.old_identifier))]).toEqual(["minecraft:lever", "minecraft:bamboo", "minecraft:sweet_berry_bush"]);
+    // Chunker swaps the thickness (`age`) and `stage`.
+    expect(rules().find(rule => rule.old_identifier === "minecraft:bamboo" && rule.old_state_values?.age === "1" && rule.old_state_values.stage === "0")?.new_state_values).toMatchObject({ bamboo_stalk_thickness: "thick" });
+    const own = { old_identifier: "minecraft:bamboo", new_identifier: "minecraft:stone" };
+    writeFileSync(join(dir, "block_mappings.chunker.json"), JSON.stringify({ identifiers: [own] }));
+    writeChunkerBlockMappings(dir, output);
+    expect(rules().filter(rule => rule.old_identifier === "minecraft:bamboo")).toEqual([own]);
+    expect(rules().some(rule => rule.old_identifier === "minecraft:sweet_berry_bush")).toBe(true);
+  } finally { rmSync(dir, { recursive: true, force: true }); }
 });

@@ -19,6 +19,8 @@ export const scheduledParallel = 12;
 export const nightlyCron = "23 18 * * *";
 /** PR でも全件を流すラベル */
 export const fullLabel = "ci:full";
+/** ci:full の PR で全件に成功した印。ci.yml の「servers / result」ジョブの step 名と同じ値にする（#1688） */
+export const fullVerifiedStep = "全件に成功した印";
 
 /**
  * 製品と共有のコードを変えた PR で流す、代表的な経路の小さなスモーク（#1343）。1 ジョブで、準備を含めて 5 分以内にする。
@@ -445,7 +447,7 @@ export async function mergeOnlyUpdate(
   } catch (error) {
     return { skip: false, reason: `第 1 親 ${parent} の pull_request の CI を確かめられない（${error}）` };
   }
-  if (!run) return { skip: false, reason: `第 1 親 ${parent} の最新の pull_request の CI が成功していない` };
+  if (!run) return { skip: false, reason: `第 1 親 ${parent} の最新の pull_request の CI が成功していない（${fullLabel} の PR では、全件に成功した印がない場合を含む）` };
   return { skip: true, head, parent, main, run };
 }
 
@@ -454,13 +456,21 @@ export async function mergeOnlyUpdate(
  * 失敗・取消・未完了・実行なしは undefined。API の失敗は例外。
  * 最新だけを見るのは、成功の後に再実行が失敗・実行中なら検証済みとみなさないため。
  * 実機テストをこの規則で省いた実行の成功も認める（その実行の第 1 親が検証済みのため）。
+ * full（ci:full の PR）なら、全件に成功した印がある実行だけを認める。スモークの成功の後にラベルを付けた PR で、全件を必ず 1 回流すため（#1688）。
  */
-export async function pullRequestVerified(head: string, env: NodeJS.ProcessEnv = process.env): Promise<string | undefined> {
+export async function pullRequestVerified(head: string, env: NodeJS.ProcessEnv = process.env, full = false): Promise<string | undefined> {
   const { workflow_runs: runs } = await githubApi(`actions/workflows/ci.yml/runs?event=pull_request&head_sha=${head}&per_page=100`, env) as {
     workflow_runs: { id: number; head_sha: string; event: string; status: string; conclusion: string | null; html_url: string }[];
   };
   const latest = runs.filter((run) => run.head_sha === head && run.event === "pull_request").sort((a, b) => b.id - a.id)[0];
-  return latest?.status === "completed" && latest.conclusion === "success" ? latest.html_url : undefined;
+  if (latest?.status !== "completed" || latest.conclusion !== "success") return undefined;
+  if (!full) return latest.html_url;
+  const { jobs } = await githubApi(`actions/runs/${latest.id}/jobs?per_page=100`, env) as {
+    jobs: { name: string; steps?: { name: string; conclusion: string | null }[] }[];
+  };
+  const marked = jobs.some(({ name, steps }) => name === "servers / result"
+    && steps?.some((step) => step.name === fullVerifiedStep && step.conclusion === "success"));
+  return marked ? latest.html_url : undefined;
 }
 
 if (import.meta.main) {
@@ -482,8 +492,8 @@ if (import.meta.main) {
     // 標準出力は matrix の JSON だけにする。Actions は標準エラーの注釈も読む。
     console.error(`::notice::${unmeasured.length} server test files use the default estimate. Update with: node tools/update-server-test-durations.ts <main run ID>... (${unmeasured.join(", ")})`);
   }
-  const merge = pullRequest && !full
-    ? await mergeOnlyUpdate(process.env.HEAD_SHA, base, process.env.BASE_REF, (parent) => pullRequestVerified(parent))
+  const merge = pullRequest
+    ? await mergeOnlyUpdate(process.env.HEAD_SHA, base, process.env.BASE_REF, (parent) => pullRequestVerified(parent, process.env, full))
     : undefined;
   const report = (text: string) => {
     console.error(text);
@@ -494,7 +504,7 @@ if (import.meta.main) {
   } else if (merge) {
     report(`main を取り込んだだけの更新ではないため、通常どおり実機テストを選びます: ${merge.reason}`);
   }
-  if (full) report(`${fullLabel} ラベルがあるため、実機テストの全件を流します。`);
+  if (full && !merge?.skip) report(`${fullLabel} ラベルがあるため、実機テストの全件を流します。`);
   if (event === "push") report("main への push は check だけを流します。実機テストの全件は定期実行が流します（#1343）。");
   if (lastFull && changed?.length === 0) report(`前回成功した全件（${lastFull}）から Markdown 以外の変更がないため、実機テストを省きました（#1343）。`);
   const scenarios = loadScenarios();
@@ -504,5 +514,5 @@ if (import.meta.main) {
     loadPlaytestScenarios().map(({ id }) => id), durations, measurementChanges, javaRuns);
   const matrix = JSON.stringify({ include: jobs });
   console.log(matrix);
-  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${matrix}\nhas_jobs=${jobs.length > 0}\n`);
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `matrix=${matrix}\nhas_jobs=${jobs.length > 0}\nfull=${full}\n`);
 }

@@ -38,7 +38,7 @@ export interface ReuseObserver {
   /** `kept` is about to be used for `what`. `again` reads the same thing without anything kept, and changes nothing. */
   hit(kind: ReuseKind, what: string, kept: unknown, again: () => unknown): void;
 }
-export type ReuseKind = "entities" | "entity" | "block states" | "block nbt" | "decoded nbt" | "scores";
+export type ReuseKind = "entities" | "entity" | "block states" | "block nbt" | "decoded nbt" | "java uuid" | "scores";
 
 /** Leaves out function lines that would change nothing (#1593, `probe/line-skips.ts`). Works between `begin` and `end` of a tick. */
 export interface LineSkipper extends LineObserver, SelectionObserver {
