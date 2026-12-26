@@ -1,0 +1,87 @@
+{
+  "description": "setblock・fill・clone だけが続く行の途中で、砂や壺を置いて動かす（#1692）。落ちた後の砂の種類（BlockState）を、clone で動かした砂・後の行で消した砂・途中で支えを失った砂・replace で替わった砂利で数える。中身入りの壺は、壺がないと確かめた範囲へ clone と setblock で置いてから、後の行で置き換え・移動・上書きし、アイテムが落ちないことと、残った壺の中身を見る。destroy の行だけは落とす",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "fill 0 -60 0 40 -60 12 stone",
+    "setblock 22 -20 4 stone",
+    "setblock 22 -19 4 red_sand",
+    "setblock 22 -18 4 sand",
+    "setblock 4 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 12 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:3}}",
+    "setblock 20 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:4}}",
+    "setblock 50 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:5}}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:sand": [
+        "fill 3 -20 4 27 -20 5 air replace dirt",
+        "setblock 4 -20 4 sand",
+        "clone 4 -20 4 4 -20 4 8 -20 4",
+        "setblock 4 -20 4 air",
+        "fill 12 -20 4 14 -20 4 red_sand",
+        "fill 12 -20 4 14 -20 4 gravel replace sand",
+        "fill 13 -20 4 13 -20 4 gravel replace red_sand",
+        "setblock 18 -20 4 gravel",
+        "clone 18 -20 4 18 -20 4 18 -18 4 replace move",
+        "setblock 18 -19 4 stone",
+        "setblock 18 -19 4 air",
+        "fill 22 -20 4 22 -20 4 air",
+        "setblock 26 -20 4 sand",
+        "setblock 26 -20 4 stone",
+        "setblock 30 -20 4 sand",
+        "execute if block 30 -20 4 sand run setblock 30 -20 4 red_sand",
+        "setblock 34 -20 4 gravel",
+        "scoreboard players add #ran t 1"
+      ],
+      "t:count": [
+        "execute store result score #sand t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:sand\"}]",
+        "execute store result score #red t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:red_sand\"}]",
+        "execute store result score #gravel t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:gravel\"}]"
+      ],
+      "t:pot": [
+        "fill 2 -60 22 48 -60 26 stone replace dirt",
+        "fill 6 -60 24 10 -60 24 air",
+        "clone 4 -60 24 4 -60 24 8 -60 24",
+        "setblock 8 -60 24 stone",
+        "clone 12 -60 24 12 -60 24 16 -60 24 replace move",
+        "fill 16 -60 24 17 -60 24 stone",
+        "clone 20 -60 24 20 -60 24 24 -60 24",
+        "clone 24 -60 24 24 -60 24 28 -60 24",
+        "clone 28 -60 24 28 -60 24 32 -60 24",
+        "clone 8 -60 24 8 -60 24 24 -60 24",
+        "fill 28 -60 24 29 -60 24 air",
+        "setblock 36 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:6}}",
+        "fill 35 -60 24 37 -60 24 stone",
+        "setblock 40 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:7}}",
+        "clone 40 -60 24 40 -60 24 44 -60 24",
+        "setblock 40 -60 24 air",
+        "execute store result score #dropped t if entity @e[type=item]",
+        "execute store result score #hops t run data get block 32 -60 24 item.count",
+        "execute store result score #copied t run data get block 44 -60 24 item.count",
+        "execute store result score #kept t run data get block 4 -60 24 item.count"
+      ],
+      "t:destroy": [
+        "setblock 50 -60 26 stone",
+        "setblock 50 -60 24 air destroy",
+        "execute store success score #destroyed t if entity @e[type=item]"
+      ]
+    }
+  },
+  "actions": [
+    { "run": "function t:sand" },
+    { "ticks": 5 },
+    { "run": "function t:count" },
+    { "ticks": 80 },
+    { "run": "function t:pot" },
+    { "ticks": 10 },
+    { "run": "execute store result score #dropped_later t if entity @e[type=item]" },
+    { "run": "function t:destroy" },
+    { "ticks": 2 }
+  ],
+  "observe": {
+    "scores": ["t"],
+    "blocks": [{ "from": [2, -59, 4], "to": [38, -58, 4] }, { "from": [2, -20, 4], "to": [38, -18, 4] }, { "from": [2, -60, 24], "to": [50, -60, 24] }]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": ["scores.t", "blocks"]
+}

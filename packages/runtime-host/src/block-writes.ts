@@ -46,6 +46,13 @@ function affected(origin: Position | undefined, command: string): Bounds[] | und
   }
 }
 
+/** The box that a plain `clone` reads, or undefined when it is not known. */
+export function clonedBounds(origin: Position | undefined, command: string): Bounds | undefined {
+  if (!command.startsWith("clone ")) return;
+  const tokens = command.split(" "), from = position(tokens.slice(1), origin), to = position(tokens.slice(4), origin);
+  return from && to && {from, to};
+}
+
 /** Whether a command that the runtime delegates can replace blocks. */
 export function writesBlocks(command: string): boolean {
   const terminal = command.startsWith("execute ") ? command.split(" run ", 2)[1] : command;

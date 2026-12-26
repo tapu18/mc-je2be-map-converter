@@ -1,6 +1,7 @@
 import { BlockVolume, system, world, type Block, type Dimension, type Entity, type ItemStack, type Vector3 } from "@minecraft/server";
-import type { Position } from "@je2be/core/host";
-import { breaksBlocks, contains, placesTemplate, writesBlocks, writtenBounds, type Bounds } from "./block-writes.ts";
+import { BEDROCK_BLOCK_LIMIT, dimensionId, type Position } from "@je2be/core/host";
+import { breaksBlocks, clonedBounds, contains, placesTemplate, writesBlocks, writtenBounds, type Bounds } from "./block-writes.ts";
+import { blockBox, volume } from "./fill-split.ts";
 import { attempt } from "./host-result.ts";
 
 // The item inside a decorated pot (#1033). No script API exposes it, so a copy of the pot is broken and its drops are read,
@@ -138,11 +139,63 @@ function potsIn(dimension: Dimension, boxes: readonly Bounds[]): Vector3[] {
 }
 
 /**
+ * Chunk sections by whether they hold no pot, while lines that only write blocks follow each other (#1692). A query of a
+ * whole section costs as much as one of a few blocks, and answers for the next lines too. Undefined outside such a run.
+ */
+let potFree: Map<string, boolean> | undefined;
+export function potFreeRun(open: boolean): void { potFree = open ? new Map() : undefined; }
+
+/** The box in whole sections. */
+const sectionsOf = ({from, to}: Bounds): Bounds => {
+  const box = blockBox([from, to]);
+  return {from: box.from.map(n => n >> 4) as Position, to: box.to.map(n => n >> 4) as Position};
+};
+function sectionKeys(dimension: string, {from, to}: Bounds): string[] {
+  const keys: string[] = [], id = dimensionId(dimension);
+  for (let x = from[0]; x <= to[0]; x++) for (let y = from[1]; y <= to[1]; y++) for (let z = from[2]; z <= to[2]; z++) keys.push(`${id} ${x} ${y} ${z}`);
+  return keys;
+}
+
+/** Whether the run already knows, or now finds, that no pot is near the boxes. False says nothing. */
+function noPotsNear(dimension: string, boxes: readonly Bounds[]): boolean {
+  const known = potFree;
+  return !!known && boxes.every(box => {
+    const sections = sectionsOf(box);
+    if (volume(sections) * 4096 > BEDROCK_BLOCK_LIMIT) return false;
+    const keys = sectionKeys(dimension, sections);
+    if (keys.some(key => !known.has(key))) {
+      const whole = {from: sections.from.map(n => n * 16) as Position, to: sections.to.map(n => n * 16 + 15) as Position};
+      const pots = attempt(() => potsIn(world.getDimension(dimension), [whole]));
+      if (!pots.ok) return false;
+      for (const key of keys) known.set(key, true);
+      for (const {x, y, z} of pots.value) known.set(sectionKeys(dimension, sectionsOf({from: [x, y, z], to: [x, y, z]}))[0]!, false);
+    }
+    return keys.every(key => known.get(key));
+  });
+}
+
+/** A write may have put a pot into the boxes, or anywhere. */
+export function potsMayBeIn(dimension: string, boxes: readonly Bounds[] | undefined): void {
+  if (!potFree?.size) return;
+  if (!boxes) { potFree.clear(); return; }
+  for (const box of boxes) for (const key of sectionKeys(dimension, sectionsOf(box))) potFree.delete(key);
+}
+/** The same for a delegated command, asked before it runs: a `clone` can move the pots of its source. */
+export function mayPlacePot(dimension: string, origin: Position | undefined, command: string): boolean {
+  if (!potFree) return false;
+  if (command.includes("decorated_pot") || placesTemplate(command)) return true;
+  if (!/(?:^| run )clone /.test(command)) return false;
+  const source = clonedBounds(origin, command);
+  return !source || !noPotsNear(dimension, [source]);
+}
+
+/**
  * Java deletes the item of a pot that another block replaces; Bedrock drops it (#1167). It appears in the block of the pot
  * during the write, while what neighbors drop comes in a later tick (poc/pot-replace). Call the result right after the write.
  * `template`: a structure template wrote the blocks.
  */
 export function watchPots(dimension: string, boxes: readonly Bounds[], template = false): (() => void) | undefined {
+  if (noPotsNear(dimension, boxes)) return;
   const found = attempt(() => {
     const target = world.getDimension(dimension);
     return potsIn(target, boxes).map(at => ({target, at, before: new Set(dropsAt(target, at).map(entity => entity.id))}));
