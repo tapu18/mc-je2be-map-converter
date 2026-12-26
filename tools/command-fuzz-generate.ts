@@ -25,7 +25,7 @@ class Random {
   private state: number;
   /** 1.21.5 より前の SNBT で書く。型の混ざったリストと、文字列になる数の書き方を、わざと混ぜる値のほかには作らない。 */
   readonly legacy: boolean;
-  constructor(seed: number, index: number, legacy: boolean) {
+  constructor(seed: number, index: number, legacy = false) {
     this.legacy = legacy;
     this.state = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(index + 1, 0xc2b2ae35)) >>> 0;
   }
