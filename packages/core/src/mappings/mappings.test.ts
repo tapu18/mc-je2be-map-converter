@@ -151,7 +151,7 @@ describe("mapping lookup", () => {
     const block = (java: string, bedrock: string, states: Record<string, string> = {}, bedrockStates: Record<string, string | number> = {}) =>
       ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: bedrockStates } });
     const lookup = new MappingLookup({ ...tables(), blocks: [
-      block("air", "air"), block("cave_air", "air"), block("kelp", "kelp"), block("kelp_plant", "kelp"),
+      block("air", "air"), block("cave_air", "air"), block("kelp", "kelp"), block("kelp_plant", "kelp"), block("sand", "sand"), block("quicksand", "sand"),
       block("glass", "glass", {}, { tint: 0 }), block("tinted_glass", "glass", {}, { tint: 1 }),
       ...["false", "true"].flatMap(waterlogged => ["1", "2"].map(distance => block("leaves", "leaves", { waterlogged, distance }))),
     ] });
@@ -159,12 +159,66 @@ describe("mapping lookup", () => {
     const exact = { ambiguous: [], lost: [], unmapped: [] };
     expect(lookup.blockTagProblems(ids("kelp", "kelp_plant", "glass", "leaves"))).toEqual(exact);
     expect(lookup.blockTagProblems(ids("cave_air"))).toEqual(exact);
-    expect(lookup.blockTagProblems(ids("kelp_plant", "grass"))).toEqual({ ambiguous: ["minecraft:kelp"], lost: [], unmapped: ["minecraft:grass"] });
+    expect(lookup.blockTagProblems(ids("sand", "grass"))).toEqual({ ambiguous: ["minecraft:sand"], lost: [], unmapped: ["minecraft:grass"] });
+    // The block beside a vine tells its stem from its tip (#1569).
+    expect(lookup.blockTagProblems(ids("kelp_plant"))).toEqual(exact);
     // The runtime reads waterlogging beside the Bedrock states, but nothing tells the leaves' distance.
     expect(lookup.blockTagProblems(ids("leaves"), { waterlogged: "true" })).toEqual(exact);
     expect(lookup.blockTagProblems(ids("leaves"), { distance: "1" })).toEqual({ ambiguous: [], lost: [{ id: "minecraft:leaves", states: ["distance"] }], unmapped: [] });
     // The other row differs in both states, and only the lost one is named.
     expect(lookup.blockTagProblems(ids("leaves"), { distance: "1", waterlogged: "true" }).lost).toEqual([{ id: "minecraft:leaves", states: ["distance"] }]);
+  });
+
+  it("reads the direction of a hanging sign from the state that Bedrock turns it by (#1569)", () => {
+    const sign = (id: string, states: Record<string, string>, attached_bit: boolean, facing_direction: number, ground_sign_direction: number) =>
+      ({ java: { id: `minecraft:oak_${id}`, states }, bedrock: { id: "minecraft:oak_hanging_sign", states: { attached_bit, facing_direction, ground_sign_direction, hanging: id === "hanging_sign" } } });
+    const lookup = new MappingLookup({ ...tables(), blocks: [
+      ...[3, 4, 2, 5].flatMap((facing, i) => Array.from({ length: 4 }, (_, n) => String(i * 4 + n)).flatMap((rotation) => [true, false].map((attached) =>
+        sign("hanging_sign", { attached: String(attached), rotation }, attached, facing, Number(rotation))))),
+      ...Object.entries({ north: 2, south: 3, west: 4, east: 5 }).map(([facing, be]) => sign("wall_hanging_sign", { facing }, false, be, 0)),
+    ] });
+    const read = (hanging: boolean, attached_bit: boolean, facing_direction: number, ground_sign_direction: number) => {
+      const observed: Record<string, unknown> = { hanging, attached_bit, facing_direction, ground_sign_direction };
+      return lookup.blockReadMappings()["minecraft:oak_hanging_sign"]!.filter(([states]) => Object.entries(states).every(([k, v]) => observed[k] === v)).map(([, id, states]) => [id.replace("minecraft:oak_", ""), states]);
+    };
+    // As a Bedrock player places them, then as the terrain converter writes them.
+    expect(read(true, true, 0, 9)).toEqual([["hanging_sign", { attached: "true", rotation: "9" }]]);
+    expect(read(true, true, 2, 9)).toEqual([["hanging_sign", { attached: "true", rotation: "9" }]]);
+    for (const direction of [0, 8]) expect(read(true, false, 2, direction)).toEqual([["hanging_sign", { attached: "false", rotation: "8" }]]);
+    expect(read(true, false, 3, 0)).toEqual([["hanging_sign", { attached: "false", rotation: "0" }]]);
+    expect(read(true, false, 3, 3)).toEqual([["hanging_sign", { attached: "false", rotation: "3" }]]);
+    for (const direction of [0, 2]) expect(read(false, false, 2, direction)).toEqual([["wall_hanging_sign", { facing: "north" }]]);
+    expect(lookup.blockPredicate("minecraft:oak_wall_hanging_sign", { facing: "north" })).toMatchObject({ target: { states: { hanging: false, facing_direction: 2 } } });
+    expect(lookup.blockPredicateTargets("minecraft:oak_hanging_sign", { attached: "false", rotation: "8" })).toMatchObject({ targets: [{ states: { ground_sign_direction: 8 } }, { states: { ground_sign_direction: 0 } }] });
+  });
+
+  it("leaves the signal of a bell and the parts of a vine to the runtime (#1569)", () => {
+    const row = (id: string, states: Record<string, string>, bedrock: string, be: Record<string, string | number | boolean>) =>
+      ({ java: { id: `minecraft:${id}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: be } });
+    const lookup = new MappingLookup({ ...tables(), blocks: [
+      ...["true", "false"].flatMap((powered) => ["north", "south"].map((facing) => row("bell", { powered, facing }, "bell", { direction: facing === "north" ? 0 : 2, toggle_bit: powered === "true" }))),
+      ...[0, 1].map((age) => row("kelp", { age: String(age) }, "kelp", { kelp_age: age })), row("kelp_plant", {}, "kelp", { kelp_age: 0 }),
+    ] });
+    expect(lookup.blockPredicate("minecraft:bell", { powered: "true" })).toEqual({ status: "inexact", reason: "collapsed-states" });
+    expect(lookup.runtimeBlockPredicate("minecraft:bell", { powered: "true" })).toBeUndefined();
+    expect(lookup.lostConditionStates("minecraft:bell", { powered: "true" })).toEqual([]);
+    expect(lookup.runtimeBlockPredicate("minecraft:bell", { facing: "south" })).toEqual({ id: "minecraft:bell", states: { direction: 2 } });
+    expect(lookup.blockReadMappings()["minecraft:kelp"]).toContainEqual([{}, "minecraft:kelp_plant", {}]);
+    for (const id of ["minecraft:kelp", "minecraft:kelp_plant"]) expect(lookup.runtimeBlockPredicate(id)).toBeUndefined();
+  });
+
+  it("reads cave vines with berries as a stem or a tip whichever ID Bedrock has (#1569)", () => {
+    const vine = (id: string, states: Record<string, string>, bedrock: string, age: number) => ({ java: { id: `minecraft:${id}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: { growing_plant_age: age } } });
+    const lookup = new MappingLookup({ ...tables(), blocks: ["true", "false"].flatMap((berries) => [
+      ...[0, 1].map((age) => vine("cave_vines", { age: String(age), berries }, berries === "true" ? "cave_vines_head_with_berries" : "cave_vines", age)),
+      vine("cave_vines_plant", { berries }, berries === "true" ? "cave_vines_body_with_berries" : "cave_vines", 0),
+    ]) });
+    const rows = lookup.blockReadMappings();
+    for (const id of ["head", "body"]) expect(rows[`minecraft:cave_vines_${id}_with_berries`]).toEqual([
+      [{ growing_plant_age: 0 }, "minecraft:cave_vines", { age: "0", berries: "true" }], [{ growing_plant_age: 1 }, "minecraft:cave_vines", { age: "1", berries: "true" }],
+      [{}, "minecraft:cave_vines_plant", { berries: "true" }],
+    ].sort());
+    expect(lookup.blockPredicateTargets("minecraft:cave_vines")).toEqual({ status: "mapped", targets: ["head_with_berries", "body_with_berries", ""].map((part) => ({ id: `minecraft:cave_vines${part && "_" + part}`, states: {} })) });
   });
 
   it("reads the extended state of pistons outside the block states (#1421)", () => {
@@ -182,7 +236,7 @@ describe("mapping lookup", () => {
     const block = (java: string, bedrock: string, states: Record<string, string> = {}, bedrockStates: Record<string, string | number> = {}) =>
       ({ java: { id: `minecraft:${java}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: bedrockStates } });
     const lookup = new MappingLookup({ ...tables(), blocks: [
-      block("air", "air"), block("cave_air", "air"), block("kelp", "kelp"), block("kelp_plant", "kelp"), block("stone", "stone"),
+      block("air", "air"), block("cave_air", "air"), block("kelp", "kelp"), block("kelp_plant", "kelp"), block("sand", "sand"), block("quicksand", "sand"), block("stone", "stone"),
       block("glass", "glass", {}, { tint: 0 }), block("tinted_glass", "glass", {}, { tint: 1 }),
       ...["x", "y"].map(axis => block("log", "log", { axis }, { axis })), ...["1", "2"].map(distance => block("leaves", "leaves", { distance })),
     ] });

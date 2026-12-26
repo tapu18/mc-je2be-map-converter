@@ -49,7 +49,7 @@ export function readPackFile(reader: PackReader, key: string, bytes: Buffer): vo
     const match = kind.needsRewrite && !reader.rewrite ? null : kind.pattern.exec(key);
     if (!match) continue;
     const [, namespace, directory, path] = match;
-    const expected = kind.directories[reader.grammar.source.functionDirectory === "functions" ? 0 : 1];
+    const expected = directoryFor(kind, reader.grammar.source.functionDirectory);
     if (directory !== expected) omitted.add(`${kind.parent ?? ""}${directory}`);
     else kind.read(reader, { key, namespace: namespace!, id: `${namespace}:${path}`, bytes });
     return;
@@ -57,6 +57,19 @@ export function readPackFile(reader: PackReader, key: string, bytes: Buffer): vo
   if (readFunctionFile(reader, key, bytes)) return;
   const directory = unreadResourceDirectory(key);
   if (directory) omitted.add(directory);
+}
+
+type FunctionDirectory = "function" | "functions";
+const directoryFor = (kind: ResourceKind, functions: FunctionDirectory) => kind.directories[functions === "functions" ? 0 : 1];
+
+/** Which corpus source a file is, if a version with this function directory reads it (`tools/select-pack-files.ts`, #1641). */
+export function corpusSource(key: string, functions: FunctionDirectory): "fn" | "predicate" | "advancement" | undefined {
+  // Java also reads `functions/.mcfunction`, as the function `<namespace>:` (#1637).
+  const [, directory] = /^data\/[^/]+\/(functions?)\/.*\.mcfunction$/.exec(key) ?? [];
+  if (directory) return directory === functions ? "fn" : undefined;
+  const kind = resourceKinds.find(kind => kind.pattern.test(key));
+  const source = (["predicate", "advancement"] as const).find(name => name === kind?.directories[1]);
+  return source && kind!.pattern.exec(key)![2] === directoryFor(kind!, functions) ? source : undefined;
 }
 
 /**
