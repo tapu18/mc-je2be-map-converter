@@ -20,5 +20,6 @@ export const structureTemplates: InitPackData["structureTemplates"];
 export const templateContents: InitPackData["templateContents"];
 export const savedForceload: InitPackData["savedForceload"];
 export const maxBlockModifications: InitPackData["maxBlockModifications"];
+export const itemListArrays: InitPackData["itemListArrays"];
 export const displayModels: InitPackData["displayModels"];
 export const recipes: InitPackData["recipes"];

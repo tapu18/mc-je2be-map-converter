@@ -56,6 +56,7 @@ export interface WriteInitPackOptions {
   /** Tier3 の BE 側の実装（#1152） */
   rewrites?: readonly BedrockRewrite[];
   maxBlockModifications?: number;
+  itemListArrays?: boolean;
   loot?: Pick<SavedLoot, "runtime" | "files">;
 }
 
@@ -72,7 +73,7 @@ function fallingBlocks(commands: unknown): BedrockBlockState[] {
 export function writeInitPack(worldDir: string, options: WriteInitPackOptions = {}): DisplayCommandWarning[] {
   const {
     objectives = [], entities = [], datapacks, storageData = "[]", nativeCommands = [], chains = {}, items = [], lecterns, blockStates, macroBlocks, rememberedBlocks, movingBlocks = [], minedBlocks = [],
-    signClicks = [], savedForceload = [], templates, containerLocks = [], loads, recipes, rewrites = [], maxBlockModifications, loot,
+    signClicks = [], savedForceload = [], templates, containerLocks = [], loads, recipes, rewrites = [], maxBlockModifications, itemListArrays, loot,
   } = options;
   // LOAD blocks bring their own entities, with other models and sizes (#1067).
   const templateEntities = (loads?.templateContents ?? []).flatMap(([, contents]) => contents.entities);
@@ -86,6 +87,7 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
     lecternIds: [...(lecterns?.ids ?? [])], signClicks, ...(containerLocks.length && {containerLocks}), ...(loot?.runtime.length && {savedLoot: loot.runtime}), ...loads, ...(blockStates && {blockStates}), ...(macroBlocks && {macroBlocks}), ...(rememberedBlocks && {rememberedBlocks}), ...(movingBlocks.length && {movingBlocks: movingBlocks.map(({id, states}): [string, number] => [id, states.length])}), ...(commands.includes("BlockState") && {fallingBlocks: true as const}), ...(minedBlocks.length && {minedBlocks}), ...(recipes && {recipes: recipes.known}),
     ...(savedForceload.length && {savedForceload}),
     ...(maxBlockModifications !== undefined && {maxBlockModifications}),
+    ...(itemListArrays && {itemListArrays: true as const}),
     ...(modelIds.length && {displayModels: modelIds}),
   });
   const script = readFileSync(RUNTIME_HOST_BUNDLE, "utf8") + scriptData;

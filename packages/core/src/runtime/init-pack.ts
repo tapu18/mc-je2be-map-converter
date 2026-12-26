@@ -124,11 +124,13 @@ export interface InitPackData {
   savedForceload?: SavedForceloadArea[];
   /** The saved `max_block_modifications`, unless it is Java's default (#1016). */
   maxBlockModifications?: number;
+  /** Items turn number lists of `custom_data` into arrays: Java 1.20.5 to 1.21.4 (#1619). */
+  itemListArrays?: true;
   /** モデルの種類と内容から、リソースパック内の選択番号を引く。 */
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "movingBlocks", "fallingBlocks", "minedBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "movingBlocks", "fallingBlocks", "minedBlocks", "recipes", "savedForceload", "maxBlockModifications", "itemListArrays", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

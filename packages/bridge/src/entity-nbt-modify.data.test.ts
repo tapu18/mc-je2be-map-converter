@@ -63,7 +63,7 @@ it("leaves the entity alone when nothing changes or a selected tag cannot take t
     ["data.o append value 1", "expected a list at the target path"], ["data.rows[].v append value 1", "expected a list at the target path"],
     ["data.rows[].v merge value {z:1}", "expected a compound at the target path"],
     ["data.list insert 2 value 1", "invalid list index: 2"], ["data.list insert -3 value 1", "invalid list index: -3"],
-    ["data.array append value 1", "unsupported entity NBT: inserting into typed arrays is not supported"],
+    ["data.array insert 2 value 1", "invalid list index: 2"], ["data.array append value \"x\"", "nothing changed"],
     ["Tags merge value {a:1}", "expected a compound at the target path"],
   ] as const) expect(modify(line), line).toEqual({ success: false, error });
   expect(writes()).toBe(before);

@@ -57,6 +57,23 @@ export function equalNbt(a: NbtTag, b: NbtTag): boolean {
  */
 export interface ListOptions { mixed?: boolean }
 const wrapped = (tag: NbtTag): NbtTag => tag.type === "compound" ? tag : { type: "compound", value: new Map([["", tag]]) };
+
+/** A copy in which lists of bytes, ints or longs are arrays, at any depth, as items of Java 1.20.5 to 1.21.4 hold them (#1619). */
+export function numberListsToArrays(tag: NbtTag): NbtTag {
+  if (tag.type === "compound") return { type: "compound", value: new Map([...tag.value].map(([key, value]) => [key, numberListsToArrays(value)])) };
+  if (tag.type !== "list" || !tag.value.length) return copyNbt(tag);
+  const { value } = tag, numbers = () => value.map(element => element.value as number);
+  switch (tag.elementType) {
+    case "byte": return { type: "byteArray", value: Int8Array.from(numbers()) };
+    case "int": return { type: "intArray", value: Int32Array.from(numbers()) };
+    case "long": return { type: "longArray", value: BigInt64Array.from(value.map(element => element.value as bigint)) };
+  }
+  const elements = value.map(numberListsToArrays), type = elements[0]!.type;
+  // An empty list stays a list, so it no longer has the type of the arrays beside it.
+  return elements.every(element => element.type === type) ? { type: "list", elementType: type, value: elements }
+    : { type: "list", elementType: "compound", value: elements.map(wrapped) };
+}
+
 /** Make the list accept `value` and return what to store, or undefined when its type does not fit. */
 function fitElement(list: Extract<NbtTag, {type: "list"}>, value: NbtTag, mixed = false): NbtTag | undefined {
   if (!list.value.length || list.elementType === value.type) {

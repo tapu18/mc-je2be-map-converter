@@ -2,6 +2,7 @@ import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
 import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, entityUuid, savedOnGround, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
 import { DecodedNbt } from "./decoded-nbt.ts";
 import { displayPitchProperty, entityRotation, javaUuidProperty } from "./entity-nbt.ts";
+import { settleItemLists } from "./item-lists.ts";
 import { holdOnGround } from "./on-ground.ts";
 
 let modelIds = new Map<string, number>();
@@ -16,6 +17,8 @@ export function readDisplay(entity: Entity): NbtCompound {
   return decoded.read(entity.id, encoded);
 }
 function encodeDisplay(value: NbtCompound): string {
+  const item = value.value.get("item");
+  if (item?.type === "compound") settleItemLists(item.value.get("components"));
   const encoded = serializeStorage(value);
   const bytes = Array.from(encoded).reduce((n,c) => n + (c.codePointAt(0)! > 0xffff ? 4 : c.charCodeAt(0) > 0x7ff ? 3 : c.charCodeAt(0) > 0x7f ? 2 : 1), 0);
   if (bytes > 32767) throw Error("display NBT exceeds dynamic property capacity");
