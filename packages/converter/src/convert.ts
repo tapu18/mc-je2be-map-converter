@@ -9,7 +9,7 @@ import { LecternStructures } from "./lectern-structures.ts";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
-import { isSupportedCriterion, loadDatapacks, minedBlockTable, movingBlockStates, RuntimeState, serializeStorage, type Datapacks, type MappingTables, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeChain, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
+import { isSupportedCriterion, itemListsBecomeArrays, loadDatapacks, minedBlockTable, movingBlockStates, RuntimeState, serializeStorage, type Datapacks, type MappingTables, type ObjectiveScores, type PlacedEntity, type RememberedBlocks, type RuntimeChain, type SavedTeam, type ContainerLockTable, type LoadBlockTable, type SignClickTable, type TemplateContents } from "@je2be/core";
 import { unavailableTemplates } from "./load-blocks.ts";
 import { DEFAULT_CHUNKER_FORMAT, SCRIPT_API_VERSION } from "./bedrock-target.ts";
 import { runChunker } from "./chunker-process.ts";
@@ -323,7 +323,7 @@ function runConversion(javaDir: string, opts: ConvertOptions, outDir?: string): 
         ...(runtimeChains && {chains: runtimeChains}), items, lecterns, ...(blockStates && {blockStates}), ...(datapacks.macroBlocks && {macroBlocks: datapacks.macroBlocks}), ...(remembered && {rememberedBlocks: remembered}), movingBlocks, minedBlocks,
         signClicks, savedForceload: forceload.areas, ...(datapacks.templates && {templates: datapacks.templates.assets}), containerLocks,
         ...(loadBlocks.length && {loads: {loadBlocks, structureTemplates, ...(templateContents.length && {templateContents})}}),
-        ...(datapacks.recipes && {recipes: datapacks.recipes}), rewrites, ...(maxBlockModifications !== undefined && {maxBlockModifications}), ...(savedLoot && {loot: savedLoot}),
+        ...(datapacks.recipes && {recipes: datapacks.recipes}), rewrites, ...(maxBlockModifications !== undefined && {maxBlockModifications}), itemListArrays: itemListsBecomeArrays(version), ...(savedLoot && {loot: savedLoot}),
       });
       restorePlacedItems(join(outDir, "db"), itemRestores, initScriptModule(outDir));
       restorePaintingTags(join(outDir, "db"), placed.paintingTags);

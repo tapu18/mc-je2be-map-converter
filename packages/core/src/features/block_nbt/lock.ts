@@ -4,6 +4,7 @@
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { readItemTest, type ItemTest } from "../../runtime/item-predicate.ts";
+import { numberListsToArrays } from "../../runtime/nbt-mutation.ts";
 import { compactText } from "../text/nbt-format.ts";
 
 /** One locked container. */
@@ -54,14 +55,17 @@ export function normalizeLock(tag: NbtTag | undefined, json: boolean): NbtCompou
   else if (min !== undefined || max !== undefined) {
     lock.value.set("count", nbt.compound({...(min !== undefined && {min: nbt.int(min)}), ...(max !== undefined && {max: nbt.int(max)})}));
   }
+  // Java 1.21.2 to 1.21.4, the versions with JSON text that have `lock`, hold number lists as arrays (#1619).
+  const customData = (value: NbtTag) => json && value.type === "compound" ? numberListsToArrays(value) : value;
   const components = entries(tag.value.get("components")).map(([name, value]): [string, NbtTag] => {
     const key = namespaced(name);
+    if (key === "minecraft:custom_data") return [key, customData(value)];
     return [key, !json && (key === "minecraft:custom_name" || key === "minecraft:item_name") ? plainText(value) : value];
   });
   if (components.length) lock.value.set("components", nbt.compound(Object.fromEntries(components)));
   const predicates = entries(tag.value.get("predicates")).map(([name, value]): [string, NbtTag] => {
     const key = namespaced(name);
-    return [key, key === "minecraft:custom_data" && value.type === "compound" ? nbt.string(compactText(value, json)) : value];
+    return [key, key === "minecraft:custom_data" && value.type === "compound" ? nbt.string(compactText(customData(value), json)) : value];
   });
   if (predicates.length) lock.value.set("predicates", nbt.compound(Object.fromEntries(predicates)));
   return lock;

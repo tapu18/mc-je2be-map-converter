@@ -4,6 +4,7 @@ import { bannerStack } from "./banners.ts";
 import { writeItemStack } from "./dropped-item.ts";
 import { fillFrame, frameItem, isFrame } from "./frames.ts";
 import { currentEntity } from "./replaced-entities.ts";
+import { heldCustomData } from "./item-lists.ts";
 import { commandSlots, setItemLore, storeItemComponents, storedItemComponents } from "./item-nbt.ts";
 
 interface Slot {
@@ -169,10 +170,12 @@ export function itemCommands(ids: ReadonlyMap<string, string>, dimension: (id: s
 
   function matcher(predicate: ItemPredicate): (stack: ItemStack) => boolean {
     const id = predicate.id === "*" || predicate.id === air ? undefined : mapped(predicate.id);
+    const alternatives = predicate.alternatives.map(group => group.map(test =>
+      test.key === customData && test.value ? {...test, value: heldCustomData(test.value)} : test));
     return stack => {
       if (predicate.id === air || id && id !== stack.typeId) return false;
-      if (!predicate.alternatives.length) return true;
-      return predicate.alternatives.some(group => group.every(test => {
+      if (!alternatives.length) return true;
+      return alternatives.some(group => group.every(test => {
         const value = test.value;
         let match: boolean;
         if (test.key === customData) {

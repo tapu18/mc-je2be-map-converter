@@ -51,7 +51,7 @@ describe.each([["1.21.4", ".java.1.21.4"], ["1.21.5", ".java.1.21.5"], ["26.3", 
     run('data modify storage t:s word set value "x"');
     run("data modify storage t:s number set value 1");
     // Java 1.21.4 abandons the function of `_filter`; the core only fails the command (#1533). Its stacks also turn lists of
-    // integers into arrays, which the runtime does not follow (#1619), so only their lists of strings are compared.
+    // integers into arrays, which is up to the real host (scenarios/convert/item-number-lists-1-21-4, #1619), so only their lists of strings are compared.
     const old = version === "1.21.4", text = old && route !== "marker";
     const names = text ? [`${route}_text`] : [route, `${route}_text`, `${route}_again`, ...(old ? [] : [`${route}_filter`])];
     for (const line of names.flatMap(name => functions[`t:${name}`]!)) run(line);

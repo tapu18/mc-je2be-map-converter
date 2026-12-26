@@ -3,9 +3,21 @@ import { readNbtPath } from "../command/arguments.ts";
 import { StringReader } from "../command/reader.ts";
 import { parseSnbt } from "../command/snbt.ts";
 import { getNbtPath } from "./nbt-path.ts";
-import { copyPlainNbt, ensureNbtPath, insertNbtPath, nbtOrigin, removeNbtPath, setNbtOrigin, setNbtPath } from "./nbt-mutation.ts";
+import { copyPlainNbt, ensureNbtPath, insertNbtPath, nbtOrigin, numberListsToArrays, removeNbtPath, setNbtOrigin, setNbtPath } from "./nbt-mutation.ts";
 
 const path = (s: string) => readNbtPath(new StringReader(s));
+it("turns lists of bytes, ints and longs into arrays at any depth, as Java 1.20.5 to 1.21.4 load custom_data", () => {
+  for (const [from, to] of [
+    ["{l:[1,2],b:[1b],n:[1L]}", "{l:[I;1,2],b:[B;1b],n:[L;1L]}"], ["{l:[[1],[2]],o:[{l:[1b]}]}", "{l:[[I;1],[I;2]],o:[{l:[B;1b]}]}"],
+    ['{e:[],s:[1s],f:[1f],d:[1d],t:["a"],a:[I;],i:1}', '{e:[],s:[1s],f:[1f],d:[1d],t:["a"],a:[I;],i:1}'],
+    // Saved by Java 1.20.5 and 1.21.4 for `[[1b],[]]`.
+    ["{l:[[1b],[]]}", '{l:[{"":[B;1b]},{"":[]}]}'],
+  ] as const) {
+    const source = parseSnbt(from);
+    expect(numberListsToArrays(source), from).toEqual(parseSnbt(to));
+    expect(source).toEqual(parseSnbt(from));
+  }
+});
 it("creates compound paths and copies inserted values", () => {
   const root = parseSnbt('{}');
   const value = parseSnbt('{x:1}');

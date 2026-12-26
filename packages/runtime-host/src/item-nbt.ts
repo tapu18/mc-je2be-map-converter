@@ -3,16 +3,21 @@ import { itemComponentProblem, itemComponentsProperty, endsAtLegacyCount, settle
 import { bannerId } from "./banners.ts";
 import { writeItemStack } from "./dropped-item.ts";
 import { fillFrame, frameItem, isFrame } from "./frames.ts";
+import { settleItemLists } from "./item-lists.ts";
 import { stackEditor } from "./stack-edit.ts";
 
 /** Java components that Bedrock has no place for: in a dynamic property, or in the lore of a stackable item (#981). */
 export function storedItemComponents(stack: ItemStack): NbtCompound {
-  if (stack.isStackable) return splitLore(stack.getRawLore()).components;
-  const stored = stack.getDynamicProperty(itemComponentsProperty);
-  return typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
+  const stored = stack.isStackable ? undefined : stack.getDynamicProperty(itemComponentsProperty);
+  const components = stack.isStackable ? splitLore(stack.getRawLore()).components
+    : typeof stored === "string" ? deserializeStorage(stored) : nbt.compound({});
+  // Items that Java last saved in an older version still have lists.
+  settleItemLists(components);
+  return components;
 }
 
 export function storeItemComponents(stack: ItemStack, components: NbtCompound): void {
+  settleItemLists(components);
   if (stack.isStackable) stack.setLore(joinLore(itemLore(stack), components));
   else stack.setDynamicProperty(itemComponentsProperty, components.value.size ? serializeStorage(components) : undefined);
 }

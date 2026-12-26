@@ -25,6 +25,7 @@ import { runLoad, startTicking } from "./loop.ts";
 import { trackEntityMotionNbt } from "./entity-motion-nbt.ts";
 import { dimensions } from "./runtime-entity.ts";
 import { forgetRemovedFalls, trackFalls } from "./falling-blocks.ts";
+import { setItemListArrays } from "./item-lists.ts";
 import { followFallingBlocks } from "./falling-origins.ts";
 import { trackFrames } from "./frames.ts";
 import { trackLift } from "./lift.ts";
@@ -89,6 +90,7 @@ world.afterEvents.worldLoad.subscribe(() => {
   setRememberedBlocks(data.rememberedBlocks && new RememberedBlockRegistry(data.rememberedBlocks, storedFacings(), properties.set));
   setMovingBlocks(data.movingBlocks ?? []);
   followFallingBlocks(data.fallingBlocks === true);
+  setItemListArrays(data.itemListArrays === true);
   setSavedLoot(data.savedLoot ?? [], storedSavedLoot(), properties.set);
   setLoadBlockRegistry(new LoadBlockRegistry(data.loadBlocks ?? [], data.structureTemplates ?? [], storedLoadBlocks(), properties.set));
   setTemplateContents(data.templateContents ?? [], storedTemplateLoads(), properties.set);
