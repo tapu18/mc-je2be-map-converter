@@ -108,14 +108,35 @@ const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id ==
 const neverRead = ({ id, states }: JavaBlockState): boolean => id === "minecraft:piston_head" && states.short === "true";
 
 /**
- * 踏まれた木・石系の感圧板か。表は `powered=true` を `redstone_signal` 15 に対応させるが、BE で踏まれた感圧板の値は 1 になる。
- * 読むときは 1〜15 のどれも踏まれた状態とみなす（poc/pressure-plate、#1512）。書く値は表の 15 のまま。
+ * 表の行が書く値のほかに、同じ Java の状態とみなす BE の値（BE のブロック → 状態の名前と、表の値ごとの範囲）。書く値は表のまま。
+ * 成長の途中の値は、その値以下で最も進んだ Java の齢とみなす。大釜は、BE のコンパレーターの出力が Java の水位と同じになる値にまとめる
+ * （poc/block-values、#1521）。踏まれた木・石系の感圧板は、表の 15 ではなく 1 になる（poc/pressure-plate、#1512）。
  */
+const readRanges: Record<string, [state: string, ranges: Record<number, [from: number, to: number]>]> = {
+  "minecraft:beetroot": ["growth", { 0: [0, 1], 2: [2, 3], 3: [2, 3], 4: [4, 6] }],
+  "minecraft:torchflower_crop": ["growth", { 1: [1, 7], 4: [1, 7] }],
+  "minecraft:cauldron": ["fill_level", { 2: [1, 2], 4: [3, 4], 6: [5, 6] }],
+};
 const isPressedPlate = ({ java, bedrock }: BlockMapping): boolean =>
   java.id.endsWith("_pressure_plate") && java.states.powered === "true" && bedrock.states.redstone_signal === 15;
 /** 読むときに同じ Java の状態とみなす BE の状態の行 */
-const readings = (row: BlockMapping): BlockMapping[] => !isPressedPlate(row) ? [row]
-  : Array.from({ length: 15 }, (_, i) => ({ java: row.java, bedrock: { id: row.bedrock.id, states: { ...row.bedrock.states, redstone_signal: i + 1 } } }));
+function readings(row: BlockMapping): BlockMapping[] {
+  const { java, bedrock } = row;
+  const [state, ranges] = isPressedPlate(row) ? ["redstone_signal", { 15: [1, 15] }] as const : readRanges[bedrock.id] ?? [];
+  const range = state && (ranges as Record<number, readonly [number, number]>)[bedrock.states[state] as number];
+  if (!range) return [row];
+  return Array.from({ length: range[1] - range[0] + 1 }, (_, i) => ({ java, bedrock: { id: bedrock.id, states: { ...bedrock.states, [state]: range[0] + i } } }));
+}
+
+/**
+ * 表の、同じ BE のブロックのどの行でも値が同じ状態。Java の状態の違いを表さず、BE の動作でほかの値になっても同じ Java のブロックなので、
+ * 読むときは比べない（葉の `update_bit`、雪の `covered_bit`、カボチャの向きなど。#1521）。
+ * `liquid_depth` だけは、ほかの値を流水の ID の行が持つので比べる（#340）。
+ */
+function uniformStates(rows: readonly BlockMapping[]): Set<string> {
+  return new Set(Object.entries(rows[0]!.bedrock.states)
+    .filter(([k, v]) => k !== "liquid_depth" && rows.every((r) => r.bedrock.states[k] === v)).map(([k]) => k));
+}
 
 /** mapped は表に行があるという意味であり、挙動が等価という判定ではない。 */
 export class MappingLookup {
@@ -123,6 +144,8 @@ export class MappingLookup {
   /** 条件の照合に使う行（predicateBlocks で差し替え、neverRead を除いた後） */
   private rowsByJava = new Map<string, BlockMapping[]>();
   private rowsByBedrock = new Map<string, BlockMapping[]>();
+  /** 1 つの Java の状態を、BE の複数の値で読む行 */
+  private ranged = new Set<BlockMapping>();
   private properties = new Map<string, string[]>();
   private blockTargets = new Map<string, number>();
   private items = new Map<string, ItemMapping>();
@@ -140,13 +163,22 @@ export class MappingLookup {
     const predicate = new Map((options.predicateBlocks ?? []).map((row) => [blockStateKey(row.java), row]));
     this.sounds = new Map(Object.entries(tables.sounds ?? {}));
     this.particles = new Map(Object.entries(tables.particles ?? {}));
+    const sameBedrock = new Map<string, BlockMapping[]>();
+    for (const row of tables.blocks) {
+      const rows = sameBedrock.get(row.bedrock.id);
+      if (rows) rows.push(row);
+      else sameBedrock.set(row.bedrock.id, [row]);
+    }
+    const uniform = new Map(Array.from(sameBedrock, ([id, rows]) => [id, uniformStates(rows)]));
     for (const row of tables.blocks) {
       const key = blockStateKey(row.java);
       if (this.blocks.has(key)) throw new Error(`duplicate Java block state: ${key}`);
       this.blocks.set(key, row);
       const match = predicate.get(key) ?? row;
       if (!neverRead(row.java)) {
-        const read = readings(match);
+        const ignored = uniform.get(match.bedrock.id);
+        const read = readings(ignored?.size ? { java: match.java, bedrock: { id: match.bedrock.id, states: Object.fromEntries(Object.entries(match.bedrock.states).filter(([k]) => !ignored.has(k))) } } : match);
+        if (read.length > 1) for (const reading of read) this.ranged.add(reading);
         this.rowsByJava.set(row.java.id, [...(this.rowsByJava.get(row.java.id) ?? []), ...read]);
         this.rowsByBedrock.set(match.bedrock.id, [...(this.rowsByBedrock.get(match.bedrock.id) ?? []), ...read]);
       }
@@ -259,14 +291,15 @@ export class MappingLookup {
    * 1 つの BE の条件に書けないときも含め、Java の条件に一致する状態だけを選ぶ BE の条件の一覧（#1085）。
    * 同じブロックに二つの条件が一致することはない。対応先が複数の BE の ID に分かれるとき、ID だけ、または共通する状態だけを書く。
    * それが一致しない状態まで拾う ID では、一致する状態を一つずつ書く。見分けられない状態が残れば一つも返さない。
-   * 踏まれた感圧板は、BE の値が 1〜15 に分かれるため一つずつ書く（#1512）。見分けられる別の Java のブロックを拾う条件も一つずつ書く（#1568）。
+   * 踏まれた感圧板や育つ途中の作物は、同じ Java の状態が BE の複数の値に分かれるため一つずつ書く（#1512、#1521）。
+   * 見分けられる別の Java のブロックを拾う条件も一つずつ書く（#1568）。
    */
   blockPredicateTargets(id: string, states: Record<string, string> = {}): BlockPredicateTargets {
     const single = this.blockPredicate(id, states);
     if (single.status === "mapped") return { status: "mapped", targets: [single.target] };
     if (single.status !== "inexact") return single;
     const matches = this.rowsByJava.get(id)!.filter((r) => Object.entries(states).every(([k, v]) => r.java.states[k] === v));
-    if (single.reason !== "multiple-ids" && single.reason !== "other-blocks" && !this.onlyPressedPlates(matches)) return single;
+    if (single.reason !== "multiple-ids" && single.reason !== "other-blocks" && !matches.some((r) => this.ranged.has(r))) return single;
     const targets = this.disjointTargets(matches, new Set([id]));
     return targets ? { status: "mapped", targets } : { status: "inexact", reason: "collapsed-states" };
   }
