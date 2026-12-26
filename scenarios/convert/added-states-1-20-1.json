@@ -1,0 +1,122 @@
+{
+  "description": "1.20.2 で状態が増えたブロック（#1667）: barrier の waterlogged と頭蓋骨類の powered は 1.20.1 の blocks.json にない。関数とコマンドブロックが置くブロックと条件を比べる",
+  "java": {
+    "version": "1.20.1"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "s:place": [
+        "setblock 10 -60 10 minecraft:barrier",
+        "setblock 12 -60 10 minecraft:skeleton_skull",
+        "setblock 14 -60 10 minecraft:player_head",
+        "setblock 16 -60 10 minecraft:creeper_wall_head[facing=east]",
+        "setblock 18 -60 10 minecraft:piglin_head",
+        "fill 24 -60 10 25 -60 10 minecraft:barrier"
+      ],
+      "s:check": [
+        "execute if block 10 -60 10 minecraft:barrier run scoreboard players add #barrier t 1",
+        "execute if block 10 -60 10 minecraft:stone run scoreboard players add #barrier_stone t 1",
+        "execute if block 12 -60 10 minecraft:skeleton_skull run scoreboard players add #skeleton_skull t 1",
+        "execute if block 12 -60 10 minecraft:stone run scoreboard players add #skeleton_skull_stone t 1",
+        "execute if block 14 -60 10 minecraft:player_head run scoreboard players add #player_head t 1",
+        "execute if block 14 -60 10 minecraft:stone run scoreboard players add #player_head_stone t 1",
+        "execute if block 16 -60 10 minecraft:creeper_wall_head[facing=east] run scoreboard players add #creeper_wall_head t 1",
+        "execute if block 16 -60 10 minecraft:stone run scoreboard players add #creeper_wall_head_stone t 1",
+        "execute if block 18 -60 10 minecraft:piglin_head run scoreboard players add #piglin_head t 1",
+        "execute if block 18 -60 10 minecraft:stone run scoreboard players add #piglin_head_stone t 1",
+        "execute if block 25 -60 10 minecraft:barrier run scoreboard players add #filled t 1",
+        "execute if block 28 -60 10 minecraft:barrier run scoreboard players add #native t 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            10,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function s:place"
+        },
+        {
+          "pos": [
+            14,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "setblock 28 -60 10 minecraft:barrier"
+        },
+        {
+          "pos": [
+            18,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function s:check"
+        },
+        {
+          "pos": [
+            22,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute if block 28 -60 10 minecraft:barrier run scoreboard players set #block_if t 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 10 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 14 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 18 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 22 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#barrier",
+    "scores.t.#skeleton_skull",
+    "scores.t.#native",
+    "scores.t.#block_if"
+  ]
+}

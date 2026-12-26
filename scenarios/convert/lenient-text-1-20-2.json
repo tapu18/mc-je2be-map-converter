@@ -1,0 +1,154 @@
+{
+  "description": "1.20.2 までだけが受理するテキスト（#1667）: 知らない色・文字列の真偽値・数値を含む行の後が動くことと、エンティティの名前が 1.20.2 と同じ文字になることを比べる",
+  "java": {
+    "version": "1.20.2"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "l:lines": [
+        "scoreboard players set #started t 1",
+        "tellraw @a {\"text\":\"a\",\"color\":\"nocolor\"}",
+        "scoreboard players add #after_tellraw t 1",
+        "tellraw @a {\"text\":\"a\",\"bold\":\"true\"}",
+        "scoreboard players add #after_tellraw_bold t 1",
+        "title @a actionbar {\"text\":\"a\",\"bold\":\"true\"}",
+        "scoreboard players add #after_title t 1",
+        "scoreboard objectives add shown dummy {\"text\":\"a\",\"color\":\"nocolor\"}",
+        "scoreboard players add #after_objective t 1",
+        "team add blue {\"text\":\"a\",\"bold\":\"true\"}",
+        "scoreboard players add #after_team t 1",
+        "setblock 20 -60 10 minecraft:oak_sign{front_text:{messages:['{\"text\":\"a\",\"color\":\"nocolor\"}','{\"text\":\"a\",\"bold\":\"true\"}','{\"text\":7}','\"\"']}}",
+        "scoreboard players add #after_sign t 1"
+      ],
+      "l:names": [
+        "summon marker 10.5 -60 10.5 {Tags:[\"nocolor\"],CustomName:'{\"text\":\"a\",\"color\":\"nocolor\"}'}",
+        "summon marker 10.5 -60 10.5 {Tags:[\"bold\"],CustomName:'{\"text\":\"a\",\"bold\":\"true\"}'}",
+        "summon marker 10.5 -60 10.5 {Tags:[\"number\"],CustomName:'{\"text\":5}'}",
+        "summon marker 10.5 -60 10.5 {Tags:[\"flag\"],CustomName:'{\"text\":\"a\",\"bold\":1,\"color\":\"RED\"}'}",
+        "summon marker 10.5 -60 10.5 {Tags:[\"list\"],CustomName:'[\"a\",5,true]'}",
+        "summon marker 10.5 -60 10.5 {Tags:[\"extra\"],CustomName:'{\"text\":\"a\",\"extra\":[{\"text\":\"b\",\"italic\":\"TRUE\"},1.50]}'}",
+        "summon armor_stand 14.5 -60 10.5 {Tags:[\"edited\"]}",
+        "data modify entity @e[tag=edited,limit=1] CustomName set value '{\"text\":true,\"bold\":\"true\"}'"
+      ],
+      "l:check": [
+        "execute if entity @e[tag=nocolor,name=\"a\"] run scoreboard players add #nocolor t 1",
+        "execute if entity @e[tag=bold,name=\"a\"] run scoreboard players add #bold t 1",
+        "execute if entity @e[tag=number,name=\"5\"] run scoreboard players add #number t 1",
+        "execute if entity @e[tag=flag,name=\"a\"] run scoreboard players add #flag t 1",
+        "execute if entity @e[tag=list,name=\"a5true\"] run scoreboard players add #list t 1",
+        "execute if entity @e[tag=extra,name=\"ab1.50\"] run scoreboard players add #extra t 1",
+        "execute if entity @e[tag=edited,name=\"true\"] run scoreboard players add #edited t 1",
+        "execute if entity @e[tag=number,name=\"a\"] run scoreboard players add #wrong t 1",
+        "execute if block 20 -60 10 minecraft:oak_sign run scoreboard players add #sign t 1"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            10,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function l:lines"
+        },
+        {
+          "pos": [
+            14,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function l:names"
+        },
+        {
+          "pos": [
+            18,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function l:check"
+        },
+        {
+          "pos": [
+            22,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "tellraw @a {\"text\":\"a\",\"color\":\"nocolor\"}"
+        },
+        {
+          "pos": [
+            26,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "scoreboard players set #end t 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 10 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 14 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 18 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 22 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 26 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#started",
+    "scores.t.#after_sign",
+    "scores.t.#nocolor",
+    "scores.t.#bold",
+    "scores.t.#end"
+  ]
+}

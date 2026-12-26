@@ -1,0 +1,25 @@
+{
+  "java": "1.20.2",
+  "state": {
+    "scores": {
+      "t": {
+        "#sign": 1,
+        "#after_objective": 1,
+        "#after_tellraw": 1,
+        "#end": 1,
+        "#edited": 1,
+        "#started": 1,
+        "#extra": 1,
+        "#after_tellraw_bold": 1,
+        "#after_sign": 1,
+        "#after_team": 1,
+        "#flag": 1,
+        "#bold": 1,
+        "#after_title": 1,
+        "#nocolor": 1,
+        "#list": 1,
+        "#number": 1
+      }
+    }
+  }
+}
