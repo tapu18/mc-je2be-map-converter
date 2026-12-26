@@ -26,6 +26,26 @@ describe("parseSnbt", () => {
     expect(parseSnbt("-0x80sb")).toEqual({ type: "byte", value: -128 });
   });
 
+  it("版ごとに、数として読めない語を拒むか文字列にする", () => {
+    for (const word of ["128b", "40000s", "2147483648", "01", "1u", "1-2", "1e400", "-0ub", "1_", "-0x1F", "."]) {
+      expect(() => parseSnbt(word, "snbt"), word).toThrow(CommandSyntaxError);
+      expect(parseSnbt(word, "json")).toEqual({ type: "string", value: word });
+      expect(parseSnbt(word)).toEqual({ type: "string", value: word });
+    }
+    expect(parseSnbt("1e5", "json")).toEqual({ type: "string", value: "1e5" });
+    expect(parseSnbt("0x1F", "json")).toEqual({ type: "string", value: "0x1F" });
+    expect(parseSnbt("-Infinityd")).toEqual({ type: "string", value: "-Infinityd" });
+    expect(parseSnbt("{01:a1}", "snbt")).toEqual({ type: "compound", value: new Map([["01", { type: "string", value: "a1" }]]) });
+  });
+
+  it("配列の要素の型と範囲", () => {
+    expect(parseSnbt("[I;1b,2]", "snbt")).toEqual({ type: "intArray", value: Int32Array.from([1, 2]) });
+    expect(parseSnbt("[B;0xFF]", "snbt")).toEqual({ type: "byteArray", value: Int8Array.from([-1]) });
+    expect(parseSnbt("[B;true,1b]", "json")).toEqual({ type: "byteArray", value: Int8Array.from([1, 1]) });
+    for (const text of ["[B;255]", "[I;1L]", "[I;1.5]", "[B;true]"]) expect(() => parseSnbt(text, "snbt"), text).toThrow(CommandSyntaxError);
+    for (const text of ["[I;1b]", "[L;1]", "[B;1]"]) expect(() => parseSnbt(text, "json"), text).toThrow(CommandSyntaxError);
+  });
+
   it("真偽値と bool() / uuid()", () => {
     expect(parseSnbt("true")).toEqual({ type: "byte", value: 1 });
     expect(parseSnbt("bool(0)")).toEqual({ type: "byte", value: 0 });

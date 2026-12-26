@@ -23,7 +23,7 @@ export function itemPredicateMacroProblem(parts: MacroArgument["parts"], values?
   const reader = new StringReader(sample, prefix[0].length);
   const spans: {start: number; end: number}[] = [];
   try {
-    readSnbtCompound(reader, (start, end) => spans.push({start, end}));
+    readSnbtCompound(reader, undefined, (start, end) => spans.push({start, end}));
     reader.skipWhitespace();
     if (reader.remaining() !== "]") return "only a single custom_data~ compound is supported";
     for (const hole of holes) {

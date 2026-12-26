@@ -3,7 +3,7 @@
 // 個々の引数の中身の書き方はここで実装する。レジストリ（ID が実在するか）は確かめない。
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { StringReader } from "./reader.ts";
-import { readSnbtCompound, readSnbtValue, uuidToInts } from "./snbt.ts";
+import { readSnbtCompound, readSnbtValue, uuidToInts, type SnbtFormat } from "./snbt.ts";
 
 import type { BedrockBlockCheck, BedrockBlockState } from "../mappings/mappings.ts";
 import type { ContainerState } from "../features/block_nbt/placement.ts";
@@ -184,7 +184,7 @@ function readCoordinates(r: StringReader, count: number, opts: { integer: boolea
 
 const SELECTOR_VARIABLES = new Set(["p", "a", "r", "s", "e", "n"]);
 
-function readSelectorValue(r: StringReader, key: string): SelectorValue {
+function readSelectorValue(r: StringReader, key: string, format: SnbtFormat): SelectorValue {
   switch (key) {
     case "distance":
     case "x_rotation":
@@ -211,7 +211,7 @@ function readSelectorValue(r: StringReader, key: string): SelectorValue {
       return { kind: "resource", ...v };
     }
     case "nbt":
-      return { kind: "nbt", value: readSnbtCompound(r) };
+      return { kind: "nbt", value: readSnbtCompound(r, format) };
     case "scores": {
       r.expect("{");
       const scores = new Map<string, Range>();
@@ -282,7 +282,7 @@ function readSelectorValue(r: StringReader, key: string): SelectorValue {
 
 const NEGATABLE = new Set(["name", "type", "tag", "team", "gamemode", "nbt", "predicate"]);
 
-export function readSelector(r: StringReader): EntitySelector {
+export function readSelector(r: StringReader, format?: SnbtFormat): EntitySelector {
   const start = r.cursor;
   r.expect("@");
   const variable = r.read();
@@ -304,7 +304,7 @@ export function readSelector(r: StringReader): EntitySelector {
         r.skip();
         r.skipWhitespace();
       }
-      args.push({ key, negated, value: readSelectorValue(r, key) });
+      args.push({ key, negated, value: readSelectorValue(r, key, format) });
       r.skipWhitespace();
       if (r.peek() === ",") {
         r.skip();
@@ -327,19 +327,19 @@ function readQuotedKey(r: StringReader): string {
   return tag.value;
 }
 
-export function readNbtPath(r: StringReader): NbtPathNode[] {
+export function readNbtPath(r: StringReader, format?: SnbtFormat): NbtPathNode[] {
   const path: NbtPathNode[] = [];
   let first = true;
   while (r.canRead() && r.peek() !== " ") {
     const c = r.peek();
     if (c === "{") {
       if (!first && path.at(-1)?.kind !== "key") throw r.error("フィルタの位置が不正");
-      path.push({ kind: "filter", filter: readSnbtCompound(r), compound: true });
+      path.push({ kind: "filter", filter: readSnbtCompound(r, format), compound: true });
     } else if (c === "[") {
       r.skip();
       const p = r.peek();
       if (p === "]") path.push({ kind: "all" });
-      else if (p === "{") path.push({ kind: "filter", filter: readSnbtCompound(r) });
+      else if (p === "{") path.push({ kind: "filter", filter: readSnbtCompound(r, format) });
       else path.push({ kind: "index", index: r.readInt() });
       r.expect("]");
     } else if (c === '"' || c === "'") {
@@ -393,13 +393,13 @@ function readBlockStates(r: StringReader): Record<string, string> {
   return states;
 }
 
-function readBlock(r: StringReader, allowTag: boolean): ArgumentValue {
+function readBlock(r: StringReader, allowTag: boolean, format: SnbtFormat): ArgumentValue {
   const start = r.cursor;
   const { id, tag } = readTagOrId(r);
   if (tag && !allowTag) throw r.error("ここではタグは使えない", start);
   const states = r.peek() === "[" ? readBlockStates(r) : {};
   const value: ArgumentValue = { kind: "block", id, tag, states };
-  if (r.peek() === "{") value.nbt = readSnbtCompound(r);
+  if (r.peek() === "{") value.nbt = readSnbtCompound(r, format);
   return value;
 }
 
@@ -407,7 +407,7 @@ const readItemStack: ArgumentParser = (r, _properties, options) => {
   const id = readResourceLocation(r);
   const components: ItemComponent[] = [];
   if (options.version === "1.20.4") {
-    return { kind: "item", id, tag: false, components, ...(r.peek() === "{" ? { legacyTag: readSnbtCompound(r) } : {}) };
+    return { kind: "item", id, tag: false, components, ...(r.peek() === "{" ? { legacyTag: readSnbtCompound(r, options.textFormat) } : {}) };
   }
   if (r.peek() === "[") {
     r.skip();
@@ -421,7 +421,7 @@ const readItemStack: ArgumentParser = (r, _properties, options) => {
       else {
         r.expect("=");
         r.skipWhitespace();
-        components.push({ removed, key, value: readSnbtValue(r) });
+        components.push({ removed, key, value: readSnbtValue(r, options.textFormat) });
       }
       r.skipWhitespace();
       if (r.peek() === ",") {
@@ -436,7 +436,7 @@ const readItemStack: ArgumentParser = (r, _properties, options) => {
 
 const readItemPredicate: ArgumentParser = (r, _properties, options) => {
   if (options.version === "1.20.4") {
-    return { kind: "itemPredicate", ...readTagOrId(r), alternatives: [], ...(r.peek() === "{" ? { legacyTag: readSnbtCompound(r) } : {}) };
+    return { kind: "itemPredicate", ...readTagOrId(r), alternatives: [], ...(r.peek() === "{" ? { legacyTag: readSnbtCompound(r, options.textFormat) } : {}) };
   }
   let id = "*";
   let tag = false;
@@ -458,7 +458,7 @@ const readItemPredicate: ArgumentParser = (r, _properties, options) => {
         r.skip();
         r.skipWhitespace();
         test.op = op;
-        test.value = readSnbtValue(r);
+        test.value = readSnbtValue(r, options.textFormat);
         r.skipWhitespace();
       }
       group.push(test);
@@ -495,7 +495,7 @@ const LEGACY_PARTICLE_OPTIONS: Readonly<Record<string, (r: StringReader) => Reco
   "minecraft:item": (r) => {
     r.expect(" ");
     const id = string(readResourceLocation(r));
-    return { item: compound(r.peek() === "{" ? { id, tag: readSnbtCompound(r) } : { id }) };
+    return { item: compound(r.peek() === "{" ? { id, tag: readSnbtCompound(r, "json") } : { id }) };
   },
   "minecraft:sculk_charge": (r) => ({ roll: float(legacyFloat(r)) }),
   "minecraft:shriek": (r) => ({ delay: legacyInt(r) }),
@@ -537,7 +537,7 @@ const readParticle: ArgumentParser = (r, _properties, options) => {
     const read = Object.hasOwn(LEGACY_PARTICLE_OPTIONS, id) ? LEGACY_PARTICLE_OPTIONS[id] : undefined;
     return { kind: "particle", id, ...(read && { options: compound(read(r)) }) };
   }
-  return { kind: "particle", id, ...(r.peek() === "{" && { options: readSnbtCompound(r) }) };
+  return { kind: "particle", id, ...(r.peek() === "{" && { options: readSnbtCompound(r, options.textFormat) }) };
 };
 
 // ---- 引数の型の一覧 ----
@@ -557,10 +557,10 @@ const checkBounds = (r: StringReader, start: number, n: number, properties: Reco
   if (typeof max === "number" && n > max) throw r.error(`${max} 以下が必要（${n}）`, start);
 };
 
-const entity: ArgumentParser = (r, properties) => {
+const entity: ArgumentParser = (r, properties, options) => {
   const start = r.cursor;
   if (r.peek() === "@") {
-    const selector = readSelector(r);
+    const selector = readSelector(r, options.textFormat);
     const single = properties?.["amount"] === "single";
     const players = properties?.["type"] === "players";
     const limit = selector.arguments.find((a) => a.key === "limit");
@@ -578,8 +578,8 @@ const entity: ArgumentParser = (r, properties) => {
   return { kind: "name", value };
 };
 
-const scoreHolder: ArgumentParser = (r) => {
-  if (r.peek() === "@") return { kind: "selector", selector: readSelector(r) };
+const scoreHolder: ArgumentParser = (r, _properties, options) => {
+  if (r.peek() === "@") return { kind: "selector", selector: readSelector(r, options.textFormat) };
   const start = r.cursor;
   const value = r.readUntilSpace();
   if (!value) throw r.error("スコアの保持者が必要", start);
@@ -589,7 +589,7 @@ const scoreHolder: ArgumentParser = (r) => {
 const resource: ArgumentParser = (r) => ({ kind: "resource", id: readResourceLocation(r), tag: false });
 const resourceOrTag: ArgumentParser = (r) => ({ kind: "resource", ...readTagOrId(r) });
 /** ID か、その場で書いた定義（SNBT）。ルートテーブル、述語、ダイアログなど */
-const resourceOrInline: ArgumentParser = (r) => (r.peek() === "{" || r.peek() === "[" ? { kind: "nbt", value: readSnbtValue(r) } : resource(r, undefined, { textFormat: "snbt" }));
+const resourceOrInline: ArgumentParser = (r, p, o) => (r.peek() === "{" || r.peek() === "[" ? { kind: "nbt", value: readSnbtValue(r, o.textFormat) } : resource(r, p, o));
 
 const OPERATIONS = new Set(["=", "+=", "-=", "*=", "/=", "%=", "<", ">", "><"]);
 const ANCHORS = new Set(["eyes", "feet"]);
@@ -689,17 +689,17 @@ export const ARGUMENT_PARSERS: Record<string, ArgumentParser> = {
     return { kind: "string", value };
   },
   "minecraft:entity": entity,
-  "minecraft:game_profile": (r, p) => {
-    if (r.peek() !== "@") return scoreHolder(r, p, { textFormat: "snbt" });
+  "minecraft:game_profile": (r, p, o) => {
+    if (r.peek() !== "@") return scoreHolder(r, p, o);
     const start = r.cursor;
-    const value = entity(r, p, { textFormat: "snbt" });
+    const value = entity(r, p, o);
     if (value.kind === "selector" && ["e", "s", "n"].includes(value.selector.variable) &&
       !value.selector.arguments.some((a) => a.key === "type" && !a.negated && a.value.kind === "resource" && a.value.id === "minecraft:player")) {
       throw r.error("ここではプレイヤーしか指定できない", start);
     }
     return value;
   },
-  "minecraft:score_holder": (r) => (r.peek() === "*" && (r.peek(1) === " " || !r.canRead(2)) ? (r.skip(), { kind: "name", value: "*" }) : scoreHolder(r, undefined, { textFormat: "snbt" })),
+  "minecraft:score_holder": (r, p, o) => (r.peek() === "*" && (r.peek(1) === " " || !r.canRead(2)) ? (r.skip(), { kind: "name", value: "*" }) : scoreHolder(r, p, o)),
   "minecraft:block_pos": (r) => ({ kind: "coordinates", coordinates: readCoordinates(r, 3, { integer: true, local: true }) }),
   "minecraft:column_pos": (r) => ({ kind: "coordinates", coordinates: readCoordinates(r, 2, { integer: true, local: false }) }),
   "minecraft:vec3": (r) => ({ kind: "coordinates", coordinates: readCoordinates(r, 3, { integer: false, local: true }) }),
@@ -707,18 +707,18 @@ export const ARGUMENT_PARSERS: Record<string, ArgumentParser> = {
   "minecraft:rotation": (r) => ({ kind: "coordinates", coordinates: readCoordinates(r, 2, { integer: false, local: false }) }),
   "minecraft:angle": (r) => ({ kind: "coordinates", coordinates: readCoordinates(r, 1, { integer: false, local: false }) }),
   "minecraft:color": (r) => word(r, LEGACY_COLORS),
-  "minecraft:block_state": (r) => readBlock(r, false),
-  "minecraft:block_predicate": (r) => readBlock(r, true),
+  "minecraft:block_state": (r, _p, o) => readBlock(r, false, o.textFormat),
+  "minecraft:block_predicate": (r, _p, o) => readBlock(r, true, o.textFormat),
   "minecraft:item_stack": readItemStack,
   "minecraft:item_predicate": readItemPredicate,
-  "minecraft:nbt_compound_tag": (r) => ({ kind: "nbt", value: readSnbtCompound(r) }),
-  "minecraft:nbt_tag": (r) => ({ kind: "nbt", value: readSnbtValue(r) }),
-  "minecraft:nbt_path": (r) => ({ kind: "nbtPath", path: readNbtPath(r) }),
+  "minecraft:nbt_compound_tag": (r, _p, o) => ({ kind: "nbt", value: readSnbtCompound(r, o.textFormat) }),
+  "minecraft:nbt_tag": (r, _p, o) => ({ kind: "nbt", value: readSnbtValue(r, o.textFormat) }),
+  "minecraft:nbt_path": (r, _p, o) => ({ kind: "nbtPath", path: readNbtPath(r, o.textFormat) }),
   "minecraft:component": (r, _p, o) => {
-    const value = o.textFormat === "json" ? readJsonText(r) : readSnbtValue(r);
+    const value = o.textFormat === "json" ? readJsonText(r) : readSnbtValue(r, o.textFormat);
     return { kind: "text", format: o.textFormat, value };
   },
-  "minecraft:style": (r) => ({ kind: "nbt", value: readSnbtCompound(r) }),
+  "minecraft:style": (r, _p, o) => ({ kind: "nbt", value: readSnbtCompound(r, o.textFormat) }),
   "minecraft:message": (r) => {
     const value = r.remaining();
     r.cursor = r.input.length;
@@ -810,6 +810,6 @@ export const ARGUMENT_PARSERS: Record<string, ArgumentParser> = {
     if (value.length !== 6) throw r.error("6桁の16進の色が必要", start);
     return { kind: "word", value };
   },
-  "minecraft:context_int_provider": (r) => ({ kind: "nbt", value: readSnbtValue(r) }),
-  "minecraft:context_float_provider": (r) => ({ kind: "nbt", value: readSnbtValue(r) }),
+  "minecraft:context_int_provider": (r, _p, o) => ({ kind: "nbt", value: readSnbtValue(r, o.textFormat) }),
+  "minecraft:context_float_provider": (r, _p, o) => ({ kind: "nbt", value: readSnbtValue(r, o.textFormat) }),
 };
