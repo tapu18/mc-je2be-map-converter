@@ -68,8 +68,11 @@ export function mentions(title: string, { file, scenario }: FailedTest): boolean
   return names.some((name) => new RegExp(`(?<![\\w./-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-]|\\.\\w)`).test(title));
 }
 
+/** プレイテストの失敗なら、そのシナリオ ID */
+export const playtestOf = (test: FailedTest) => test.file.endsWith("/playtest.servers.test.ts") ? /^playtest maps > (\S+): /.exec(test.test)?.[1] : undefined;
+
 function tracking(test: FailedTest, quarantine: Quarantine, issues: OpenIssue[]): string {
-  const playtest = test.file.endsWith("/playtest.servers.test.ts") ? /^playtest maps > (\S+): /.exec(test.test)?.[1] : undefined;
+  const playtest = playtestOf(test);
   const isolated = (test.scenario ? quarantine.scenarios[test.scenario] : undefined)
     ?? (playtest ? quarantine.playtests?.[playtest] : undefined) ?? quarantine.files[test.file];
   const open = issues.filter(({ title }) => mentions(title, test)).map(({ number }) => `#${number}`);
