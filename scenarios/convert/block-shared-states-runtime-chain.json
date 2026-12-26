@@ -1,0 +1,297 @@
+{
+  "description": "変換を通す：BE で同じ ID になる別のブロック（空の大釜、床の松明、床の頭）を、コマンドブロックの execute unless block・fill … replace・clone … filtered が区別する。1 個の BE コマンドに書けないのでランタイムで動く（#1568）",
+  "setup": [
+    "scoreboard objectives add unless dummy",
+    "setblock 22 -60 4 cauldron",
+    "setblock 24 -60 4 water_cauldron[level=2]",
+    "setblock 26 -60 4 water_cauldron[level=2]",
+    "setblock 28 -60 4 water_cauldron[level=3]",
+    "setblock 30 -60 4 cauldron",
+    "setblock 24 -60 9 stone",
+    "setblock 26 -60 7 stone",
+    "setblock 27 -60 8 stone",
+    "setblock 31 -60 8 stone",
+    "setblock 22 -60 8 torch",
+    "setblock 24 -60 8 wall_torch[facing=north]",
+    "setblock 26 -60 8 wall_torch[facing=south]",
+    "setblock 28 -60 8 wall_torch[facing=east]",
+    "setblock 30 -60 8 wall_torch[facing=west]",
+    "setblock 32 -60 8 torch",
+    "setblock 22 -60 12 zombie_head",
+    "setblock 24 -60 12 zombie_wall_head[facing=north]",
+    "setblock 26 -60 12 zombie_wall_head[facing=east]",
+    "setblock 28 -60 12 zombie_head"
+  ],
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            2,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute unless block 22 -60 4 water_cauldron run scoreboard players set water_cauldron.2 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 24 -60 4 water_cauldron run scoreboard players set water_cauldron.4 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 26 -60 4 water_cauldron run scoreboard players set water_cauldron.6 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 28 -60 4 water_cauldron run scoreboard players set water_cauldron.8 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            6
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 30 -60 4 water_cauldron run scoreboard players set water_cauldron.10 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            7
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 22 -60 8 wall_torch run scoreboard players set wall_torch.2 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            8
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 24 -60 8 wall_torch run scoreboard players set wall_torch.4 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            9
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 26 -60 8 wall_torch run scoreboard players set wall_torch.6 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            10
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 28 -60 8 wall_torch run scoreboard players set wall_torch.8 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            11
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 30 -60 8 wall_torch run scoreboard players set wall_torch.10 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            12
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 32 -60 8 wall_torch run scoreboard players set wall_torch.12 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            13
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 22 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.2 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            14
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 24 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.4 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            15
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 26 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.6 unless 1"
+        },
+        {
+          "pos": [
+            2,
+            -60,
+            16
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "execute unless block 28 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.8 unless 1"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "clone 22 -60 4 30 -60 4 22 -60 20 filtered water_cauldron"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            3
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "fill 22 -60 4 30 -60 4 gold_block replace water_cauldron"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            4
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "fill 22 -60 8 32 -60 8 gold_block replace wall_torch"
+        },
+        {
+          "pos": [
+            6,
+            -60,
+            5
+          ],
+          "kind": "chain",
+          "facing": "south",
+          "command": "fill 22 -60 12 28 -60 12 gold_block replace zombie_wall_head"
+        }
+      ]
+    }
+  ],
+  "chainRoute": "runtime",
+  "play": [
+    {
+      "run": "setblock 2 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "setblock 6 -60 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 10
+    }
+  ],
+  "observe": {
+    "scores": [
+      "unless"
+    ],
+    "blocks": [
+      {
+        "from": [
+          22,
+          -60,
+          4
+        ],
+        "to": [
+          32,
+          -60,
+          4
+        ]
+      },
+      {
+        "from": [
+          22,
+          -60,
+          8
+        ],
+        "to": [
+          32,
+          -60,
+          8
+        ]
+      },
+      {
+        "from": [
+          22,
+          -60,
+          12
+        ],
+        "to": [
+          32,
+          -60,
+          12
+        ]
+      },
+      {
+        "from": [
+          22,
+          -60,
+          20
+        ],
+        "to": [
+          32,
+          -60,
+          20
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.unless",
+    "blocks"
+  ]
+}

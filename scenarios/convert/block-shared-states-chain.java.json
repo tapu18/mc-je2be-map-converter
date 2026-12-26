@@ -1,0 +1,19 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "if": {
+        "wall_torch.10": 1,
+        "water_cauldron.4": 1,
+        "water_cauldron.6": 1,
+        "water_cauldron.8": 1,
+        "wall_torch.8": 1,
+        "zombie_wall_head.4": 1,
+        "zombie_wall_head.6": 1,
+        "relative": 1,
+        "wall_torch.6": 1,
+        "wall_torch.4": 1
+      }
+    }
+  }
+}

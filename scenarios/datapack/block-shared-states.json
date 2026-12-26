@@ -1,0 +1,326 @@
+{
+  "description": "BE で同じ ID になる別のブロックを条件に入れない（#1568）。water_cauldron と空の大釜、wall_torch と床の松明、zombie_wall_head と床の頭を、関数の execute if|unless block・location_check・fill … replace・clone … filtered で読む",
+  "setup": [
+    "scoreboard objectives add if dummy",
+    "scoreboard objectives add unless dummy",
+    "scoreboard objectives add predicate dummy",
+    "scoreboard objectives add n dummy",
+    "scoreboard objectives add ok dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "t:place": [
+        "setblock 2 -60 4 cauldron",
+        "setblock 4 -60 4 water_cauldron[level=1]",
+        "setblock 6 -60 4 water_cauldron[level=2]",
+        "setblock 8 -60 4 water_cauldron[level=3]",
+        "setblock 10 -60 4 cauldron",
+        "setblock 2 -60 20 cauldron",
+        "setblock 4 -60 20 water_cauldron[level=1]",
+        "setblock 6 -60 20 water_cauldron[level=2]",
+        "setblock 8 -60 20 water_cauldron[level=3]",
+        "setblock 10 -60 20 cauldron",
+        "setblock 4 -60 9 stone",
+        "setblock 6 -60 7 stone",
+        "setblock 7 -60 8 stone",
+        "setblock 11 -60 8 stone",
+        "setblock 2 -60 8 torch",
+        "setblock 4 -60 8 wall_torch[facing=north]",
+        "setblock 6 -60 8 wall_torch[facing=south]",
+        "setblock 8 -60 8 wall_torch[facing=east]",
+        "setblock 10 -60 8 wall_torch[facing=west]",
+        "setblock 12 -60 8 torch",
+        "setblock 4 -60 25 stone",
+        "setblock 6 -60 23 stone",
+        "setblock 7 -60 24 stone",
+        "setblock 11 -60 24 stone",
+        "setblock 2 -60 24 torch",
+        "setblock 4 -60 24 wall_torch[facing=north]",
+        "setblock 6 -60 24 wall_torch[facing=south]",
+        "setblock 8 -60 24 wall_torch[facing=east]",
+        "setblock 10 -60 24 wall_torch[facing=west]",
+        "setblock 12 -60 24 torch",
+        "setblock 4 -60 41 stone",
+        "setblock 6 -60 39 stone",
+        "setblock 7 -60 40 stone",
+        "setblock 11 -60 40 stone",
+        "setblock 2 -60 12 zombie_head",
+        "setblock 4 -60 12 zombie_wall_head[facing=north]",
+        "setblock 6 -60 12 zombie_wall_head[facing=east]",
+        "setblock 8 -60 12 zombie_head",
+        "setblock 2 -60 28 zombie_head",
+        "setblock 4 -60 28 zombie_wall_head[facing=north]",
+        "setblock 6 -60 28 zombie_wall_head[facing=east]",
+        "setblock 8 -60 28 zombie_head"
+      ],
+      "t:check": [
+        "execute if block 2 -60 4 water_cauldron run scoreboard players set water_cauldron.2 if 1",
+        "execute unless block 2 -60 4 water_cauldron run scoreboard players set water_cauldron.2 unless 1",
+        "execute positioned 2 -60 4 if predicate t:water_cauldron run scoreboard players set water_cauldron.2 predicate 1",
+        "execute if block 4 -60 4 water_cauldron run scoreboard players set water_cauldron.4 if 1",
+        "execute unless block 4 -60 4 water_cauldron run scoreboard players set water_cauldron.4 unless 1",
+        "execute positioned 4 -60 4 if predicate t:water_cauldron run scoreboard players set water_cauldron.4 predicate 1",
+        "execute if block 6 -60 4 water_cauldron run scoreboard players set water_cauldron.6 if 1",
+        "execute unless block 6 -60 4 water_cauldron run scoreboard players set water_cauldron.6 unless 1",
+        "execute positioned 6 -60 4 if predicate t:water_cauldron run scoreboard players set water_cauldron.6 predicate 1",
+        "execute if block 8 -60 4 water_cauldron run scoreboard players set water_cauldron.8 if 1",
+        "execute unless block 8 -60 4 water_cauldron run scoreboard players set water_cauldron.8 unless 1",
+        "execute positioned 8 -60 4 if predicate t:water_cauldron run scoreboard players set water_cauldron.8 predicate 1",
+        "execute if block 10 -60 4 water_cauldron run scoreboard players set water_cauldron.10 if 1",
+        "execute unless block 10 -60 4 water_cauldron run scoreboard players set water_cauldron.10 unless 1",
+        "execute positioned 10 -60 4 if predicate t:water_cauldron run scoreboard players set water_cauldron.10 predicate 1",
+        "execute if block 2 -60 8 wall_torch run scoreboard players set wall_torch.2 if 1",
+        "execute unless block 2 -60 8 wall_torch run scoreboard players set wall_torch.2 unless 1",
+        "execute positioned 2 -60 8 if predicate t:wall_torch run scoreboard players set wall_torch.2 predicate 1",
+        "execute if block 4 -60 8 wall_torch run scoreboard players set wall_torch.4 if 1",
+        "execute unless block 4 -60 8 wall_torch run scoreboard players set wall_torch.4 unless 1",
+        "execute positioned 4 -60 8 if predicate t:wall_torch run scoreboard players set wall_torch.4 predicate 1",
+        "execute if block 6 -60 8 wall_torch run scoreboard players set wall_torch.6 if 1",
+        "execute unless block 6 -60 8 wall_torch run scoreboard players set wall_torch.6 unless 1",
+        "execute positioned 6 -60 8 if predicate t:wall_torch run scoreboard players set wall_torch.6 predicate 1",
+        "execute if block 8 -60 8 wall_torch run scoreboard players set wall_torch.8 if 1",
+        "execute unless block 8 -60 8 wall_torch run scoreboard players set wall_torch.8 unless 1",
+        "execute positioned 8 -60 8 if predicate t:wall_torch run scoreboard players set wall_torch.8 predicate 1",
+        "execute if block 10 -60 8 wall_torch run scoreboard players set wall_torch.10 if 1",
+        "execute unless block 10 -60 8 wall_torch run scoreboard players set wall_torch.10 unless 1",
+        "execute positioned 10 -60 8 if predicate t:wall_torch run scoreboard players set wall_torch.10 predicate 1",
+        "execute if block 12 -60 8 wall_torch run scoreboard players set wall_torch.12 if 1",
+        "execute unless block 12 -60 8 wall_torch run scoreboard players set wall_torch.12 unless 1",
+        "execute positioned 12 -60 8 if predicate t:wall_torch run scoreboard players set wall_torch.12 predicate 1",
+        "execute if block 2 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.2 if 1",
+        "execute unless block 2 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.2 unless 1",
+        "execute positioned 2 -60 12 if predicate t:zombie_wall_head run scoreboard players set zombie_wall_head.2 predicate 1",
+        "execute if block 4 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.4 if 1",
+        "execute unless block 4 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.4 unless 1",
+        "execute positioned 4 -60 12 if predicate t:zombie_wall_head run scoreboard players set zombie_wall_head.4 predicate 1",
+        "execute if block 6 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.6 if 1",
+        "execute unless block 6 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.6 unless 1",
+        "execute positioned 6 -60 12 if predicate t:zombie_wall_head run scoreboard players set zombie_wall_head.6 predicate 1",
+        "execute if block 8 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.8 if 1",
+        "execute unless block 8 -60 12 zombie_wall_head run scoreboard players set zombie_wall_head.8 unless 1",
+        "execute positioned 8 -60 12 if predicate t:zombie_wall_head run scoreboard players set zombie_wall_head.8 predicate 1"
+      ],
+      "t:write": [
+        "execute store success score water_cauldron.clone ok run clone 2 -60 20 10 -60 20 2 -60 36 filtered water_cauldron",
+        "execute store result score water_cauldron.fill n store success score water_cauldron.fill ok run fill 2 -60 4 10 -60 4 gold_block replace water_cauldron",
+        "execute store result score water_cauldron.none n store success score water_cauldron.none ok run fill 2 -60 4 10 -60 4 iron_block replace water_cauldron",
+        "execute store success score water_cauldron.force ok run clone 2 -60 20 10 -60 20 20 -60 20 filtered water_cauldron force",
+        "execute store success score wall_torch.clone ok run clone 2 -60 24 12 -60 24 2 -60 40 filtered wall_torch",
+        "execute store result score wall_torch.fill n store success score wall_torch.fill ok run fill 2 -60 8 12 -60 8 gold_block replace wall_torch",
+        "execute store result score wall_torch.none n store success score wall_torch.none ok run fill 2 -60 8 12 -60 8 iron_block replace wall_torch",
+        "execute store success score wall_torch.far ok run clone 2 -60 24 2 -60 24 20 -60 24 filtered wall_torch",
+        "execute store success score zombie_wall_head.clone ok run clone 2 -60 28 8 -60 28 2 -60 44 filtered zombie_wall_head",
+        "execute store result score zombie_wall_head.fill n store success score zombie_wall_head.fill ok run fill 2 -60 12 8 -60 12 gold_block replace zombie_wall_head",
+        "execute store result score zombie_wall_head.none n store success score zombie_wall_head.none ok run fill 2 -60 12 8 -60 12 iron_block replace zombie_wall_head",
+        "execute store success score zombie_wall_head.force ok run clone 2 -60 28 8 -60 28 20 -60 28 filtered zombie_wall_head force"
+      ]
+    },
+    "predicates": {
+      "t:water_cauldron": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:water_cauldron"
+          }
+        }
+      },
+      "t:wall_torch": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:wall_torch"
+          }
+        }
+      },
+      "t:zombie_wall_head": {
+        "type": "minecraft:location_check",
+        "predicate": {
+          "block": {
+            "blocks": "minecraft:zombie_wall_head"
+          }
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:place"
+    },
+    {
+      "ticks": 2
+    },
+    {
+      "run": "function t:check"
+    },
+    {
+      "run": "function t:write"
+    },
+    {
+      "ticks": 2
+    }
+  ],
+  "bedrockRuntime": "actions",
+  "observe": {
+    "scores": [
+      "if",
+      "unless",
+      "predicate",
+      "n",
+      "ok"
+    ],
+    "blocks": [
+      {
+        "from": [
+          2,
+          -60,
+          4
+        ],
+        "to": [
+          12,
+          -60,
+          4
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          8
+        ],
+        "to": [
+          12,
+          -60,
+          8
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          12
+        ],
+        "to": [
+          12,
+          -60,
+          12
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          20
+        ],
+        "to": [
+          12,
+          -60,
+          20
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          24
+        ],
+        "to": [
+          12,
+          -60,
+          24
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          28
+        ],
+        "to": [
+          12,
+          -60,
+          28
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          36
+        ],
+        "to": [
+          12,
+          -60,
+          36
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          40
+        ],
+        "to": [
+          12,
+          -60,
+          40
+        ]
+      },
+      {
+        "from": [
+          2,
+          -60,
+          44
+        ],
+        "to": [
+          12,
+          -60,
+          44
+        ]
+      },
+      {
+        "from": [
+          20,
+          -60,
+          20
+        ],
+        "to": [
+          30,
+          -60,
+          20
+        ]
+      },
+      {
+        "from": [
+          20,
+          -60,
+          24
+        ],
+        "to": [
+          30,
+          -60,
+          24
+        ]
+      },
+      {
+        "from": [
+          20,
+          -60,
+          28
+        ],
+        "to": [
+          30,
+          -60,
+          28
+        ]
+      }
+    ]
+  },
+  "requiredObservations": [
+    "scores.if",
+    "scores.unless",
+    "scores.predicate",
+    "scores.n",
+    "scores.ok",
+    "blocks"
+  ]
+}
