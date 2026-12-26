@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "je2be poc terrain states",
+    "description": "地形変換と対応表で食い違うブロックの状態の意味を調べる PoC（#1569）",
+    "uuid": "84c1b0d0-2371-4ba6-b7d4-e41acde7a757",
+    "version": [0, 1, 0],
+    "min_engine_version": [1, 26, 70]
+  },
+  "modules": [
+    { "type": "script", "language": "javascript", "uuid": "6ccf3351-b5ae-4319-9c9b-900441e78b61", "version": [0, 1, 0], "entry": "scripts/main.js" }
+  ],
+  "dependencies": [
+    { "module_name": "@minecraft/server", "version": "2.11.0" },
+    { "module_name": "@minecraft/server-gametest", "version": "1.0.0-beta" }
+  ]
+}

@@ -2,6 +2,7 @@
 import { lecternJavaVersion, lecternPlacement } from "../lectern/placement.ts";
 import { testsLostFacing } from "./remembered.ts";
 import { alsoMatched } from "./shared-ids.ts";
+import { vinePart } from "./vine.ts";
 import type { ArgumentValue } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
 import type { BedrockBlockState } from "../../mappings/mappings.ts";
@@ -40,10 +41,16 @@ export function rewriteBlockState(v: Value<"block">, ctx: RewriteContext, ed: Bl
   return m.target.id + beStates(m.target.states);
 }
 
+/** A BE filter cannot look at the block beside it, so it takes the stem of a vine and its tip alike (#1569). */
+function warnVineParts(v: Value<"block">, ed: BlockEditor): void {
+  if (vinePart(v.id)) ed.warn(`${v.id} の先端と茎は BE で同じブロックになるため、どちらも対象になる`);
+}
+
 export function rewriteBlockPredicate(v: Value<"block">, ctx: RewriteContext, ed: BlockEditor): string | undefined {
   // A `fill` that the runtime runs never gets here (`fillFilters`). BE has no block tags, and one command holds one block.
   if (v.tag) return ed.unsupported(`ブロックタグ #${v.id} は BE のコマンド1個に書けない`), undefined;
   if (v.nbt) return ed.unsupported(`ブロックの NBT の条件（${v.id}{...}）はランタイムで評価する（未実装）`), undefined;
+  warnVineParts(v, ed);
   const m = ctx.mappings.blockPredicate(v.id, v.states);
   if (m.status === "inexact") {
     const candidates = rememberedCandidates(v, ctx);
@@ -75,6 +82,7 @@ const shortNames = (ids: readonly string[]): string => ids.map(id => id.replace(
  * one of other states, such as wall_torch with torch (#1568).
  */
 export function rewriteBlockCondition(kind: "if" | "unless", position: string, v: Value<"block">, ctx: RewriteContext, ed: BlockEditor): string | undefined {
+  if (!v.tag && vinePart(v.id)) return ed.unsupported(`${v.id} の先端と茎は BE で同じブロックになる。続きの有無を見るためランタイムで判定する`), undefined;
   if (kind === "if" && !v.tag && !v.nbt) {
     const mapped = ctx.mappings.blockPredicate(v.id, v.states);
     if (mapped.status === "inexact" && mapped.reason === "other-blocks") {
@@ -130,7 +138,10 @@ export function fillFilters(nodes: ParsedNode[], ctx: RewriteContext, ed: BlockE
   if (filter.tag) targets = tagTargets(filter, ctx, ed);
   else if (!filter.nbt) {
     const split = ctx.mappings.blockPredicateTargets(filter.id, filter.states);
-    if (split.status === "mapped" && split.targets.length > 1) targets = split.targets;
+    if (split.status === "mapped" && split.targets.length > 1) {
+      targets = split.targets;
+      warnVineParts(filter, ed);
+    }
   }
   if (!targets) return;
   const unnamed = targets.filter(({ id }) => unnamedInCommands.test(id));

@@ -1,4 +1,6 @@
 // 対応表の参照。Node・DOM に依存せず、ゲーム内でも同じ JSON を使う。
+import { vinePart } from "../features/block/vine.ts";
+
 export interface JavaBlockState {
   id: string;
   states: Record<string, string>;
@@ -96,8 +98,12 @@ export type ItemMappingResult =
 
 /** ランタイムの逆引きが BE の状態の外から読む Java の状態。`extended` はピストンの部品から読む（#1421） */
 const readOutside = ["waterlogged", "has_book", "extended"];
+/** 鐘の `powered` は受けている信号から、つる類の先端と茎は続きの有無から読む（#1569） */
+const readApart = (a: JavaBlockState, b: JavaBlockState): boolean =>
+  a.id === "minecraft:bell" && b.id === a.id && a.states.powered !== b.states.powered
+  || vinePart(a.id) !== undefined && vinePart(b.id) !== undefined && vinePart(a.id) !== vinePart(b.id);
 /** ランタイムの逆引きで、同じ BE のブロックの候補に並び得る 2 行か */
-const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id === b.bedrock.id
+const readAlike = (a: BlockMapping, b: BlockMapping): boolean => a.bedrock.id === b.bedrock.id && !readApart(a.java, b.java)
   && Object.entries(a.bedrock.states).every(([k, v]) => !Object.hasOwn(b.bedrock.states, k) || b.bedrock.states[k] === v)
   && readOutside.every((k) => a.java.states[k] === undefined || b.java.states[k] === undefined || a.java.states[k] === b.java.states[k]);
 
@@ -119,9 +125,35 @@ const readRanges: Record<string, [state: string, ranges: Record<number, [from: n
 };
 const isPressedPlate = ({ java, bedrock }: BlockMapping): boolean =>
   java.id.endsWith("_pressure_plate") && java.states.powered === "true" && bedrock.states.redstone_signal === 15;
+/** 実の付いた洞窟のツタの先端と茎。先端がなくなっても、残った茎は BE では茎の ID のまま先端になる（#1569） */
+const berryVines = ["minecraft:cave_vines_head_with_berries", "minecraft:cave_vines_body_with_berries"];
+/**
+ * 同じ Java の状態でも BE の値が決まらない状態を除いた、読むときの BE の状態の一覧（#1569、poc/terrain-states）。
+ * - 吊り看板：壁付きは `facing_direction`、向きが 16 通りの `attached=true` は `ground_sign_direction` だけが向きを表す。
+ *   `attached=false` は `facing_direction` が向きで、`ground_sign_direction` は BE のプレイヤーが置くと 0、変換した地形では Java の `rotation`
+ * - 鐘の `toggle_bit`：信号が来るたびに反転し、信号の有無を表さない
+ * - つる類の茎の齢：先端だったときの値が残る
+ */
+function comparedStates({ java, bedrock }: BlockMapping): BedrockBlockState["states"][] {
+  const { states } = bedrock;
+  const without = (...names: string[]) => Object.fromEntries(Object.entries(states).filter(([k]) => !names.includes(k)));
+  if (java.id === "minecraft:bell") return [without("toggle_bit")];
+  if (vinePart(java.id) === "stem") return [without("kelp_age", "twisting_vines_age", "weeping_vines_age", "growing_plant_age")];
+  if (states.hanging === undefined || !java.id.endsWith("_hanging_sign")) return [states];
+  if (java.id.endsWith("_wall_hanging_sign")) return [without("attached_bit", "ground_sign_direction")];
+  if (java.states.attached === "true") return [without("facing_direction")];
+  return ["4", "8", "12"].includes(java.states.rotation!) ? [states, { ...states, ground_sign_direction: 0 }] : [states];
+}
 /** 読むときに同じ Java の状態とみなす BE の状態の行 */
 function readings(row: BlockMapping): BlockMapping[] {
   const { java, bedrock } = row;
+  const berries = berryVines.indexOf(bedrock.id);
+  if (berries >= 0) {
+    const states: BedrockBlockState["states"] = vinePart(java.id) === "stem" ? {} : { growing_plant_age: Number(java.states.age) };
+    return [bedrock.id, berryVines[1 - berries]!].map((id) => ({ java, bedrock: { id, states } }));
+  }
+  const compared = comparedStates(row);
+  if (compared.length > 1 || compared[0] !== bedrock.states) return compared.map((states) => ({ java, bedrock: { id: bedrock.id, states } }));
   const [state, ranges] = isPressedPlate(row) ? ["redstone_signal", { 15: [1, 15] }] as const : readRanges[bedrock.id] ?? [];
   const range = state && (ranges as Record<number, readonly [number, number]>)[bedrock.states[state] as number];
   if (!range) return [row];
@@ -180,7 +212,7 @@ export class MappingLookup {
         const read = readings(ignored?.size ? { java: match.java, bedrock: { id: match.bedrock.id, states: Object.fromEntries(Object.entries(match.bedrock.states).filter(([k]) => !ignored.has(k))) } } : match);
         if (read.length > 1) for (const reading of read) this.ranged.add(reading);
         this.rowsByJava.set(row.java.id, [...(this.rowsByJava.get(row.java.id) ?? []), ...read]);
-        this.rowsByBedrock.set(match.bedrock.id, [...(this.rowsByBedrock.get(match.bedrock.id) ?? []), ...read]);
+        for (const reading of read) this.rowsByBedrock.set(reading.bedrock.id, [...(this.rowsByBedrock.get(reading.bedrock.id) ?? []), reading]);
       }
       const props = Object.keys(row.java.states).sort();
       const previous = this.properties.get(row.java.id);
@@ -277,7 +309,8 @@ export class MappingLookup {
     const target = { id: first.id, states: common };
     // 別の Java のブロックが同じ BE の状態になるもの（cave_air → air など）は、変換後の BE では見分けられないため問わない。
     // 状態が違えば見分けられる（空の大釜と water_cauldron、床の松明と wall_torch など、#1568）
-    const others = caught.filter((r) => !targets.has(blockStateKey(r.bedrock))).map((r) => r.bedrock.states);
+    // つる類の先端と茎は、BE の条件では見分けられない（#1569）
+    const others = caught.filter((r) => !targets.has(blockStateKey(r.bedrock)) && !vinePart(r.java.id)).map((r) => r.bedrock.states);
     if (others.length) {
       const shared = Object.fromEntries(Object.entries(others[0]!).filter(([k, v]) => common[k] !== v && others.every((states) => states[k] === v)));
       const separates = Object.keys(shared).length > 0 && !matches.some((r) => Object.entries(shared).every(([k, v]) => r.bedrock.states[k] === v));
@@ -337,7 +370,8 @@ export class MappingLookup {
       const others = this.rowsByBedrock.get(bedrockId)!.filter((r) => !wanted.has(r));
       if (others.some((r) => ids.has(r.java.id) && exact.has(blockStateKey(r.bedrock)))) return undefined;
       // 別の Java のブロックが同じ BE の状態になるものは、blockPredicate と同じく変換後の BE では見分けられないため問わない
-      const separable = others.filter((r) => !exact.has(blockStateKey(r.bedrock)));
+      // つる類の先端と茎も、BE の条件では見分けられない（#1569）
+      const separable = others.filter((r) => !exact.has(blockStateKey(r.bedrock)) && (ids.has(r.java.id) || !vinePart(r.java.id)));
       const condition = [{}, common].find((states: BedrockBlockState["states"]) =>
         !separable.some((r) => Object.entries(states).every(([k, v]) => r.bedrock.states[k] === v)));
       if (condition) targets.push({ id: bedrockId, states: condition });
@@ -351,10 +385,10 @@ export class MappingLookup {
    * `blockPredicate` の検査に加え、別の Java のブロックが同じ BE の状態になるものも除く。
    * 空気だけは例外で、`air`・`cave_air`・`void_air` を同じブロックとみなす（#1223）。
    * 逆引き（`blockReadMappings`）で読むと一致・不一致・曖昧が同じになる条件だけを返す。
-   * ピストンの台は、縮む間 Java では `moving_piston` になるため、いつも逆引きで読む（#1421）。
+   * ピストンの台は、縮む間 Java では `moving_piston` になるため、いつも逆引きで読む（#1421）。つる類は隣のブロックで見分ける（#1569）。
    */
   runtimeBlockPredicate(id: string, states: Record<string, string> = {}): BedrockBlockCheck | undefined {
-    if (this.properties.get(id)?.includes("extended")) return undefined;
+    if (this.properties.get(id)?.includes("extended") || vinePart(id)) return undefined;
     const mapped = this.blockPredicate(id, states);
     if (mapped.status === "inexact" && states.powered === "true") {
       // 踏まれた感圧板は、踏まれていない状態以外のすべて（#1512）

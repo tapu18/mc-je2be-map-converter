@@ -14,7 +14,7 @@ afterEach(() => { rmSync(dir, {recursive: true, force: true}); });
 
 const mappings = new MappingLookup({
   schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, items: [],
-  blocks: [["stone", "stone"], ["dirt", "dirt"], ["kelp", "kelp"], ["kelp_plant", "kelp"]].map(([java, bedrock]) =>
+  blocks: [["stone", "stone"], ["dirt", "dirt"], ["sand", "sand"], ["red_sand", "sand"]].map(([java, bedrock]) =>
     ({java: {id: `minecraft:${java}`, states: {}}, bedrock: {id: `minecraft:${bedrock}`, states: {}}})),
 });
 const condition = (id: string): CommandIR => ({source: `execute if block ~ ~ ~ #${id}`, context: [{kind: "if", nodes: [
@@ -39,7 +39,7 @@ function load(version: string, dataVersion: number, chain = "chain") {
     source: {version, functionDirectory: current ? "function" : "functions", url: "", sha1: ""},
   };
   writeFileSync(join(reports, "registries.json"), JSON.stringify({"minecraft:block": {entries: Object.fromEntries(
-    ["stone", "dirt", "kelp", "kelp_plant", chain].map(id => [`minecraft:${id}`, {}]))}}));
+    ["stone", "dirt", "sand", "red_sand", chain].map(id => [`minecraft:${id}`, {}]))}}));
   const vanilla = new AdmZip();
   vanilla.addFile(`data/minecraft/tags/${directory}/ground.json`, Buffer.from('{"values":["dirt"]}'));
   const bundle = new AdmZip();
@@ -48,7 +48,7 @@ function load(version: string, dataVersion: number, chain = "chain") {
   const tag = (json: string) => readRegistryTag(Buffer.from(json), "test:tag");
   const packs = [
     {blockTags: {"minecraft:ground": tag('{"values":["stone"]}'), "t:nested": tag('{"values":["#ground",{"id":"#t:none","required":false}]}'),
-      "t:broken": tag('{"values":["stone","minecraft:grass"]}'), "t:sea": tag('{"values":["kelp_plant","chain"]}'), "t:replaced": tag('{"values":["stone"]}')}},
+      "t:broken": tag('{"values":["stone","minecraft:grass"]}'), "t:sea": tag('{"values":["red_sand","chain"]}'), "t:replaced": tag('{"values":["stone"]}')}},
     {blockTags: {"t:replaced": tag('{"replace":true,"values":["dirt"]}')}},
   ];
   return new BlockTags(() => readBlockTags({
@@ -65,7 +65,7 @@ it("merges vanilla and pack tags and reports undefined and ambiguous ones", () =
   expect(tags.warnings(condition("t:nested"))).toEqual([]);
   expect(tags.rejection(condition("t:broken"))).toMatch(/^unsupported block tag: #t:broken \(.*minecraft:grass\)$/);
   expect(tags.rejection(condition("t:none"))).toMatch(/^unsupported block tag: #t:none /);
-  expect(tags.warnings(condition("t:sea"))).toEqual([expect.stringMatching(/^ambiguous block tag: #t:sea \(.*minecraft:kelp \/ .*minecraft:iron_chain\)$/)]);
+  expect(tags.warnings(condition("t:sea"))).toEqual([expect.stringMatching(/^ambiguous block tag: #t:sea \(.*minecraft:sand \/ .*minecraft:iron_chain\)$/)]);
 });
 
 it("gives an undefined tag no blocks before Java 1.21.2, as Java does", () => {
@@ -86,7 +86,7 @@ it("matches an iron_chain block with a tag that names chain before Java 1.21.9 (
     return executeCommand(state, atOrigin("t:sea")).success;
   };
   const old = load("1.21.8", 4440);
-  expect(old.members("t:sea")).toEqual(["minecraft:kelp_plant", "minecraft:iron_chain"]);
+  expect(old.members("t:sea")).toEqual(["minecraft:red_sand", "minecraft:iron_chain"]);
   expect(matches(old, "minecraft:iron_chain")).toBe(true);
   expect(matches(old, "minecraft:stone")).toBe(false);
 });

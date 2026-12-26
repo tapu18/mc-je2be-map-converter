@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, it } from "vitest";
 import {
-  blockStateKey, CommandParser, executeCommand, isAirId, MappingLookup, prepareBlockPredicates, RuntimeState, toCommandIR,
+  blockStateKey, CommandParser, executeCommand, isAirId, MappingLookup, prepareBlockPredicates, RuntimeState, toCommandIR, vinePart,
   type BedrockBlockState, type Block, type CommandTreeNode, type ExecutionHost, type MappingTables,
 } from "@je2be/core";
 import { commandMappings } from "@je2be/converter";
@@ -126,7 +126,9 @@ it("selects no other Java block that Bedrock tells apart, for every ID of the ta
         checked++;
         const wanted = (javaId: string, javaStates: Record<string, string>) => javaId === id && Object.entries(states).every(([k, v]) => javaStates[k] === v);
         const own = new Set(rows[bedrockId]!.filter(([, javaId, javaStates]) => wanted(javaId, javaStates)).map(([observed]) => blockStateKey({id: bedrockId, states: observed})));
-        for (const [observed] of rows[bedrockId]!) {
+        for (const [observed, javaId] of rows[bedrockId]!) {
+          // A Bedrock condition cannot tell the stem of a vine from its tip (#1569).
+          if (javaId !== id && vinePart(javaId)) continue;
           const selected = targets.some(target => target.id === bedrockId && holds(observed, target.states)) && !except.some(other => holds(observed, other));
           if (selected !== own.has(blockStateKey({id: bedrockId, states: observed}))) failures.push(`${key} on ${JSON.stringify(observed)}`);
         }
