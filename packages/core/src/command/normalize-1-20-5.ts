@@ -359,6 +359,21 @@ function normalizeTextPath(path: NbtPathNode[], source: "entity" | "block"): Nbt
   return keyOf(path.at(-1)) === "Count" && keyOf(converted.at(-1)) === "count" ? [...converted.slice(0, -1), { kind: "key", key: "count", legacyCount: true }] : converted;
 }
 
+/** The effects of a cloud, which became `potion_contents` (#1668). Java before 1.20.5 ignores that key. */
+function cloudContents(cloud: NbtTag): NbtTag {
+  if (cloud.type !== "compound") return cloud;
+  const value = new Map(cloud.value), contents = new Map<string, NbtTag>();
+  value.delete("potion_contents");
+  for (const [key, name] of [["Potion", "potion"], ["Color", "custom_color"], ["effects", "custom_effects"]] as const) {
+    const child = value.get(key);
+    if (!child) continue;
+    value.delete(key);
+    if (key !== "Potion" || child.type === "string" && !/^(?:(?:minecraft:)?empty)?$/.test(child.value)) contents.set(name, child);
+  }
+  if (contents.size) value.set("potion_contents", { type: "compound", value: contents });
+  return { type: "compound", value };
+}
+
 function normalizeValue(nodes: ParsedNode[], index: number, owner: string): ArgumentValue | string | undefined {
   const node = nodes[index]!;
   const value = node.value;
@@ -379,6 +394,8 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
     const path = normalizePath(value.path, source, pathWrite(nodes, index, owner));
     return typeof path === "string" ? path : { ...value, path: source === "block" ? normalizeBlockPath(path) : path };
   }
+  const summoned = owner === "summon" && nodes[0]?.value?.kind === "resource" ? nodes[0].value.id : undefined;
+  if (value?.kind === "nbt" && summoned === "minecraft:area_effect_cloud") return { ...value, value: cloudContents(value.value) };
   if (value?.kind === "nbt" && (owner === "summon" || owner === "data" && nodes[1]?.name === "entity")) {
     const path = owner === "data" && nodes[0]?.name === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
     const root = path.length === 1 ? keyOf(path[0]) : undefined, list = keyOf(path[0]) ?? "";

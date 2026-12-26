@@ -2,6 +2,7 @@ import { serializeStorage } from "../../command/ir-codec.ts";
 import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import { normalizeModelData } from "../../command/normalize-1-21-4.ts";
 import { lenientText, readsLenientText } from "../../command/lenient-text.ts";
+import { upgrade1_20_2ItemTag } from "../../command/normalize-1-20-2.ts";
 import { upgrade1_20_3ItemTag } from "../../command/normalize-1-20-3.ts";
 import { currentId } from "../../command/renamed-ids.ts";
 import type { ItemComponent } from "../../command/arguments.ts";
@@ -214,7 +215,8 @@ class Reader {
   private legacyTag(id: string | undefined, raw: unknown): LootFunction[] {
     const tag = typeof raw === "string" ? parseSnbt(raw) : undefined;
     if (tag?.type !== "compound") throw Error("expected compound SNBT");
-    const {data, book, components, problems} = legacyParts(readsLenientText(this.version) ? upgrade1_20_3ItemTag(tag) : tag), functions: LootFunction[] = [];
+    const effects = isEarlierJavaRelease(this.version, "1.20.2") ? upgrade1_20_2ItemTag(tag, id) : tag;
+    const {data, book, components, problems} = legacyParts(readsLenientText(this.version) ? upgrade1_20_3ItemTag(effects) : effects), functions: LootFunction[] = [];
     for (const problem of problems) this.problems.add(problem);
     if (data) functions.push({kind: "data", tag: serializeStorage(data)});
     if (book && this.accept(id, [[bookContent, bookWith(book)]])) functions.push({kind: "data", component: bookContent, tag: serializeStorage(book)});

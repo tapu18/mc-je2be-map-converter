@@ -2,6 +2,7 @@ import type { MappingLookup } from "../mappings/mappings.ts";
 import { isEarlierJavaRelease } from "../command/java-release.ts";
 import { currentId } from "../command/renamed-ids.ts";
 import { parseSnbt } from "../command/snbt.ts";
+import { upgrade1_20_2ItemTag } from "../command/normalize-1-20-2.ts";
 import { legacyItemTag, nameTagComponent } from "../features/entity_nbt/source-stacks.ts";
 import { bedrockItemName } from "../features/item/name.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../nbt/nbt.ts";
@@ -107,9 +108,9 @@ function matchesName(tag: NbtTag | undefined, name: string): boolean {
  * Item `nbt` up to Java 1.20.4: the runtime stores such stacks as converted components, so a subset of the old tag is a
  * custom_data subset, and CustomModelData is the only float of custom_model_data (the same split as normalize-1-20-5.ts).
  */
-function legacyItemNbt(v: unknown): Pick<ItemTest, "model" | "nameTag" | "dataSubset" | "looseLists"> {
+function legacyItemNbt(v: unknown, sourceVersion: string): Pick<ItemTest, "model" | "nameTag" | "dataSubset" | "looseLists"> {
   if (typeof v !== "string") throw Error("expected item SNBT");
-  const tag = dataNbt(v), {model, name, data} = legacyItemTag(tag);
+  const written = dataNbt(v), tag = isEarlierJavaRelease(sourceVersion, "1.20.2") ? upgrade1_20_2ItemTag(written, undefined, false) : written, {model, name, data} = legacyItemTag(tag);
   // The subset is saved as written, so it cannot leave out the other keys.
   if (data && data.value.size !== tag.value.size) throw Error("unsupported legacy item NBT that mixes custom and vanilla keys");
   return {...(model !== undefined && {model: {floats: [model]}}), ...(name !== undefined && {nameTag: name}), ...(data && {dataSubset: v, ...(hasLongList(data) && {looseLists: true as const})})};
@@ -130,7 +131,7 @@ export function readItemTest(raw: unknown, mappings?: MappingLookup, sourceVersi
   const o = object(raw); keys(o, ["items", "count", ...(legacy ? ["nbt"] : ["components", "predicates", "custom_data"])], "item field");
   // `custom_data` beside `components` is not a field, and Java ignores it (measured on 1.20.6 and 1.21.11, #914).
   const test: ItemTest = {};
-  if (o.nbt !== undefined) Object.assign(test, legacyItemNbt(o.nbt));
+  if (o.nbt !== undefined) Object.assign(test, legacyItemNbt(o.nbt, sourceVersion));
   if (o.items !== undefined) {
     test.items = resourceIds(o.items).map(id => currentId(id, sourceVersion));
     for (const id of test.items) if (mappings && !mappings.scriptItem(id)) throw Error(`inexact item mapping ${id}`);

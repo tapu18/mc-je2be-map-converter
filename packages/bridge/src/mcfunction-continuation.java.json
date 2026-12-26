@@ -17,6 +17,10 @@
       "eof_newline": false,
       "eof_bare": false,
       "eof_blank": true,
+      "macro_whole": true,
+      "macro_plain": false,
+      "message_end": true,
+      "inside": true,
       "invalid_after": false
     },
     "scores": {
@@ -31,7 +35,10 @@
       "eof_newline": null,
       "eof_bare": null,
       "eof_blank": 1,
-      "invalid_after": null
+      "invalid_after": null,
+      "macro_whole": 7,
+      "macro_plain_after": null,
+      "message_end": null
     },
     "storage": {
       "ws": "a  b",
@@ -39,13 +46,15 @@
       "comment_mid": "a# cb",
       "macro": "V x",
       "macro_split": "V",
-      "dollar_cont": "a$(v)"
+      "dollar_cont": "a$(v)",
+      "inside": "a\\\\b"
     },
     "errors": [
       "Failed to load function lc:eof_bare: Line continuation at end of file",
       "Failed to load function lc:eof_newline: Line continuation at end of file",
-      "Failed to load function lc:invalid_after: Whilst parsing command on line 2: Incorrect argument for command at position 19: ...d players <--[HERE]",
-      "Failed to load function lc:trailing_space: Whilst parsing command on line 1: Incorrect argument for command at position 42: ...space lc 1<--[HERE]"
+      "Failed to load function lc:invalid_after: Whilst parsing command on line 2: at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:macro_plain: Can't parse function line 1: 'scoreboard players set macro_plain lc 1'",
+      "Failed to load function lc:trailing_space: Whilst parsing command on line 1: at position 42: ...space lc 1<--[HERE]"
     ]
   },
   "1.20.4": {
@@ -66,6 +75,10 @@
       "eof_newline": false,
       "eof_bare": false,
       "eof_blank": true,
+      "macro_whole": true,
+      "macro_plain": false,
+      "message_end": true,
+      "inside": true,
       "invalid_after": false
     },
     "scores": {
@@ -80,7 +93,10 @@
       "eof_newline": null,
       "eof_bare": null,
       "eof_blank": 1,
-      "invalid_after": null
+      "invalid_after": null,
+      "macro_whole": 7,
+      "macro_plain_after": null,
+      "message_end": null
     },
     "storage": {
       "ws": "a  b",
@@ -88,13 +104,85 @@
       "comment_mid": "a# cb",
       "macro": "V x",
       "macro_split": "V",
-      "dollar_cont": "a$(v)"
+      "dollar_cont": "a$(v)",
+      "inside": "a\\\\b"
     },
     "errors": [
       "Failed to load function lc:eof_bare: Line continuation at end of file",
       "Failed to load function lc:eof_newline: Line continuation at end of file",
-      "Failed to load function lc:invalid_after: Whilst parsing command on line 2: Incorrect argument for command at position 19: ...d players <--[HERE]",
-      "Failed to load function lc:trailing_space: Whilst parsing command on line 1: Incorrect argument for command at position 42: ...space lc 1<--[HERE]"
+      "Failed to load function lc:invalid_after: Whilst parsing command on line 2: at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:macro_plain: Macro without variables on line 1",
+      "Failed to load function lc:trailing_space: Whilst parsing command on line 1: at position 42: ...space lc 1<--[HERE]"
+    ]
+  },
+  "1.20.1": {
+    "loaded": {
+      "ws": false,
+      "after": false,
+      "comment_mid": false,
+      "comment_head": true,
+      "empty_mid": false,
+      "trailing_space": false,
+      "trailing_message": true,
+      "multi": false,
+      "crlf": false,
+      "cr": false,
+      "macro": false,
+      "macro_split": false,
+      "dollar_cont": false,
+      "eof_newline": false,
+      "eof_bare": false,
+      "eof_blank": false,
+      "macro_whole": false,
+      "macro_plain": false,
+      "message_end": true,
+      "inside": true,
+      "invalid_after": false
+    },
+    "scores": {
+      "comment_head": 1,
+      "comment_head_after": 1,
+      "empty_a": null,
+      "empty_b": null,
+      "trailing_space": null,
+      "multi": null,
+      "crlf": null,
+      "cr": null,
+      "eof_newline": null,
+      "eof_bare": null,
+      "eof_blank": null,
+      "invalid_after": null,
+      "macro_whole": null,
+      "macro_plain_after": null,
+      "message_end": 1
+    },
+    "storage": {
+      "ws": null,
+      "after": null,
+      "comment_mid": null,
+      "macro": null,
+      "macro_split": null,
+      "dollar_cont": null,
+      "inside": "a\\\\b"
+    },
+    "errors": [
+      "Failed to load function lc:after: Whilst parsing command on line 1: at position 46: ... value \"a\\<--[HERE]",
+      "Failed to load function lc:comment_mid: Whilst parsing command on line 1: at position 52: ... value \"a\\<--[HERE]",
+      "Failed to load function lc:cr: Whilst parsing command on line 1: at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:crlf: Whilst parsing command on line 1: at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:dollar_cont: Whilst parsing command on line 1: at position 52: ... value \"a\\<--[HERE]",
+      "Failed to load function lc:empty_mid: Whilst parsing command on line 1: at position 35: ...pty_a lc 1<--[HERE]",
+      "Failed to load function lc:eof_bare: Whilst parsing command on line 1: at position 36: ..._bare lc 1<--[HERE]",
+      "Failed to load function lc:eof_blank: Whilst parsing command on line 1: at position 37: ...blank lc 1<--[HERE]",
+      "Failed to load function lc:eof_newline: Whilst parsing command on line 1: at position 39: ...wline lc 1<--[HERE]",
+      "Failed to load function lc:invalid_after: Whilst parsing command on line 2: at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:macro: Whilst parsing command on line 1: at position 0: <--[HERE]",
+      "Failed to load function lc:macro_plain: Whilst parsing command on line 1: at position 0: <--[HERE]",
+      "Failed to load function lc:macro_split: Whilst parsing command on line 1: at position 0: <--[HERE]",
+      "Failed to load function lc:macro_whole: Whilst parsing command on line 1: at position 0: <--[HERE]",
+      "Failed to load function lc:multi: Whilst parsing command on line 1: at position 19: ...d players <--[HERE]",
+      "Failed to load function lc:trailing_space: Whilst parsing command on line 1: at position 43: ...pace lc 1 <--[HERE]",
+      "Failed to load function lc:ws: Whilst parsing command on line 1: at position 45: ...alue \"a  \\<--[HERE]"
     ]
   }
 }

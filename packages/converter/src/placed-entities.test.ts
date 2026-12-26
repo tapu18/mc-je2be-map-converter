@@ -67,6 +67,14 @@ describe("collectPlacedEntities: 表示エンティティ (#640)", () => {
     expect(read(3698)).not.toContain("minecraft:short_grass");
   });
 
+  it("1.20.1 以前に保存されたエフェクトを、今のキーの名前で報告する (#1668)", () => {
+    const fields = (dataVersion: number) => collectPlacedEntities(world([
+      base("minecraft:armor_stand", { ActiveEffects: nbt.list("compound", [nbt.compound({ Id: nbt.int(1) })]) }),
+    ]), false, dataVersion, []).report.fields.map(({ field }) => field);
+    expect(fields(3465)).toContain("active_effects");
+    expect(fields(3578)).not.toContain("active_effects");
+  });
+
   it("1.21.5 より前の JSON テキストを読み、読めない表示は理由付きでスキップする", () => {
     const { entities, report } = collectPlacedEntities(world([
       base("minecraft:text_display", { text: nbt.string('{"text":"Old"}') }),

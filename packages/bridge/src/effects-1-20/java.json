@@ -1,0 +1,596 @@
+{
+ "1.20.1": {
+  "ids": {
+   "minecraft:absorption": "22",
+   "minecraft:bad_omen": "31",
+   "minecraft:blindness": "15",
+   "minecraft:conduit_power": "29",
+   "minecraft:darkness": "33",
+   "minecraft:dolphins_grace": "30",
+   "minecraft:fire_resistance": "12",
+   "minecraft:glowing": "24",
+   "minecraft:haste": "3",
+   "minecraft:health_boost": "21",
+   "minecraft:hero_of_the_village": "32",
+   "minecraft:hunger": "17",
+   "minecraft:instant_damage": "7",
+   "minecraft:instant_health": "6",
+   "minecraft:invisibility": "14",
+   "minecraft:jump_boost": "8",
+   "minecraft:levitation": "25",
+   "minecraft:luck": "26",
+   "minecraft:mining_fatigue": "4",
+   "minecraft:nausea": "9",
+   "minecraft:night_vision": "16",
+   "minecraft:poison": "19",
+   "minecraft:regeneration": "10",
+   "minecraft:resistance": "11",
+   "minecraft:saturation": "23",
+   "minecraft:slow_falling": "28",
+   "minecraft:slowness": "2",
+   "minecraft:speed": "1",
+   "minecraft:strength": "5",
+   "minecraft:unluck": "27",
+   "minecraft:water_breathing": "13",
+   "minecraft:weakness": "18",
+   "minecraft:wither": "20"
+  },
+  "written": {
+   "int": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "byte": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "short": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "double": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "text": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "lower_in_old": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "unknown": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 5, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "no_id": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "infinite": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: -1, Id: 1, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "twice": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 3b}]",
+    "active_effects": null
+   },
+   "large": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "negative": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "flags": {
+    "ActiveEffects": "[{Ambient: 1b, ShowIcon: 0b, ShowParticles: 0b, Duration: ~20000, Id: 1, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "icon": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 0b, Duration: ~20000, Id: 1, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "hidden": {
+    "ActiveEffects": "[{Ambient: 0b, HiddenEffect: {Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~40000, Id: 1, Amplifier: 0b}, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 3b}]",
+    "active_effects": null
+   },
+   "compound": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "new_form": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "new_bare": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "new_number": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "both": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 0b}]",
+    "active_effects": null
+   }
+  },
+  "compared": {
+   "{ActiveEffects:[{Id:1}]}": true,
+   "{ActiveEffects:[{Id:1b}]}": false,
+   "{ActiveEffects:[{Id:1s}]}": false,
+   "{ActiveEffects:[{Id:\"minecraft:speed\"}]}": false,
+   "{ActiveEffects:[{Id:2}]}": false,
+   "{ActiveEffects:[{Id:1},{Id:5}]}": true,
+   "{ActiveEffects:[{Id:5},{Id:1}]}": true,
+   "{ActiveEffects:[{Id:1},{Id:1}]}": true,
+   "{ActiveEffects:[{Id:1},{Id:1},{Id:1}]}": true,
+   "{ActiveEffects:[{Id:1,Amplifier:1b}]}": true,
+   "{ActiveEffects:[{Id:1,Amplifier:1}]}": false,
+   "{ActiveEffects:[{Id:1,Amplifier:0b}]}": false,
+   "{ActiveEffects:[{Amplifier:1b}]}": true,
+   "{ActiveEffects:[{Id:1,Ambient:0b,ShowParticles:1b,ShowIcon:1b}]}": true,
+   "{ActiveEffects:[]}": false,
+   "{ActiveEffects:[{}]}": true,
+   "{ActiveEffects:{}}": false,
+   "{ActiveEffects:[{id:1}]}": false,
+   "{active_effects:[{id:\"minecraft:speed\"}]}": false,
+   "{active_effects:[{id:\"speed\"}]}": false,
+   "{active_effects:[{id:\"minecraft:speed\",amplifier:1b}]}": false,
+   "{active_effects:[]}": false
+  },
+  "paths": {
+   "ActiveEffects": {
+    "if": true,
+    "get": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}, {Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 5, Amplifier: 0b}]"
+   },
+   "ActiveEffects[]": {
+    "if": true,
+    "get": null
+   },
+   "ActiveEffects[{Id:1}]": {
+    "if": true,
+    "get": "{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}"
+   },
+   "ActiveEffects[{Id:1b}]": {
+    "if": false,
+    "get": null
+   },
+   "ActiveEffects[{Id:1}].Id": {
+    "if": true,
+    "get": "1"
+   },
+   "ActiveEffects[{Id:1}].Amplifier": {
+    "if": true,
+    "get": "1b"
+   },
+   "ActiveEffects[{Id:9}]": {
+    "if": false,
+    "get": null
+   },
+   "active_effects": {
+    "if": false,
+    "get": null
+   },
+   "active_effects[{id:\"minecraft:speed\"}].amplifier": {
+    "if": false,
+    "get": null
+   },
+   "active_effects[{id:\"minecraft:speed\"}].id": {
+    "if": false,
+    "get": null
+   },
+   "{ActiveEffects:[{Id:1}]}": {
+    "if": true
+   },
+   "ActiveEffects[0].id": {
+    "if": false,
+    "get": null
+   }
+  },
+  "edits": {
+   "merge": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}, {Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 5, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "merge_new": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "set": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}, {Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 5, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "append": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}, {Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 5, Amplifier: 0b}]",
+    "active_effects": null
+   },
+   "append_new": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "field": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 4b}]",
+    "active_effects": null
+   },
+   "id": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}, {Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 5, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "remove": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "remove_new": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   }
+  },
+  "holders": {
+   "cloud": {
+    "Effects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: 600, Id: 1, Amplifier: 1b}]",
+    "effects": null,
+    "Potion": "\"minecraft:strength\"",
+    "Color": "3"
+   },
+   "cloud_new": {
+    "Effects": null,
+    "effects": null
+   },
+   "arrow": {
+    "CustomPotionEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: 600, Id: 1, Amplifier: 0b}]",
+    "custom_potion_effects": null
+   },
+   "arrow_new": {
+    "CustomPotionEffects": null,
+    "custom_potion_effects": null
+   },
+   "mooshroom": {
+    "EffectId": "1",
+    "EffectDuration": "160",
+    "stew_effects": null
+   },
+   "mooshroom_new": {
+    "EffectId": null,
+    "stew_effects": null
+   },
+   "beacon": {
+    "Primary": "1",
+    "Secondary": "10",
+    "primary_effect": null,
+    "secondary_effect": null
+   },
+   "beacon_other": {
+    "Primary": "-1",
+    "Secondary": "-1",
+    "primary_effect": null,
+    "secondary_effect": null
+   },
+   "beacon_new": {
+    "Primary": "-1",
+    "Secondary": "-1",
+    "primary_effect": null,
+    "secondary_effect": null
+   }
+  },
+  "thrown": {
+   "old": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "new": {
+    "ActiveEffects": null,
+    "active_effects": null
+   }
+  },
+  "clouds": {
+   "old": {
+    "ActiveEffects": "[{Ambient: 0b, ShowIcon: 1b, ShowParticles: 1b, Duration: ~20000, Id: 1, Amplifier: 1b}]",
+    "active_effects": null
+   },
+   "new": {
+    "ActiveEffects": null,
+    "active_effects": null
+   }
+  }
+ },
+ "1.20.2": {
+  "ids": {
+   "minecraft:absorption": "\"minecraft:absorption\"",
+   "minecraft:bad_omen": "\"minecraft:bad_omen\"",
+   "minecraft:blindness": "\"minecraft:blindness\"",
+   "minecraft:conduit_power": "\"minecraft:conduit_power\"",
+   "minecraft:darkness": "\"minecraft:darkness\"",
+   "minecraft:dolphins_grace": "\"minecraft:dolphins_grace\"",
+   "minecraft:fire_resistance": "\"minecraft:fire_resistance\"",
+   "minecraft:glowing": "\"minecraft:glowing\"",
+   "minecraft:haste": "\"minecraft:haste\"",
+   "minecraft:health_boost": "\"minecraft:health_boost\"",
+   "minecraft:hero_of_the_village": "\"minecraft:hero_of_the_village\"",
+   "minecraft:hunger": "\"minecraft:hunger\"",
+   "minecraft:instant_damage": "\"minecraft:instant_damage\"",
+   "minecraft:instant_health": "\"minecraft:instant_health\"",
+   "minecraft:invisibility": "\"minecraft:invisibility\"",
+   "minecraft:jump_boost": "\"minecraft:jump_boost\"",
+   "minecraft:levitation": "\"minecraft:levitation\"",
+   "minecraft:luck": "\"minecraft:luck\"",
+   "minecraft:mining_fatigue": "\"minecraft:mining_fatigue\"",
+   "minecraft:nausea": "\"minecraft:nausea\"",
+   "minecraft:night_vision": "\"minecraft:night_vision\"",
+   "minecraft:poison": "\"minecraft:poison\"",
+   "minecraft:regeneration": "\"minecraft:regeneration\"",
+   "minecraft:resistance": "\"minecraft:resistance\"",
+   "minecraft:saturation": "\"minecraft:saturation\"",
+   "minecraft:slow_falling": "\"minecraft:slow_falling\"",
+   "minecraft:slowness": "\"minecraft:slowness\"",
+   "minecraft:speed": "\"minecraft:speed\"",
+   "minecraft:strength": "\"minecraft:strength\"",
+   "minecraft:unluck": "\"minecraft:unluck\"",
+   "minecraft:water_breathing": "\"minecraft:water_breathing\"",
+   "minecraft:weakness": "\"minecraft:weakness\"",
+   "minecraft:wither": "\"minecraft:wither\""
+  },
+  "written": {
+   "int": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "byte": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "short": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "double": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "text": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "lower_in_old": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "unknown": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "no_id": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "infinite": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "twice": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "large": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "negative": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "flags": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "icon": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "hidden": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "compound": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "new_form": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "new_bare": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 0b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "new_number": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "both": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 0b, ambient: 0b, id: \"minecraft:strength\", show_particles: 1b}]"
+   }
+  },
+  "compared": {
+   "{ActiveEffects:[{Id:1}]}": false,
+   "{ActiveEffects:[{Id:1b}]}": false,
+   "{ActiveEffects:[{Id:1s}]}": false,
+   "{ActiveEffects:[{Id:\"minecraft:speed\"}]}": false,
+   "{ActiveEffects:[{Id:2}]}": false,
+   "{ActiveEffects:[{Id:1},{Id:5}]}": false,
+   "{ActiveEffects:[{Id:5},{Id:1}]}": false,
+   "{ActiveEffects:[{Id:1},{Id:1}]}": false,
+   "{ActiveEffects:[{Id:1},{Id:1},{Id:1}]}": false,
+   "{ActiveEffects:[{Id:1,Amplifier:1b}]}": false,
+   "{ActiveEffects:[{Id:1,Amplifier:1}]}": false,
+   "{ActiveEffects:[{Id:1,Amplifier:0b}]}": false,
+   "{ActiveEffects:[{Amplifier:1b}]}": false,
+   "{ActiveEffects:[{Id:1,Ambient:0b,ShowParticles:1b,ShowIcon:1b}]}": false,
+   "{ActiveEffects:[]}": false,
+   "{ActiveEffects:[{}]}": false,
+   "{ActiveEffects:{}}": false,
+   "{ActiveEffects:[{id:1}]}": false,
+   "{active_effects:[{id:\"minecraft:speed\"}]}": true,
+   "{active_effects:[{id:\"speed\"}]}": false,
+   "{active_effects:[{id:\"minecraft:speed\",amplifier:1b}]}": true,
+   "{active_effects:[]}": false
+  },
+  "paths": {
+   "ActiveEffects": {
+    "if": false,
+    "get": null
+   },
+   "ActiveEffects[]": {
+    "if": false,
+    "get": null
+   },
+   "ActiveEffects[{Id:1}]": {
+    "if": false,
+    "get": null
+   },
+   "ActiveEffects[{Id:1b}]": {
+    "if": false,
+    "get": null
+   },
+   "ActiveEffects[{Id:1}].Id": {
+    "if": false,
+    "get": null
+   },
+   "ActiveEffects[{Id:1}].Amplifier": {
+    "if": false,
+    "get": null
+   },
+   "ActiveEffects[{Id:9}]": {
+    "if": false,
+    "get": null
+   },
+   "active_effects": {
+    "if": true,
+    "get": "[{duration: ~20000, show_icon: 1b, amplifier: 0b, ambient: 0b, id: \"minecraft:strength\", show_particles: 1b}, {duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "active_effects[{id:\"minecraft:speed\"}].amplifier": {
+    "if": true,
+    "get": "1b"
+   },
+   "active_effects[{id:\"minecraft:speed\"}].id": {
+    "if": true,
+    "get": "\"minecraft:speed\""
+   },
+   "{ActiveEffects:[{Id:1}]}": {
+    "if": false
+   },
+   "ActiveEffects[0].id": {
+    "if": false,
+    "get": null
+   }
+  },
+  "edits": {
+   "merge": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "merge_new": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 0b, ambient: 0b, id: \"minecraft:strength\", show_particles: 1b}, {duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "set": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "append": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "append_new": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 0b, ambient: 0b, id: \"minecraft:strength\", show_particles: 1b}, {duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "field": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "id": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "remove": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "remove_new": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   }
+  },
+  "holders": {
+   "cloud": {
+    "Effects": null,
+    "effects": null,
+    "Potion": "\"minecraft:strength\"",
+    "Color": "3"
+   },
+   "cloud_new": {
+    "Effects": null,
+    "effects": "[{duration: 600, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "arrow": {
+    "CustomPotionEffects": null,
+    "custom_potion_effects": null
+   },
+   "arrow_new": {
+    "CustomPotionEffects": null,
+    "custom_potion_effects": "[{duration: 600, show_icon: 1b, amplifier: 0b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   },
+   "mooshroom": {
+    "EffectId": null,
+    "EffectDuration": null,
+    "stew_effects": null
+   },
+   "mooshroom_new": {
+    "EffectId": null,
+    "stew_effects": "[{id: \"minecraft:speed\"}]"
+   },
+   "beacon": {
+    "Primary": null,
+    "Secondary": null,
+    "primary_effect": null,
+    "secondary_effect": null
+   },
+   "beacon_other": {
+    "Primary": null,
+    "Secondary": null,
+    "primary_effect": null,
+    "secondary_effect": null
+   },
+   "beacon_new": {
+    "Primary": null,
+    "Secondary": null,
+    "primary_effect": "\"minecraft:speed\"",
+    "secondary_effect": "\"minecraft:regeneration\""
+   }
+  },
+  "thrown": {
+   "old": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "new": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   }
+  },
+  "clouds": {
+   "old": {
+    "ActiveEffects": null,
+    "active_effects": null
+   },
+   "new": {
+    "ActiveEffects": null,
+    "active_effects": "[{duration: ~20000, show_icon: 1b, amplifier: 1b, ambient: 0b, id: \"minecraft:speed\", show_particles: 1b}]"
+   }
+  }
+ }
+}

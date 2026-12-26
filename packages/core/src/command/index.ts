@@ -24,6 +24,7 @@ export * from "./normalize-schedule-26-3.ts";
 export * from "./normalize-1-21.ts";
 export * from "./normalize-1-21-9.ts";
 export { currentId, renamedAt } from "./renamed-ids.ts";
+export { NAMED_EFFECTS_DATA_VERSION, upgrade1_20_2Data, upgrade1_20_2ItemTag, upgrade1_20_2Pattern } from "./normalize-1-20-2.ts";
 export { upgrade1_20_3Data } from "./normalize-1-20-3.ts";
 export { lenientJsonText } from "./lenient-text.ts";
 export { normalize1_20_5ItemsAndText } from "./normalize-1-20-5.ts";

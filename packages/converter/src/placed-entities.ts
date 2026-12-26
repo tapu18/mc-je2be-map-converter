@@ -1,4 +1,4 @@
-import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, savedOnGround, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, renamed1_21_9BlockState, upgrade1_20_3Data, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, savedOnGround, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, renamed1_21_9BlockState, NAMED_EFFECTS_DATA_VERSION, upgrade1_20_2Data, upgrade1_20_3Data, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { editActors } from "./bedrock-db.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
@@ -123,7 +123,8 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
   const frames: SavedFrameEntity[] = [];
 
   function collect(saved: NbtCompound, sourceDimension: string, vehicle?: PlacedEntity | string): void {
-    const entity = dataVersion !== undefined && dataVersion < SHORT_GRASS_DATA_VERSION ? upgrade1_20_3Data(saved) : saved;
+    const named = dataVersion !== undefined && dataVersion < NAMED_EFFECTS_DATA_VERSION ? upgrade1_20_2Data(saved) : saved;
+    const entity = dataVersion !== undefined && dataVersion < SHORT_GRASS_DATA_VERSION ? upgrade1_20_3Data(named) : named;
     const rawType = string(child(entity, "id")) ?? "(id なし)";
     const type = /^[a-z0-9_]+$/.test(rawType) ? `minecraft:${rawType}` : rawType;
     const uuid = entityUuid(entity);

@@ -63,6 +63,12 @@ it("reads the texts of set_name, set_lore and set_nbt as Java before 1.20.3 does
   expect(readLootTable(broken, undefined, "1.20.2")).toMatchObject({problems: ["定義を読めない: invalid text component"]});
 });
 
+it("reports the effects that set_nbt gave a potion before 1.20.2 (#1668)", () => {
+  const problems = (version: string) => readLootTable(one(item("potion", {functions: [{function: "set_nbt", tag: "{CustomPotionEffects:[{Id:1}]}"}]})), undefined, version).problems;
+  expect(problems("1.20.1")).toEqual(["旧アイテム NBT の custom_potion_effects は未対応"]);
+  expect(problems("1.20.2")).toEqual([]);
+});
+
 it("turns set_nbt of 1.20.4 into components, and reports the other keys (#894, #1012)", () => {
   const read = readLootTable(one(item("potion", {functions: [{function: "set_nbt", tag: "{mine:1b,CustomPotionColor:3}"}]})), undefined, "1.20.4");
   expect(read.problems).toEqual(["旧アイテム NBT の CustomPotionColor は未対応"]);

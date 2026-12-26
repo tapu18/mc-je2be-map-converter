@@ -25,8 +25,9 @@ function javaTrim(text: string): string {
  * each physical line is trimmed; while the joined text ends with `\`, that backslash is removed and the next
  * trimmed physical line is appended. Comment and empty lines inside a continuation are appended as text, and
  * an empty line ends the continuation. A continuation on the last line fails the whole function.
+ * `continues: false` reads them like Java before 1.20.2, where a line ends at its line break (#1668).
  */
-export function readFunctionLines(source: string): FunctionLines {
+export function readFunctionLines(source: string, continues = true): FunctionLines {
   const physical = source.split(/\r\n|\r|\n/);
   // Like BufferedReader.lines(): a final terminator does not start another line.
   if (physical.at(-1) === "") physical.pop();
@@ -35,7 +36,7 @@ export function readFunctionLines(source: string): FunctionLines {
     const raw = physical[i]!;
     const start = i;
     let text = javaTrim(raw);
-    while (text.endsWith("\\")) {
+    while (continues && text.endsWith("\\")) {
       if (++i === physical.length) return { ok: false, line: start + 1, reason: "line continuation at end of file" };
       text = text.slice(0, -1) + javaTrim(physical[i]!);
     }

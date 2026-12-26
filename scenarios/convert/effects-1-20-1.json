@@ -1,0 +1,165 @@
+{
+  "description": "1.20.1 のエフェクトの NBT（ActiveEffects・数値の Id、雲の Effects）と、行末の \\ と $ を特別に扱わない関数の行（#1668）",
+  "java": {
+    "version": "1.20.1"
+  },
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "fill 2 -61 8 60 -61 20 minecraft:stone",
+    "summon pig 20.5 -60 12.5 {Tags:[mob,fast],NoAI:1b,Silent:1b}",
+    "summon pig 24.5 -60 12.5 {Tags:[mob,fast,strong],NoAI:1b,Silent:1b}",
+    "summon pig 28.5 -60 12.5 {Tags:[mob],NoAI:1b,Silent:1b}",
+    "summon pig 40.5 -60 12.5 {Tags:[clouded],NoAI:1b,Silent:1b}",
+    "summon pig 52.5 -60 12.5 {Tags:[clouded_new],NoAI:1b,Silent:1b}"
+  ],
+  "datapack": {
+    "functions": {
+      "s:start": [
+        "effect give @e[tag=fast] minecraft:speed 1000 1",
+        "effect give @e[tag=strong] minecraft:strength 1000",
+        "summon area_effect_cloud 40.5 -60 12.5 {Radius:2f,Duration:200,WaitTime:0,Effects:[{Id:19,Duration:6000,Amplifier:0b},{Id:99,Duration:6000}]}",
+        "summon area_effect_cloud 52.5 -60 12.5 {Radius:2f,Duration:200,WaitTime:0,effects:[{id:\"minecraft:poison\",duration:6000}]}"
+      ],
+      "s:check": [
+        "execute store result score #int t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:1}]}]",
+        "execute store result score #not_int t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:1}]}]",
+        "execute store result score #byte t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:1b}]}]",
+        "execute store result score #not_byte t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:1b}]}]",
+        "execute store result score #other t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:2}]}]",
+        "execute store result score #not_other t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:2}]}]",
+        "execute store result score #unknown t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:99}]}]",
+        "execute store result score #not_unknown t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:99}]}]",
+        "execute store result score #two t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:5},{Id:1}]}]",
+        "execute store result score #not_two t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:5},{Id:1}]}]",
+        "execute store result score #one_of_two t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:1},{Id:19}]}]",
+        "execute store result score #not_one_of_two t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:1},{Id:19}]}]",
+        "execute store result score #twice t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:1},{Id:1}]}]",
+        "execute store result score #not_twice t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:1},{Id:1}]}]",
+        "execute store result score #text t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:\"minecraft:speed\"}]}]",
+        "execute store result score #not_text t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:\"minecraft:speed\"}]}]",
+        "execute store result score #empty t if entity @e[tag=mob,nbt={ActiveEffects:[]}]",
+        "execute store result score #not_empty t if entity @e[tag=mob,nbt=!{ActiveEffects:[]}]",
+        "execute store result score #lower t if entity @e[tag=mob,nbt={active_effects:[{id:\"minecraft:speed\"}]}]",
+        "execute store result score #not_lower t if entity @e[tag=mob,nbt=!{active_effects:[{id:\"minecraft:speed\"}]}]",
+        "execute store result score #weakness t if entity @e[tag=mob,nbt={ActiveEffects:[{Id:18}]}]",
+        "execute store result score #not_weakness t if entity @e[tag=mob,nbt=!{ActiveEffects:[{Id:18}]}]",
+        "execute as @e[tag=mob,predicate=s:old] run scoreboard players add #predicate t 1",
+        "execute as @e[tag=mob,predicate=s:new] run scoreboard players add #predicate_new t 1",
+        "execute as @e[tag=mob] unless entity @s[nbt={ActiveEffects:[{Id:1}]}] run scoreboard players add #unless t 1",
+        "execute as @e[tag=clouded] if entity @s[nbt={ActiveEffects:[{Id:19}]}] run scoreboard players add #cloud t 1",
+        "execute as @e[tag=clouded_new] if entity @s[nbt={ActiveEffects:[{Id:19}]}] run scoreboard players add #cloud_new t 1",
+        "execute as @e[tag=clouded_new] run scoreboard players add #cloud_new_pigs t 1"
+      ],
+      "s:lines": [
+        "say trailing \\",
+        "scoreboard players set #after_backslash t 1",
+        "# comment \\",
+        "scoreboard players set #after_comment t 1"
+      ]
+    },
+    "predicates": {
+      "s:old": {
+        "condition": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "nbt": "{ActiveEffects:[{Id:1}]}"
+        }
+      },
+      "s:new": {
+        "condition": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "nbt": "{active_effects:[{id:\"minecraft:speed\"}]}"
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            10,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function s:start"
+        },
+        {
+          "pos": [
+            14,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function s:check"
+        },
+        {
+          "pos": [
+            18,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function s:lines"
+        },
+        {
+          "pos": [
+            22,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "execute if entity @e[tag=mob,nbt={ActiveEffects:[{Id:5}]}] run scoreboard players set #block t 1"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 10 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 45
+    },
+    {
+      "run": "setblock 14 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "setblock 18 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "setblock 22 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 5
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t.#int",
+    "scores.t.#predicate",
+    "scores.t.#cloud",
+    "scores.t.#block",
+    "scores.t.#after_backslash"
+  ]
+}

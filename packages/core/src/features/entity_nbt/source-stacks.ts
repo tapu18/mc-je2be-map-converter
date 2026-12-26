@@ -1,6 +1,7 @@
 import type { NbtPathNode } from "../../command/arguments.ts";
 import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import { VANILLA_ITEM_KEYS } from "../../command/legacy-item-keys.ts";
+import { upgrade1_20_2Pattern } from "../../command/normalize-1-20-2.ts";
 import { currentId } from "../../command/renamed-ids.ts";
 import { nbt, type NbtCompound, type NbtTag } from "../../nbt/nbt.ts";
 import { bedrockItemName } from "../item/name.ts";
@@ -90,8 +91,9 @@ function convertStack(stack: NbtTag, sourceVersion: string): NbtTag {
   return {type: "compound", value: result};
 }
 
-/** Rewrite the stacks of a predicate's `nbt` from the Java version it was written for. Throws on values the runtime cannot compare. */
+/** Rewrite the stacks and the effects of a predicate's `nbt` from the Java version it was written for. Throws on values the runtime cannot compare. */
 export function sourceStacks(pattern: NbtCompound, sourceVersion: string): NbtCompound {
+  if (isEarlierJavaRelease(sourceVersion, "1.20.2")) pattern = upgrade1_20_2Pattern(pattern);
   const value = new Map([...pattern.value].map(([key, tag]): [string, NbtTag] => {
     if (key === "Item" || key === "SelectedItem") return [key, convertStack(tag, sourceVersion)];
     if (key === "Inventory" && tag.type === "list") return [key, {...tag, value: tag.value.map(stack => convertStack(stack, sourceVersion))}];

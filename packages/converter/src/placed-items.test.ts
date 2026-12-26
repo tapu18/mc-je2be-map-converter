@@ -27,6 +27,14 @@ describe("placed container items (#842)", () => {
     expect(inspect([`{id:"minecraft:chest",x:0,y:0,z:0,Items:[]}`, `{id:"minecraft:sign",x:0,y:0,z:0}`])).toEqual(emptyPlacedItemReport());
   });
 
+  it("reports the effects of potions and stews saved before 1.20.2 (#1668)", () => {
+    const old = (id: string, data: string, version: number) => kinds(inspect([chest(`{Slot:0b,id:"minecraft:${id}",Count:1b,tag:{${data}}}`)], version));
+    expect(old("potion", "CustomPotionEffects:[{Id:1}]", 3465)).toEqual([["dropped", ["custom_potion_effects"]]]);
+    expect(old("suspicious_stew", "Effects:[{EffectId:1}]", 3465)).toEqual([["dropped", ["effects"]]]);
+    // Only the map's own data on another item.
+    expect(old("stick", "CustomPotionEffects:[{Id:1}]", 3465)).toEqual(old("stick", "CustomPotionEffects:[{Id:1}]", 3578));
+  });
+
   it("merges the same stack in several slots and separates different data", () => {
     const key = (slot: number, data: string) => `{Slot:${slot}b,id:"minecraft:stick",count:1,components:{"minecraft:custom_data":${data},"minecraft:food":{}}}`;
     expect(inspect([chest([key(0, "{a:1}"), key(4, "{a:2}")].join(","))])).toEqual({ containers: 1, items: 2, issues: [

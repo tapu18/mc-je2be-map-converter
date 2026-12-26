@@ -137,6 +137,18 @@ it("rejects the forms of the conditions added in #914 that it cannot evaluate", 
   expect(predicateProblems(readPredicate({type: "minecraft:int_value_check", value: {type: "minecraft:uniform"}, test: 1}))).toEqual(["unsupported score limit provider minecraft:uniform"]);
 });
 
+it("reads the effects in nbt by the number up to 1.20.1 and by the name since (#1668)", () => {
+  const problems = (text: string, version: string) => predicateProblems(readPredicate({condition: "entity_properties", entity: "this", predicate: {nbt: text}}, undefined, version));
+  expect(problems("{ActiveEffects:[{Id:1}]}", "1.20.1")).toEqual([]);
+  expect(problems("{ActiveEffects:[{Id:1}]}", "1.20.2")[0]).toContain("cannot read ActiveEffects");
+  expect(problems('{active_effects:[{id:"minecraft:speed"}]}', "1.20.1")).toEqual([]);
+  expect(problems("{ActiveEffects:[{Id:1,Amplifier:1b}]}", "1.20.1")[0]).toContain("anything but the id");
+  expect(problems("{SelectedItem:{tag:{CustomPotionEffects:[{Id:1}]}}}", "1.20.1")[0]).toContain("custom_potion_effects");
+  const item = (version: string) => predicateProblems(readPredicate({condition: "entity_properties", entity: "this", predicate: {equipment: {mainhand: {nbt: "{CustomPotionEffects:[{Id:1}]}"}}}}, undefined, version));
+  expect(item("1.20.1")[0]).toContain("custom_potion_effects");
+  expect(item("1.20.2")).toEqual([]);
+});
+
 it("reports reads the host cannot answer as errors, and scores read by value_check as shared state (#914)", () => {
   const player = {id: "p", name: "P", type: "minecraft:player", tags: [], position: [0, 0, 0] as [number, number, number], dimension: context.dimension, eyeHeight: 1, rotation: [0, 0] as [number, number]};
   const evaluate = (predicate: object, members: Partial<ExecutionHost> = {}) => {
