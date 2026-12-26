@@ -139,8 +139,9 @@ export function writeInitPack(worldDir: string, options: WriteInitPackOptions = 
     mkdirSync(join(dir, "recipes"));
     for (const [index, [, definition]] of recipes.files.entries()) writeFileSync(join(dir, "recipes", `${index}.json`), JSON.stringify(definition));
     mkdirSync(join(dir, "items"));
+    // Without any component, BE ignores the category and lists the item in the creative inventory (#1601). The icon is a built-in texture.
     writeFileSync(join(dir, "items", "recipe_lock.json"), JSON.stringify({format_version: "1.21.0", "minecraft:item": {
-      description: {identifier: recipeLockItem, menu_category: {category: "none"}}, components: {},
+      description: {identifier: recipeLockItem, menu_category: {category: "none"}}, components: {"minecraft:icon": "paper"},
     }}));
   }
   // Scripts can only make black banners themselves, and any player can bring one (#1468).
