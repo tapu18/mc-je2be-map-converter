@@ -1,6 +1,6 @@
 // Block tags that `execute if|unless block` conditions name (#1275).
 import { readFileSync } from "node:fs";
-import { mergeTagDefinitions, renamed1_21_9Chain, resolveRegistryTags, type CommandIR, type FunctionTagEntry, type MappingLookup } from "@je2be/core";
+import { currentId, mergeTagDefinitions, resolveRegistryTags, type CommandIR, type FunctionTagEntry, type MappingLookup } from "@je2be/core";
 import { javaTagFiles, vanillaDefinitions } from "./entity-type-tags.ts";
 import type { JavaGrammarInstallation } from "./java-grammars.ts";
 import type { JavaValidationContext } from "./validation-context.ts";
@@ -91,8 +91,8 @@ export function readBlockTags(context: JavaValidationContext, grammar: JavaGramm
     else if (entry.builtin === "vanilla") mergeTagDefinitions(definitions, vanillaDefinitions(files.jar, files.version, blockTagPath));
   }
   const {tags: named, skipped} = resolveRegistryTags(definitions, id => Object.hasOwn(blocks, id), () => {});
-  // The registry above is the source version's, so only Java before 1.21.9 keeps `chain` in a tag (#1401).
-  const tags = new Map([...named].map(([id, members]) => [id, members.map(renamed1_21_9Chain)]));
+  // The registry above is the source version's, so only a release that knows an old name keeps it in a tag (#1401, #1680).
+  const tags = new Map([...named].map(([id, members]) => [id, members.map(member => currentId(member, files.version))]));
   const version = context.dataVersion ?? grammar?.dataVersion;
   return {tags, absentIsEmpty: version !== undefined && version < rejectsAbsentTags, missing: new Map(skipped.map(({id, missing}) => [id, missing]))};
 }
