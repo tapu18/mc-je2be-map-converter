@@ -98,6 +98,7 @@
 - 再試行で通ったのは `tier3/copper-golem-held-item` と `tier3/copper-golem-held-item-plain-paper`。初回はどちらも、ゴーレムが投げた紙を試験プレイヤーが拾えなかった（`#got` が 0）。飛ばした行の数は、落ちた回と通った回でほぼ同じ（3,034 と 3,037、4,467 と 4,456）
 - この 2 件を手元で、再試行なし、切り替えの有無を交互に 3 巡流すと、飛ばす側も、なしの側も 6 / 6 で通った。拾えるかどうかは切り替えの前から揺れると記録がある（[#1182](../04-Script-API/1182-copper-golem-held-item-rewrite.md)）が、CI の 2 件が同じ揺れだったかは確定していない
 - 上の CI より後に main に入ったシナリオ 4 件（`convert/clone-overlap-chain`、`datapack/clone-overlap`・`storage-mixed-lists`・`storage-mixed-literals`）と、変わった `convert/player-clear` は、main を取り込んだ c0b65df6 で手元で流した。なし・飛ばす・比べるのどれも通った。ただしこの 5 件で飛ばした行・比べた行は 0 で、確かめたのは切り替えを入れても結果が変わらないことまで
+- その後に main に入ったか変わったシナリオ 13 件（`convert/macro-lines` と `macro-lines-players` の版違いを含む 6 件、`convert/nbt-mixed-lists-1-21-4`・`legacy-loaded-counts`・`block-values`・`renamed-block-nbt-1-20-4`、`datapack/macro-falling-block`・`nbt-mixed-lists`・`nbt-mixed-lore`）も、main を取り込んだ faae7cd0 で手元で流した。飛ばす・比べるのどちらも 13 / 13 で通り、飛ばした行は 6、比べた行は 6、違った行は 0
 
 ## 除外した回
 
