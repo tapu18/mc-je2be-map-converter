@@ -42,9 +42,9 @@ const lootPool = (name: string, count = 1) => ({
 const flags = Object.keys(criteria);
 const holders = [...flags, "supplied", "stored", "rule"];
 const buttonSpecs = [
-  { x: 32, label: "Claim supplies", action: `if score supplied ${objective} matches 0 as ${station} at @s run function ${fn}/supply` },
-  { x: 46, label: "Enable keep inventory", action: "run gamerule minecraft:keep_inventory true" },
-  { x: 48, label: "Test exit", action: `run function ${fn}/test_exit` },
+  { x: 32, label: "物資を受け取る", action: `if score supplied ${objective} matches 0 as ${station} at @s run function ${fn}/supply` },
+  { x: 46, label: "持ち物の保持を有効にする", action: "run gamerule minecraft:keep_inventory true" },
+  { x: 48, label: "出口を試す", action: `run function ${fn}/test_exit` },
 ];
 const buttons = buttonSpecs.map(({ x, label }) => ({ pos: [x, -57, 16] as Vec3, facing: "up" as const, label }));
 const press = (i: number) => ({ button: buttons[i]!, ticks: 6 });
@@ -130,8 +130,8 @@ export const rewardSection: Section = {
     "fill 39 -58 15 40 -58 17 minecraft:lime_wool",
     "fill 50 -57 16 50 -56 16 minecraft:iron_block",
     `setblock ${chest} minecraft:chest`,
-    'setblock 32 -57 15 minecraft:oak_sign[rotation=0]{front_text:{messages:["Claim supplies","Keep the lapis","Eat golden apple","Walk over lime"]}}',
-    'setblock 44 -55 15 minecraft:oak_sign[rotation=0]{front_text:{messages:["Defeat chicken","46: enable rule","48: test exit",""]}}',
+    'setblock 32 -57 15 minecraft:oak_sign[rotation=0]{front_text:{messages:["ボタンで受け取る","ラピスは残す","金リンゴを食べる","黄緑の床を渡る"]}}',
+    'setblock 44 -55 15 minecraft:oak_sign[rotation=0]{front_text:{messages:["ニワトリを倒す","右の2つのボタンを","手前から順に押す","奥で出口が開く"]}}',
   ],
   commandBlocks: buttonSpecs.map(({ x, action }) => ({
     pos: [x, -58, 16], kind: "impulse", facing: "up", alwaysActive: false,
