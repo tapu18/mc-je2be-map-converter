@@ -54,6 +54,13 @@ export type DurationTable = {
 };
 const durations = JSON.parse(readFileSync(new URL("./server-test-durations.json", import.meta.url), "utf8")) as DurationTable;
 
+/** 変わったら全件を流すパスか。poc/ のうち、テストのあるディレクトリに対応しないものは PoC 間の共有とみなす */
+function fullBasis(groups: Record<string, string[]>): (path: string) => boolean {
+  const families = new Set(Object.entries(groups).flatMap(([group, paths]) => group === "scenarios" ? [] : paths.map(pocFamily)));
+  const known = (family: string | undefined) => family !== undefined && families.has(family);
+  return (path) => measurementBasis(path) || (path.startsWith("poc/") && !inertBaseChange(path) && !known(pocFamily(path)));
+}
+
 /** ジョブへ割り当てる単位。ids の 1 件か、ファイル 1 本。skipJava はシナリオの Java の照合を省く */
 type Item = { group: string; path: string; id?: string; skipJava?: boolean };
 
@@ -149,6 +156,7 @@ export const JAVA_SCENARIO_SOURCES = [
   "packages/core/src/command/normalize-loose-lists.ts",
   "packages/core/src/command/normalize-schedule-26-3.ts",
   "packages/core/src/command/reader.ts",
+  "packages/core/src/command/renamed-ids.ts",
   "packages/core/src/command/snbt.ts",
   "packages/core/src/command/text-nbt-paths.ts",
   "packages/core/src/command/version.ts",
@@ -204,6 +212,16 @@ export function javaScenarioRuns(ids: string[], changes: string[] | undefined, g
 /** Java の照合の選択に使う変更。差分で省くのは PR だけで、定期・夜間・手動実行と ci:full の PR は全件流す（#1331） */
 export const javaScenarioChanges = (event: string | undefined, diff: string[] | undefined, full = false) =>
   event === "pull_request" && !full ? diff : undefined;
+
+/**
+ * PR の「全件の順番待ち」ジョブ（ci.yml の queue）に渡す値（#1689）。
+ * wait は全件を流すので順番を待つ。verified は ci:full の PR で、検証済みの head へ main を取り込んだだけなので待たない。
+ * 空ならジョブを流さない。ci:full の PR のマージには、このジョブの成功が要る（tools/agent-runner/policy.ts の canMerge）。
+ */
+export function fullQueue(groups: Record<string, string[]>, changed: string[] | undefined, full: boolean, mergeOnly: boolean): "wait" | "verified" | "" {
+  if (mergeOnly) return full ? "verified" : "";
+  return changed === undefined || changed.some(fullBasis(groups)) ? "wait" : "";
+}
 
 /** ジョブのテスト部分の見積もり秒数（準備は含まない） */
 export function estimateSeconds(job: ServerJob, table: DurationTable = durations): number {
@@ -266,10 +284,8 @@ export function planServerTests(
     return family !== undefined && families.has(family);
   };
   const knownTest = (path: string) => Object.values(groups).some((paths) => paths.includes(path));
-  // poc/ のうち、テストのあるディレクトリに対応しないものは PoC 間の共有とみなす。
-  const fullBasis = (path: string) => measurementBasis(path) || (path.startsWith("poc/") && !inertBaseChange(path) && !knownFamily(path));
-  const all = changed === undefined || changed.some(fullBasis);
-  const allMeasurements = measurementChanges === undefined || measurementChanges.some(fullBasis);
+  const all = changed === undefined || changed.some(fullBasis(groups));
+  const allMeasurements = measurementChanges === undefined || measurementChanges.some(fullBasis(groups));
   // 明示的に対応づけられない変更は共有コードとして扱い、スモークを流す。
   // docs/ のデータ（compatibility.jsonl など）は実機テストが読むため、省くのは Markdown だけ（#822）。
   const smoke = !all && changed.some((path) => !inertBaseChange(path) && !scenarioId(path) && !knownFamily(path) && !knownTest(path));
@@ -508,6 +524,9 @@ if (import.meta.main) {
   if (full && !merge?.skip) report(`${fullLabel} ラベルがあるため、実機テストの全件を流します。`);
   if (event === "push") report("main への push は check だけを流します。実機テストの全件は定期実行が流します（#1343）。");
   if (lastFull && changed?.length === 0) report(`前回成功した全件（${lastFull}）から Markdown 以外の変更がないため、実機テストを省きました（#1343）。`);
+  const queue = pullRequest ? fullQueue(groups, changed, full, merge?.skip === true) : "";
+  if (queue === "wait") report("実機テストの全件を流すので、順番を待ちます。管理プログラムが空きを見て始めます（#1689）。");
+  if (process.env.GITHUB_OUTPUT) appendFileSync(process.env.GITHUB_OUTPUT, `queue=${queue}\n`);
   const scenarios = loadScenarios();
   const javaRuns = javaScenarioRuns(scenarios.map(({ id }) => id), javaScenarioChanges(event, diff, full),
     new Set(scenarios.filter((s) => readGolden(s)).map(({ id }) => id)));

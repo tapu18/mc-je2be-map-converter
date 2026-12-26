@@ -1,6 +1,7 @@
 import { serializeStorage } from "../../command/ir-codec.ts";
 import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import { normalizeModelData } from "../../command/normalize-1-21-4.ts";
+import { currentId } from "../../command/renamed-ids.ts";
 import type { ItemComponent } from "../../command/arguments.ts";
 import { nbtList, parseSnbt } from "../../command/snbt.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
@@ -58,6 +59,17 @@ function jsonNbt(value: unknown, smallest: boolean): NbtTag {
   }
   if (Array.isArray(value)) return nbtList(value.map(item => jsonNbt(item, smallest)));
   return {type: "compound", value: new Map(Object.entries(object(value)).map(([key, item]) => [key, jsonNbt(item, smallest)]))};
+}
+
+/** The blocks of `can_break` or `can_place_on` under their current IDs. */
+function currentBlocks(tag: NbtTag, version: string): NbtTag {
+  if (tag.type === "string") {
+    const name = /[:#]/.test(tag.value) ? tag.value : "minecraft:" + tag.value, id = currentId(name, version);
+    return id === name ? tag : nbt.string(id);
+  }
+  if (tag.type === "list") return {...tag, value: tag.value.map(item => currentBlocks(item, version))};
+  if (tag.type !== "compound") return tag;
+  return {type: "compound", value: new Map([...tag.value].map(([key, value]) => [key, key === "blocks" || key === "predicates" ? currentBlocks(value, version) : value]))};
 }
 
 /** A book that Java would accept, to check the parts of one. */
@@ -167,7 +179,8 @@ class Reader {
   /** Keep the components that Bedrock can hold, and note the others and what is lost of the kept ones. */
   private accept(id: string | undefined, components: [key: string, value: NbtTag][]): Extract<LootFunction, {kind: "set"}> | undefined {
     const kept: ItemComponent[] = [];
-    for (const [key, value] of components) {
+    for (const [key, source] of components) {
+      const value = key === "minecraft:can_break" || key === "minecraft:can_place_on" ? currentBlocks(source, this.version) : source;
       const blocks = this.mappings && componentBlocks({key, value}, this.mappings);
       const component: ItemComponent = {key, removed: false, value, ...(blocks && {bedrockBlocks: blocks})};
       const spec = this.stack(id, [component]);
@@ -320,7 +333,7 @@ class Reader {
     const weight = o.weight === undefined ? 1 : number(o.weight), weighted = {...common, ...(weight !== 1 && {weight})};
     switch (type) {
       case "minecraft:item": {
-        const id = resourceId(o.name);
+        const id = currentId(resourceId(o.name), this.version);
         // A signed book is made from the writable one.
         const made = id === "minecraft:written_book" ? "minecraft:writable_book" : id;
         if (id !== "minecraft:air" && this.mappings && !this.mappings.scriptItem(made)) {

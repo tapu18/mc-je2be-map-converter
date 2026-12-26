@@ -4,14 +4,16 @@
 // GitHub は変更しない（隔離の登録や Issue の起票はしない）。認証には gh を使う。
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { isQuarantineJob } from "./agent-runner/policy.ts";
+import { fullQueueJob, isQuarantineJob } from "./agent-runner/policy.ts";
 
 const DAY = 24 * 60 * 60 * 1000;
 export const defaultSinceDays = 3;
 
 export type FailedTest = { file: string; test: string; scenario?: string };
-export type FlakyRun = { id: number; url: string; createdAt: string; event: string; branch: string; attempt: number; conclusion: string };
-/** 1 回目の attempt で落ちたジョブ。tests が空なら、理由を note に書く */
+export type FlakyRun = { id: number; url: string; createdAt: string; event: string; branch: string; attempt: number; conclusion: string;
+  /** 落ちた attempt。順番待ち（#1689）で終わった attempt の次なら 2 以上。なければ 1 */
+  failedAttempt?: number };
+/** 1 回目の attempt（順番待ちなら次の attempt も）で落ちたジョブ。tests が空なら、理由を note に書く */
 export type FailedJob = { run: FlakyRun; job: string; tests: FailedTest[]; note?: string };
 export type Quarantine = { files: Record<string, number>; scenarios: Record<string, number>; playtests?: Record<string, number> };
 export type OpenIssue = { number: number; title: string };
@@ -37,9 +39,9 @@ export function dayWindows(since: Date, now: Date): [string, string][] {
 /** 数える実行：失敗で終わったものと、再実行で通ったもの。取り消しは数えない */
 export const isCounted = (run: FlakyRun) => run.conclusion === "failure" || (run.conclusion === "success" && run.attempt >= 2);
 
-/** ログを読むジョブ。結果をまとめるだけの servers / result と、実行の成否に入らない隔離ジョブは除く */
+/** ログを読むジョブ。結果をまとめるだけの servers / result、実行の成否に入らない隔離ジョブ、全件の順番待ち（#1689）は除く */
 export const isFailedJob = (job: { name: string; conclusion: string | null }) =>
-  ["failure", "timed_out", "cancelled"].includes(job.conclusion ?? "") && job.name !== "servers / result" && !isQuarantineJob(job.name);
+  ["failure", "timed_out", "cancelled"].includes(job.conclusion ?? "") && job.name !== "servers / result" && job.name !== fullQueueJob && !isQuarantineJob(job.name);
 
 /** ジョブのログの Vitest の FAIL 行から、落ちたテストを重複なく取り出す（初回と再試行で 1 件） */
 export function parseFailedTests(log: string): FailedTest[] {
@@ -81,7 +83,7 @@ function tracking(test: FailedTest, quarantine: Quarantine, issues: OpenIssue[])
 
 const cell = (text: string) => text.replaceAll("|", "\\|");
 const minute = (time: string) => time.slice(0, 16) + "Z";
-const link = (run: FlakyRun) => `[${run.id}](${run.url}/attempts/1)`;
+const link = (run: FlakyRun) => `[${run.id}](${run.url}/attempts/${run.failedAttempt ?? 1})`;
 
 export function formatReport(since: Date, runs: FlakyRun[], jobs: FailedJob[], quarantine: Quarantine, issues: OpenIssue[]): string {
   const rows = new Map<string, { test: FailedTest; runs: FlakyRun[] }>();
@@ -179,9 +181,15 @@ const reason = (error: unknown) => error instanceof HttpError ? error.message : 
 async function loadFailedJobs(api: Api, runs: FlakyRun[]): Promise<FailedJob[]> {
   const jobs = await mapLimit(runs, 8, async (run): Promise<{ run: FlakyRun; job: string; id?: number; note?: string }[]> => {
     try {
-      const data = JSON.parse(await api(`actions/runs/${run.id}/attempts/1/jobs?per_page=100`)) as
-        { jobs: { id: number; name: string; conclusion: string | null }[] };
-      const failed = data.jobs.filter(isFailedJob).map(({ id, name }) => ({ run, job: name, id }));
+      const failed: { run: FlakyRun; job: string; id: number }[] = [];
+      for (let attempt = 1; ; attempt++) {
+        const data = JSON.parse(await api(`actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`)) as
+          { jobs: { id: number; name: string; conclusion: string | null }[] };
+        failed.push(...data.jobs.filter(isFailedJob).map(({ id, name }) => ({ run: { ...run, failedAttempt: attempt }, job: name, id })));
+        // 全件の順番待ちで終わった attempt の実機テストは、次の attempt で初めて流れる（#1689）
+        if (!data.jobs.some(({ name, conclusion }) => name === fullQueueJob && conclusion === "failure")) break;
+        if (attempt >= run.attempt) return failed;
+      }
       return failed.length ? failed : [{ run, job: "（なし）", note: "1 回目の attempt に、数える対象の失敗ジョブがない" }];
     } catch (error) {
       return [{ run, job: "（ジョブの一覧）", note: `取得できない: ${reason(error)}` }];
