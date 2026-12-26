@@ -81,7 +81,7 @@ export function createBaseCi({ config, log }: Pick<Context, 'config' | 'log'>, g
     if (latest?.conclusion === 'failure') return { repairIssue: await recoverBase(latest, baseSha) };
     return undefined;
   };
-  const baseSafety = async (pr: PullRequest, item: Issue): Promise<boolean> => {
+  const baseSafety = async (pr: PullRequest, item: Pick<Issue, 'number'>): Promise<boolean> => {
     if (baseBlocked && baseBlocked.repairIssue !== item.number) return false;
     const runs = await baseRuns();
     const latest = latestBaseRun(runs);
