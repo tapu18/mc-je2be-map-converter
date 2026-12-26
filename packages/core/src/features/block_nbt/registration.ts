@@ -8,7 +8,7 @@ import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { blockPosition } from "../../runtime/world.ts";
 import type { NbtCompound } from "../../nbt/nbt.ts";
 import { matchVirtualEntityPath } from "../entity_nbt/virtual.ts";
-import { dataGetResult, editNbt, executeStorageCommand, modificationValues, type SourceReader } from "../storage/runtime.ts";
+import { dataGetResult, editNbt, executeStorageCommand, modificationValues, storageLists, type SourceReader } from "../storage/runtime.ts";
 import { endsAtLegacyCount, readBlockPath, settleLegacyCount, writtenLegacyCount } from "../item/legacy-count.ts";
 import { rollLoot } from "../loot/evaluate.ts";
 import { assessBlockNbt, blockNbtForm } from "./capability.ts";
@@ -90,7 +90,7 @@ export const blockNbtRuntime = {
     const path = written?.kind === "nbtPath" ? written.path : undefined;
     const edits = path && endsAtLegacyCount(path) ? values.map(writtenLegacyCount) : values;
     return editContainer(host, context.dimension, blockPosition(form.target, ir.source, context, host),
-      root => editNbt(nodes, () => root, edits), irTextFormat(ir), path,
+      root => editNbt(nodes, () => root, edits, storageLists(irTextFormat(ir))), irTextFormat(ir), path,
       literal?.kind === "nbt" ? literal.bedrockBlocks : undefined);
   },
 };

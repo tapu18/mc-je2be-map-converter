@@ -1,5 +1,5 @@
 import { ItemStack, type Container, type Entity, type EquipmentSlot, type Player, type RawMessage } from "@minecraft/server";
-import { itemComponentProblem, itemComponentsProperty, endsAtLegacyCount, settleLegacyCount, writtenLegacyCount, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type RuntimeState, type TextFormat } from "@je2be/core/host";
+import { itemComponentProblem, itemComponentsProperty, endsAtLegacyCount, settleLegacyCount, writtenLegacyCount, joinLore, splitLore, isProbedEquipmentPath, legacyEquipmentSlots, legacyInventory, probedEquipmentTypes, deserializeStorage, serializeStorage, child, nameTagComponent, nbt, equalNbt, mergeNbt, removeNbtPath, setNbtOrigin, setNbtPath, storageLists, getNbtPath, matchesNbt, type EquippedItem, type NbtPathNode, type NbtCompound, type NbtTag, type ItemNbtWrite, type ListOptions, type RuntimeState, type TextFormat } from "@je2be/core/host";
 import { bannerId } from "./banners.ts";
 import { writeItemStack } from "./dropped-item.ts";
 import { fillFrame, frameItem, isFrame } from "./frames.ts";
@@ -367,15 +367,15 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     return getNbtPath(nbt.list("compound", contents.map(({slot, stack}) => stackNbt(stack, player ? slot : undefined))), parts);
   }
 
-  function update(root: NbtCompound, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean): number {
+  function update(root: NbtCompound, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, lists: ListOptions): number {
     if (value === undefined) return removeNbtPath(root, path);
-    if (!merge) return setNbtPath(root, path, value);
+    if (!merge) return setNbtPath(root, path, value, lists);
     const current = getNbtPath(root, path)[0];
     if (current?.type === "compound" && value.type === "compound") return Number(mergeNbt(current, value));
-    return setNbtPath(root, path, value);
+    return setNbtPath(root, path, value, lists);
   }
 
-  function writeEquipment(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean) {
+  function writeEquipment(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, lists: ListOptions) {
     let name = key(path[1]);
     if (path.length === 1 && merge && value?.type === "compound" && value.value.size === 1) {
       [name, value] = [...value.value][0]!;
@@ -387,7 +387,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     if (equippable) {
       const stack = equippable.getEquipment(slot.script as EquipmentSlot);
       const root = nbt.compound({equipment: nbt.compound(stack ? {[name]: stackNbt(stack)} : {})});
-      const changed = update(root, path, value, merge);
+      const changed = update(root, path, value, merge, lists);
       if (!changed) return fail("nothing changed");
       const after = child(child(root, "equipment"), name);
       if (!equippable.setEquipment(slot.script as EquipmentSlot, makeStack(after, path.length > 2 ? stack : undefined))) {
@@ -425,7 +425,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     const legacy = !edit && endsAtLegacyCount(path);
     if (legacy && value) value = writtenLegacyCount(value);
     const result = editItem(stack, root => {
-      const changed = edit ? edit(root) : update(root, path, value, merge), item = child(root, "Item");
+      const changed = edit ? edit(root) : update(root, path, value, merge, storageLists(textFormat)), item = child(root, "Item");
       if (changed && legacy && item?.type === "compound" && !settleLegacyCount(item)) {
         root.value.delete("Item");
         return changed;
@@ -444,11 +444,12 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
   function write(entity: Entity, path: readonly NbtPathNode[], value: NbtTag | undefined, merge: boolean, options: ItemNbtWrite = {}) {
     if (key(path[0]) === "Item" && (entity.typeId === "minecraft:item" || isFrame(entity))) return writeItem(entity, path, value, merge, options);
     checkComponentPath(path);
+    const lists = storageLists(options.textFormat);
     const source = key(path[0]);
     const field = source === legacyInventory ? "Inventory" : source;
     if (source === legacyInventory) path = [keyPart("Inventory"), ...path.slice(1)];
     if (field === "Item") return unsupported("Item is writable on dropped items and item frames only");
-    if (field === "equipment") return writeEquipment(entity, path, value, merge);
+    if (field === "equipment") return writeEquipment(entity, path, value, merge, lists);
     const legacySlots = legacyEquipmentSlots.get(field ?? "");
     if (legacySlots) {
       if (!commandEquipment.has(entity.typeId)) return unsupported("legacy equipment has no verified Bedrock slots on this type");
@@ -468,7 +469,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
         if (changed.length !== 1) return unsupported("changing multiple legacy equipment slots has no atomic Bedrock operation");
         ({slot: name, tag: value} = changed[0]!);
       } else return unsupported("legacy equipment writes need a complete indexed stack or fixed-length list");
-      return writeEquipment(entity, [keyPart("equipment"), keyPart(name)], value, false);
+      return writeEquipment(entity, [keyPart("equipment"), keyPart(name)], value, false, lists);
     }
     if (field !== "Inventory" || !mobInventory.has(entity.typeId)) return unsupported("no writable Java inventory on " + entity.typeId);
     const inventory = container(entity, field);
@@ -476,7 +477,7 @@ export function entityItems(toBedrock: ReadonlyMap<string, string>, scores: Runt
     const original = before.map(({stack}) => stackNbt(stack));
     const root = nbt.compound({Inventory: nbt.list("compound", original)});
     const legacy = endsAtLegacyCount(path);
-    const changed = update(root, path, legacy && value ? writtenLegacyCount(value) : value, merge);
+    const changed = update(root, path, legacy && value ? writtenLegacyCount(value) : value, merge, lists);
     if (!changed) return fail("nothing changed");
     const after = child(root, field);
     // Java leaves out the stacks without items.

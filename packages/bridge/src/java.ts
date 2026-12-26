@@ -116,8 +116,8 @@ export class JavaServer {
     return JavaServer.startWith(opts);
   }
 
-  /** Fabric + Carpet の操作検証用サーバーを 1 GiB のヒープ上限で起動する。 */
-  static startCarpet(opts: Omit<JavaStartOptions, "runtime" | "memory"> = {}): Promise<JavaServer> {
+  /** Fabric + Carpet の操作検証用サーバーを 1 GiB のヒープ上限で起動する。runtime は旧版の Carpet のサーバー（#1630）。 */
+  static startCarpet(opts: Omit<JavaStartOptions, "memory"> = {}): Promise<JavaServer> {
     return JavaServer.startWith({ ...opts, memory: "1G", carpet: true });
   }
 
@@ -135,7 +135,7 @@ export class JavaServer {
   }
 
   private static directory(opts: LaunchOptions): string {
-    return opts.carpet ? paths.carpetServer : opts.runtime?.serverDirectory ?? paths.javaServer;
+    return opts.runtime?.serverDirectory ?? (opts.carpet ? paths.carpetServer : paths.javaServer);
   }
 
   get worldDirectory(): string { return join(JavaServer.directory(this.opts), LEVEL); }

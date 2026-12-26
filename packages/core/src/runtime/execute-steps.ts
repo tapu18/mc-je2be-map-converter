@@ -428,7 +428,7 @@ const stores = new Map<string, Compile>([
         const legacy = endsAtLegacyCount(store.path);
         const value: typeof store.value = outcome => legacy ? writtenLegacyCount(store.value(outcome)) : store.value(outcome);
         const apply: Store = outcome => reportStoreFailure(host, editContainer(host, dimension, target, edited =>
-          setNbtPath(edited, store.path, value(outcome)) ? {success: true, result: 1} : {success: false, error: "nothing changed"}, textFormat ?? "snbt", store.path));
+          setNbtPath(edited, store.path, value(outcome), storageLists(textFormat)) ? {success: true, result: 1} : {success: false, error: "nothing changed"}, textFormat ?? "snbt", store.path));
         return [{...branch, stores: [...branch.stores, apply]}];
       }
       const write = host.blockNbtStore!(dimension, target, store.path);
