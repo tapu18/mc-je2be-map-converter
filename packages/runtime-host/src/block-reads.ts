@@ -31,7 +31,9 @@ export class BlockReads {
     try { return run(); } finally {
       const key = keyOf(dimension, position);
       this.nbt.delete(key);
-      this.states.delete(key);
+      // The blocks over and under a vine tell its stem from its tip.
+      const [x, y, z] = position;
+      for (const near of [y - 1, y, y + 1]) this.states.delete(keyOf(dimension, [x, near, z]));
     }
   }
 
