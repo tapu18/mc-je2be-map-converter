@@ -48,7 +48,7 @@ program for terrain conversion. `npm run setup:servers` and `npm run setup:conve
 repository or in converted worlds. The jar also contains third-party libraries, which are not listed here.
 
 `packages/converter/src/chunker-block-overrides.json` is included in this repository. It records Java-to-Bedrock
-block-state pairs measured from the output of that Chunker version (#111, #323). The converter uses them to
+block-state pairs measured from the output of that Chunker version (#111, #323, #1569). The converter uses them to
 correct the GeyserMC block mappings, so they can also appear in generated packs.
 
 License: MIT. Copyright (c) 2024 Hive Games. The [license text](#mit-license-text) is below.

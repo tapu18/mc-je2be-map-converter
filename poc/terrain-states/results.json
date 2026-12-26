@@ -1,0 +1,980 @@
+{
+ "bedrock": {
+  "hopper": {
+   "toggle_bit false, no signal": {
+    "values": [
+     false
+    ],
+    "moves": true,
+    "afterSignalComes": {
+     "value": true,
+     "moves": false
+    }
+   },
+   "toggle_bit false, signal": {
+    "values": [
+     false,
+     true
+    ],
+    "moves": true,
+    "afterSignalStops": {
+     "value": false,
+     "moves": true
+    }
+   },
+   "toggle_bit true, no signal": {
+    "values": [
+     true,
+     false
+    ],
+    "moves": true,
+    "afterSignalComes": {
+     "value": true,
+     "moves": false
+    }
+   },
+   "toggle_bit true, signal": {
+    "values": [
+     true
+    ],
+    "moves": false,
+    "afterSignalStops": {
+     "value": false,
+     "moves": true
+    }
+   }
+  },
+  "placed": {
+   "crafter, looking down and south": {
+    "crafter": {
+     "orientation": "up_north",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "crafter, looking up and south": {
+    "crafter": {
+     "orientation": "down_north",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "small_dripleaf, looking south": {
+    "small_dripleaf_block": {
+     "minecraft:cardinal_direction": "north",
+     "upper_block_bit": false,
+     "direction": 2
+    }
+   },
+   "crafter, looking down and west": {
+    "crafter": {
+     "orientation": "up_east",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "crafter, looking up and west": {
+    "crafter": {
+     "orientation": "down_east",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "small_dripleaf, looking west": {
+    "small_dripleaf_block": {
+     "minecraft:cardinal_direction": "east",
+     "upper_block_bit": false,
+     "direction": 3
+    }
+   },
+   "crafter, looking down and north": {
+    "crafter": {
+     "orientation": "up_south",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "crafter, looking up and north": {
+    "crafter": {
+     "orientation": "down_south",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "small_dripleaf, looking north": {
+    "small_dripleaf_block": {
+     "minecraft:cardinal_direction": "south",
+     "upper_block_bit": false,
+     "direction": 0
+    }
+   },
+   "crafter, looking down and east": {
+    "crafter": {
+     "orientation": "up_west",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "crafter, looking up and east": {
+    "crafter": {
+     "orientation": "down_west",
+     "crafting": false,
+     "triggered_bit": false
+    }
+   },
+   "small_dripleaf, looking east": {
+    "small_dripleaf_block": {
+     "minecraft:cardinal_direction": "west",
+     "upper_block_bit": false,
+     "direction": 1
+    }
+   },
+   "hanging sign under stone, yaw 0": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 2,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 22.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 2,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 45": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 5,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 67.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 5,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 90": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 5,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 112.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 5,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 135": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 3,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 157.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 3,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 180": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 3,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 202.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 3,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 225": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 4,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 247.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 4,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 270": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 4,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 292.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 4,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 315": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 2,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under stone, yaw 337.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 2,
+     "attached_bit": false
+    }
+   },
+   "hanging sign under oak_fence, yaw 0": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 8,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 22.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 9,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 45": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 10,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 67.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 11,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 90": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 12,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 112.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 13,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 135": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 14,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 157.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 15,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 180": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 0,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 202.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 1,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 225": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 2,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 247.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 3,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 270": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 4,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 292.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 5,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 315": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 6,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign under oak_fence, yaw 337.5": {
+    "oak_hanging_sign": {
+     "hanging": true,
+     "ground_sign_direction": 7,
+     "facing_direction": 0,
+     "attached_bit": true
+    }
+   },
+   "hanging sign on the north side, yaw -20": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 4,
+     "attached_bit": false
+    }
+   },
+   "hanging sign on the north side, yaw 20": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 5,
+     "attached_bit": false
+    }
+   },
+   "hanging sign on the east side, yaw 70": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 2,
+     "attached_bit": false
+    }
+   },
+   "hanging sign on the east side, yaw 110": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 3,
+     "attached_bit": false
+    }
+   },
+   "hanging sign on the south side, yaw 160": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 5,
+     "attached_bit": false
+    }
+   },
+   "hanging sign on the south side, yaw 200": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 4,
+     "attached_bit": false
+    }
+   },
+   "hanging sign on the west side, yaw -110": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 3,
+     "attached_bit": false
+    }
+   },
+   "hanging sign on the west side, yaw -70": {
+    "oak_hanging_sign": {
+     "hanging": false,
+     "ground_sign_direction": 0,
+     "facing_direction": 2,
+     "attached_bit": false
+    }
+   }
+  },
+  "dripleafGrows": {
+   "north": "north big_dripleaf",
+   "east": "east big_dripleaf",
+   "south": "south big_dripleaf",
+   "west": "west big_dripleaf"
+  },
+  "bell": {
+   "toggle_bit false": [
+    [
+     "placed",
+     false,
+     0
+    ],
+    [
+     "redstone_block",
+     false,
+     true,
+     15
+    ],
+    [
+     "air",
+     true,
+     0
+    ],
+    [
+     "redstone_block",
+     true,
+     false,
+     15
+    ],
+    [
+     "air",
+     false,
+     0
+    ],
+    [
+     "stone",
+     false,
+     0
+    ]
+   ],
+   "toggle_bit true": [
+    [
+     "placed",
+     true,
+     0
+    ],
+    [
+     "redstone_block",
+     true,
+     false,
+     15
+    ],
+    [
+     "air",
+     false,
+     0
+    ],
+    [
+     "redstone_block",
+     false,
+     true,
+     15
+    ],
+    [
+     "air",
+     true,
+     0
+    ],
+    [
+     "stone",
+     true,
+     0
+    ]
+   ]
+  },
+  "cutVines": {
+   "kelp": {
+    "body 25": {
+     "keepsAge": true,
+     "grows": false
+    },
+    "body 0": {
+     "keepsAge": false,
+     "grows": true
+    }
+   },
+   "twisting_vines": {
+    "body 25": {
+     "keepsAge": true,
+     "grows": false
+    },
+    "body 0": {
+     "keepsAge": false,
+     "grows": true
+    }
+   },
+   "weeping_vines": {
+    "body 25": {
+     "keepsAge": true,
+     "grows": false
+    },
+    "body 0": {
+     "keepsAge": false,
+     "grows": true
+    }
+   },
+   "cave_vines": {
+    "body 25": {
+     "keepsAge": true,
+     "grows": false
+    },
+    "body 0": {
+     "keepsAge": false,
+     "grows": true
+    }
+   }
+  },
+  "naturalVines": {
+   "kelp": {
+    "countsUp": true
+   },
+   "twisting_vines": {
+    "countsUp": true
+   },
+   "weeping_vines": {
+    "countsUp": true
+   },
+   "cave_vines": {
+    "countsUp": true
+   }
+  }
+ },
+ "java": {
+  "placed": {
+   "crafter, looking down and south": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "up_south",
+     "triggered": "false"
+    }
+   },
+   "crafter, looking up and south": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "down_north",
+     "triggered": "false"
+    }
+   },
+   "small_dripleaf, looking south": {
+    "small_dripleaf": {
+     "facing": "north",
+     "half": "lower",
+     "waterlogged": "false"
+    }
+   },
+   "crafter, looking down and west": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "up_west",
+     "triggered": "false"
+    }
+   },
+   "crafter, looking up and west": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "down_east",
+     "triggered": "false"
+    }
+   },
+   "small_dripleaf, looking west": {
+    "small_dripleaf": {
+     "facing": "east",
+     "half": "lower",
+     "waterlogged": "false"
+    }
+   },
+   "crafter, looking down and north": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "up_north",
+     "triggered": "false"
+    }
+   },
+   "crafter, looking up and north": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "down_south",
+     "triggered": "false"
+    }
+   },
+   "small_dripleaf, looking north": {
+    "small_dripleaf": {
+     "facing": "south",
+     "half": "lower",
+     "waterlogged": "false"
+    }
+   },
+   "crafter, looking down and east": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "up_east",
+     "triggered": "false"
+    }
+   },
+   "crafter, looking up and east": {
+    "crafter": {
+     "crafting": "false",
+     "orientation": "down_west",
+     "triggered": "false"
+    }
+   },
+   "small_dripleaf, looking east": {
+    "small_dripleaf": {
+     "facing": "west",
+     "half": "lower",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 0": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "8",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 22.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "8",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 45": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "12",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 67.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "12",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 90": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "12",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 112.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "12",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 135": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "0",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 157.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "0",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 180": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "0",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 202.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "0",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 225": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "4",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 247.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "4",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 270": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "4",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 292.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "4",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 315": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "8",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under stone, yaw 337.5": {
+    "oak_hanging_sign": {
+     "attached": "false",
+     "rotation": "8",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 0": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "8",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 22.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "9",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 45": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "10",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 67.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "11",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 90": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "12",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 112.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "13",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 135": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "14",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 157.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "15",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 180": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "0",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 202.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "1",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 225": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "2",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 247.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "3",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 270": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "4",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 292.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "5",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 315": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "6",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign under oak_fence, yaw 337.5": {
+    "oak_hanging_sign": {
+     "attached": "true",
+     "rotation": "7",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the north side, yaw -20": {
+    "oak_wall_hanging_sign": {
+     "facing": "west",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the north side, yaw 20": {
+    "oak_wall_hanging_sign": {
+     "facing": "east",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the east side, yaw 70": {
+    "oak_wall_hanging_sign": {
+     "facing": "north",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the east side, yaw 110": {
+    "oak_wall_hanging_sign": {
+     "facing": "south",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the south side, yaw 160": {
+    "oak_wall_hanging_sign": {
+     "facing": "east",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the south side, yaw 200": {
+    "oak_wall_hanging_sign": {
+     "facing": "west",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the west side, yaw -110": {
+    "oak_wall_hanging_sign": {
+     "facing": "south",
+     "waterlogged": "false"
+    }
+   },
+   "hanging sign on the west side, yaw -70": {
+    "oak_wall_hanging_sign": {
+     "facing": "north",
+     "waterlogged": "false"
+    }
+   }
+  },
+  "cutVines": {
+   "kelp": {
+    "left": [
+     "kelp_plant",
+     "kelp_plant",
+     "kelp"
+    ],
+    "grows": true
+   },
+   "twisting_vines": {
+    "left": [
+     "twisting_vines_plant",
+     "twisting_vines_plant",
+     "twisting_vines"
+    ],
+    "grows": true
+   },
+   "weeping_vines": {
+    "left": [
+     "weeping_vines_plant",
+     "weeping_vines_plant",
+     "weeping_vines"
+    ],
+    "grows": true
+   },
+   "cave_vines": {
+    "left": [
+     "cave_vines_plant",
+     "cave_vines_plant",
+     "cave_vines"
+    ],
+    "grows": true
+   }
+  }
+ }
+}
