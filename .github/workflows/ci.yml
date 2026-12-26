@@ -66,6 +66,7 @@ jobs:
       actions: read # 前回の全件と、main を取り込む前の head の PR の CI の結果を確かめる
       pull-requests: read # ci:full ラベルを読む
     outputs:
+      queue: ${{ steps.plan.outputs.queue }}
       matrix: ${{ steps.plan.outputs.matrix }}
       has_jobs: ${{ steps.plan.outputs.has_jobs }}
       full: ${{ steps.plan.outputs.full }}
@@ -99,10 +100,35 @@ jobs:
           PERIODIC: ${{ inputs.periodic }}
         run: node tools/server-test-plan.ts
 
+  # 実機テストの全件を流す PR は、管理プログラムが順番を渡すまでここで失敗して終わる（#1689）。待つ間はランナーの枠を使わない。
+  # 順番が来ると、管理プログラムが head に「実行と試行」を書いた commit status を付け、失敗したジョブ（これと後続）を再実行する。
+  # 名前と status の形は tools/agent-runner/policy.ts の fullQueueJob・fullTurnContext・fullTurnText と同じにする。
+  queue:
+    name: 全件の順番待ち
+    needs: plan
+    if: needs.plan.outputs.queue != ''
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      statuses: read
+    steps:
+      - name: 順番を確かめる
+        env:
+          QUEUE: ${{ needs.plan.outputs.queue }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if [[ "$QUEUE" == verified ]]; then echo "全件に成功した head へ main を取り込んだだけの更新なので、順番を待ちません。"; exit 0; fi
+          turn="run $GITHUB_RUN_ID attempt $GITHUB_RUN_ATTEMPT"
+          turns="$(gh api "repos/$GITHUB_REPOSITORY/commits/$HEAD_SHA/statuses?per_page=100" --jq '.[] | select(.context == "ci:full turn" and .state == "success") | .description')"
+          if grep -Fxq "$turn" <<< "$turns"; then echo "順番が来ました（$turn）。"; exit 0; fi
+          echo "::notice::全件の順番を待っています。管理プログラムが空きを見て再実行します（docs/workflow.md「全件の順番待ち」）。"
+          exit 1
+
   servers:
     name: servers / ${{ matrix.name }}
-    needs: plan
-    if: needs.plan.outputs.has_jobs == 'true'
+    needs: [plan, queue]
+    if: ${{ !cancelled() && needs.plan.outputs.has_jobs == 'true' && (needs.queue.result == 'success' || needs.queue.result == 'skipped') }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     continue-on-error: ${{ matrix.quarantine }}
@@ -166,11 +192,12 @@ jobs:
 
   result:
     name: servers / result
-    needs: [plan, servers]
+    needs: [plan, queue, servers]
     permissions:
       contents: read
       actions: read
-    if: always()
+    # 順番待ちでは「全件の順番待ち」だけを失敗にし、本当の失敗と区別する。実行全体は失敗なのでマージされない
+    if: ${{ always() && needs.queue.result != 'failure' }}
     runs-on: ubuntu-latest
     steps:
       - name: 選択された実機テストの結果
