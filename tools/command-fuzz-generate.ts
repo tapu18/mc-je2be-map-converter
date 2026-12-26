@@ -21,7 +21,7 @@ export const OBJECTIVES = ["f", "r"] as const;
 export const resultHolder = (index: number, step: number): string => `#r${index}.${step}`;
 export const successHolder = (index: number, step: number): string => `#s${index}.${step}`;
 
-class Random {
+export class Random {
   private state: number;
   /** 1.21.5 より前の SNBT で書く。型の混ざったリストと、文字列になる数の書き方を、わざと混ぜる値のほかには作らない。 */
   readonly legacy: boolean;

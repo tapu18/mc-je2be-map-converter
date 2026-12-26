@@ -66,6 +66,19 @@ it("knows a filter that stops matching once the target list is made, but not a p
   expect(classify(append("b.c[].s"), "snbt")).toMatchObject({ exitCode: 1 });
 });
 
+it("knows a value below the int range written to an array, but no other element", () => {
+  const store = (before: string, after: string) => {
+    const [first, second] = sequence([`data merge storage fz:s0 {b:${before}}`, "scoreboard players set #n f -1"]).steps;
+    second!.wrapped = "execute store result storage fz:s0 b[0] double 10000000000 run scoreboard players set #n f -1";
+    const unset = { ...java(0, 0, `{b: ${after}}`), result: "Can't get value of", success: "Can't get value of" };
+    return classify(legacy.compare({ ...sequence([]), steps: [first!, second!] }, [java(1, 1, `{b: ${before}}`), unset]), "json");
+  };
+  expect(store("[B;5b,6b]", "[B;-1b,6b]")).toEqual({ known: new Map([[1645, 1]]), fresh: [], exitCode: 0 });
+  expect(store("[I;5,6]", "[I;2147483647,6]")).toEqual({ known: new Map([[1645, 1]]), fresh: [], exitCode: 0 });
+  expect(store("[B;5b,6b]", "[B;-1b,7b]")).toMatchObject({ exitCode: 1 });
+  expect(store("[B;5b,6b]", "[B;-1b]")).toMatchObject({ exitCode: 1 });
+});
+
 it("knows the differences of an older Java only there", () => {
   const minimum = legacy.compare(sequence(["data merge storage fz:s0 {a:-3000000000L}", "data get storage fz:s0 a"]),
     [java(1, 1, "{a: -3000000000L}"), java(2147483647, 1, "{a: -3000000000L}")]);
