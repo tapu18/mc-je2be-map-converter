@@ -1,5 +1,5 @@
 {
-  "description": "飾り壺の item を data get・if/unless data・from block・if block で読む。空・1個・64個・損傷・名前付きの壺を読んだ後に中身が変わらず、アイテムも壺の複製も残らない（#1033）。中身入りの壺を置き換えた直後と 10 tick 後の、近くのアイテムを数える。setblock・fill・clone では落ちず、destroy では落ちる。place template と LOAD ストラクチャーブロックでは、上書きするブロックがブロックエンティティなら落ちず、空気や石なら落ちる。壺に付いた松明が落ちる tick は比べない（#1167）。石に埋まったアイテムは乱数の速さで押し出されて滑るので、template_stone_later だけ広い範囲で数える（#1230）",
+  "description": "飾り壺の item を data get・if/unless data・from block・if block で読む。空・1個・64個・損傷・名前付きの壺を読んだ後に中身が変わらず、アイテムも壺の複製も残らない（#1033）。中身入りの壺を置き換えた直後と 10 tick 後の、近くのアイテムを数える。setblock・fill・clone では落ちず、destroy では落ちる。place template と LOAD ストラクチャーブロックでは、上書きするブロックがブロックエンティティなら落ちず、空気や石なら落ちる。壺に付いた松明が落ちる tick は比べない（#1167）。石に埋まったアイテムは乱数の速さで押し出されて滑るので、template_stone_later だけ広い範囲で数える（#1230）。最後に、setblock・fill・clone だけが続く行の途中で砂と中身入りの壺を置いて動かし、落ちた砂の種類と、置き換えた壺のアイテムが落ちないことを確かめる（t:run/…、#1692）",
   "setup": [
     "scoreboard objectives add t dummy",
     "setblock 4 -60 12 decorated_pot",
@@ -32,7 +32,15 @@
     "setblock 4 -60 54 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
     "setblock 10 -60 54 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
     "setblock 16 -60 54 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
-    "setblock 18 -61 54 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:air\",posX:-2,posY:1,posZ:0,sizeX:1,sizeY:1,sizeZ:1,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}"
+    "setblock 18 -61 54 structure_block[mode=load]{mode:\"LOAD\",name:\"probe:air\",posX:-2,posY:1,posZ:0,sizeX:1,sizeY:1,sizeZ:1,rotation:\"NONE\",mirror:\"NONE\",ignoreEntities:0b}",
+    "fill 0 -60 0 40 -60 8 stone",
+    "setblock 22 -20 4 stone",
+    "setblock 22 -19 4 red_sand",
+    "setblock 22 -18 4 sand",
+    "setblock 4 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:2}}",
+    "setblock 12 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:3}}",
+    "setblock 20 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:4}}",
+    "setblock 50 -60 24 decorated_pot{item:{id:\"minecraft:apple\",count:5}}"
   ],
   "datapack": {
     "functions": {
@@ -45,6 +53,73 @@
         "execute store success score swap_air t unless data block 18 -60 12 item",
         "setblock 18 -60 12 decorated_pot",
         "execute store success score swap_after t if data block 18 -60 12 item"
+      ],
+      "t:run/sand": [
+        "fill 3 -20 4 27 -20 5 air replace dirt",
+        "setblock 4 -20 4 sand",
+        "clone 4 -20 4 4 -20 4 8 -20 4",
+        "setblock 4 -20 4 air",
+        "fill 12 -20 4 14 -20 4 red_sand",
+        "fill 12 -20 4 14 -20 4 gravel replace sand",
+        "fill 13 -20 4 13 -20 4 gravel replace red_sand",
+        "setblock 18 -20 4 gravel",
+        "clone 18 -20 4 18 -20 4 18 -18 4 replace move",
+        "setblock 18 -19 4 stone",
+        "setblock 18 -19 4 air",
+        "fill 22 -20 4 22 -20 4 air",
+        "setblock 26 -20 4 sand",
+        "setblock 26 -20 4 stone",
+        "setblock 30 -20 4 sand",
+        "execute if block 30 -20 4 sand run setblock 30 -20 4 red_sand",
+        "setblock 34 -20 4 gravel",
+        "scoreboard players add #ran t 1"
+      ],
+      "t:run/count": [
+        "execute store result score #sand t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:sand\"}]",
+        "execute store result score #red t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:red_sand\"}]",
+        "execute store result score #gravel t if entity @e[type=falling_block,nbt={BlockState:\"minecraft:gravel\"}]"
+      ],
+      "t:run/landed": [
+        "execute store success score #land8 t if block 8 -59 4 sand",
+        "execute store success score #land4 t if block 4 -59 4 air",
+        "execute store success score #land12 t if block 12 -59 4 red_sand",
+        "execute store success score #land13 t if block 13 -59 4 gravel",
+        "execute store success score #land14 t if block 14 -59 4 red_sand",
+        "execute store success score #land18 t if block 18 -59 4 gravel",
+        "execute store success score #land22 t if block 22 -59 4 red_sand",
+        "execute store success score #land22_top t if block 22 -58 4 sand",
+        "execute store success score #land26 t if block 26 -20 4 stone",
+        "execute store success score #land30 t if block 30 -59 4 red_sand",
+        "execute store success score #land34 t if block 34 -59 4 gravel"
+      ],
+      "t:run/pot": [
+        "fill 2 -60 22 48 -60 26 stone replace dirt",
+        "fill 6 -60 24 10 -60 24 air",
+        "clone 4 -60 24 4 -60 24 8 -60 24",
+        "setblock 8 -60 24 stone",
+        "clone 12 -60 24 12 -60 24 16 -60 24 replace move",
+        "fill 16 -60 24 17 -60 24 stone",
+        "clone 20 -60 24 20 -60 24 24 -60 24",
+        "clone 24 -60 24 24 -60 24 28 -60 24",
+        "clone 28 -60 24 28 -60 24 32 -60 24",
+        "clone 8 -60 24 8 -60 24 24 -60 24",
+        "fill 28 -60 24 29 -60 24 air",
+        "setblock 36 -60 24 decorated_pot",
+        "fill 35 -60 24 37 -60 24 stone",
+        "setblock 40 -60 24 decorated_pot",
+        "clone 40 -60 24 40 -60 24 44 -60 24",
+        "setblock 40 -60 24 air",
+        "execute store result score #dropped t if entity @e[type=item,x=0,y=-61,z=20,dx=63,dy=4,dz=8]",
+        "execute store result score #hops t run data get block 32 -60 24 item.count",
+        "execute store success score #copied t if block 44 -60 24 decorated_pot",
+        "execute store success score #left t unless block 40 -60 24 air",
+        "execute store success score #moved t unless block 12 -60 24 air",
+        "execute store result score #kept t run data get block 4 -60 24 item.count"
+      ],
+      "t:run/destroy": [
+        "setblock 50 -60 26 stone",
+        "setblock 50 -60 24 air destroy",
+        "execute store success score #destroyed t if entity @e[type=item,x=0,y=-61,z=20,dx=63,dy=4,dz=8]"
       ]
     },
     "structures": {
@@ -618,6 +693,36 @@
     },
     {
       "run": "execute store result score kept_holds t run data get block 58 -60 44 item.count"
+    },
+    {
+      "run": "function t:run/sand"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "function t:run/count"
+    },
+    {
+      "ticks": 80
+    },
+    {
+      "run": "function t:run/landed"
+    },
+    {
+      "run": "function t:run/pot"
+    },
+    {
+      "ticks": 10
+    },
+    {
+      "run": "execute store result score #dropped_later t if entity @e[type=item,x=0,y=-61,z=20,dx=63,dy=4,dz=8]"
+    },
+    {
+      "run": "function t:run/destroy"
+    },
+    {
+      "ticks": 2
     }
   ],
   "observe": {

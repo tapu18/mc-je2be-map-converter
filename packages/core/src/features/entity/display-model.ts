@@ -1,5 +1,6 @@
 import { child } from "../../java/world.ts";
 import type { NbtCompound } from "../../nbt/nbt.ts";
+import { selectItemModel, type ItemModels, type ModelPlacement, type PackDisplayModel, type Vector } from "./item-model.ts";
 
 export const displayModelProperty = "je2be:display_model";
 export const modelDisplayKinds = ["item_display", "block_display"] as const;
@@ -14,7 +15,6 @@ const itemTextures = new Map([
   ["stick", "stick"], ["iron_ingot", "iron_ingot"],
 ]);
 
-type Vector = [number, number, number];
 type Face = "north" | "south" | "east" | "west" | "up" | "down";
 export interface DisplayModel {
   texture: string;
@@ -35,8 +35,38 @@ const vector = (transform: NbtCompound, key: string) => {
   return tag?.type === "list" ? tag.value.map(t => Number(t.value)) : [];
 };
 
-/** The finite catalog of Bedrock assets the generated pack can project from normalized display NBT. */
-export function displayModel(type: string, value: NbtCompound): { model?: DisplayModel; warnings: string[] } {
+/** The Bedrock texture of a vanilla Java texture such as `block/stone`, for the few the catalog knows. */
+export function vanillaTexture(path: string): string | undefined {
+  if (path === "block/oak_log_top") return "textures/blocks/log_oak_top";
+  const [folder, name] = path.split("/") as [string, string | undefined];
+  const texture = (folder === "block" ? blockTextures : folder === "item" ? itemTextures : undefined)?.get(name ?? "");
+  return texture && `textures/${folder}s/${texture}`;
+}
+
+/** The translation and scale of a display, or undefined outside the limits of baked geometry and its culling bounds. */
+function bakedTransform(transform: NbtCompound): { translation: number[]; scale: number[] } | undefined {
+  const translation = vector(transform, "translation"), scale = vector(transform, "scale");
+  return translation.every(n => Math.abs(n) <= 64) && scale.every(n => n > 0 && n <= 64) ? {translation, scale} : undefined;
+}
+
+/** What a baked model leaves out of the transformation and the facing of a display. */
+function placementWarnings(value: NbtCompound, baked: boolean): string[] {
+  const warnings: string[] = [], transform = child(value, "transformation");
+  if (transform?.type === "compound") {
+    if (!baked) warnings.push("transformation の平行移動が ±64 または拡大率が (0, 64] の範囲外のため、モデルの既定の位置・大きさで描画");
+    for (const key of ["left_rotation", "right_rotation"]) {
+      if (vector(transform, key).some((n, i) => n !== (i === 3 ? 1 : 0))) warnings.push(`transformation.${key} の回転は保持するが描画には反映しない`);
+    }
+  }
+  if (child(value, "billboard")?.value !== "fixed") warnings.push("billboard は fixed の向きで描画");
+  return warnings;
+}
+
+/**
+ * The finite catalog of Bedrock assets the generated pack can project from normalized display NBT.
+ * `packed` is a model of the world's resource pack, and `item` the entry of `itemModels` that decided it (#1639).
+ */
+export function displayModel(type: string, value: NbtCompound, itemModels?: ItemModels): { model?: DisplayModel; packed?: PackDisplayModel; item?: { id: string; placement: ModelPlacement }; warnings: string[] } {
   const warnings: string[] = [];
   const itemDisplay = type.endsWith(":item_display");
   const source = child(value, itemDisplay ? "item" : "block_state");
@@ -45,7 +75,25 @@ export function displayModel(type: string, value: NbtCompound): { model?: Displa
 
   const components = itemDisplay ? child(source, "components") : undefined;
   const override = child(components, "minecraft:item_model");
-  const modelId = override?.type === "string" ? override.value : id;
+  const named = override?.type === "string" ? override.value : id;
+  const itemId = named.includes(":") ? named : `minecraft:${named}`;
+  const node = itemDisplay && itemModels && Object.hasOwn(itemModels, itemId) ? itemModels[itemId] : undefined;
+  let modelId = named;
+  if (node !== undefined) {
+    const transform = child(value, "transformation");
+    const baked = transform?.type === "compound" ? bakedTransform(transform) : undefined;
+    const placement: ModelPlacement = {
+      context: String(child(value, "item_display")?.value ?? "none"),
+      offset: (baked?.translation ?? [0, 0, 0]) as Vector, scale: (baked?.scale ?? [1, 1, 1]) as Vector,
+    };
+    // A `tag` from before 1.20.5 that has no conversion stays as it is, and Java 1.20.4 adds `Damage` to every tool (#824).
+    const data = child(components, "minecraft:custom_model_data") ?? child(child(source, "tag"), "CustomModelData");
+    const item = {id: itemId, placement}, chosen = selectItemModel(node, data, placement.context);
+    if (chosen === null) return {item, warnings};
+    if (typeof chosen === "string") return {item, packed: {pack: chosen, ...placement}, warnings: placementWarnings(value, baked !== undefined)};
+    if ("error" in chosen) return {item, warnings: [`${itemId} のリソースパックのモデルは生成対象外: ${chosen.error}`]};
+    modelId = chosen.vanilla;
+  }
   const name = modelId.replace(/^minecraft:/, "");
   const texture = itemDisplay ? itemTextures.get(name) : undefined;
   const block = blockTextures.get(name);
@@ -88,20 +136,11 @@ export function displayModel(type: string, value: NbtCompound): { model?: Displa
   }
 
   const transform = child(value, "transformation");
-  if (transform?.type === "compound") {
-    const translation = vector(transform, "translation");
-    const scale = vector(transform, "scale");
-    // Limit baked geometry and its culling bounds.
-    if (translation.every(n => Math.abs(n) <= 64) && scale.every(n => n > 0 && n <= 64)) {
-      for (const axis of [0, 1, 2] as const) {
-        model.origin[axis] = model.origin[axis] * scale[axis]! + translation[axis]! * (axis === 0 ? -16 : 16);
-        model.size[axis] *= scale[axis]!;
-      }
-    } else warnings.push("transformation の平行移動が ±64 または拡大率が (0, 64] の範囲外のため、モデルの既定の位置・大きさで描画");
-    for (const key of ["left_rotation", "right_rotation"]) {
-      if (vector(transform, key).some((n, i) => n !== (i === 3 ? 1 : 0))) warnings.push(`transformation.${key} の回転は保持するが描画には反映しない`);
-    }
+  const baked = transform?.type === "compound" ? bakedTransform(transform) : undefined;
+  if (baked) for (const axis of [0, 1, 2] as const) {
+    model.origin[axis] = model.origin[axis] * baked.scale[axis]! + baked.translation[axis]! * (axis === 0 ? -16 : 16);
+    model.size[axis] *= baked.scale[axis]!;
   }
-  if (child(value, "billboard")?.value !== "fixed") warnings.push("billboard は fixed の向きで描画");
+  warnings.push(...placementWarnings(value, baked !== undefined));
   return {model, warnings};
 }

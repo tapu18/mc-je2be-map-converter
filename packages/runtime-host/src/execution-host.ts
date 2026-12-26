@@ -11,7 +11,7 @@ import { dimensionOf } from "./dimension.ts";
 import { readDisplay, spawnDisplay } from "./display.ts";
 import { readFallingBlock } from "./falling-blocks.ts";
 import { withRememberedFacing } from "./remembered-blocks.ts";
-import { writingBlock } from "./written-blocks.ts";
+import { blockWriteRun, writingBlock } from "./written-blocks.ts";
 import { forgetSavedLoot } from "./saved-loot.ts";
 import { applyEntityInitialState, applyEquipment, applyMannequinMainhand, initialSpawnOptions } from "./entity-initial-state.ts";
 import { applyEntityFields, applyTransform, entityMotion, hasVirtualInvisibility, readEntityField } from "./entity-nbt.ts";
@@ -488,5 +488,6 @@ export function executionHost(runNative: NonNullable<ExecutionHost["runNative"]>
     },
     placeLectern: (dimension, position, book, keep) => writingBlock(bedrockDimension(dimension), position, "replace", () => placeLectern(bedrockDimension(dimension), position, book, keep)),
     runNative,
+    blockWriteRun,
   };
 }

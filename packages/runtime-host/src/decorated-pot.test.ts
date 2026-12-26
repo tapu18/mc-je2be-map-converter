@@ -5,7 +5,7 @@ type Item = {id: string; stack: Stack; at: [number, number, number]};
 // A world where a cloned pot drops its contents when it is broken, as measured in poc/block-nbt-keys.
 const fake = vi.hoisted(() => ({
   tick: 0, tileDrops: true, cloneWorks: true, breakWorks: true, solid: false, nextId: 0,
-  blocks: new Map<string, {typeId: string; stack?: unknown}>(), items: [] as unknown[], commands: [] as string[],
+  blocks: new Map<string, {typeId: string; stack?: unknown}>(), items: [] as unknown[], commands: [] as string[], queries: 0,
 }));
 vi.mock("@minecraft/server", () => ({
   system: {get currentTick() { return fake.tick; }},
@@ -14,9 +14,12 @@ vi.mock("@minecraft/server", () => ({
     structureManager: {get: () => ({size: {x: 3, y: 1, z: 1}})},
   },
   BlockVolume: class { constructor(readonly from: Vector3, readonly to: Vector3) {} },
+  EquipmentSlot: {}, GameMode: {}, DyeColor: {}, SignSide: {}, ItemStack: class {},
 }));
 import type { Block, Vector3 } from "@minecraft/server";
 import { forgetPots, forgetPotsForCommand, potItem, replacingPot, watchPotsForCommand } from "./decorated-pot.ts";
+import { probeHooks } from "./probe-hooks.ts";
+import { blockWriteRun, trackBlockWrite } from "./written-blocks.ts";
 
 const items = fake.items as Item[], warnings: string[] = [];
 const entity = (item: Item) => ({id: item.id, location: {x: item.at[0] + 0.5, y: item.at[1] + 0.3, z: item.at[2] + 0.5}, getComponent: () => ({itemStack: {...item.stack, getRawLore: () => []}}), remove: () => { items.splice(items.indexOf(item), 1); }});
@@ -30,6 +33,7 @@ const dimension = {
     return {typeId, isAir: typeId === "minecraft:air"};
   },
   getBlocks({from, to}: {from: Vector3; to: Vector3}) {
+    fake.queries++;
     const inside = [...fake.blocks].filter(([, block]) => block.typeId === "minecraft:decorated_pot").map(([key]) => key.split(" ").map(Number) as [number, number, number])
       .filter(([x, y, z]) => x >= from.x && x <= to.x && y >= from.y && y <= to.y && z >= from.z && z <= to.z);
     return {getBlockLocationIterator: () => inside.map(([x, y, z]) => ({x, y, z}))};
@@ -163,4 +167,46 @@ it("keeps the drop where a template has no block entity, as Java does", () => {
   types.forEach((type, x) => replace([x], type));
   settle();
   expect(items.map(item => item.id)).toEqual(["pot0"]);
+});
+
+/** The lines of a run, each with what the test world does for it. Returns the queries for pots. */
+function writeRun(...lines: [command: string, effect: () => void][]): number {
+  fake.queries = 0;
+  blockWriteRun(true);
+  for (const [command, effect] of lines) {
+    const settle = trackBlockWrite("overworld", [0, 0, 0], command);
+    effect();
+    settle!(true);
+  }
+  blockWriteRun(false);
+  return fake.queries;
+}
+const nothing = () => {};
+
+it("asks once for pots while a run writes where none are (#1692)", () => {
+  put(20, iron);
+  expect(writeRun(["fill 0 0 1 3 0 1 air", nothing], ["clone 0 0 1 3 0 1 4 0 1", nothing], ["setblock 9 0 1 stone", nothing], ["fill 0 0 1 15 0 1 air", nothing])).toBe(1);
+  expect(writeRun(["setblock 9 0 1 stone", nothing])).toBe(1);
+});
+
+it("still removes what a pot drops that a run itself placed, copied or moved", () => {
+  put(20, iron);
+  const place = (x: number) => () => put(x, iron), over = (x: number) => () => replace([x], "minecraft:stone");
+  writeRun(["fill 0 0 1 9 0 1 air", nothing], ["setblock 2 0 1 decorated_pot", place(2)], ["setblock 2 0 1 stone", over(2)],
+    ["clone 20 0 1 20 0 1 4 0 1", place(4)], ["clone 4 0 1 4 0 1 6 0 1 replace move", () => { put(6, iron); fake.blocks.delete("4 0 1"); }], ["fill 5 0 1 7 0 1 stone", over(6)]);
+  expect(items).toEqual([]);
+  // Without the pack the test world drops them.
+  put(2, iron);
+  replace([2], "minecraft:stone");
+  expect(items).toHaveLength(1);
+});
+
+it("compares what a run keeps with the world in the check of reused values (#1517)", () => {
+  const seen: unknown[] = [];
+  probeHooks.reuse = {started: () => {}, ran: () => {}, hit: (kind, what, kept, again) => { seen.push([kind, what, kept, again()]); }};
+  try {
+    writeRun(["fill 0 0 1 3 0 1 air", nothing], ["setblock 2 0 1 stone", () => put(2, iron)], ["setblock 2 0 1 stone", nothing]);
+  } finally { delete probeHooks.reuse; }
+  // The test world puts a pot where no line did.
+  expect(seen).toEqual([["no pots", "overworld 2 0 1 2 0 1", true, true], ["no pots", "overworld 2 0 1 2 0 1", true, false]]);
 });
