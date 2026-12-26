@@ -1,5 +1,6 @@
 import { isEarlierJavaRelease } from "../command/java-release.ts";
 import { currentId } from "../command/renamed-ids.ts";
+import { vinePart } from "../features/block/vine.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
 import type { ExecutionHost, Position } from "./context.ts";
 import { bounds, inBounds, keys, object, resourceId, resourceIds, type Bounds } from "./predicate-json.ts";
@@ -57,7 +58,8 @@ export function readLocation(v: unknown, mappings?: MappingLookup, sourceVersion
     const blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks).map(id => currentId(id, sourceVersion));
     const block: NonNullable<LocationTest["block"]> = {...(blocks === undefined ? {} : {blocks}), state: state as Record<string, string>};
     if (blocks === undefined && Object.keys(state).length) throw Error("block state without blocks");
-    if (mappings) block.bedrock = (blocks ?? []).flatMap(id => {
+    // The stem and the tip of a vine are told apart when the block is read (#1569).
+    if (mappings && !blocks?.some(vinePart)) block.bedrock = (blocks ?? []).flatMap(id => {
       const mapped = mappings.blockPredicateTargets(id, block.state);
       if (mapped.status !== "mapped") throw Error(`block mapping ${id}: ${mapped.status}`);
       return mapped.targets;

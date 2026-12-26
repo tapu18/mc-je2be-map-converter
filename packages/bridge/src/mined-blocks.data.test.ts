@@ -12,12 +12,15 @@ const unmined = new Set(unminedBlocks.flatMap(line => line.split(" ")));
 const measured = [...minedTools.flatMap(([, lines]) => lines.flatMap(line => line.split(" "))), ...unmined];
 
 it("supports exactly the blocks that Bedrock tells apart", () => {
-  const byState = new Map<string, Set<string>>();
-  for (const [id, rows] of Object.entries(reverse)) for (const [states, java] of rows) {
-    const key = id + JSON.stringify(Object.entries(states).sort());
-    byState.set(key, (byState.get(key) ?? new Set()).add(short(java)));
+  const shared = new Set<string>();
+  for (const rows of Object.values(reverse)) {
+    if (new Set(rows.map(row => row[1])).size === 1) continue;
+    // A row without a state matches any value of it, as the stem of a vine does (#1569).
+    for (const [states, java] of rows) for (const [other, java2] of rows) {
+      if (java === java2 || !Object.entries(states).every(([k, v]) => !Object.hasOwn(other, k) || other[k] === v)) continue;
+      shared.add(short(java)).add(short(java2));
+    }
   }
-  const shared = new Set([...byState.values()].filter(ids => ids.size > 1).flatMap(ids => [...ids]));
   expect(measured.filter(id => !countedWhenMined(id)).sort()).toEqual([...shared].filter(id => !unmined.has(id)).sort());
   // An old name, and the block whose count is random in Java.
   expect(["grass", "dragon_egg"].map(countedWhenMined)).toEqual([false, false]);
