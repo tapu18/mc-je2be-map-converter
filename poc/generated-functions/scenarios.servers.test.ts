@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { BedrockServer } from "@je2be/bridge";
 import { checkBedrockGolden } from "../../packages/bridge/src/scenario/bedrock-golden.ts";
 import { loadScenarios } from "../../packages/bridge/src/scenario/load.ts";
+import { compareWorld } from "./compare-world.ts";
 import { installInWorld } from "./install.ts";
 
 /** Java の記録がある既存のシナリオのうち、関数が生成コード・クロージャになるもの。`JE2BE_GENERATED_SCENARIOS=all` で全部を流す。 */
@@ -21,8 +22,11 @@ describe.each(forms)("%s functions against the Java records", form => {
     let server: BedrockServer | undefined, report = "";
     // シナリオの実行は変換したワールドで BDS を起動する。その直前に、使い捨てのワールドだけを書き換える。
     vi.spyOn(BedrockServer, "start").mockImplementation(async options => {
+      // 変換したデータパックの全関数を、Script API のないホストでも解釈と比べる（失敗の報告を含む）。
+      const {functions, reports, same, differences} = await compareWorld(options!.world!);
+      expect(same[form], JSON.stringify(differences)).toBe(functions);
       const {kinds, refused, reasons} = await installInWorld(options!.world!, form);
-      report = JSON.stringify({kinds, refused: refused.map(({reason, lines}) => `${reason}（${lines} 行）`), reasons});
+      report = JSON.stringify({functions, reports, kinds, refused: refused.map(({reason, lines}) => `${reason}（${lines} 行）`), reasons});
       return server = await start(options);
     });
     await checkBedrockGolden(scenario);
