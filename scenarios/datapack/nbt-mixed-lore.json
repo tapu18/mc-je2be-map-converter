@@ -1,0 +1,40 @@
+{
+  "description": "落下アイテムの説明文の 1 行を、書き方の違う文字（文字列と複合タグ）に差し替える（#1577）",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "setblock 10 89 14 stone"
+  ],
+  "datapack": {
+    "functions": {
+      "t:lore": [
+        "summon item 10.5 91 14.5 {Tags:[\"lr\"],NoGravity:1b,PickupDelay:32767s,Item:{id:\"minecraft:iron_sword\",count:1,components:{\"minecraft:lore\":[\"one\",\"two\"]}}}",
+        "data modify storage t:tmp all set from entity @e[type=item,tag=lr,limit=1]",
+        "data modify storage t:o start set from storage t:tmp all.Item",
+        "execute store success score #set_ok t store result score #set t run data modify entity @e[type=item,tag=lr,limit=1] Item.components.\"minecraft:lore\"[0] set value {text:\"new\"}",
+        "data modify storage t:tmp all set from entity @e[type=item,tag=lr,limit=1]",
+        "data modify storage t:o set set from storage t:tmp all.Item",
+        "execute store success score #append_ok t store result score #append t run data modify entity @e[type=item,tag=lr,limit=1] Item.components.\"minecraft:lore\" append value {text:\"end\"}",
+        "data modify storage t:tmp all set from entity @e[type=item,tag=lr,limit=1]",
+        "data modify storage t:o append set from storage t:tmp all.Item",
+        "execute store success score #back_ok t store result score #back t run data modify entity @e[type=item,tag=lr,limit=1] Item.components.\"minecraft:lore\"[1] set value \"again\"",
+        "data modify storage t:tmp all set from entity @e[type=item,tag=lr,limit=1]",
+        "data modify storage t:o back set from storage t:tmp all.Item",
+        "execute store success score #same_ok t store result score #same t run data modify entity @e[type=item,tag=lr,limit=1] Item.components.\"minecraft:lore\"[1] set value \"again\""
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:lore"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:o"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}
