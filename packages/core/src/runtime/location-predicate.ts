@@ -1,4 +1,5 @@
 import { isEarlierJavaRelease } from "../command/java-release.ts";
+import { vinePart } from "../features/block/vine.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
 import type { ExecutionHost, Position } from "./context.ts";
 import { bounds, convertsJsonValues, inBounds, keys, object, resourceId, resourceIds, type Bounds } from "./predicate-json.ts";
@@ -86,7 +87,10 @@ export function readLocation(v: unknown, mappings?: MappingLookup, sourceVersion
         const values = valuesWithin(id, name, range, mappings);
         return values ? states.flatMap(one => values.map(value => ({...one, [name]: value}))) : states;
       }, [state as Record<string, string>])}));
-      bedrock = conditions.flatMap(({id, states}) => states.flatMap(one => {
+      // The stem and the tip of a vine are told apart when the block is read (#1569), which compares single values only.
+      if (blocks?.some(vinePart)) {
+        if (conditions.some(({states}) => states.some(one => one !== state))) throw Error("unsupported block state range");
+      } else bedrock = conditions.flatMap(({id, states}) => states.flatMap(one => {
         const mapped = mappings.blockPredicateTargets(id, one);
         if (mapped.status !== "mapped") throw Error(`block mapping ${id}: ${mapped.status}`);
         return mapped.targets;

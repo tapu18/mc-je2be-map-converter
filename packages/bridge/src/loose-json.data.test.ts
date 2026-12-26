@@ -78,3 +78,10 @@ describe.each(Object.keys(reported))("JSON values of another type on Java %s (#1
     expect(observed).toEqual(recorded.advancements);
   });
 });
+
+it("reports a range that narrows the age of a vine, whose tip is told from its stem only when the block is read (#1569)", () => {
+  const read = (age: unknown) => readPredicate({ condition: "minecraft:location_check", predicate: { block: { blocks: ["minecraft:kelp"], state: { age } } } }, mappings, "1.20.1");
+  expect(predicateProblems(read({ min: 3 }))).toHaveLength(1);
+  expect(predicateProblems(read({ min: 0, max: 25 }))).toEqual([]);
+  expect(predicateProblems(read(3))).toEqual([]);
+});
