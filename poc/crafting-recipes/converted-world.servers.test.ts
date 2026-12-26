@@ -216,7 +216,9 @@ it("crafts and unlocks converted recipes as Java does, and drops the others with
       const line = await waitForLog(server.log, one => one.includes(`${mark} ${message} `), 10_000, from);
       return JSON.parse(line.slice(line.indexOf(`${mark} ${message} `) + mark.length + message.length + 2)) as unknown;
     };
-    expect(server.log.filter(line => line.includes("[Recipes]"))).toEqual([]);
+    expect(server.log.filter(line => /\[(Recipes|Item)\]/.test(line))).toEqual([]);
+    // Commands refuse an item whose category `none` took effect. One that BE lists in the creative inventory is accepted (#1601).
+    expect((await server.exec("clear @a je2be:recipe_lock")).error).toContain('Unexpected "je2be:recipe_lock"');
 
     // The converted world keeps Java's limited_crafting; the crafter ignores it in both editions.
     const all = Object.entries({ ...grids, ...refused });
