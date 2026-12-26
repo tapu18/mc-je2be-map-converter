@@ -100,7 +100,8 @@ export async function loadScenarioDatapack(java: JavaServer, datapack: ScenarioD
       await new Promise((resolve) => setTimeout(resolve, 200));
       throw new Error(`Java scenario datapack failed to load:\n${java.log.slice(from + failed).join("\n")}`);
     }
-    if (ready.includes(READY) && ready.startsWith("Running function")) return;
+    // Java before 1.20.3 answers with what the function returned instead (#1666).
+    if (ready.includes(READY) && !/^Unknown function/.test(ready)) return;
     if (Date.now() >= deadline) {
       throw new Error(`Java scenario datapack reload did not finish: ${reload}\n${ready}\n${java.log.slice(from).join("\n")}`);
     }

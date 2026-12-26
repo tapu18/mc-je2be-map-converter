@@ -181,7 +181,9 @@ export interface CommandIR {
    * 最後に実行するコマンド（`run` の先、または execute でないコマンド）。
    * `execute if ...` のように run なしで終わるときは undefined
    */
-  command?: { name: string; nodes: ParsedNode[]; run?: CommandIR };
+  command?: { name: string; nodes: ParsedNode[]; run?: CommandIR;
+    /** `function` の結果を 1.20.2 以前の意味で返す（#1666、normalize-1-20-3.ts）。 */
+    legacyResult?: true };
 }
 
 /** パースした節の並びを、実行コンテキストと最後のコマンドに分ける */

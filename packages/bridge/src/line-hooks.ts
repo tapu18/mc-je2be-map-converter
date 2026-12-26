@@ -1,7 +1,7 @@
 // 計測用に複製したランタイムへ、関数の行の境界と選択の境界を差し込む（#1518）。
 // 製品のバンドルには入れない。境界が見つからなければ失敗する。
 
-const LINE = /const (\w+) = yield \{ kind: "command", ir: line, depth: depth \+ 1, context, origin: \{ function: (\w+), line: (\w+) \} \};/g;
+const LINE = /const (\w+) = yield \{ kind: "command", ir: line, depth: depth \+ 1, context, origin: \{ function: (\w+), line: (\w+) \}, stores: \w+ \};/g;
 const SELECT = /^function (selectEntities\w*)\(/gm;
 
 /** Edit the bundled text of the runtime. The hooks do nothing until a probe sets `globalThis.je2beLines`. */

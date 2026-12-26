@@ -1,0 +1,42 @@
+{
+  "java": "1.20.2",
+  "state": {
+    "scores": {
+      "cb": {
+        "#missing": 0,
+        "#after_4": 1,
+        "#after_5": 1,
+        "#runs": 14,
+        "#after_2": 1,
+        "#after_3": 1,
+        "#after_0": 1,
+        "#after_1": 1,
+        "#last_missing": 0,
+        "#one": 1,
+        "#v": 44,
+        "#after_9": 1,
+        "#after_6": 1,
+        "#after_7": 1,
+        "#after_11": 1,
+        "#missing_s": 0,
+        "#after_10": 1,
+        "#last_missing_s": 0
+      }
+    },
+    "blocks": {
+      "4,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "8,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "12,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "16,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "20,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "24,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "28,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "32,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "36,-58,2": "minecraft:redstone_lamp[lit=false]",
+      "40,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "44,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "48,-58,2": "minecraft:redstone_lamp[lit=true]",
+      "52,-58,2": "minecraft:redstone_lamp[lit=false]"
+    }
+  }
+}

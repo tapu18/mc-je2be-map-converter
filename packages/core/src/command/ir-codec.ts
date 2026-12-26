@@ -140,7 +140,7 @@ const macroArgument = obj({
 });
 const macro = obj({version: str, textFormat: lit("json", "snbt"), arguments: arr(macroArgument)});
 const irCheck: Check = v => {
-  if (!obj({source: str, context: arr(obj({kind: str, nodes: arr(node)}))}, {macro, command: obj({name: str, nodes: arr(node)}, {run: irCheck})})(v)) return false;
+  if (!obj({source: str, context: arr(obj({kind: str, nodes: arr(node)}))}, {macro, command: obj({name: str, nodes: arr(node)}, {run: irCheck, legacyResult: v => v === true})})(v)) return false;
   const ir = v as CommandIR;
   if (!ir.macro) return true;
   const nodes: ParsedNode[] = [];
