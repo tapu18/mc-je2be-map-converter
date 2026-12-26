@@ -4,6 +4,7 @@ import { command, CommandError } from './process.ts';
 import type { Context } from './context.ts';
 import type { Task } from './state.ts';
 
+export type OpenPullRequest = Pick<PullRequest, 'number' | 'isDraft' | 'baseRefName' | 'headRefOid' | 'mergeStateStatus' | 'labels' | 'statusCheckRollup'>;
 export type GitHub = ReturnType<typeof createGitHub>;
 
 /** git / gh access for the configured repository, and who may claim or instruct on its issues. */
@@ -14,6 +15,9 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
   // gh includes workflowName, name/context, timestamps and detailsUrl inside statusCheckRollup.
   const prs = (task: Task) => json<PullRequest[]>(['pr', 'list', '--head', task.branch, '--state', 'all', '--json',
     'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,reviewDecision,labels,closingIssuesReferences,statusCheckRollup']);
+  /** Every open PR, whoever opened it: they all share the turns for full runs (#1689). */
+  const openPrs = () => json<OpenPullRequest[]>(['pr', 'list', '--state', 'open', '--limit', '200', '--json',
+    'number,isDraft,baseRefName,headRefOid,mergeStateStatus,labels,statusCheckRollup']);
   const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
   // Manual runs of any workflow on the PR's branch, for drafts whose worker started one (#1394). They never decide merges.
   const manualRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--branch', pr.headRefName, '--event', 'workflow_dispatch', '--limit', '100', '--json', 'headSha,event,status,conclusion']);
@@ -77,7 +81,7 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
     await gh(['issue', 'edit', String(number), '--add-label', next, ...remove.flatMap(name => ['--remove-label', name])]);
   };
   const comment = (number: number, body: string) => gh(['issue', 'comment', String(number), '--body', body]);
-  return { gh, git, api, jobLog, json, issue, prs, ciRuns, manualRuns, baseRuns, converterRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
+  return { gh, git, api, jobLog, json, issue, prs, openPrs, ciRuns, manualRuns, baseRuns, converterRuns, isTrusted, claimsOf, hasMarker, ready, eligible, status, comment,
     /** Call once per poll so membership changes take effect. */
     forgetCollaborators: () => collaborators.clear() };
 }

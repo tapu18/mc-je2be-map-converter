@@ -48,7 +48,7 @@ describe("selection", () => {
   });
 
   it("leaves out the summary job and isolated jobs", () => {
-    expect(["servers / mixed-1", "servers / result", "servers / quarantine-mixed-1", "check"].filter((name) => isFailedJob({ name, conclusion: "failure" }))).toEqual(["servers / mixed-1", "check"]);
+    expect(["servers / mixed-1", "servers / result", "servers / quarantine-mixed-1", "全件の順番待ち", "check"].filter((name) => isFailedJob({ name, conclusion: "failure" }))).toEqual(["servers / mixed-1", "check"]);
     expect(isFailedJob({ name: "check", conclusion: "success" })).toBe(false);
   });
 

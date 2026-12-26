@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { repoRoot } from "../packages/bridge/src/paths.ts";
-import { canMerge, latestBaseRun, type Issue, type PullRequest } from "./agent-runner/policy.ts";
+import { canMerge, latestBaseRun, type Issue, type PullRequest, fullQueueJob, fullTurnContext, fullTurnText } from "./agent-runner/policy.ts";
 import { checksSucceeded } from "./agent-runner/checks.ts";
 import { mergeOnlyUpdate, pullRequestVerified, type GitRunner } from "./server-test-plan.ts";
 
@@ -186,6 +186,23 @@ describe("CI wiring for a run without server tests (#1330)", () => {
     expect(job("plan")).toMatch(/BASE_REF: \$\{\{ github\.event\.pull_request\.base\.ref \}\}/);
     expect(job("plan")).toMatch(/fetch-depth: 0/);
     expect(job("plan")).not.toMatch(/--depth=1/);
+  });
+
+  it("stops a full run at the queue until the runner names this run attempt, without holding check (#1689)", () => {
+    expect(job("queue")).toContain(`name: ${fullQueueJob}\n`);
+    expect(job("queue")).toContain("if: needs.plan.outputs.queue != ''\n");
+    expect(job("servers")).toContain("needs: [plan, queue]\n");
+    expect(job("servers")).toContain("(needs.queue.result == 'success' || needs.queue.result == 'skipped')");
+    expect(job("result")).toContain("if: ${{ always() && needs.queue.result != 'failure' }}\n");
+    const script = stepScript("順番を確かめる");
+    expect(script).toContain(`.context == "${fullTurnContext}"`);
+    const enter = (queue: string, turns: string, api = "true") => spawnSync("bash", ["-e", "-c", `gh() { echo "$TURNS"; ${api}; }\n${script}`],
+      { env: { ...process.env, QUEUE: queue, TURNS: turns, HEAD_SHA: H, GITHUB_REPOSITORY: "owner/repo", GITHUB_RUN_ID: "10", GITHUB_RUN_ATTEMPT: "2" } }).status;
+    expect(enter("wait", `run 9 attempt 1\n${fullTurnText(10, 2)}`)).toBe(0);
+    expect(enter("verified", "")).toBe(0);
+    // 順番がない、別の試行や別の実行の順番、確かめられないときは流さない
+    for (const turns of ["", fullTurnText(10, 1), fullTurnText(10, 21), fullTurnText(110, 2)]) expect(enter("wait", turns)).toBe(1);
+    expect(enter("wait", fullTurnText(10, 2), "false")).not.toBe(0);
   });
 
   it("lets the runner merge and wait-pr-ci accept the checks of a run that skipped server tests", () => {

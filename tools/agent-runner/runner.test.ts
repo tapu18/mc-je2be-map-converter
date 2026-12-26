@@ -1699,6 +1699,29 @@ it('leaves a ready PR to CI and works on another issue, then hands over failed j
   expect(last[2]).toContain(`失敗したチェック: check（${url}）。`);
 });
 
+it.each([false, true])('waits for the turn of a full run without a worker or a merge (draft=%s, #1689)', async isDraft => {
+  const f = await fixture();
+  await f.run();
+  await f.run(); // The worker opens its PR and exits.
+  const job = (id: number, name: string, conclusion: string) => ({ name, workflowName: 'CI', status: 'COMPLETED', conclusion, detailsUrl: `https://github.com/owner/repo/actions/runs/1/job/${id}` });
+  await f.update(d => {
+    d.runs = prRun('completed', 'failure');
+    d.prs[0]!.isDraft = isDraft;
+    d.prs[0]!.labels = [{ name: 'ci:full' }];
+    d.prs[0]!.statusCheckRollup = [job(1, 'check', 'SUCCESS'), job(2, '全件の順番待ち', 'FAILURE'), job(3, 'servers / result', 'SKIPPED')];
+  });
+  await f.run();
+  let data = await f.load();
+  expect(data.workerPrompts).toHaveLength(1);
+  expect(data.calls.some(call => call[2] === 'merge')).toBe(false);
+  // Any other failure still goes to a worker.
+  await f.update(d => { d.prs[0]!.statusCheckRollup[0] = { ...job(1, 'check', 'FAILURE'), detailsUrl: 'https://example.com/check' }; });
+  await f.run();
+  data = await f.load();
+  expect(data.workerPrompts).toHaveLength(2);
+  expect(data.workerPrompts![1]).toContain('失敗したチェック: check（https://example.com/check）。');
+});
+
 it('launches the worker of a draft PR only after its CI finishes (#1345)', async () => {
   const f = await fixture();
   await writeFile(f.config, JSON.stringify({ repo: 'owner/repo', maxAttempts: 3 }));
