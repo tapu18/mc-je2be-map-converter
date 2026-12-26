@@ -178,6 +178,7 @@ Java は、容器が次に開けられる・ホッパーで抜かれる・壊さ
 | `if\|unless block`・`fill … replace`・`clone … filtered`（そのほかの、BE に残らない状態） | 状態が違うブロックを見分けられず、条件は `if` も `unless` も失敗する。[対象の一覧](#be-のブロックに残らない状態) | 同上 |
 | `if\|unless block`（`stone`・`sand`・`dirt` など 12 種類） | BE の条件は、昔 ID を共有していた別の種類（`stone` と花崗岩など）にも一致する。ランタイムは種類の ID も比べる。コマンドブロックに残す `if` には別の種類を除く条件を足し、`unless` を含むチェーンはランタイムで動かす | [実測](../findings/35-execute-if-unless-の条件-377/09-旧-ID-を引き継ぐ種類の条件-1500.md) |
 | `clone … filtered`（同じ 12 種類） | BE の `clone` は別の種類も写す。コマンドブロックの `clone` はチェーンごとランタイムで動かし、範囲に別の種類があれば、ランタイムがブロックを選んで 1 個ずつ写す | [実測](../findings/05-コマンドの意味の違い/1547-clone-filter-shared-ids.md) |
+| `if\|unless block`・`fill … replace`・`clone … filtered`（`water_cauldron`・`wall_torch`・壁の頭など） | BE では空の大釜・床の松明・床の頭と同じ ID の状態違いになる。条件は状態で区別する。コマンドブロックに残す `if` には別のブロックを除く条件を足し、`unless`・`fill`・`clone` を含むチェーンはランタイムで動かす。範囲が重なる `clone … filtered … force` は変換しない | [実測](../findings/35-execute-if-unless-の条件-377/10-同じ-ID-の別のブロックの条件-1568.md) |
 | `execute if block`・`blocks`（空気） | BE の空気は1種類なので、`air`・`cave_air`・`void_air` を同じ空気とみなす | [実測](../findings/35-execute-if-unless-の条件-377/04-空気の条件-1223.md) |
 | `execute if biome`・`loaded` | 読み込み範囲の境界は Java と比べていない | [実測](../findings/35-execute-if-unless-の条件-377/02-ランタイムのワールド読み取り-470.md) |
 | `execute on controller` | プレイヤーが乗った場合は Java と比べていない | [実測](../findings/39-execute-on-の関係参照-378/01-execute-on-の関係参照-378.md) |
