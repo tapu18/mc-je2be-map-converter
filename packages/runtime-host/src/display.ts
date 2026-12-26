@@ -1,7 +1,8 @@
 import { TextPrimitive, system, world, type Entity } from "@minecraft/server";
-import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, entityUuid, savedOnGround, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
+import { displayModel, displayModelProperty, deserializeStorage, serializeStorage, prepareDisplay, isDisplayType, equalNbt, nbt, toRawText, savedOnGround, type TextFormat, type NbtCompound, type NbtTag } from "@je2be/core/host";
 import { DecodedNbt } from "./decoded-nbt.ts";
 import { displayPitchProperty, entityRotation, javaUuidProperty } from "./entity-nbt.ts";
+import { summonUuid } from "./java-uuid.ts";
 import { holdOnGround } from "./on-ground.ts";
 
 let modelIds = new Map<string, number>();
@@ -84,15 +85,12 @@ export function writeDisplay(entity: Entity, value: NbtCompound): void {
   }
 }
 
-export const randomUuid = () => "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g,c => {const r = Math.floor(Math.random()*16); return (c === "x" ? r : (r & 3) | 8).toString(16);});
-
 /** Summon a display. As in Java, `Pos` in the NBT does not move it (#1358). */
 export function spawnDisplay(dimension: string, position: {x:number; y:number; z:number}, type: string, initial: NbtCompound, textFormat?: TextFormat, uuid?: string): Entity {
   if (!isDisplayType(type)) throw Error("invalid display type");
   const normalized = prepareDisplay(type, initial, textFormat);
   const encoded = encodeDisplay(normalized);
-  uuid ??= entityUuid(initial) ?? randomUuid();
-  for (const dim of ["overworld","nether","the_end"]) if (world.getDimension(dim).getEntities().some(e => e.getDynamicProperty(javaUuidProperty) === uuid)) throw Error("an entity with this Java UUID already exists");
+  uuid = summonUuid(initial, uuid);
   const tags = initial.value.get("Tags");
   const rotation = initial.value.get("Rotation");
   return placeDisplay(dimension, position, type.replace("minecraft:","je2be:"), encoded, uuid,

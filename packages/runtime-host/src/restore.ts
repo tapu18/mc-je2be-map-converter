@@ -1,7 +1,8 @@
 import { applyEntityInitialState, applyEquipment, initialSpawnOptions } from "./entity-initial-state.ts";
 import { attachFrame } from "./frames.ts";
-import { placeDisplay, randomUuid } from "./display.ts";
+import { placeDisplay } from "./display.ts";
 import { placeInteraction } from "./interaction.ts";
+import { randomUuid } from "./java-uuid.ts";
 import { placeMarker } from "./marker.ts";
 import { deserializeStorage, isDisplayType, mannequinType, nbt, startsAsBaby } from "@je2be/core/host";
 import { world, system, TickingAreaError, TickingAreaErrorReason, type Dimension, type Entity } from "@minecraft/server";
