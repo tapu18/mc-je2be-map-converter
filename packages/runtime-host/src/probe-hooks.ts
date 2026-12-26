@@ -1,5 +1,7 @@
-import type { RuntimeState } from "@je2be/core/host";
+import type { LineObserver, RuntimeState } from "@je2be/core/host";
 import type { FailureCode } from "./diagnostics.ts";
+import type { EntityRoster } from "./entity-roster.ts";
+import type { SelectionObserver } from "./selected-targets.ts";
 
 // 計測・検証用のフック（#968）。変換したワールドでは空のままで、probe/ のエントリだけがワールドの読み込み前に入れる。
 
@@ -38,4 +40,18 @@ export interface ReuseObserver {
 }
 export type ReuseKind = "entities" | "entity" | "block states" | "block nbt" | "decoded nbt" | "java uuid" | "scores";
 
-export const probeHooks: { smoke?: SmokeObserver; tick?: TickObserver; reuse?: ReuseObserver } = {};
+/** Leaves out function lines that would change nothing (#1593, `probe/line-skips.ts`). Works between `begin` and `end` of a tick. */
+export interface LineSkipper extends LineObserver, SelectionObserver {
+  begin(): void;
+  end(): void;
+  /** Something outside the host operations may have changed the world. */
+  worldChanged(): void;
+  /** Run work of the session that is not the running line's, such as projecting scores. */
+  aside<T>(run: () => T): T;
+}
+
+export const probeHooks: {
+  smoke?: SmokeObserver; tick?: TickObserver; reuse?: ReuseObserver;
+  /** Called once the session has set up its host. */
+  skip?: (state: RuntimeState, roster: EntityRoster) => LineSkipper;
+} = {};

@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { MappingTables } from "@je2be/core";
 import { INIT_LOG_MARK, javaGrammarSources, setupJavaGrammar, type ChainHazard, type ReportWarning } from "@je2be/converter";
-import { BedrockServer, verifyReuse } from "../bedrock.ts";
+import { BedrockServer, skipLines, verifyReuse } from "../bedrock.ts";
 import { JavaServer } from "../java.ts";
 import { repoRoot } from "../paths.ts";
 import { bedrockButton, geyserBlockMapper, javaButton, renameJavaWorld, type PlaytestButton, type PlaytestStep } from "../playtest.ts";
@@ -390,7 +390,7 @@ export async function runRepresentativeMap(map: RepresentativeMap, output: strin
     try {
       cpSync(world, probed, { recursive: true });
       addRuntimeProbe(join(probed, "behavior_packs", "je2be_init"), probeOptions);
-      bds = await BedrockServer.start({ world: probed, worldSettings: "preserve", verifyReuse: verifyReuse(), ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
+      bds = await BedrockServer.start({ world: probed, worldSettings: "preserve", verifyReuse: verifyReuse(), skipLines: skipLines(), ...(playerPack ? { behaviorPacks: [playerPack], betaApis: true } : {}) });
       await bds.waitForLog((line) => line.includes(INIT_LOG_MARK), 30_000, "init pack");
       await calmBedrock(bds);
       await spawnPlayers(bds);

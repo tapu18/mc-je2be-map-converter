@@ -12,6 +12,7 @@ const configs: ProbeConfigs = {
   "load-tick": { ...snapshot, ticks: 3 },
   "tick-end": { ...snapshot, ticks: 3 },
   "runtime-actions": { ...snapshot, steps: [{ ticks: 1 }], restartMark: "RESTART ", stepProperty: "p", waitPlayers: false, waitFirstStart: true, inTick: false },
+  "skip-lines": { mode: "check", mismatch: "BAD ", counts: "COUNTS ", request: "a:b" },
   "reuse-check": { mismatch: "BAD ", counts: "COUNTS ", request: "a:b" },
 };
 

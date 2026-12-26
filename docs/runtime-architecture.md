@@ -273,6 +273,15 @@ Java の UUID の重なりは、召喚の NBT で `UUID` を指定したとき�
 
 全件を流した結果と時間の増分は `docs/findings/08-性能/1517-reuse-check.md`。
 
+### 何も変えない行を飛ばす試作（#1593）
+
+前の実行で何も変えず、読んだ物がそのままの関数の行を、動かさずに覚えた結果で答える試作。**変換したワールドには入らない。** 製品側にあるのは空のフック（`RuntimeState.lines` と `probeHooks.skip`）だけで、中身は `packages/runtime-host/src/probe/line-skips.ts`。
+
+- `BedrockServer.start` の `skipLines` で入れる。`"skip"` は飛ばす。`"check"` は飛ばすはずの行も動かし、覚えた結果と違うか何かを変えた行があれば、停止が失敗する
+- シナリオの BE の照合と代表マップの通しは、環境変数 `JE2BE_SKIP_LINES=skip` か `check` で入る。CI では手動実行の `skip_lines` で選ぶ
+- 1 tick の費用は `npm run profile:tick` の `skip`・`skipTimed`・`skipCheck` で測る（`docs/smoke-corpus.md`）
+- 実測は `docs/findings/08-性能/1593-skip-unchanged-lines.md`
+
 ## 積み重なるアイテムの独自データ（#981）
 
 BE に置き場のない Java の成分（`custom_data`・`custom_model_data`・`item_name`・`enchantment_glint_override`、旗の `banner_patterns`・`tooltip_display`）は、アイテムごとに `serializeStorage` の JSON 1 つで持つ。積み重ならないアイテムは動的プロパティ `je2be:item_components` に入れる。BE は積み重なるアイテムに動的プロパティを許さないので、説明の `{"translate":"§r","with":["<JSON>"]}` に入れる（#980 で承認、[実測](findings/04-Script-API/966-stackable-item-data.md)）。読み書きは `packages/core/src/features/item/lore-data.ts`。

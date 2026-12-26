@@ -26,10 +26,24 @@ export interface BedrockStartOptions {
    * 不一致があれば stop と restart が失敗する。既定は環境変数によらず無効で、対象のスイートが verifyReuse() を渡す
    */
   verifyReuse?: boolean;
+  /**
+   * 変換したワールドのランタイムで、何も変えない関数の行を飛ばす（"skip"）か、飛ばすはずの行も動かして比べる（"check"）（#1593 の試作）。
+   * "check" で違いがあれば stop と restart が失敗する
+   */
+  skipLines?: "skip" | "check" | undefined;
 }
 
 /** 使い回しの検証モードで流す指定か（定期の全件。docs/runtime-architecture.md「使い回しの検証モード」） */
 export const verifyReuse = (): boolean => process.env.JE2BE_VERIFY_REUSE === "1";
+/** #1593 の切り替えを入れて流す指定。JE2BE_SKIP_LINES=skip か check */
+export const skipLines = (): "skip" | "check" | undefined => {
+  const value = process.env.JE2BE_SKIP_LINES;
+  if (value && value !== "skip" && value !== "check") throw new Error("JE2BE_SKIP_LINES は skip か check");
+  return value ? value as "skip" | "check" : undefined;
+};
+/** 使い回しの検証か行を飛ばす切り替えのために、続けて行う操作を 1 つの tick の中で呼ぶか */
+export const reusesInTick = (): boolean => verifyReuse() || skipLines() !== undefined;
+const SKIPS = { mismatch: "JE2BE_SKIP_MISMATCH ", counts: "JE2BE_SKIP_COUNTS ", request: "je2be:skips" };
 const REUSE = { mismatch: "JE2BE_REUSE_MISMATCH ", counts: "JE2BE_REUSE_COUNTS ", request: "je2be:reuse" };
 
 export interface BedrockResponse<T = unknown> {
@@ -189,6 +203,8 @@ export class BedrockServer {
     const initPack = join(packsDir, "je2be_init");
     if (opts.verifyReuse && existsSync(join(initPack, "scripts", "main.js"))) installPackProbe(initPack, "reuse-check", REUSE);
     else opts.verifyReuse = false;
+    if (opts.skipLines && existsSync(join(initPack, "scripts", "main.js"))) installPackProbe(initPack, "skip-lines", { mode: opts.skipLines, ...SKIPS });
+    else opts.skipLines = undefined;
   }
 
   /** 準備済みのワールドでサーバーを起動し、検証パックと読み込み範囲が使えるまで待つ。 */
@@ -336,18 +352,22 @@ export class BedrockServer {
     }
   }
 
-  /** 検証モードの結果を読む。比べた回数を記録し、不一致か、回数を読めなかった理由を返す。 */
+  /** 検証モード（#1517・#1593）の結果を読む。比べた回数を記録し、不一致か、回数を読めなかった理由を返す。 */
   private async reuseProblem(): Promise<string | undefined> {
-    if (!this.opts.verifyReuse) return undefined;
-    this.proc.write(`scriptevent ${REUSE.request} counts`);
+    return await this.probeProblem(this.opts.verifyReuse, REUSE, "使い回した値が取り直した値と違う（#1517）")
+      ?? await this.probeProblem(this.opts.skipLines !== undefined, SKIPS, "飛ばすはずの行が、覚えた結果と違った（#1593）");
+  }
+  private async probeProblem(on: boolean | undefined, marks: typeof REUSE, message: string): Promise<string | undefined> {
+    if (!on) return undefined;
+    this.proc.write(`scriptevent ${marks.request} counts`);
     try {
-      const line = await this.proc.waitFor((l) => l.includes(REUSE.counts), 30_000, "reuse counts");
-      console.log(line.slice(line.indexOf(REUSE.counts)));
+      const line = await this.proc.waitFor((l) => l.includes(marks.counts), 30_000, "probe counts");
+      console.log(line.slice(line.indexOf(marks.counts)));
     } catch (error) {
-      return `使い回しの検証の結果を読めない: ${error}`;
+      return `検証の結果を読めない: ${error}`;
     }
-    const found = this.proc.lines.filter((l) => l.includes(REUSE.mismatch)).map((l) => l.slice(l.indexOf(REUSE.mismatch) + REUSE.mismatch.length));
-    return found.length ? `使い回した値が取り直した値と違う（#1517）\n${found.join("\n")}` : undefined;
+    const found = this.proc.lines.filter((l) => l.includes(marks.mismatch)).map((l) => l.slice(l.indexOf(marks.mismatch) + marks.mismatch.length));
+    return found.length ? `${message}\n${found.join("\n")}` : undefined;
   }
 
   private async shutdown(): Promise<void> {

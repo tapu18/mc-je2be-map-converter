@@ -1,8 +1,9 @@
 import * as server from "@minecraft/server";
 import { system, world } from "@minecraft/server";
 import type { ApiCalls, CapacityLevel, HostCalls, ProfileMode, TickLines, TickProfile } from "../../../bridge/src/probe-contract.ts";
-import { session } from "../main.js";
+import { probeHooks, session } from "../main.js";
 import { exclusiveTime } from "./exclusive-time.ts";
+import { LineSkips, type SkipCounts } from "./line-skips.ts";
 import { lineTracer, type LineTracer } from "./unchanged-lines.ts";
 
 // What a tick of `smoke:corpus` spends its time on (#1443, tools/tick-profile.ts). Each mode runs in its own observation,
@@ -11,6 +12,8 @@ import { lineTracer, type LineTracer } from "./unchanged-lines.ts";
 // - "lines": exclusive time by function and part, which adds up to runTick
 // - "calls": Script API calls, repeated reads and the share of markers. Slow; read its counts, not its runTick
 // - "unchanged": lines that read the same as one tick before (#1518, unchanged-lines.ts)
+// - "skip", "skipTimed", "skipCheck": lines that would change nothing are left out (#1593, line-skips.ts); with the time of
+//   its parts; or run anyway and compared
 // - "capacity": the tick rate when a script callback takes a given time, with the runtime stopped
 
 export interface TickProfiler {
@@ -252,6 +255,57 @@ function unchanged(ticks: number): TickProfiler {
   };
 }
 
+/** What `after` counted since `before`. The state at the end is not a difference. */
+function since(before: SkipCounts, after: SkipCounts): Record<string, unknown> {
+  const minus = (a: unknown, b: unknown): unknown => typeof a === "number" ? a - (b as number ?? 0)
+    : Object.fromEntries(Object.entries(a as object).map(([key, value]) => [key, minus(value, (b as Record<string, unknown> | undefined)?.[key])]));
+  const {kept, valid, cells, links} = after;
+  return {...minus(after, before) as object, kept, valid, cells, links};
+}
+
+/** Mean µs of the steps that `line-skips.ts` adds to a line, on lines of their own after the window. */
+function skipSteps(skips: LineSkips): Record<string, number> {
+  const {scores} = session!.state, result: Record<string, number> = {}, n = 20_000;
+  const context = {position: [0, 0, 0] as [number, number, number], rotation: [0, 0] as [number, number], anchor: "feet" as const, dimension: "minecraft:overworld"};
+  const line = {source: "probe", context: []}, done = {success: true as const, result: 1};
+  const names = Array.from({length: 11}, (_, i) => `#p${i}`), objective = "je2be_probe";
+  const each = (name: string, run: (i: number) => void) => {
+    const start = Date.now();
+    for (let i = 0; i < n; i++) run(i);
+    result[name] = (Date.now() - start) * 1000 / n;
+  };
+  scores.addObjective(objective);
+  skips.begin();
+  const run = (reads: number) => { if (!skips.enter(line, context, true, "probe", 1)) { for (let k = 0; k <= reads; k++) scores.get(names[k]!, objective); skips.leave(done); } };
+  run(0);
+  each("line left out", () => run(0));
+  each("write that nothing read", i => { scores.set("#none", objective, i); });
+  each("write that drops one line, and that line kept again with 1 read", i => { scores.set("#p0", objective, i); run(0); });
+  each("the same with 11 reads", i => { scores.set("#p0", objective, i + n); run(10); });
+  each("score read outside a line", () => { scores.get("#p0", objective); });
+  skips.end();
+  return result;
+}
+
+function skip(mode: ProfileMode): TickProfiler {
+  let skips: LineSkips | undefined, before: SkipCounts | undefined;
+  const mismatches: string[] = [];
+  probeHooks.skip = (state, roster) => skips = new LineSkips(state, {
+    mode: mode === "skipCheck" ? "check" : "skip", timed: mode === "skipTimed", list: hint => roster.select(hint), report: message => { if (mismatches.length < 50) mismatches.push(message); },
+  });
+  return {
+    start() { before ??= structuredCopy(skips!.result()); },
+    end() {},
+    async finish() {
+      const counts = since(before!, skips!.result());
+      session!.halt();
+      await system.waitTicks(5);
+      return {skipped: {counts, mismatches, steps: {...skips!.rereads(20), ...skipSteps(skips!)}}};
+    },
+  };
+}
+const structuredCopy = <T>(value: T): T => JSON.parse(JSON.stringify(value)) as T;
+
 const levels = [0, 10, 20, 30, 35, 40, 45, 50, 60, 0], levelTicks = 100;
 
 function capacity(): TickProfiler {
@@ -285,6 +339,7 @@ export function tickProfiler(mode: ProfileMode, ticks: number): TickProfiler {
     case "lines": return lines();
     case "calls": return calls();
     case "unchanged": return unchanged(ticks);
+    case "skip": case "skipTimed": case "skipCheck": return skip(mode);
     case "capacity": return capacity();
   }
 }
