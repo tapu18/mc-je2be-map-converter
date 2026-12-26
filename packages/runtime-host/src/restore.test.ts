@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import type { PlacedEntity } from "@je2be/core/host";
+import type { NbtCompound, PlacedEntity } from "@je2be/core/host";
 
 type Query = {type?: string; location?: {x: number; y: number; z: number}; maxDistance?: number};
 class FakeEntity {
+  readonly id = `e${fake.next++}`;
+  get isValid() { return fake.entities.includes(this); }
+  get dimension() { return world.getDimension("overworld"); }
   readonly properties = new Map<string, unknown>();
   readonly tags = new Set<string>();
   readonly typeId: string;
@@ -17,7 +20,7 @@ class FakeEntity {
   getComponent() { return undefined; }
   remove() { fake.entities.splice(fake.entities.indexOf(this), 1); }
 }
-const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[], setScore: vi.fn(),
+const fake = vi.hoisted(() => ({properties: new Map<string, unknown>(), entities: [] as FakeEntity[], queries: [] as unknown[], next: 0, setScore: vi.fn(),
   max: 300, busy: 0, area: 0, loads: [] as number[], beforeLoad: undefined as ((chunks: number) => void) | undefined}));
 vi.mock("@minecraft/server", () => ({
   system: {waitTicks: async () => {}},
@@ -25,6 +28,8 @@ vi.mock("@minecraft/server", () => ({
   TickingAreaError: class extends Error { reason = "OverChunkLimit"; },
   TickingAreaErrorReason: {OverChunkLimit: "OverChunkLimit"},
   world: {
+    getAllPlayers: () => [],
+    getEntity: (id: string) => fake.entities.find(entity => entity.id === id),
     scoreboard: {getObjective: () => ({setScore: fake.setScore})},
     getDynamicProperty: (key: string) => fake.properties.get(key),
     setDynamicProperty: (key: string, value: unknown) => fake.properties.set(key, value),
@@ -55,9 +60,10 @@ vi.mock("./ticking-area.ts", () => ({loadTickingArea: async (_: string, {from, t
   if (fake.busy + fake.area + chunks > fake.max) throw new (TickingAreaError as unknown as new () => Error)();
   fake.area = chunks;
 }}));
-import { TickingAreaError } from "@minecraft/server";
+import { TickingAreaError, world } from "@minecraft/server";
 import { nbt } from "@je2be/core/host";
 import { spawnInteraction } from "./interaction.ts";
+import { spawnDisplay } from "./display.ts";
 import { spawnMarker } from "./marker.ts";
 import { restoreEntities } from "./restore.ts";
 
@@ -99,6 +105,53 @@ describe.each([["je2be:marker", spawnMarker], ["je2be:interaction", spawnInterac
     await restoreEntities([placed(type, 1)]);
     expect(() => spawn("overworld", {x: 500, y: 64, z: 500}, nbt.compound({}), uuid(1))).toThrow("already exists");
     expect(fake.entities).toHaveLength(1);
+  });
+});
+
+const summons = {
+  marker: spawnMarker,
+  interaction: spawnInteraction,
+  display: (dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound) => spawnDisplay(dimension, position, "minecraft:item_display", initial),
+};
+describe.each(Object.entries(summons))("Java UUID of a summoned %s (#1509)", (kind, summon) => {
+  const at = {x: 0, y: 64, z: 0};
+  const named = () => nbt.compound({UUID: {type: "intArray", value: Int32Array.of(1509, Object.keys(summons).indexOf(kind), 3, 4)}});
+
+  it("searches no entity for a random UUID", () => {
+    for (let i = 0; i < 3; i++) summon("overworld", at, nbt.compound({}));
+    expect(fake.queries).toEqual([]);
+    expect(new Set(fake.entities.map(entity => entity.getDynamicProperty("je2be:java_uuid"))).size).toBe(3);
+  });
+
+  it("rejects a UUID in use, and allows it again after the entity is gone", () => {
+    summon("overworld", at, named());
+    for (let i = 0; i < 2; i++) expect(() => summon("overworld", at, named())).toThrow("already exists");
+    const [first] = fake.entities;
+    first!.remove();
+    summon("overworld", at, named());
+    expect(fake.entities).toHaveLength(1);
+    expect(() => summon("overworld", at, named())).toThrow("already exists");
+  });
+
+  it("sees an entity that was unloaded and came back, also with another ID", () => {
+    summon("overworld", at, named());
+    expect(() => summon("overworld", at, named())).toThrow("already exists");
+    const [unloaded] = fake.entities.splice(0);
+    fake.entities.push(unloaded!);
+    expect(() => summon("overworld", at, named())).toThrow("already exists");
+    fake.entities.length = 0;
+    const other = new FakeEntity("minecraft:cow", at);
+    other.setDynamicProperty("je2be:java_uuid", unloaded!.getDynamicProperty("je2be:java_uuid"));
+    fake.entities.push(other);
+    expect(() => summon("overworld", at, named())).toThrow("already exists");
+  });
+
+  it("allows a UUID that its entity no longer has", () => {
+    summon("overworld", at, named());
+    expect(() => summon("overworld", at, named())).toThrow("already exists");
+    fake.entities[0]!.setDynamicProperty("je2be:java_uuid", uuid(9));
+    summon("overworld", at, named());
+    expect(fake.entities).toHaveLength(2);
   });
 });
 
