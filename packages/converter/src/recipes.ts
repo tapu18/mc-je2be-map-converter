@@ -1,6 +1,6 @@
 // データパックの定形・不定形レシピを、BE のビヘイビアーパックのレシピにする（#1043）。
 // 対応範囲の根拠は docs/findings/05-コマンドの意味の違い/1043-recipe-conversion.md。
-import { isEarlierJavaRelease, type MappingLookup } from "@je2be/core";
+import { isEarlierJavaRelease, type CraftingRecipe, type MappingLookup } from "@je2be/core";
 import type { VanillaRecipes } from "./vanilla-recipes.ts";
 
 /** The definition Java uses: the one of the top-most enabled pack. */
@@ -261,4 +261,29 @@ export function convertRecipes(sources: ReadonlyMap<string, RecipeSource>, packT
     }
   }
   return { recipes, problems };
+}
+
+/**
+ * What a recipe takes and makes, in the item IDs Bedrock scripts read, for the detection of `recipe_crafted` (#1633).
+ * A string is the reason why the players of the converted world cannot craft it in a way the runtime sees.
+ */
+export function craftingRecipe(id: string, sources: ReadonlyMap<string, RecipeSource>, known: ConvertedRecipes["known"], mappings: MappingLookup, vanilla: VanillaRecipes | undefined): CraftingRecipe | string {
+  const source = sources.get(id);
+  if (source && !known[id]) return `recipe ${id} is not converted`;
+  const raw = source ? source.raw : id.startsWith("minecraft:") ? vanilla?.recipes.get(id.slice("minecraft:".length)) : undefined;
+  if (!isObject(raw)) return vanilla || source ? `recipe ${id} does not exist` : `recipe ${id} is unknown without server.jar`;
+  try {
+    const version = source?.version ?? "999", grid = readGrid(raw, version);
+    if (!grid) return `recipe ${id}: only shaped and shapeless crafting is detected, not ${String(raw.type)}`;
+    const sets = new Vanilla(vanilla ?? { recipes: new Map(), itemTags: new Map() });
+    const cells = grid.cells.flatMap(cell => cell ? [[...new Set([...sets.set(cell)].flatMap(one => mappings.scriptItem(one) ?? []))]] : []);
+    if (cells.some(cell => !cell.length)) return `recipe ${id}: an ingredient has no item ID of its own on Bedrock`;
+    const { id: item, item: legacy, count } = raw.result as { id?: unknown; item?: unknown; count?: unknown };
+    const result = mappings.scriptItem(resource(item ?? legacy) ?? "");
+    if (!result) return `recipe ${id}: the result has no item ID of its own on Bedrock`;
+    return { cells, result: { id: result, count: typeof count === "number" ? count : 1 } };
+  } catch (error) {
+    if (!(error instanceof Unsupported)) throw error;
+    return `recipe ${id}: ${error.message}`;
+  }
 }

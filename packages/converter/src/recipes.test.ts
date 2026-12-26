@@ -1,6 +1,6 @@
 import { MappingLookup } from "@je2be/core";
 import { expect, it } from "vitest";
-import { convertRecipes, recipeLockItem } from "./recipes.ts";
+import { convertRecipes, craftingRecipe, recipeLockItem } from "./recipes.ts";
 import type { VanillaRecipes } from "./vanilla-recipes.ts";
 
 const items = ["stick", "flint", "brick", "diamond", "paper", "gunpowder", "oak_planks", "birch_planks", "gold_block", "iron_sword", "water_bucket", "potion", "red_dye", "leather_boots"]
@@ -88,4 +88,20 @@ it("converts but reports when the game's own recipes are not installed", () => {
   const { known, problems } = convert({ "a:x": loose(["gold_block"]) }, { game: null });
   expect(known).toEqual({ "a:x": true });
   expect(problems["a:x"]).toContain("確認していない");
+});
+
+it("reads what a recipe takes and makes for recipe_crafted, or says why it is not detected (#1633)", () => {
+  const raw: Record<string, unknown> = { "a:pack": loose(["flint", "brick"], { id: "minecraft:diamond", count: 3 }), "a:left_out": loose(["water_bucket", "flint"]) };
+  const sources = new Map(Object.entries(raw).map(([id, value]) => [id, { pack: "p", path: id, file: id, version: "26.3", raw: value }]));
+  const { recipes: { known } } = convertRecipes(sources, new Set(), mappings, vanilla);
+  const read = (id: string, game: VanillaRecipes | undefined = vanilla) => craftingRecipe(id, sources, known, mappings, game);
+  const planks = ["minecraft:oak_planks", "minecraft:birch_planks"];
+  expect(read("a:pack")).toEqual({ cells: [["minecraft:flint"], ["minecraft:brick"]], result: { id: "minecraft:diamond", count: 3 } });
+  expect(read("minecraft:stick")).toEqual({ cells: [planks, planks], result: { id: "minecraft:stick", count: 1 } });
+  expect(read("a:left_out")).toBe("recipe a:left_out is not converted");
+  expect(read("a:none")).toBe("recipe a:none does not exist");
+  expect(read("minecraft:boots")).toContain("only shaped and shapeless");
+  // gold_ingot is not in this test's table.
+  expect(read("minecraft:gold_ingot")).toContain("the result has no item ID");
+  expect(craftingRecipe("minecraft:stick", new Map(), {}, mappings, undefined)).toBe("recipe minecraft:stick is unknown without server.jar");
 });

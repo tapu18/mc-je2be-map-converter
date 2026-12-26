@@ -361,9 +361,10 @@ function triggerBlocks(context: RewriteContext, registries: Registries): Record<
     used_totem: "両手に持つと、Java は利き手、BE はオフハンドのトーテムを使う", item_durability_changed: "利き手の道具を自分の操作で使ったときだけ。防具とオフハンドの消耗では達成しない",
     item_used_on_block: "`location` は `match_tool` と、対応する `predicate` の条件だけ。クリエイティブで素手でも反応するブロックに使うと `default_block_use` になる", default_block_use: "`location` は対応する `predicate` の条件だけ。素手の操作は実測できていない",
     any_block_use: "`item_used_on_block` と `default_block_use` のどちらかに当たる操作。Java の記録とは比べていない",
+    recipe_crafted: "作業台と持ち物の 2×2 で作る、定形・不定形のレシピだけ（変換できたもの）。かまど・鍛冶台・石切台などと、材料の個数の条件は未対応。達成は作った次の tick",
   };
   for (const name of runtimeTriggers) {
-    const definition = readAdvancementDefinition({ criteria: { a: { trigger: `minecraft:${name}` } } }, context.mappings, "26.3");
+    const definition = readAdvancementDefinition({ criteria: { a: { trigger: `minecraft:${name}`, ...(name === "recipe_crafted" && { conditions: { recipes: "minecraft:stick" } }) } } }, context.mappings, "26.3");
     const trigger = definition?.triggers?.a;
     if (!trigger || "reason" in trigger) throw new Error(`Trigger ${name} is listed but not evaluated`);
   }

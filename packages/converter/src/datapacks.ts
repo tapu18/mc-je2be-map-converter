@@ -10,7 +10,7 @@ import { readPackFile, unreadResourceDirectory } from "./datapack-resources.ts";
 import { collectEntityTypeTags } from "./entity-type-tags.ts";
 import { missingGrammarGuidance } from "./grammar-guidance.ts";
 import { loadGrammarTree, loadJavaGrammars, parseCommandTree } from "./java-grammars.ts";
-import { convertRecipes } from "./recipes.ts";
+import { convertRecipes, craftingRecipe, type ConvertedRecipes } from "./recipes.ts";
 import { TemplateStructures, templatePath } from "./template-structures.ts";
 import { readJavaValidationContext } from "./validation-context.ts";
 import { loadVanillaRecipes } from "./vanilla-recipes.ts";
@@ -31,6 +31,7 @@ export function collectDatapacks(world: string, rewrite?: DatapackRewrite) {
 
   const converted = rewrite && collection.recipeSources.size ? convertRecipes(collection.recipeSources, collection.itemTags, rewrite.mappings, loadVanillaRecipes()) : undefined;
   for (const problem of converted?.problems ?? []) diagnostics.push(problem);
+  if (rewrite) resolveCrafts(collection, converted?.recipes.known ?? {}, rewrite);
   for (const report of collection.recipeLines) report(converted?.recipes.known ?? {});
   const blockTags = new BlockTags(() => readBlockTags(context, inputs.worldGrammar, collection.tagPacks), rewrite?.mappings);
   const native = resolveNativeDelegation(collection, blockTags, converted?.recipes.known);
@@ -50,6 +51,23 @@ export function collectDatapacks(world: string, rewrite?: DatapackRewrite) {
     report: { functions: packs.reduce((n, p) => n + Object.keys(p.functions).length, 0), omitted: [...collection.omitted].sort(), nativeLines, diagnostics,
       ...(converted && {recipes: {converted: converted.recipes.files.map(([id]) => id), unsupported: converted.problems.filter(problem => problem.reason === "recipe unsupported").length}}) },
   };
+}
+
+/** Give each `recipe_crafted` criterion the recipes it names, or the reason why it is never met (#1633). */
+function resolveCrafts({ packs, recipeSources, diagnostics }: DatapackCollection, known: ConvertedRecipes["known"], { mappings }: DatapackRewrite): void {
+  for (const pack of packs) for (const [id, { triggers = {} }] of Object.entries(pack.advancements ?? {})) for (const [criterion, trigger] of Object.entries(triggers)) {
+    if ("reason" in trigger || !trigger.recipes) continue;
+    const reasons: string[] = [], crafts: NonNullable<typeof trigger.crafts> = {};
+    for (const recipe of trigger.recipes) {
+      const craft = craftingRecipe(recipe, recipeSources, known, mappings, loadVanillaRecipes());
+      if (typeof craft === "string") reasons.push(craft);
+      else crafts[recipe] = craft;
+    }
+    const met = Object.keys(crafts).length > 0;
+    if (met) trigger.crafts = crafts;
+    else triggers[criterion] = { reason: reasons.join("; ") };
+    if (reasons.length) diagnostics.push({ pack: pack.name, path: id, reason: met ? "advancement trigger approximated" : "advancement trigger unsupported", error: `${criterion}: ${reasons.join("; ")}` });
+  }
 }
 
 /** What every pack of the world is read with. */

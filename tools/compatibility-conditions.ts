@@ -49,6 +49,9 @@ const triggerLoss: Record<Trigger, string[]> = {
   item_used_on_block: [player, item, itemData, "location conditions other than match_tool and the supported predicates (block_state_property…)", "in creative mode, an item used on a block that also reacts to an empty hand counts as default_block_use"],
   default_block_use: [player, "location conditions other than the supported predicates", "an empty hand: simulated players raise no event for it"],
   any_block_use: [player, item, itemData, "location conditions other than match_tool and the supported predicates", "Java's result is not recorded: Carpet players never trigger it", "clicks on signs whose commands the runtime runs"],
+  recipe_crafted: [player, item, itemData, "counts of ingredients", "recipes other than shaped and shapeless crafting (smelting, smithing, stonecutting, transmute, dye…), and recipes the converter leaves out",
+    "recipes whose result or ingredient shares its Bedrock item ID with another item", "two recipes with the same result whose ingredients lie in the grid together are told apart by the latest items",
+    "granted on the tick after the craft"],
 };
 
 /** Scenarios the Node predicate test and the BDS scenario run compare with Java. */
@@ -62,6 +65,9 @@ const itemUseDefinitions = "packages/bridge/src/scenario/runtime-host/advancemen
 const itemUseTest = "packages/runtime-host/src/advancement-item-use.servers.test.ts";
 const itemUseTriggers = new Set<Trigger>(["used_totem", "item_durability_changed", "item_used_on_block", "default_block_use", "any_block_use"]);
 const combatTriggers = new Set<Trigger>(["player_killed_entity", "entity_hurt_player"]);
+const craftDefinitions = "packages/bridge/src/scenario/runtime-host/recipe-crafted.ts";
+const craftTest = "packages/runtime-host/src/recipe-crafted.servers.test.ts";
+const craftClient = "poc/recipe-crafted/client.ts";
 const manualTest = "packages/runtime-host/src/advancement.servers.test.ts";
 const consumeTest = "packages/runtime-host/src/consume-item.servers.test.ts";
 
@@ -105,9 +111,14 @@ export function conditionVerdicts(root: string, java: string): Map<string, Verdi
 
 export function triggerVerdicts(root: string, java: string, bedrock: string): Map<string, Verdict> {
   const basic = text(root, triggerDefinitions), combat = text(root, combatDefinitions), itemUse = text(root, itemUseDefinitions);
-  for (const file of [triggerTest, consumeTest, combatTest, itemUseTest]) text(root, file);
+  for (const file of [craftDefinitions, craftTest, craftClient, triggerTest, consumeTest, combatTest, itemUseTest]) text(root, file);
   if (!text(root, manualTest).includes("minecraft:impossible")) throw new Error(`${manualTest} no longer uses minecraft:impossible`);
   return new Map((["impossible", ...runtimeTriggers] as Trigger[]).map((name): [string, Verdict] => {
+    if (name === "recipe_crafted") return [`minecraft:${name}`, {
+      method: "runtime", implementation: "partial", loss: triggerLoss[name], issue: 1633,
+      evidence: { confidence: "measured", source: `${craftDefinitions}; ${craftTest}; ${craftClient}`,
+        scope: `Java ${java} / BDS ${bedrock}: criteria and reward functions match Java's recorded results for a protocol client's crafts; a normal client is not compared` },
+    }];
     const definitions = itemUseTriggers.has(name) ? itemUse : combatTriggers.has(name) ? combat : basic;
     if (name !== "impossible" && !definitions.includes(`["${name}", `)) throw new Error(`No runtime scenario covers advancement trigger ${name}`);
     if (itemUseTriggers.has(name)) {

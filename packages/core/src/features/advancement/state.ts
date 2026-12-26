@@ -1,4 +1,5 @@
 import type { MappingLookup } from "../../mappings/mappings.ts";
+import type { CraftingRecipe } from "./crafting.ts";
 import { readAdvancementTrigger, type AdvancementTrigger, type Trigger } from "./triggers.ts";
 
 export interface AdvancementDefinition {
@@ -75,15 +76,21 @@ export class AdvancementState {
   takeChanged(): ReadonlySet<string> { const changed = this.#changed; this.#changed = new Set(); return changed; }
   /** The triggers that some definition listens to. */
   readonly triggers = new Set<Trigger>();
+  /** The recipes that some `recipe_crafted` criterion names. */
+  readonly crafts = new Map<string, CraftingRecipe>();
   private readonly children = new Map<string, string[]>();
 
   setDefinitions(definitions: ReadonlyMap<string, AdvancementDefinition>): void {
     this.definitions.clear();
     this.children.clear();
     this.triggers.clear();
+    this.crafts.clear();
     for (const [id, definition] of definitions) {
       this.definitions.set(id, definition);
-      for (const trigger of Object.values(definition.triggers ?? {})) if ("trigger" in trigger) this.triggers.add(trigger.trigger);
+      for (const trigger of Object.values(definition.triggers ?? {})) if ("trigger" in trigger) {
+        this.triggers.add(trigger.trigger);
+        for (const [recipe, craft] of Object.entries(trigger.crafts ?? {})) this.crafts.set(recipe, craft);
+      }
       const parent = definition.parent;
       if (parent === undefined) continue;
       const siblings = this.children.get(parent) ?? [];

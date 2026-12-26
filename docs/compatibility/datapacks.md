@@ -133,8 +133,9 @@ Java で一度も開けていない容器は、中身の代わりにルートテ
 | `item_used_on_block` | `location` は `match_tool` と、対応する `predicate` の条件だけ。クリエイティブで素手でも反応するブロックに使うと `default_block_use` になる |
 | `default_block_use` | `location` は対応する `predicate` の条件だけ。素手の操作は実測できていない |
 | `any_block_use` | `item_used_on_block` と `default_block_use` のどちらかに当たる操作。Java の記録とは比べていない |
+| `recipe_crafted` | 作業台と持ち物の 2×2 で作る、定形・不定形のレシピだけ（変換できたもの）。かまど・鍛冶台・石切台などと、材料の個数の条件は未対応。達成は作った次の tick |
 
-自動では達成しないトリガー（`advancement grant` による付与は使える）：`allay_drop_item_on_block`、`avoid_vibration`、`bee_nest_destroyed`、`bred_animals`、`brewed_potion`、`changed_dimension`、`channeled_lightning`、`construct_beacon`、`crafter_recipe_crafted`、`cured_zombie_villager`、`effects_changed`、`enchanted_item`、`enter_block`、`entity_killed_player`、`fall_after_explosion`、`fall_from_height`、`filled_bucket`、`fishing_rod_hooked`、`hero_of_the_village`、`kill_mob_near_sculk_catalyst`、`killed_by_arrow`、`levitation`、`lightning_strike`、`nether_travel`、`placed_block`、`player_generates_container_loot`、`player_sheared_equipment`、`recipe_crafted`、`recipe_unlocked`、`ride_entity_in_lava`、`shot_crossbow`、`slept_in_bed`、`slide_down_block`、`spear_mobs`、`started_riding`、`summoned_entity`、`tame_animal`、`target_hit`、`thrown_item_picked_up_by_entity`、`thrown_item_picked_up_by_player`、`used_ender_eye`、`villager_trade`、`voluntary_exile`
+自動では達成しないトリガー（`advancement grant` による付与は使える）：`allay_drop_item_on_block`、`avoid_vibration`、`bee_nest_destroyed`、`bred_animals`、`brewed_potion`、`changed_dimension`、`channeled_lightning`、`construct_beacon`、`crafter_recipe_crafted`、`cured_zombie_villager`、`effects_changed`、`enchanted_item`、`enter_block`、`entity_killed_player`、`fall_after_explosion`、`fall_from_height`、`filled_bucket`、`fishing_rod_hooked`、`hero_of_the_village`、`kill_mob_near_sculk_catalyst`、`killed_by_arrow`、`levitation`、`lightning_strike`、`nether_travel`、`placed_block`、`player_generates_container_loot`、`player_sheared_equipment`、`recipe_unlocked`、`ride_entity_in_lava`、`shot_crossbow`、`slept_in_bed`、`slide_down_block`、`spear_mobs`、`started_riding`、`summoned_entity`、`tame_animal`、`target_hit`、`thrown_item_picked_up_by_entity`、`thrown_item_picked_up_by_player`、`used_ender_eye`、`villager_trade`、`voluntary_exile`
 
 <!-- /generated -->
 
@@ -142,7 +143,7 @@ Java で一度も開けていない容器は、中身の代わりにルートテ
 - 受け付けない条件を持つ基準は自動で達成しない（警告 `DP_ADVANCEMENT_TRIGGER`）。同じ進捗のほかの基準は動く。
 - アイテムの条件は、ランタイムがデータを保存できたアイテムだけが満たす。変換前から容器・書見台・額縁に入っていたアイテムのデータは移る（警告 `DP_ADVANCEMENT_ITEM_COMPONENTS`。移せなかったものは `ITEM_CUSTOM_DATA_LOST`）。
 - 撃破の手柄が続く時間は 100 tick とみなす。Java の境は 95〜105 tick の間としか確かめていない（推定）。
-- 根拠：[自動達成](../findings/04-Script-API/413-advancement-evaluation.md)、[消費](../findings/04-Script-API/666-consume-item.md)、[撃破・被弾とアイテムの条件](../findings/04-Script-API/667-combat-triggers-and-item-components.md)、[トーテム・耐久・ブロック使用](../findings/04-Script-API/897-totem-durability-and-block-use.md)
+- 根拠：[自動達成](../findings/04-Script-API/413-advancement-evaluation.md)、[消費](../findings/04-Script-API/666-consume-item.md)、[撃破・被弾とアイテムの条件](../findings/04-Script-API/667-combat-triggers-and-item-components.md)、[トーテム・耐久・ブロック使用](../findings/04-Script-API/897-totem-durability-and-block-use.md)、[クラフト](../findings/04-Script-API/1633-recipe-crafted.md)。達成しないトリガーの見込みは[突き合わせの表](../research/advancement-triggers.md)
 
 ## predicate
 
