@@ -152,13 +152,43 @@ function checkReach(player: Player, at: Position): void {
   if (distance > reach) throw Error(`too far: ${distance.toFixed(1)} blocks`);
 }
 
+/** What the work's own state is now, to compare with an `expect`. */
+function observed(player: Player, action: Extract<PlayerAction, {do: "expect"}>): string | number {
+  if ("block" in action) return blockAt(player, action.at)?.typeId ?? "unloaded";
+  const root = session?.state.storage.get(action.storage)?.value;
+  const value = root instanceof Map ? (root as ReadonlyMap<string, {value: unknown}>).get(action.key)?.value : undefined;
+  return typeof value === "number" || typeof value === "string" ? value : value === undefined ? "nothing" : "not a number or a string";
+}
+
 async function perform(player: Player, action: PlayerAction): Promise<void> {
   if (action.do === "wait") return;
+  if (action.do === "jump") return simulate({op: "jump"});
+  if (action.do === "expect") {
+    const wanted = "block" in action ? action.block : action.value;
+    for (let tick = 0; tick < action.ticks && !halted(); tick++) {
+      if (observed(player, action) === wanted) return;
+      await system.waitTicks(1);
+    }
+    const last = observed(player, action);
+    if (last !== wanted) throw Error(`expected ${wanted}, found ${last}`);
+    return;
+  }
+  if (action.do === "hold") {
+    const container = player.getComponent("minecraft:inventory")?.container;
+    for (let slot = 0; slot < 9; slot++) if (container?.getItem(slot)?.typeId === action.item) { player.selectedSlotIndex = slot; return; }
+    throw Error(`not in the hotbar: ${action.item}`);
+  }
   if (action.do === "move") {
     player.teleport(vector(action.to), action.dimension && {dimension: world.getDimension(action.dimension)});
     for (let wait = 0; wait < 200; wait++) {
       await system.waitTicks(1);
-      if (blockAt(player, action.to)) return;
+      if (!blockAt(player, action.to)) continue;
+      if (!action.land) return;
+      // Long enough to fall more than a step when nothing is there.
+      await system.waitTicks(10);
+      const {x, y, z} = player.location;
+      if (!player.isOnGround || Math.hypot(x - action.to[0], z - action.to[2]) > 0.5 || Math.abs(y - action.to[1]) > 0.6) throw Error("the player does not stand there");
+      return;
     }
     throw Error("the destination did not load");
   }
@@ -168,6 +198,19 @@ async function perform(player: Player, action: PlayerAction): Promise<void> {
     if (!type || !/_button$|:lever$/.test(type)) throw Error(`not a button or a lever: ${type ?? "unloaded"}`);
     checkReach(player, [at[0] + 0.5, at[1] + 0.5, at[2] + 0.5]);
     return simulate({op: "press", block: vector(at)});
+  }
+  if (action.do === "break") {
+    const type = blockAt(player, at)?.typeId;
+    if (!type || type === "minecraft:air") throw Error(`nothing to break: ${type ?? "unloaded"}`);
+    checkReach(player, [at[0] + 0.5, at[1] + 0.5, at[2] + 0.5]);
+    await simulate({op: "break", block: vector(at)});
+    for (let tick = 0; tick < 100 && !halted(); tick++) {
+      if (blockAt(player, at)?.typeId !== type) return;
+      await system.waitTicks(1);
+    }
+    if (halted()) return;
+    await simulate({op: "stop_breaking"});
+    throw Error(`the block did not break: ${type}`);
   }
   if (action.do === "stand") {
     const type = blockAt(player, at)?.typeId, from = player.location;
