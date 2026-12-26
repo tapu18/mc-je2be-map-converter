@@ -144,7 +144,16 @@ export const WORLD_CUSTOM_DIMENSION: FixedRule = {
 };
 export const WORLD_RESOURCE_PACK: FixedRule = {
   code: "WORLD_RESOURCE_PACK",
-  message: "ワールドに同梱された Java のリソースパックは BE ワールドに入れていない。独自のテクスチャ・モデル・フォント・音などは BE では表示・再生されない",
+  message: "ワールドに同梱された Java のリソースパックのうち、BE ワールドに入れたのは、item_display が見せるアイテムのモデルとそのテクスチャだけ。ほかの独自のテクスチャ・モデル・フォント・音などは BE では表示・再生されない",
+};
+export const WORLD_RESOURCE_PACK_UNREADABLE: FixedRule = {
+  code: "WORLD_RESOURCE_PACK_UNREADABLE",
+  message: "ワールドに同梱された Java のリソースパックを読み取れず、item_display のモデルも BE ワールドに入れていない",
+  remedy: "Java 側で同梱の resources.zip が開けるか確かめる",
+};
+export const WORLD_RESOURCE_PACK_MODEL: FixedRule = {
+  code: "WORLD_RESOURCE_PACK_MODEL",
+  message: "同梱リソースパックのモデルのうち、item_display の見た目に近似または省略がある",
 };
 export const WORLD_GENERATED_STRUCTURES: FixedRule = {
   code: "WORLD_GENERATED_STRUCTURES",

@@ -65,7 +65,7 @@ trackStopped();
 trackPassengers();
 trackDamage();
 trackDecodedNbt();
-trackDisplays(data.displayModels);
+trackDisplays(data.displayModels, data.itemModels);
 registerScoreCriteria(() => session, startup, data.minedBlocks);
 registerInteractions();
 trackBookshelves();

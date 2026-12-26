@@ -7,7 +7,7 @@ import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.t
 import { loadGrammarTree, loadJavaGrammars } from "../packages/converter/src/index.ts";
 import { CommandParser } from "../packages/core/src/index.ts";
 import { FuzzComparer, scoreValue, type Difference, type JavaStep } from "./command-fuzz-compare.ts";
-import { classify } from "./command-fuzz-known.ts";
+import { classify, planLabel } from "./command-fuzz-known.ts";
 import { generateSequence, OBJECTIVES, resultHolder, successHolder, type FuzzSequence } from "./command-fuzz-generate.ts";
 
 interface Recording { version: string; seed: number; sequences: FuzzSequence[]; java: JavaStep[][] }
@@ -88,7 +88,7 @@ const succeeded = recording.java.flat().filter(step => scoreValue(step.success) 
 console.log(`Java で成功した手: ${succeeded}`);
 console.log(`差 ${differences.length} 手（${new Set(differences.map(d => d.index)).size} 列）`);
 const { known, fresh, exitCode } = classify(differences, parser.options.textFormat);
-for (const [issue, count] of [...known].sort(([a], [b]) => a - b)) console.log(`  既知（#${issue}）: ${count}`);
+for (const [issue, count] of [...known].sort(([a], [b]) => a - b)) console.log(`  既知（#${issue}、${planLabel(issue)}）: ${count}`);
 console.log(`  新しい差: ${fresh.length}`);
 // 1 列の再現では、既知の差も詳しく出す
 const shown = values.only === undefined ? fresh : differences;
