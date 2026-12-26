@@ -8,7 +8,7 @@ export const keys = (v: Record<string, unknown>, allowed: string[], what = "fiel
   for (const k of Object.keys(v)) if (!allowed.includes(k)) throw Error(`unsupported ${what} ${k}`);
 };
 export const resourceId = (v: unknown): string => {
-  if (typeof v !== "string" || !/^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(v)) throw Error("unsupported resource ID or tag");
+  if (typeof v !== "string" || !/^(?:[a-z0-9_.-]+:|(?=.))[a-z0-9_./-]*$/.test(v)) throw Error("unsupported resource ID or tag");
   return v.includes(":") ? v : `minecraft:${v}`;
 };
 export const resourceIds = (v: unknown) => (Array.isArray(v) ? v : [v]).map(resourceId);

@@ -147,7 +147,7 @@ function readLine(source: string, parser: CommandParser, version: string): Line 
 
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? files(join(dir, e.name)) : e.isFile() ? [join(dir, e.name)] : []);
 const functionId = (pack: string, file: string): string | undefined => {
-  const m = /^data\/([^/]+)\/functions?\/(.+)\.mcfunction$/.exec(relative(pack, file));
+  const m = /^data\/([^/]+)\/functions?\/(.*)\.mcfunction$/.exec(relative(pack, file));
   return m ? `${m[1]}:${m[2]}` : undefined;
 };
 /** 1.21 で単数形になった定義のディレクトリ */
@@ -193,7 +193,7 @@ async function load(pack: string, builtin: string[], runtime?: JavaGrammarInstal
     if (!(await java.exec("datapack list enabled")).includes("file/pack")) throw new Error("パックが有効にならない");
     const failed = new Map<string, string>(), other: string[] = [];
     java.log.forEach((line, i) => {
-      const id = /Failed to load function ([a-z0-9_.-]+:[a-z0-9_./-]+)/.exec(line)?.[1];
+      const id = /Failed to load function ([a-z0-9_.-]+:[a-z0-9_./-]*)/.exec(line)?.[1];
       if (id) failed.set(id, [line, ...java.log.slice(i + 1, i + 3)].find(l => l.includes("Whilst parsing"))?.replace(/^.*Whilst parsing command on line \d+: /, "") ?? line);
       else if (/\/ERROR\]/.test(line)) other.push(line);
     });
@@ -230,7 +230,7 @@ const tags = new Map<string, string[]>();
 for (const file of files(pack)) {
   const id = functionId(pack, file);
   if (id) functions.set(id, readFileSync(file, "utf8").split(/\r?\n/).map(l => l.trim()).filter(l => l && !l.startsWith("#")).map(l => readLine(l, parser, grammar.version)));
-  const tag = /^data\/([^/]+)\/tags\/functions?\/(.+)\.json$/.exec(relative(pack, file));
+  const tag = /^data\/([^/]+)\/tags\/functions?\/(.*)\.json$/.exec(relative(pack, file));
   if (tag) tags.set(`#${tag[1]}:${tag[2]}`, (JSON.parse(readFileSync(file, "utf8")) as { values: (string | { id: string })[] }).values.map(v => typeof v === "string" ? v : v.id));
 }
 

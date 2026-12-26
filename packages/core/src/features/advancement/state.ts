@@ -14,7 +14,7 @@ function object(value: unknown): value is Record<string, unknown> {
 }
 
 function resource(value: unknown): string | undefined {
-  if (typeof value !== "string" || !/^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(value)) return;
+  if (typeof value !== "string" || !/^(?:[a-z0-9_.-]+:|(?=.))[a-z0-9_./-]*$/.test(value)) return;
   return value.includes(":") ? value : "minecraft:" + value;
 }
 

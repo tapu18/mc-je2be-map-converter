@@ -1,0 +1,29 @@
+{
+  "1.20.5": {
+    "errors": [],
+    "recipesAdded": 1,
+    "advancementsAdded": 1,
+    "predicate": 1,
+    "lootTable": 1,
+    "entityTypeTag": 1,
+    "blockTag": 1,
+    "itemTag": 1,
+    "structure": [
+      1,
+      1
+    ]
+  },
+  "26.3": {
+    "errors": [],
+    "advancementsAdded": 1,
+    "predicate": 1,
+    "lootTable": 1,
+    "entityTypeTag": 1,
+    "blockTag": 1,
+    "itemTag": 1,
+    "structure": [
+      1,
+      1
+    ]
+  }
+}

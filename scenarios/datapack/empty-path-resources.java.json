@@ -1,0 +1,33 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "r": {
+        "#loot": 1,
+        "#block_other": 0,
+        "#loot_table_items": 1,
+        "#recipe_take": 1,
+        "#loot_table": 1,
+        "#selector": 1,
+        "#block": 1,
+        "#grant": 1,
+        "#predicate": 1,
+        "#reward": 11,
+        "#grant_child": 1,
+        "#template": 1,
+        "#advancements": 1,
+        "#type_nested": 1,
+        "#recipe_again": 0,
+        "#recipe": 1,
+        "#block_nested": 1,
+        "#type": 1,
+        "#reference": 1,
+        "#loot_nested": 1,
+        "#recipe_take_again": 0
+      }
+    },
+    "blocks": {
+      "14,-60,8": "minecraft:iron_block"
+    }
+  }
+}

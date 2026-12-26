@@ -5,7 +5,7 @@ import { javaTagFiles, vanillaDefinitions } from "./entity-type-tags.ts";
 import type { JavaGrammarInstallation } from "./java-grammars.ts";
 import type { JavaValidationContext } from "./validation-context.ts";
 
-export const blockTagPath = /^data\/([a-z0-9_.-]+)\/tags\/(blocks?)\/([a-z0-9_./-]+)\.json$/;
+export const blockTagPath = /^data\/([a-z0-9_.-]+)\/tags\/(blocks?)\/([a-z0-9_./-]*)\.json$/;
 
 type LoadedTags = {
   tags: ReadonlyMap<string, readonly string[]>;

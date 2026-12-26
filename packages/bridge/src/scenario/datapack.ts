@@ -14,8 +14,9 @@ export const scenarioFunctionPath = (world: string, id: string, functionDirector
   resourcePath(join(world, "datapacks", PACK), id, functionDirectory, ".mcfunction");
 
 function resourcePath(root: string, id: string, directory: string, extension: string): string {
-  const [, namespace, path] = /^([a-z0-9_.-]+):([a-z0-9_./-]+)$/.exec(id) ?? [];
-  if (!namespace || !path || [namespace, ...path.split("/")].some((part) => part === "" || part === "." || part === "..")) {
+  const [, namespace, path] = /^([a-z0-9_.-]+):([a-z0-9_./-]*)$/.exec(id) ?? [];
+  // パスの最後の部分は空でもよい（`t:` は function/.mcfunction、#1637）。
+  if (!namespace || path === undefined || [namespace, ...path.split("/").slice(0, -1)].some((part) => part === "") || [namespace, ...path.split("/")].some((part) => part === "." || part === "..")) {
     throw new Error(`Invalid datapack resource ID: ${id}`);
   }
   return join(root, "data", namespace, directory, path + extension);
@@ -71,11 +72,11 @@ export async function loadScenarioDatapack(java: JavaServer, datapack: ScenarioD
   for (const [id, table] of Object.entries(datapack.lootTables ?? {})) {
     write(resourcePath(root, id, version?.functionDirectory === "functions" ? "loot_tables" : "loot_table", ".json"), JSON.stringify(table));
   }
-  for (const [id, recipe] of Object.entries(datapack.recipes ?? {})) {
-    write(resourcePath(root, id, version?.functionDirectory === "functions" ? "recipes" : "recipe", ".json"), JSON.stringify(recipe));
-  }
   for (const [id, advancement] of Object.entries(datapack.advancements ?? {})) {
     write(resourcePath(root, id, version?.functionDirectory === "functions" ? "advancements" : "advancement", ".json"), JSON.stringify(advancement));
+  }
+  for (const [id, recipe] of Object.entries(datapack.recipes ?? {})) {
+    write(resourcePath(root, id, version?.functionDirectory === "functions" ? "recipes" : "recipe", ".json"), JSON.stringify(recipe));
   }
   for (const [id, template] of Object.entries(datapack.structures ?? {})) {
     const reader = new StringReader(template);

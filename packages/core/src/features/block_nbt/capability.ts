@@ -150,7 +150,7 @@ function assignedLootTable(nodes: readonly ParsedNode[], path: readonly NbtPathN
   if (nodes[0]?.name !== "modify" || path?.length !== 1 || key?.kind !== "key" || key.key !== "LootTable" || nodes[4]?.name !== "set" || nodes[5]?.name !== "value") return;
   const value = nodes[6]?.value;
   const id = value?.kind === "nbt" && value.value.type === "string" ? value.value.value : "";
-  return /^(?:[a-z0-9_.-]+:)?[a-z0-9_./-]+$/.test(id) ? id.includes(":") ? id : "minecraft:" + id : undefined;
+  return /^(?:[a-z0-9_.-]+:|(?=.))[a-z0-9_./-]*$/.test(id) ? id.includes(":") ? id : "minecraft:" + id : undefined;
 }
 
 /** Classify `data` commands that read or write block NBT; undefined when no block is involved. */

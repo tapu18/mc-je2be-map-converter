@@ -115,8 +115,8 @@ function skipPack(name: string, entries: PackEntries, { templates }: Inputs, { p
   packs.push({ name, functions: {}, tags: {} });
   tagPacks.push({ name, entityTypeTags: {}, blockTags: {} });
   for (const key of entries.keys()) {
-    const [, namespace, path, tag] = /^data\/([^/]+)\/(?:functions?\/(.+)\.mcfunction|tags\/functions?\/(.+)\.json)$/.exec(key) ?? [];
-    if (path ?? tag) unreadFunctions.add(tag ? `#${namespace}:${tag}` : `${namespace}:${path}`);
+    const [, namespace, path, tag] = /^data\/([^/]+)\/(?:functions?\/(.*)\.mcfunction|tags\/functions?\/(.*)\.json)$/.exec(key) ?? [];
+    if ((path ?? tag) !== undefined) unreadFunctions.add(tag !== undefined ? `#${namespace}:${tag}` : `${namespace}:${path}`);
     if (templates && templatePath.test(key)) continue;
     if (/^data\/[^/]+\/(?:predicates?|loot_tables?|advancements?|recipes?|tags\/(?:functions?|entity_types?|blocks?))\//.test(key)) continue;
     const directory = unreadResourceDirectory(key);

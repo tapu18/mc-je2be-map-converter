@@ -53,9 +53,9 @@ const segment = (name: string): boolean => !!name && name !== "." && name !== ".
 const position = (value: unknown): value is Position => Array.isArray(value) && value.length === 3 && value.every(Number.isSafeInteger);
 
 /** Definitions whose action warnings name the file. The plural directories are those of packs before Java 1.21. */
-const definitionPath = /^data\/([a-z0-9_.-]+)\/(recipe|advancement|predicate|loot_table)(s?)\/[a-z0-9_./-]+\.json$/;
+const definitionPath = /^data\/([a-z0-9_.-]+)\/(recipe|advancement|predicate|loot_table)(s?)\/[a-z0-9_./-]*\.json$/;
 
-const functionIds = (value: unknown): value is string[] => strings(value) && new Set(value).size === value.length && value.every(id => /^[a-z0-9_.-]+:[a-z0-9_./-]+$/.test(id));
+const functionIds = (value: unknown): value is string[] => strings(value) && new Set(value).size === value.length && value.every(id => /^[a-z0-9_.-]+:[a-z0-9_./-]*$/.test(id));
 
 function partOf(value: unknown): PartTarget | null {
   const { kind, pack, functions, paths, dimension, head, script } = record(value);
@@ -197,7 +197,7 @@ function functionPatch(source: string, root: string, opts: ConvertOptions, targe
     if (!string(path) || !(originalSha256 === null || hash(originalSha256)) || !hash(replacementHash)) throw new Error("files のパスまたはハッシュが不正です");
     const parts = path.split("/");
     const relative = parts.slice(2).join("/");
-    const match = /^data\/([a-z0-9_.-]+)\/(functions?)\/([a-z0-9_./-]+)\.mcfunction$/.exec(relative);
+    const match = /^data\/([a-z0-9_.-]+)\/(functions?)\/([a-z0-9_./-]*)\.mcfunction$/.exec(relative);
     if (parts[0] !== "packs" || parts[1] !== pack || !parts.every(segment)
       || !match || match[2] !== functionDirectory || !remaining.delete(`${match[1]}:${match[3]}`)) throw new Error(`対象外の関数パスです: ${path}`);
     check(path, relative, originalSha256, originalSha256 === null, "関数");
@@ -225,7 +225,7 @@ function bedrockPatch(source: string, root: string, opts: ConvertOptions, target
   const opened = pack !== undefined && raw.length ? openPack(source, opts, pack) : undefined;
   const files = raw.map(value => {
     const { path, originalSha256, sha256: replacementHash } = record(value);
-    const match = string(path) ? /^packs\/([^/]+)\/(data\/([a-z0-9_.-]+)\/(functions?)\/([a-z0-9_./-]+)\.mcfunction)$/.exec(path) : null;
+    const match = string(path) ? /^packs\/([^/]+)\/(data\/([a-z0-9_.-]+)\/(functions?)\/([a-z0-9_./-]*)\.mcfunction)$/.exec(path) : null;
     if (!match || match[1] !== pack || match[4] !== opened!.functionDirectory || !added.delete(`${match[3]}:${match[5]}`)) throw new Error(`対象外の関数パスです: ${String(path)}`);
     if (!hash(originalSha256) || replacementHash !== null) throw new Error(`BE 側で置き換える関数には元のハッシュと null の sha256 が必要です: ${match[0]}`);
     opened!.check(match[0], match[2]!, originalSha256, false, "関数");
@@ -253,7 +253,7 @@ function packFunctions(source: string): Set<string> {
   const ids = new Set<string>();
   for (const path of readJavaValidationContext(source).datapacks) {
     for (const key of (lstatSync(path).isFile() ? readDatapackZip(path) : readDatapackDirectory(path)).keys()) {
-      const match = /(?:^|\/)data\/([^/]+)\/functions?\/(.+)\.mcfunction$/.exec(key);
+      const match = /(?:^|\/)data\/([^/]+)\/functions?\/(.*)\.mcfunction$/.exec(key);
       if (match) ids.add(`${match[1]}:${match[2]}`);
     }
   }

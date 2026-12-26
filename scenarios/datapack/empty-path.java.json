@@ -1,0 +1,20 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#if_sub": 1,
+        "#root_result": 5,
+        "#later": 111,
+        "#sub_result": 7,
+        "#tick": 3,
+        "#if_tag": 1,
+        "#macro": 7,
+        "#mode": 1,
+        "#tag": 2,
+        "#sub": 6,
+        "#if_root": 1
+      }
+    }
+  }
+}

@@ -5,7 +5,7 @@ import { mergeTagDefinitions, resolveRegistryTags, type FunctionTagEntry, type R
 import { fixedJavaDataVersion, fixedJavaVersion, grammarRoot, type JavaGrammarInstallation } from "./java-grammars.ts";
 import type { JavaValidationContext } from "./validation-context.ts";
 
-export const entityTypeTagPath = /^data\/([a-z0-9_.-]+)\/tags\/(entity_types?)\/([a-z0-9_./-]+)\.json$/;
+export const entityTypeTagPath = /^data\/([a-z0-9_.-]+)\/tags\/(entity_types?)\/([a-z0-9_./-]*)\.json$/;
 
 export type EntityTypeTagDiagnostic = {pack: string; path: string; reason: string; error?: string};
 type Definitions = Record<string, unknown>;
@@ -21,7 +21,7 @@ export function readRegistryTag(bytes: Uint8Array, id: string): unknown {
 }
 
 function namespaced(value: string): string {
-  const match = /^(#?)(?:([a-z0-9_.-]+):)?([a-z0-9_./-]+)$/.exec(value);
+  const match = /^(#?)(?:([a-z0-9_.-]+):|(?=.))([a-z0-9_./-]*)$/.exec(value);
   if (!match) throw new Error(`invalid registry tag entry ${value}`);
   return `${match[1]}${match[2] ?? "minecraft"}:${match[3]}`;
 }

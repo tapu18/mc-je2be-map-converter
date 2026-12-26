@@ -80,7 +80,8 @@ Java版サーバーで実行した結果を正解として記録し、BE で実�
     - `convert/deferred-block-reads`・`datapack/execute-conditions`：未読み込みの位置に対する条件の結果を確かめる（読み取りだけ）。
 - `datapack.predicates` は名前空間付き ID から predicate JSON への対応。指定した Java 版の predicate(s) ディレクトリへ配置する。例は `datapack/predicates`。
 - `datapack.lootTables` は名前空間付き ID からルートテーブル JSON への対応。指定した Java 版の loot_table(s) ディレクトリへ配置する。例は `datapack/loot`。
-- `datapack.recipes` は名前空間付き ID からレシピ JSON への対応。指定した Java 版の recipe(s) ディレクトリへ配置する。JSON の書式は版に合わせて書く（1.20.4 の結果は `item`、1.20.5 以降は `id`）。例は `convert/macro-lines-players`。
+- `datapack.recipes` は名前空間付き ID からレシピ JSON への対応。指定した Java 版の recipe(s) ディレクトリへ配置する。JSON の書式は版に合わせて書く（1.20.4 の結果は `item`、1.20.5 以降は `id`）。例は `convert/macro-lines-players`・`datapack/empty-path-resources`。
+- データパックの ID はパスの最後の部分が空でもよい（`t:` は `function/.mcfunction`、`t:sub/` は `function/sub/.mcfunction`、#1637）。
 - `datapack.structures` は構造物 ID からルート compound の SNBT への対応。Java に渡す際に gzip 圧縮した NBT として `structure`（旧版は `structures`）に書く。例は `convert/place-template`。
 - `datapack.functions` は、名前空間付きの関数 ID から .mcfunction の行の配列への対応。先頭の `/` を省き、マクロ行は `$` で始める。
 - `datapack.functionTags` は、名前空間付きのタグ ID から Java のタグ JSON への対応。入れ子のタグは `"#example:other"` で参照する。`minecraft:load` と `minecraft:tick` も同じ形式で書く。

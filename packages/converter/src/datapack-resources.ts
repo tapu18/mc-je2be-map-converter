@@ -23,13 +23,14 @@ type ResourceKind = {
   read(reader: PackReader, file: ResourceFile): void;
 };
 
+/** Java also reads a file that is only an extension: `functions/.mcfunction` is the function `<namespace>:` (#1637). */
 const resourceKinds: ResourceKind[] = [
-  { pattern: /^data\/([a-z0-9_.-]+)\/(recipes?)\/([a-z0-9_./-]+)\.json$/, directories: ["recipes", "recipe"], needsRewrite: true, read: readRecipe },
+  { pattern: /^data\/([a-z0-9_.-]+)\/(recipes?)\/([a-z0-9_./-]*)\.json$/, directories: ["recipes", "recipe"], needsRewrite: true, read: readRecipe },
   { pattern: entityTypeTagPath, directories: ["entity_types", "entity_type"], parent: "tags/", read: readEntityTypes },
   { pattern: blockTagPath, directories: ["blocks", "block"], parent: "tags/", read: readBlockTag },
-  { pattern: /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]+)\.json$/, directories: ["predicates", "predicate"], read: readPredicateFile },
-  { pattern: /^data\/([a-z0-9_.-]+)\/(loot_tables?)\/([a-z0-9_./-]+)\.json$/, directories: ["loot_tables", "loot_table"], read: readLootTableFile },
-  { pattern: /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]+)\.json$/, directories: ["advancements", "advancement"], read: readAdvancement },
+  { pattern: /^data\/([a-z0-9_.-]+)\/(predicates?)\/([a-z0-9_./-]*)\.json$/, directories: ["predicates", "predicate"], read: readPredicateFile },
+  { pattern: /^data\/([a-z0-9_.-]+)\/(loot_tables?)\/([a-z0-9_./-]*)\.json$/, directories: ["loot_tables", "loot_table"], read: readLootTableFile },
+  { pattern: /^data\/([a-z0-9_.-]+)\/(advancements?)\/([a-z0-9_./-]*)\.json$/, directories: ["advancements", "advancement"], read: readAdvancement },
 ];
 
 /** Read one file of a pack. Resources that are not converted are named in the report by directory. */
@@ -42,7 +43,7 @@ export function readPackFile(reader: PackReader, key: string, bytes: Buffer): vo
     else omitted.add(directory!);
     return;
   }
-  const itemTag = /^data\/([a-z0-9_.-]+)\/tags\/items?\/([a-z0-9_./-]+)\.json$/.exec(key);
+  const itemTag = /^data\/([a-z0-9_.-]+)\/tags\/items?\/([a-z0-9_./-]*)\.json$/.exec(key);
   if (itemTag) itemTags.add(`${itemTag[1]}:${itemTag[2]}`);
   for (const kind of resourceKinds) {
     const match = kind.needsRewrite && !reader.rewrite ? null : kind.pattern.exec(key);
@@ -83,7 +84,7 @@ export function unreadResourceDirectory(key: string): string | undefined {
 
 /** Functions and function tags. False when the file is neither. */
 function readFunctionFile(reader: PackReader, key: string, bytes: Buffer): boolean {
-  const match = /^data\/([^/]+)\/(?:(functions?)\/(.+)\.mcfunction|(tags\/functions?)\/(.+)\.json)$/.exec(key);
+  const match = /^data\/([^/]+)\/(?:(functions?)\/(.*)\.mcfunction|(tags\/functions?)\/(.*)\.json)$/.exec(key);
   if (!match) return false;
   const directory = (match[2] ?? match[4])!, id = `${match[1]}:${match[3] ?? match[5]}`;
   if (directory.replace("tags/", "") !== reader.grammar.source.functionDirectory) reader.collection.omitted.add(directory);
