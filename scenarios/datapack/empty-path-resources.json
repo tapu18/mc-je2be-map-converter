@@ -1,0 +1,202 @@
+{
+  "description": "ファイル名が拡張子だけの predicate・ルートテーブル・進捗・レシピ・エンティティ種別タグ・ブロックタグ・構造物（ID は e:）を、関数から使う（#1637）。別の定義からの参照（predicate の参照、入れ子のルートテーブルとタグ、進捗の報酬の関数）を含む。recipe は BE で同じ tick の先の変更を見ない（#1687）ので、tick を分ける",
+  "players": [
+    "Probe"
+  ],
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "setblock 8 -60 8 gold_block",
+    "setblock 9 -60 8 chest",
+    "setblock 10 -60 8 chest",
+    "setblock 11 -60 8 chest",
+    "setblock 14 -60 8 gold_block",
+    "summon marker 8.5 -59 12.5 {Tags:[\"e_probe\"]}"
+  ],
+  "datapack": {
+    "predicates": {
+      "e:": {
+        "type": "minecraft:entity_properties",
+        "entity": "this",
+        "predicate": {
+          "minecraft:entity_type": "minecraft:marker"
+        }
+      },
+      "e:reference": {
+        "type": "minecraft:any_of",
+        "terms": [
+          "e:"
+        ]
+      }
+    },
+    "lootTables": {
+      "e:": {
+        "type": "minecraft:generic",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:item",
+                "name": "minecraft:stone"
+              }
+            ]
+          }
+        ]
+      },
+      "e:nested": {
+        "type": "minecraft:generic",
+        "pools": [
+          {
+            "rolls": 1,
+            "entries": [
+              {
+                "type": "minecraft:loot_table",
+                "value": "e:"
+              }
+            ]
+          }
+        ]
+      }
+    },
+    "advancements": {
+      "e:": {
+        "criteria": {
+          "c": {
+            "trigger": "minecraft:impossible"
+          }
+        },
+        "rewards": {
+          "function": "e:"
+        }
+      },
+      "e:child": {
+        "parent": "e:",
+        "criteria": {
+          "c": {
+            "trigger": "minecraft:impossible"
+          }
+        },
+        "rewards": {
+          "function": "e:sub/"
+        }
+      }
+    },
+    "recipes": {
+      "e:": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          "minecraft:bedrock"
+        ],
+        "result": {
+          "id": "minecraft:diamond"
+        }
+      }
+    },
+    "entityTypeTags": {
+      "e:": {
+        "values": [
+          "minecraft:marker"
+        ]
+      },
+      "e:nested": {
+        "values": [
+          "#e:"
+        ]
+      }
+    },
+    "blockTags": {
+      "e:": {
+        "values": [
+          "minecraft:gold_block"
+        ]
+      },
+      "e:nested": {
+        "values": [
+          "#e:"
+        ]
+      }
+    },
+    "structures": {
+      "e:": "{DataVersion:5023,size:[1,1,1],palette:[{id:\"minecraft:iron_block\"}],blocks:[{pos:[0,0,0],state:0}],entities:[]}"
+    },
+    "functions": {
+      "e:": [
+        "scoreboard players add #reward r 1"
+      ],
+      "e:sub/": [
+        "scoreboard players add #reward r 10"
+      ],
+      "e:main": [
+        "execute as @e[tag=e_probe] store success score #predicate r if predicate e:",
+        "execute as @e[tag=e_probe] store success score #reference r if predicate e:reference",
+        "execute store result score #selector r if entity @e[tag=e_probe,predicate=e:]",
+        "execute store result score #type r if entity @e[tag=e_probe,type=#e:]",
+        "execute store result score #type_nested r if entity @e[tag=e_probe,type=#e:nested]",
+        "execute store success score #block r if block 8 -60 8 #e:",
+        "execute store success score #block_nested r if block 8 -60 8 #e:nested",
+        "execute store success score #block_other r if block 9 -60 8 #e:",
+        "execute store result score #loot r run loot insert 9 -60 8 loot e:",
+        "execute store result score #loot_nested r run loot insert 10 -60 8 loot e:nested",
+        "execute store success score #loot_table r run data modify block 11 -60 8 LootTable set value \"e:\"",
+        "execute store result score #loot_table_items r if items block 11 -60 8 container.* stone",
+        "execute store success score #template r run place template e: 14 -60 8",
+        "execute store result score #grant r run advancement grant Probe only e:",
+        "execute store result score #grant_child r run advancement grant Probe only e:child",
+        "execute store success score #advancements r if entity @a[advancements={e:=true}]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function e:main"
+    },
+    {
+      "run": "execute store result score #recipe r run recipe give Probe e:"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store result score #recipe_again r run recipe give Probe e:"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store result score #recipe_take r run recipe take Probe e:"
+    },
+    {
+      "ticks": 5
+    },
+    {
+      "run": "execute store result score #recipe_take_again r run recipe take Probe e:"
+    },
+    {
+      "ticks": 5
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "blocks": [
+      {
+        "from": [
+          14,
+          -60,
+          8
+        ],
+        "to": [
+          14,
+          -60,
+          8
+        ]
+      }
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "blocks"
+  ]
+}

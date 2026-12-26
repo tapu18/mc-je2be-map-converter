@@ -277,6 +277,15 @@ it("adopts a Bedrock implementation of a function and leaves the source unchange
   expect(readFileSync(join(world, "datapacks/pack", functionPath("main")), "utf8")).toBe(unsupported);
 });
 
+it("adopts rewrites of a function with an empty path (#1637)", () => {
+  makeWorld({ pack: { [functionPath("")]: unsupported } });
+  const { source, rewrites: [result] } = stage(single(functions("pack", { "": [unsupported, set("a")] })));
+  expect(result).toMatchObject({ status: "adopted", target: { functions: ["demo:"] } });
+  expect(actions(source)).toEqual([]);
+  const implementation = inBedrock(single(bedrock("pack", { "": unsupported }, script.replace("demo:main", "demo:"))));
+  expect(stage(implementation).bedrock).toMatchObject([{ functions: ["demo:"] }]);
+});
+
 it("resolves the packs of a relative source as the validation context does (#1174)", () => {
   makeWorld({ pack: { [functionPath("main")]: unsupported } });
   const entries = [{ ...single(functions("pack", { main: [unsupported, set("a")] })), id: "function" }, { ...inBedrock(single(bedrock("pack", { main: unsupported }))), id: "bedrock" }];

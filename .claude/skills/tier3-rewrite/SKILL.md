@@ -225,7 +225,7 @@ export default {
 
 ## 8. 取り込む
 
-関数を `$WORK/rewrites/packs/<パック名>/data/<名前空間>/function/<パス>.mcfunction` に置く。シナリオと同じ本文にし、変えていない行とコメントは元のまま残す。パック名はワールドの `datapacks/` にある名前を使う（ZIP なら `.zip` まで）。旧版では元のパックと同じ `functions/` を使う。
+関数を `$WORK/rewrites/packs/<パック名>/data/<名前空間>/function/<パス>.mcfunction` に置く。シナリオと同じ本文にし、変えていない行とコメントは元のまま残す。パック名はワールドの `datapacks/` にある名前を使う（ZIP なら `.zip` まで）。旧版では元のパックと同じ `functions/` を使う。ID のパスが空の関数（`t:`）は `function/.mcfunction` に置く。
 
 BE 側の実装は `$WORK/scenarios/bedrock/<名前>.ts` を `$WORK/rewrites/bedrock/` に写す。対象は `{ "kind": "bedrock", "pack": …, "functions": […], "script": "bedrock/<名前>.ts" }` とし、置き換えた関数は `files` に元の SHA-256 と `"sha256": null` を書く。`verification.java` は、BE 側の実装を含む項目では `"reference"`、Java のコマンドだけなら `"passed"`。
 

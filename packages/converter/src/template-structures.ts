@@ -8,7 +8,7 @@ import type { LoadBlockIssue } from "./load-blocks.ts";
 import { bedrockContainerTables } from "./saved-blocks.ts";
 import { frameBlock, TemplateContentReader, type ContentIssue } from "./template-contents.ts";
 
-export const templatePath = /^data\/([a-z0-9_.-]+)\/(structures?)\/([a-z0-9_.\/-]+)\.nbt$/;
+export const templatePath = /^data\/([a-z0-9_.-]+)\/(structures?)\/([a-z0-9_.\/-]*)\.nbt$/;
 const maxTemplateBytes = 32 * 1024 * 1024;
 const bedrockExtension = ".mcstructure";
 

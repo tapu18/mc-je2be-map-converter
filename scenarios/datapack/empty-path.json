@@ -1,0 +1,104 @@
+{
+  "description": "パスが空の関数（function/.mcfunction、ID は t:）と関数タグ（tags/function/.json、#t:）、最後の部分が空の t:sub/ を、tick タグ・function・execute if function・schedule・入れ子のタグから呼ぶ（#1637）。tick タグの唯一の値は t:",
+  "setup": [
+    "scoreboard objectives add t dummy",
+    "scoreboard players set #tick t 0",
+    "scoreboard players set #sub t 0",
+    "scoreboard players set #tag t 0",
+    "scoreboard players set #later t 0"
+  ],
+  "datapack": {
+    "functions": {
+      "t:": [
+        "execute if score #mode t matches 1 run return 5",
+        "execute if score #tick t matches ..2 run scoreboard players add #tick t 1"
+      ],
+      "t:sub/": [
+        "scoreboard players add #sub t 1",
+        "return 7"
+      ],
+      "t:tagged": [
+        "scoreboard players add #tag t 1"
+      ],
+      "s:": [
+        "scoreboard players add #later t 1"
+      ],
+      "s:sub/": [
+        "scoreboard players add #later t 10"
+      ],
+      "s:tagged": [
+        "scoreboard players add #later t 100"
+      ],
+      "s:cleared/": [
+        "scoreboard players add #later t 1000"
+      ],
+      "t:caller": [
+        "execute store result score #root_result t run function t:",
+        "execute store result score #sub_result t run function t:sub/",
+        "function #t:",
+        "function #t:nested",
+        "execute if function t: run scoreboard players set #if_root t 1",
+        "execute if function t:sub/ run scoreboard players set #if_sub t 1",
+        "execute if function #t: run scoreboard players set #if_tag t 1",
+        "schedule function s: 1t",
+        "schedule function s:sub/ 1t",
+        "schedule function #s: 1t",
+        "schedule function s:cleared/ 1t",
+        "schedule clear s:cleared/"
+      ],
+      "t:macro": [
+        "$function t:$(path)",
+        "$execute store result score #macro t run function t:$(sub)"
+      ]
+    },
+    "functionTags": {
+      "minecraft:tick": {
+        "values": [
+          "t:"
+        ]
+      },
+      "t:": {
+        "values": [
+          "t:sub/",
+          "t:tagged"
+        ]
+      },
+      "t:nested": {
+        "values": [
+          "#t:"
+        ]
+      },
+      "s:": {
+        "values": [
+          "s:tagged"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "ticks": 10
+    },
+    {
+      "run": "scoreboard players set #mode t 1"
+    },
+    {
+      "run": "function t:caller"
+    },
+    {
+      "run": "function t:macro {path:\"\",sub:\"sub/\"}"
+    },
+    {
+      "ticks": 5
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.t"
+  ]
+}

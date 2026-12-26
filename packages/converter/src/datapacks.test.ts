@@ -1219,6 +1219,34 @@ it("tells calls of functions the packs never had from calls of functions the con
   } finally { rmSync(world, { recursive: true, force: true }); }
 });
 
+it.each([1, null])("reads files named only by their extension as <namespace>: (#1637, DataVersion %s)", dataVersion => {
+  const world = packWorld([["one", dataVersion === null ? 999 : 42, "function", { ".mcfunction": "say\n" }], ["one", dataVersion === null ? 999 : 42, "function/sub", { ".mcfunction": "say\n" }]], dataVersion);
+  const write = (path: string, value: unknown) => {
+    mkdirSync(join(world, "datapacks/one/data", path, ".."), { recursive: true });
+    writeFileSync(join(world, "datapacks/one/data", path), JSON.stringify(value));
+  };
+  try {
+    write("minecraft/tags/function/tick.json", { values: ["demo:"] });
+    write("demo/tags/function/.json", { values: ["demo:sub/"] });
+    write("demo/predicate/.json", { type: "minecraft:random_chance", chance: 1 });
+    write("demo/loot_table/.json", { type: "minecraft:generic", pools: [] });
+    write("demo/advancement/.json", { criteria: { c: { trigger: "minecraft:impossible" } }, rewards: { function: "demo:" } });
+    const result = collectDatapacks(world);
+    if (dataVersion === null) {
+      expect([...result.omittedFunctions].sort()).toEqual(["#demo:", "#minecraft:tick", "demo:", "demo:sub/"]);
+      return;
+    }
+    expect(result.report).toMatchObject({ functions: 2, omitted: [], diagnostics: [] });
+    const [pack] = result.packs;
+    expect(Object.keys(pack!.functions).sort()).toEqual(["demo:", "demo:sub/"]);
+    expect([pack!.predicates, pack!.lootTables].map(resources => Object.keys(resources ?? {}))).toEqual([["demo:"], ["demo:"]]);
+    expect(pack!.advancements).toMatchObject({ "demo:": { reward: "demo:" } });
+    const state = new RuntimeState();
+    expect(loadDatapacks(state, JSON.parse(JSON.stringify({ schemaVersion: 1, packs: result.packs }))).skippedTags).toEqual([]);
+    expect(Object.fromEntries(state.functionTags)).toEqual({ "minecraft:tick": ["demo:"], "demo:": ["demo:sub/"] });
+  } finally { rmSync(world, { recursive: true, force: true }); }
+});
+
 it("reports function tags that name omitted or missing functions and keeps the runtime loadable (#630)", () => {
   const world = mkdtempSync(join(tmpdir(), "je2be-packs-"));
   try {
