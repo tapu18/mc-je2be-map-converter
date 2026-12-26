@@ -15,7 +15,8 @@ interface World { name: string; ok: boolean; bedrockActions?: { player: { action
 
 /**
  * A made-up world that runs well until someone presses a button, whose function needs far more time than a tick may
- * take (#1520): `handoff:worlds` passes it without operations, and not with them.
+ * take (#1520): `handoff:worlds` passes it without operations, and not with them. The first button also solves the
+ * world's riddle, gives a tool and places a block, which the later operations judge, hold and break (#1595).
  */
 it("handoff:worlds finds the button that stops the runtime only with the world's operations", async () => {
   await setupJavaGrammar(javaGrammarSources().find((source) => source.version === fixedJavaVersion)!);
@@ -23,7 +24,7 @@ it("handoff:worlds finds the button that stops the runtime only with the world's
   try {
     const good: Vec3 = [4, -59, 4], bad: Vec3 = [8, -59, 4];
     const datapack: ScenarioDatapack = { functions: {
-      "demo:good": ["scoreboard players add pressed demo 1"],
+      "demo:good": ["scoreboard players add pressed demo 1", "data modify storage demo: solved set value 2b", "setblock 6 -60 10 stone", "give @a iron_pickaxe"],
       "demo:bad": Array.from({ length: 150 }, () => "function demo:fills"),
       "demo:fills": Array.from({ length: 300 }, (_, i) => `fill 0 -40 0 31 -33 31 minecraft:${i % 2 ? "stone" : "dirt"}`),
     } };
@@ -45,8 +46,15 @@ it("handoff:worlds finds the button that stops the runtime only with the world's
 
     const file = join(work, "actions.json"), out = join(work, "out");
     writeFileSync(file, JSON.stringify({ actions: [
-      { do: "move", to: [6.5, -60, 7.5] },
+      { do: "move", to: [6.5, -60, 7.5], land: true },
       { do: "press", at: [4, -59, 5], label: "good" },
+      { do: "expect", storage: "demo:", key: "solved", value: 2 },
+      { do: "hold", item: "minecraft:iron_pickaxe" },
+      { do: "break", at: [6, -60, 10] },
+      { do: "expect", at: [6, -60, 10], block: "minecraft:air" },
+      { do: "jump" },
+      { do: "expect", storage: "demo:", key: "solved", value: 3, ticks: 5 },
+      { do: "move", to: [6.5, -55, 7.5], land: true },
       { do: "press", at: [8, -59, 5], label: "bad" },
       { do: "wait", ticks: 5 },
     ] }));
@@ -59,12 +67,16 @@ it("handoff:worlds finds the button that stops the runtime only with the world's
     console.log(JSON.stringify(actions));
     expect(worlds.map(({ name, ok }) => [name, ok])).toEqual([["with", false], ["without", true]]);
     expect(result.status).toBe(1);
-    expect(actions.map(({ done, stopped }) => [done, stopped])).toEqual([[true, false], [true, false], [true, true]]);
-    expect(actions[2]!.stopReason).toContain("time budget exceeded");
+    expect(actions.map(({ done, stopped }) => [done, stopped])).toEqual([
+      ...Array.from({ length: 7 }, () => [true, false]), [false, false], [false, false], [true, true],
+    ]);
+    expect(actions[7]!.error).toContain("expected 3, found 2");
+    expect(actions[8]!.error).toContain("does not stand there");
+    expect(actions[9]!.stopReason).toContain("time budget exceeded");
     expect(actions[1]!.started).toBe(1);
-    expect(actions[2]!.started).toBe(2);
+    expect(actions[9]!.started).toBe(2);
     const summary = (name: string) => markdown.split("\n").find((line) => line.startsWith(`| ${name}.mcworld |`));
-    expect(summary("with")).toMatch(/\| 3 \/ 4 件目で停止 \| 要確認 \|$/);
+    expect(summary("with")).toMatch(/\| 10 \/ 11 件目で停止 \| 要確認 \|$/);
     expect(summary("without")).toMatch(/\| 操作は未確認 \| 通過 \|$/);
   } finally { rmSync(work, { recursive: true, force: true }); }
 }, 600_000);

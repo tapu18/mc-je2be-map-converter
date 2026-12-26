@@ -50,8 +50,8 @@ describe("mapping lookup", () => {
     );
     t.blocks[2] = { java: { id: "minecraft:stone", states: {} }, bedrock: { id: "minecraft:stone", states: { stone_type: "stone" } } };
     const lookup = new MappingLookup(t);
-    expect(lookup.blockPredicate("minecraft:oak_stairs")).toEqual({ status: "mapped", target: { id: "minecraft:oak_stairs", states: { upside_down_bit: true } }, verification: "unverified" });
-    expect(lookup.blockPredicate("minecraft:oak_stairs", { facing: "west" })).toMatchObject({ target: { states: { weirdo_direction: 1, upside_down_bit: true } } });
+    expect(lookup.blockPredicate("minecraft:oak_stairs")).toEqual({ status: "mapped", target: { id: "minecraft:oak_stairs", states: {} }, verification: "unverified" });
+    expect(lookup.blockPredicate("minecraft:oak_stairs", { facing: "west" })).toMatchObject({ target: { states: { weirdo_direction: 1 } } });
     // waterlogged は BE の状態にないため、片方だけの条件は書けない
     expect(lookup.blockPredicate("minecraft:oak_stairs", { waterlogged: "true" })).toEqual({ status: "inexact", reason: "waterlogged" });
     expect(lookup.blockPredicate("minecraft:stone")).toMatchObject({ status: "mapped", target: { states: { stone_type: "stone" } } });
@@ -81,7 +81,7 @@ describe("mapping lookup", () => {
     );
     const lookup = new MappingLookup(t);
     expect(lookup.runtimeBlockPredicate("minecraft:stone")).toEqual({ id: "minecraft:stone", states: {} });
-    expect(lookup.runtimeBlockPredicate("minecraft:oak_stairs", { facing: "west" })).toEqual({ id: "minecraft:oak_stairs", states: { weirdo_direction: 1, upside_down_bit: true } });
+    expect(lookup.runtimeBlockPredicate("minecraft:oak_stairs", { facing: "west" })).toEqual({ id: "minecraft:oak_stairs", states: { weirdo_direction: 1 } });
     // Bedrock has one air: every Java air variant checks it (#1223).
     expect(lookup.runtimeBlockPredicate("minecraft:air")).toEqual({ id: "minecraft:air", states: {} });
     expect(lookup.runtimeBlockPredicate("minecraft:cave_air")).toEqual({ id: "minecraft:air", states: {} });
@@ -94,6 +94,39 @@ describe("mapping lookup", () => {
     expect(lookup.runtimeBlockPredicate("minecraft:glass")).toEqual({ id: "minecraft:glass", states: { tint: 0 } });
     expect(lookup.runtimeBlockPredicate("minecraft:oak_stairs", { waterlogged: "true" })).toBeUndefined();
     expect(lookup.runtimeBlockPredicate("custom:x")).toBeUndefined();
+  });
+
+  it("ignores a Bedrock state that has one value in every row of the block, except the depth of a fluid (#1521)", () => {
+    const row = (id: string, states: Record<string, string>, bedrock: string, be: Record<string, string | number | boolean>) =>
+      ({ java: { id: `minecraft:${id}`, states }, bedrock: { id: `minecraft:${bedrock}`, states: be } });
+    const lookup = new MappingLookup({ ...tables(), blocks: [
+      ...["true", "false"].map(persistent => row("oak_leaves", { persistent }, "oak_leaves", { persistent_bit: persistent === "true", update_bit: false })),
+      row("pumpkin", {}, "pumpkin", { "minecraft:cardinal_direction": "north" }),
+      row("water", { level: "0" }, "water", { liquid_depth: 0 }), row("water", { level: "1" }, "flowing_water", { liquid_depth: 1 }),
+    ] });
+    expect(lookup.blockReadMappings()["minecraft:pumpkin"]).toEqual([[{}, "minecraft:pumpkin", {}]]);
+    expect(lookup.blockPredicate("minecraft:oak_leaves", { persistent: "true" })).toMatchObject({ status: "mapped", target: { states: { persistent_bit: true } } });
+    expect(lookup.runtimeBlockPredicate("minecraft:oak_leaves")).toEqual({ id: "minecraft:oak_leaves", states: {} });
+    expect(lookup.blockReadMappings()["minecraft:water"]).toEqual([[{ liquid_depth: 0 }, "minecraft:water", { level: "0" }]]);
+    // Placement still writes every state of the table.
+    expect(lookup.block("minecraft:pumpkin")).toMatchObject({ target: { states: { "minecraft:cardinal_direction": "north" } } });
+  });
+
+  it("reads the values between the growth stages and water levels of the table (#1521)", () => {
+    const stage = (id: string, bedrock: string, name: string, value: string, state: string, be: number) =>
+      ({ java: { id: `minecraft:${id}`, states: { [name]: value } }, bedrock: { id: `minecraft:${bedrock}`, states: { [state]: be } } });
+    // The table grows a beetroot by 0, 3, 4 and 7; the terrain converter writes 2 for age 1.
+    for (const second of [2, 3]) {
+      const lookup = new MappingLookup({ ...tables(), blocks: [0, second, 4, 7].map((growth, age) => stage("beetroots", "beetroot", "age", String(age), "growth", growth)) });
+      const ages = Array.from({ length: 8 }, (_, growth) => lookup.blockReadMappings()["minecraft:beetroot"]!.filter(([states]) => states.growth === growth).map(([, , states]) => states.age));
+      expect(ages).toEqual([["0"], ["0"], ["1"], ["1"], ["2"], ["2"], ["2"], ["3"]]);
+      expect(lookup.block("minecraft:beetroots", { age: "1" })).toMatchObject({ target: { states: { growth: second } } });
+      expect(lookup.blockPredicateTargets("minecraft:beetroots", { age: "1" })).toEqual({ status: "mapped", targets: [2, 3].map(growth => ({ id: "minecraft:beetroot", states: { growth } })) });
+      expect(lookup.blockPredicate("minecraft:beetroots", { age: "3" })).toMatchObject({ status: "mapped", target: { states: { growth: 7 } } });
+      expect(lookup.runtimeBlockPredicate("minecraft:beetroots", { age: "1" })).toBeUndefined();
+    }
+    const cauldron = new MappingLookup({ ...tables(), blocks: [1, 2, 3].map(level => stage("water_cauldron", "cauldron", "level", String(level), "fill_level", level * 2)) });
+    expect(cauldron.blockReadMappings()["minecraft:cauldron"]!.map(([states, , java]) => [states.fill_level, java.level])).toEqual([[1, "1"], [2, "1"], [3, "2"], [4, "2"], [5, "3"], [6, "3"]]);
   });
 
   it("reads every signal of a stepped plate as powered, and places the one of the table (#1512)", () => {
@@ -172,7 +205,7 @@ describe("mapping lookup", () => {
     const head = (type: string, short: string) => ({ java: { id: "minecraft:piston_head", states: { short, type } }, bedrock: { id: `minecraft:${type}_arm`, states: { facing_direction: 1 } } });
     const lookup = new MappingLookup({ ...tables(), blocks: ["normal", "sticky"].flatMap((type) => ["true", "false"].map((short) => head(type, short))) });
     expect(Object.values(lookup.blockReadMappings()).flat().map(([, , states]) => states.short)).toEqual(["false", "false"]);
-    expect(lookup.runtimeBlockPredicate("minecraft:piston_head", { type: "sticky", short: "false" })).toEqual({ id: "minecraft:sticky_arm", states: { facing_direction: 1 } });
+    expect(lookup.runtimeBlockPredicate("minecraft:piston_head", { type: "sticky", short: "false" })).toEqual({ id: "minecraft:sticky_arm", states: {} });
     expect(lookup.lostConditionStates("minecraft:piston_head", { short: "false" })).toEqual([]);
     expect(lookup.runtimeBlockPredicate("minecraft:piston_head", { type: "sticky", short: "true" })).toBeUndefined();
     expect(lookup.lostConditionStates("minecraft:piston_head", { short: "true" })).toEqual(["short"]);
