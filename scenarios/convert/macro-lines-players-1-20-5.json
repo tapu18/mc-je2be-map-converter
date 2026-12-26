@@ -1,0 +1,230 @@
+{
+  "description": "マクロ行のうち recipe・experience と、セレクタの advancements= に穴がある execute → function の形を、試験プレイヤーで Java 1.20.5 と照合する（#1630）。#ran_* は関数の実行回数",
+  "java": {
+    "version": "1.20.5"
+  },
+  "players": [
+    "A",
+    "B"
+  ],
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "w:level": [
+        "scoreboard players add #ran_level t 1",
+        "$experience set @s $(level) levels"
+      ],
+      "w:call/01_level": [
+        "execute as A at @s run function w:level {level:5}"
+      ],
+      "w:call/02_level": [
+        "execute as B at @s run function w:level {level:0}"
+      ],
+      "w:call/03_level": [
+        "execute as B at @s run function w:level {level:30}"
+      ],
+      "w:call/04_level": [
+        "execute as A at @s run function w:level {level:\"-1\"}"
+      ],
+      "w:call/05_level": [
+        "execute as A at @s run function w:level {level:\"1.5\"}"
+      ],
+      "w:give": [
+        "scoreboard players add #ran_give t 1",
+        "$execute if score #phase t matches 0 store result score #give_$(k) t run recipe give @a w:tools/$(name)"
+      ],
+      "w:give_vanilla": [
+        "scoreboard players add #ran_give_vanilla t 1",
+        "$execute store result score #give_$(k) t run recipe give @a minecraft:$(name)"
+      ],
+      "w:take": [
+        "scoreboard players add #ran_take t 1",
+        "$execute if score #phase t matches 0 store result score #take_$(k) t run recipe take @a w:tools/$(name)"
+      ],
+      "w:take_vanilla": [
+        "scoreboard players add #ran_take_vanilla t 1",
+        "$execute store result score #take_$(k) t run recipe take @a minecraft:$(name)"
+      ],
+      "w:call/06_give": [
+        "execute as A at @s run function w:give {k:\"first\",name:\"hammer\"}"
+      ],
+      "w:call/07_give": [
+        "execute as A at @s run function w:give {k:\"second\",name:\"deep/saw\"}"
+      ],
+      "w:call/08_give": [
+        "execute as A at @s run function w:give {k:\"again\",name:\"hammer\"}"
+      ],
+      "w:call/09_give": [
+        "execute as A at @s run function w:give {k:\"unknown\",name:\"nothing\"}"
+      ],
+      "w:call/10_give_vanilla": [
+        "execute as A at @s run function w:give_vanilla {k:\"stick\",name:\"stick\"}"
+      ],
+      "w:call/11_give_vanilla": [
+        "execute as A at @s run function w:give_vanilla {k:\"torch\",name:\"torch\"}"
+      ],
+      "w:call/12_take_vanilla": [
+        "execute as A at @s run function w:take_vanilla {k:\"same_tick\",name:\"torch\"}"
+      ],
+      "w:call/13_take": [
+        "execute as A at @s run function w:take {k:\"first\",name:\"hammer\"}"
+      ],
+      "w:call/14_take": [
+        "execute as A at @s run function w:take {k:\"again\",name:\"hammer\"}"
+      ],
+      "w:call/15_give": [
+        "execute as A at @s run function w:give {k:\"back\",name:\"hammer\"}"
+      ],
+      "w:call/16_take_vanilla": [
+        "execute as A at @s run function w:take_vanilla {k:\"stick\",name:\"stick\"}"
+      ],
+      "w:call/17_take_vanilla": [
+        "execute as A at @s run function w:take_vanilla {k:\"next_tick\",name:\"torch\"}"
+      ],
+      "w:later": [
+        "function w:call/13_take",
+        "function w:call/14_take",
+        "function w:call/15_give",
+        "function w:call/16_take_vanilla",
+        "function w:call/17_take_vanilla"
+      ],
+      "w:made": [
+        "scoreboard players add #ran_made t 1",
+        "$execute if entity @a[advancements={w:made={$(name)=true}}] run function w:made_hit"
+      ],
+      "w:made_hit": [
+        "scoreboard players add #made t 1"
+      ],
+      "w:call/18_made": [
+        "execute as B at @s run function w:made {name:\"hammer\"}"
+      ],
+      "w:call/19_made": [
+        "execute as B at @s run function w:made {name:\"saw\"}"
+      ],
+      "w:call/20_made": [
+        "execute as B at @s run function w:made {name:\"nothing\"}"
+      ],
+      "w:go": [
+        "function w:call/01_level",
+        "function w:call/02_level",
+        "function w:call/03_level",
+        "function w:call/04_level",
+        "function w:call/05_level",
+        "scoreboard players set #phase t 0",
+        "function w:call/06_give",
+        "function w:call/07_give",
+        "function w:call/08_give",
+        "function w:call/09_give",
+        "function w:call/10_give_vanilla",
+        "function w:call/11_give_vanilla",
+        "function w:call/12_take_vanilla",
+        "schedule function w:later 5t",
+        "advancement grant A only w:made hammer",
+        "function w:call/18_made",
+        "function w:call/19_made",
+        "function w:call/20_made"
+      ],
+      "w:start": [
+        "schedule function w:go 1t"
+      ]
+    },
+    "recipes": {
+      "w:tools/hammer": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          {
+            "item": "minecraft:gold_block"
+          },
+          {
+            "item": "minecraft:gold_block"
+          },
+          {
+            "item": "minecraft:stick"
+          }
+        ],
+        "result": {
+          "id": "minecraft:clock",
+          "count": 1
+        }
+      },
+      "w:tools/deep/saw": {
+        "type": "minecraft:crafting_shapeless",
+        "ingredients": [
+          {
+            "item": "minecraft:lapis_block"
+          },
+          {
+            "item": "minecraft:lapis_block"
+          },
+          {
+            "item": "minecraft:stick"
+          }
+        ],
+        "result": {
+          "id": "minecraft:compass",
+          "count": 1
+        }
+      }
+    },
+    "advancements": {
+      "w:made": {
+        "criteria": {
+          "hammer": {
+            "trigger": "minecraft:impossible"
+          },
+          "saw": {
+            "trigger": "minecraft:impossible"
+          }
+        }
+      }
+    }
+  },
+  "actions": [
+    {
+      "commandBlocks": [
+        {
+          "pos": [
+            6,
+            -58,
+            2
+          ],
+          "kind": "impulse",
+          "facing": "south",
+          "alwaysActive": false,
+          "command": "function w:start"
+        }
+      ]
+    }
+  ],
+  "play": [
+    {
+      "run": "setblock 6 -58 1 minecraft:redstone_block"
+    },
+    {
+      "ticks": 30
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "players": [
+      "A",
+      "B"
+    ]
+  },
+  "requiredObservations": [
+    "scores.t",
+    "players.A.level",
+    "players.B.level"
+  ],
+  "knownDiffs": {
+    "scores.t.#give_again": "BE の recipe は同じ tick の中で先に行った give・take を見ない（#1687）",
+    "scores.t.#give_back": "BE の recipe は同じ tick の中で先に行った give・take を見ない（#1687）",
+    "scores.t.#take_again": "BE の recipe は同じ tick の中で先に行った give・take を見ない（#1687）",
+    "scores.t.#take_same_tick": "BE の recipe は同じ tick の中で先に行った give・take を見ない（#1687）",
+    "scores.t.#take_next_tick": "同じ tick の give の直後の take が BE では効かず、後の tick でも覚えたまま残っている（#1687）"
+  }
+}
