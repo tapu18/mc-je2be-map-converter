@@ -1,0 +1,143 @@
+{
+  "description": "型の違う値をリストへ入れる命令と、型の混ざったリストの読み取り・条件・削除を照合する。リテラルに混ざったリストを書かないので、1.21.4 以前の版でも読める（#1533）",
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "t:write": [
+        "data modify storage t:c append_text set value [1]",
+        "execute store success score #append_text_ok t store result score #append_text t run data modify storage t:c append_text append value \"x\"",
+        "data modify storage t:c prepend_text set value [1]",
+        "execute store success score #prepend_text_ok t store result score #prepend_text t run data modify storage t:c prepend_text prepend value \"x\"",
+        "data modify storage t:c insert_text set value [1,2]",
+        "execute store success score #insert_text_ok t store result score #insert_text t run data modify storage t:c insert_text insert 1 value \"x\"",
+        "data modify storage t:c append_compound set value [1]",
+        "execute store success score #append_compound_ok t store result score #append_compound t run data modify storage t:c append_compound append value {a:1}",
+        "execute store success score #append_compound_2_ok t store result score #append_compound_2 t run data modify storage t:c append_compound[1].b set value 2",
+        "execute store success score #append_compound_3_ok t store result score #append_compound_3 t run data modify storage t:c append_compound[1] merge value {c:3}",
+        "data modify storage t:c append_number set value [{a:1}]",
+        "execute store success score #append_number_ok t store result score #append_number t run data modify storage t:c append_number append value 1",
+        "data modify storage t:c append_list set value [1]",
+        "execute store success score #append_list_ok t store result score #append_list t run data modify storage t:c append_list append value [2]",
+        "execute store success score #append_list_2_ok t store result score #append_list_2 t run data modify storage t:c append_list[1] append value 3",
+        "execute store success score #append_list_3_ok t store result score #append_list_3 t run data modify storage t:c append_list[1][0] set value \"x\"",
+        "data modify storage t:c append_byte set value [1]",
+        "execute store success score #append_byte_ok t store result score #append_byte t run data modify storage t:c append_byte append value 2b",
+        "data modify storage t:c append_twice set value []",
+        "execute store success score #append_twice_ok t store result score #append_twice t run data modify storage t:c append_twice append value 1",
+        "execute store success score #append_twice_2_ok t store result score #append_twice_2 t run data modify storage t:c append_twice append value \"x\"",
+        "data modify storage t:c index_text set value [1,2]",
+        "execute store success score #index_text_ok t store result score #index_text t run data modify storage t:c index_text[0] set value \"x\"",
+        "execute store success score #index_text_2_ok t store result score #index_text_2 t run data modify storage t:c index_text[0] set value 1",
+        "data modify storage t:c index_last set value [1,2]",
+        "execute store success score #index_last_ok t store result score #index_last t run data modify storage t:c index_last[-1] set value \"x\"",
+        "data modify storage t:c index_single set value [1]",
+        "execute store success score #index_single_ok t store result score #index_single t run data modify storage t:c index_single[0] set value \"x\"",
+        "data modify storage t:c all_text set value [1,2]",
+        "execute store success score #all_text_ok t store result score #all_text t run data modify storage t:c all_text[] set value \"x\"",
+        "data modify storage t:c all_partial set value [1,2]",
+        "execute store success score #all_partial_ok t store result score #all_partial t run data modify storage t:c all_partial[] set value 1",
+        "data modify storage t:c all_single set value [1]",
+        "execute store success score #all_single_ok t store result score #all_single t run data modify storage t:c all_single[] set value \"x\"",
+        "data modify storage t:c all_mixed set value [1]",
+        "execute store success score #all_mixed_ok t store result score #all_mixed t run data modify storage t:c all_mixed append value \"x\"",
+        "execute store success score #all_mixed_2_ok t store result score #all_mixed_2 t run data modify storage t:c all_mixed[] set value \"x\"",
+        "execute store success score #all_mixed_3_ok t store result score #all_mixed_3 t run data modify storage t:c all_mixed[] set value \"x\"",
+        "data modify storage t:c filter_text set value [{a:1},{b:1}]",
+        "execute store success score #filter_text_ok t store result score #filter_text t run data modify storage t:c filter_text[{a:1}] set value \"x\"",
+        "data modify storage t:c nested set value [[1],[2]]",
+        "execute store success score #nested_ok t store result score #nested t run data modify storage t:c nested[][] set value \"x\"",
+        "execute store success score #nested_2_ok t store result score #nested_2 t run data modify storage t:c nested[0] append value 1",
+        "data modify storage t:c store_index set value [1,2]",
+        "execute store success score #store_index_ok t store result score #store_index t run execute store result storage t:c store_index[0] byte 1 run scoreboard players set #x t 7",
+        "data modify storage t:c store_all set value [1,2]",
+        "execute store success score #store_all_ok t store result score #store_all t run execute store result storage t:c store_all[] byte 1 run scoreboard players set #x t 7",
+        "data modify storage t:c store_single set value [1]",
+        "execute store success score #store_single_ok t store result score #store_single t run execute store result storage t:c store_single[0] byte 1 run scoreboard players set #x t 7",
+        "execute store success score #store_index_byte t if data storage t:c {store_index:[7b]}",
+        "execute store success score #store_index_int t if data storage t:c {store_index:[7]}",
+        "execute store success score #store_all_byte t if data storage t:c {store_all:[7b]}",
+        "execute store success score #store_all_int t if data storage t:c {store_all:[7]}",
+        "execute store success score #store_single_byte t if data storage t:c {store_single:[7b]}",
+        "execute store success score #store_single_int t if data storage t:c {store_single:[7]}",
+        "data modify storage t:c remove_text set value [1]",
+        "execute store success score #remove_text_ok t store result score #remove_text t run data modify storage t:c remove_text append value \"x\"",
+        "execute store success score #remove_text_2_ok t store result score #remove_text_2 t run data remove storage t:c remove_text[1]",
+        "execute store success score #remove_text_3_ok t store result score #remove_text_3 t run data modify storage t:c remove_text append value 2",
+        "data modify storage t:c remove_all set value [1]",
+        "execute store success score #remove_all_ok t store result score #remove_all t run data modify storage t:c remove_all append value \"x\"",
+        "execute store success score #remove_all_2_ok t store result score #remove_all_2 t run data remove storage t:c remove_all[]",
+        "execute store success score #remove_all_3_ok t store result score #remove_all_3 t run data modify storage t:c remove_all append value \"y\"",
+        "data modify storage t:c from_all set value []",
+        "execute store success score #from_all_ok t store result score #from_all t run data modify storage t:c from_all append value 1",
+        "execute store success score #from_all_2_ok t store result score #from_all_2 t run data modify storage t:c from_all append value \"x\"",
+        "execute store success score #from_all_3_ok t store result score #from_all_3 t run data modify storage t:c from_all append from storage t:c from_all[]"
+      ],
+      "t:read": [
+        "data modify storage t:c m set value [3]",
+        "data modify storage t:c m append value \"x\"",
+        "data modify storage t:c n set value [1]",
+        "data modify storage t:c n append value {a:1}",
+        "execute store success score #get_first_ok t store result score #get_first t run data get storage t:c m[0] 2",
+        "execute store success score #get_text_ok t store result score #get_text t run data get storage t:c m[1]",
+        "execute store success score #get_list_ok t store result score #get_list t run data get storage t:c m",
+        "execute store success score #get_all_ok t store result score #get_all t run data get storage t:c m[]",
+        "execute store success score #copy_first_ok t store result score #copy_first t run data modify storage t:c copy_first set from storage t:c m[0]",
+        "execute store success score #copy_text_ok t store result score #copy_text t run data modify storage t:c copy_text set from storage t:c m[1]",
+        "execute store success score #copy_list_ok t store result score #copy_list t run data modify storage t:c copy_list set from storage t:c m",
+        "execute store success score #copy_again_ok t store result score #copy_again t run data modify storage t:c copy_list set from storage t:c m",
+        "execute store success score #string_first_ok t store result score #string_first t run data modify storage t:c string_first set string storage t:c m[0]",
+        "execute store result score #if_number t if data storage t:c {m:[3]}",
+        "execute store result score #if_text t if data storage t:c {m:[\"x\"]}",
+        "execute store result score #if_empty_compound t if data storage t:c {m:[{}]}",
+        "execute store result score #if_byte t if data storage t:c {m:[3b]}",
+        "execute store result score #if_empty_list t if data storage t:c {m:[]}",
+        "execute store result score #if_index t if data storage t:c m[1]",
+        "execute store result score #if_all t if data storage t:c m[]",
+        "execute store result score #if_filter t if data storage t:c m[{}]",
+        "execute store result score #if_root_filter t if data storage t:c {m:[3]}.m[0]",
+        "execute store result score #if_compound t if data storage t:c {n:[{a:1}]}",
+        "execute store result score #if_compound_any t if data storage t:c {n:[{}]}",
+        "execute store result score #if_compound_number t if data storage t:c {n:[1]}",
+        "execute store result score #if_compound_filter t if data storage t:c n[{a:1}]",
+        "execute store result score #if_compound_filter_any t if data storage t:c n[{}]",
+        "execute store result score #if_compound_key t if data storage t:c n[1].a",
+        "execute store result score #if_compound_keys t if data storage t:c n[].a"
+      ],
+      "t:filter": [
+        "data modify storage t:c filter_new set value [1]",
+        "execute store success score #filter_new_ok t store result score #filter_new t run data modify storage t:c filter_new[{a:1}].b set value 2"
+      ],
+      "t:macro": [
+        "$data modify storage t:c macro set value $(m)"
+      ],
+      "t:call": [
+        "function t:macro with storage t:c"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "function t:write"
+    },
+    {
+      "run": "function t:read"
+    },
+    {
+      "run": "function t:filter"
+    },
+    {
+      "run": "function t:call"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "storage": [
+      "t:c"
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

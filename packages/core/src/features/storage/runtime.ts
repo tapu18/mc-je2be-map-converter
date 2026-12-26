@@ -1,5 +1,6 @@
-import type { NbtPathNode } from "../../command/arguments.ts";
+import type { NbtPathNode, TextFormat } from "../../command/arguments.ts";
 import type { CommandIR, ParsedNode } from "../../command/parser.ts";
+import { irTextFormat } from "../../command/ir-codec.ts";
 import type { NbtCompound, NbtTag } from "../../nbt/nbt.ts";
 import type { ExecutionResult } from "../../runtime/index.ts";
 import { copyNbt, copyPlainNbt, ensureNbtPath, insertNbtPath, mergeNbt, removeNbtPath, setNbtPath, type ListOptions } from "../../runtime/nbt-mutation.ts";
@@ -29,6 +30,9 @@ function stringSource(tag: NbtTag): string | undefined {
     default: return;
   }
 }
+
+/** Whether lists of a storage hold mixed types: since 1.21.5, the version that brought the SNBT text format (#1533). */
+export const storageLists = (textFormat: TextFormat | undefined): ListOptions => ({mixed: textFormat !== "json"});
 
 /** Runtime-owned storage state; missing storage reads as an empty compound. */
 export class StorageState {
@@ -114,7 +118,7 @@ export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: Nb
   if (operation === "merge") {
     if (!values.every(v => v.type === "compound")) return fail("merge values must be compounds");
     let count = 0;
-    for (const target of ensureNbtPath(root(), targetPath, {type: "compound", value: new Map()})) {
+    for (const target of ensureNbtPath(root(), targetPath, {type: "compound", value: new Map()}, options)) {
       // Java stops at the first other type, keeping what earlier targets received (#1536).
       if (target.type !== "compound") return fail("expected a compound at the target path");
       let changed = false;
@@ -127,15 +131,15 @@ export function editNbt(nodes: ParsedNode[], root: () => NbtCompound, values: Nb
     const index = operation === "prepend" ? 0 : operation === "append" ? -1 : number(nodes, "index");
     if (index === undefined) return fail("missing index");
     const target = root();
-    ensureNbtPath(target, targetPath, {type: "list", elementType: "end", value: []});
+    ensureNbtPath(target, targetPath, {type: "list", elementType: "end", value: []}, options);
     return result(insertNbtPath(target, targetPath, index, values, options));
   }
   return fail("unsupported storage modification");
 }
 
 /** Execute supported storage commands, rejecting other sources and operations. */
-export function executeStorageCommand(storage: StorageState, command: NonNullable<CommandIR["command"]>, readSource?: SourceReader): ExecutionResult {
-  const nodes = command.nodes;
+export function executeStorageCommand(storage: StorageState, ir: CommandIR, readSource?: SourceReader): ExecutionResult {
+  const command = ir.command!, nodes = command.nodes;
   if (command.name !== "data" || nodes[1]?.name !== "storage") return fail("unsupported data source");
   const id = resource(nodes, "target");
   if (!id) return fail("missing storage target");
@@ -147,5 +151,5 @@ export function executeStorageCommand(storage: StorageState, command: NonNullabl
   }
   const values = op === "modify" ? modificationValues(nodes, storage, readSource) : [];
   if (!Array.isArray(values)) return values;
-  return editNbt(nodes, () => op === "remove" ? storage.get(id) : storage.writable(id), values.map(copyPlainNbt));
+  return editNbt(nodes, () => op === "remove" ? storage.get(id) : storage.writable(id), values.map(copyPlainNbt), storageLists(irTextFormat(ir)));
 }

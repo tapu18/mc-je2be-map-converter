@@ -79,7 +79,7 @@ export const blockNbtRuntime = {
     const {nodes} = ir.command!;
     if (form.kind === "loot") return fillFromTable(state, ir, context, form);
     const readSource = sourceReader(state, ir, context);
-    if (form.kind === "storage") return executeStorageCommand(state.storage, ir.command!, readSource);
+    if (form.kind === "storage") return executeStorageCommand(state.storage, ir, readSource);
     if (form.kind === "read") {
       const root = readBlockRoot(state, context, form.target, ir.source, true);
       if ("success" in root) return root;
