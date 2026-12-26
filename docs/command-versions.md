@@ -166,6 +166,10 @@ Java が読み込まないため直さない。作品が自分で決めた `cust
 `summon`・`data merge|modify entity` が書く値と、`nbt=`・`if data entity` の条件（`normalize1_21_9NbtChain`）、保存されたブロック表示
 （`placed-entities.ts`）（#1545）。storage に入れた値は、作品のデータなので直さない。
 
+データパックの JSON の値の型は、1.20.2 より前の版だけが緩く読む（#1682、[実測](findings/23-Java-版別シナリオの記録-216/1682-loose-json-values.md)）。
+変換器はその版に限り、predicate の `state` の数値・真偽値・整数の範囲、`flags` の文字列・数値、スコアの範囲の整数の文字列、`type` のない `type_specific` と、
+ルートテーブルの `add`・`replace` の文字列を旧版の意味で読む。進捗の空の `requirements` は 1.20.3 より前の版で、省いたときと同じに読む。
+
 テキスト形式の境目は安定リリース1.21.4と1.21.5で確認した。`textFormatFor` は
 DataVersion 4325、パック形式71を境にする。スナップショットでの最初の導入版は対象外。
 JSON 指定時は JSON の文字列・配列・複合値の終端を読み、JSON 構文を検証してから

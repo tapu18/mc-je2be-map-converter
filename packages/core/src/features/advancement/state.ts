@@ -1,3 +1,4 @@
+import { isEarlierJavaRelease } from "../../command/java-release.ts";
 import type { MappingLookup } from "../../mappings/mappings.ts";
 import { readAdvancementTrigger, type AdvancementTrigger, type Trigger } from "./triggers.ts";
 
@@ -32,7 +33,9 @@ export function readAdvancementDefinition(raw: unknown, mappings?: MappingLookup
   const names = new Set(criteria);
   const used = new Set<string>();
   const requirements: string[][] = [];
-  if (raw.requirements === undefined) {
+  // Java before 1.20.3 takes an empty list for a missing one, and later versions reject it (measured on 1.20 to 1.20.3, #1682).
+  const omitted = Array.isArray(raw.requirements) && !raw.requirements.length && isEarlierJavaRelease(sourceVersion ?? "26.3", "1.20.3");
+  if (raw.requirements === undefined || omitted) {
     requirements.push(...criteria.map(name => [name]));
   } else {
     if (!Array.isArray(raw.requirements)) return;
