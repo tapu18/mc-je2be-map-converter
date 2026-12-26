@@ -104,8 +104,11 @@ export class JavaServer {
   private readonly rcon: Rcon;
   private readonly lock: DirLock;
   private readonly opts: LaunchOptions;
+  /** The port that clients join. */
+  readonly port: number;
 
-  private constructor(proc: ServerProcess, rcon: Rcon, lock: DirLock, opts: LaunchOptions) {
+  private constructor(proc: ServerProcess, rcon: Rcon, lock: DirLock, opts: LaunchOptions, port: number) {
+    this.port = port;
     this.proc = proc;
     this.rcon = rcon;
     this.lock = lock;
@@ -126,8 +129,8 @@ export class JavaServer {
     lock.acquire();
     try {
       JavaServer.prepareWorld(opts);
-      const { proc, rcon } = await JavaServer.launch(opts, lock);
-      return new JavaServer(proc, rcon, lock, opts);
+      const { proc, rcon, port } = await JavaServer.launch(opts, lock);
+      return new JavaServer(proc, rcon, lock, opts, port);
     } catch (e) {
       lock.release();
       throw e;
@@ -151,7 +154,7 @@ export class JavaServer {
     }
   }
 
-  private static async launch(opts: LaunchOptions, lock: DirLock): Promise<{ proc: ServerProcess; rcon: Rcon }> {
+  private static async launch(opts: LaunchOptions, lock: DirLock): Promise<{ proc: ServerProcess; rcon: Rcon; port: number }> {
     lock.assertHeld();
     const dir = JavaServer.directory(opts);
     const rconPort = opts.rconPort ?? (await freeTcpPort());
@@ -194,7 +197,7 @@ export class JavaServer {
       const area = opts.forceload ?? [0, 0, 63, 63];
       await rcon.exec(`forceload add ${area.join(" ")}`);
       await waitForJavaChunks(rcon, "minecraft:overworld", area);
-      return { proc, rcon };
+      return { proc, rcon, port: serverPort };
     } catch (e) {
       throw await stopFailedStart(proc, e);
     }
@@ -288,8 +291,8 @@ export class JavaServer {
   async restart(): Promise<JavaServer> {
     await this.shutdown();
     try {
-      const { proc, rcon } = await JavaServer.launch(this.opts, this.lock);
-      return new JavaServer(proc, rcon, this.lock, this.opts);
+      const { proc, rcon, port } = await JavaServer.launch(this.opts, this.lock);
+      return new JavaServer(proc, rcon, this.lock, this.opts, port);
     } catch (e) {
       this.lock.release();
       throw e;
