@@ -1,5 +1,5 @@
 // シナリオの Java 側を動かす版（#1448）。固定版の代わりに、作品の版と有効パックのサーバーを使う。
-import { javaGrammarSources, setupJavaGrammar } from "@je2be/converter";
+import { testableJavaSources, setupJavaGrammar } from "@je2be/converter";
 import type { ScenarioJavaVersion } from "./datapack.ts";
 import { setupLegacyCarpet } from "./legacy-carpet.ts";
 import type { ScenarioJava } from "./types.ts";
@@ -10,7 +10,7 @@ import type { ScenarioJava } from "./types.ts";
  */
 export async function scenarioJavaVersion(java: ScenarioJava | undefined, players = false): Promise<ScenarioJavaVersion | undefined> {
   if (!java) return undefined;
-  const source = javaGrammarSources().find(({ version }) => version === java.version);
+  const source = testableJavaSources().find(({ version }) => version === java.version);
   if (!source) throw new Error(`Java ${java.version} は tools/java-grammars.json にない`);
   const grammar = await setupJavaGrammar(source);
   return {
