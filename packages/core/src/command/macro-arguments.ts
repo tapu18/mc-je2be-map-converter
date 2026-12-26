@@ -1,4 +1,5 @@
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
+import { equalNbt } from "../runtime/nbt-mutation.ts";
 import { ARGUMENT_PARSERS, type ArgumentOptions, type ArgumentValue } from "./arguments.ts";
 import { itemPredicateMacroProblem } from "./item-predicate-macro.ts";
 import { normalizeCommandIR } from "./normalize-command.ts";
@@ -136,6 +137,14 @@ export type MacroExpansion = { ok: true; ir: CommandIR } | { ok: false; reason: 
 /** The text and value that replace each hole argument, by the argument's start, in source order. */
 export type MacroEdits = Map<number, { end: number; text: string; value: ArgumentValue }>;
 
+/** A filled value keeps the Bedrock block that conversion attached to the template's while both name the same `BlockState` (#1584). */
+function keepFallingBlock(template: ArgumentValue | undefined, value: ArgumentValue): ArgumentValue {
+  if (template?.kind !== "nbt" || value.kind !== "nbt" || !template.fallingBlock) return value;
+  const [from, to] = [template.value, value.value].map(tag => tag.type === "compound" ? tag.value.get("BlockState") : undefined);
+  return from && to && equalNbt(from, to)
+    ? {...value, fallingBlock: template.fallingBlock, ...(template.fallingJava && {fallingJava: template.fallingJava})} : value;
+}
+
 /** The template with its hole arguments replaced. Node offsets follow the new text. */
 export function bindMacroArguments(ir: CommandIR, edits: MacroEdits): CommandIR {
   let source = "";
@@ -155,7 +164,7 @@ export function bindMacroArguments(ir: CommandIR, edits: MacroEdits): CommandIR 
   };
   const nodes = (list: ParsedNode[]) => list.map(node => {
     const edit = edits.get(node.start);
-    return {...node, start: move(node.start), end: move(node.end), ...(edit && {value: edit.value})};
+    return {...node, start: move(node.start), end: move(node.end), ...(edit && {value: keepFallingBlock(node.value, edit.value)})};
   });
   const bind = ({context, command}: CommandIR): CommandIR => ({
     source,
