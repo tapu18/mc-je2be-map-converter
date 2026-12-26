@@ -1,5 +1,5 @@
 {
-  "description": "改名されたブロック（#1545）: 1.20.4 の NBT に書いた chain は 1.21.9 で iron_chain になった。落下ブロックが着地して置くブロックと、落下ブロック・ブロック表示の条件を比べる",
+  "description": "改名されたブロック（#1545）: 1.20.4 の NBT に書いた chain は 1.21.9 で iron_chain になった。落下ブロック（マクロ行を含む。#1584）が着地して置くブロックと、落下ブロック・ブロック表示の条件を比べる",
   "java": {
     "version": "1.20.4"
   },
@@ -9,9 +9,14 @@
   ],
   "datapack": {
     "functions": {
+      "t4:macro": [
+        "$summon falling_block $(x).5 -56 10.5 {BlockState:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
+        "$summon falling_block $(x).5 -56 13.5 {Tags:[\"$(tag)\"],BlockState:{Name:\"chain\"}}"
+      ],
       "t4:place": [
         "summon falling_block 10.5 -56 10.5 {BlockState:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
         "summon falling_block 13.5 -56 10.5 {BlockState:{Name:\"chain\"}}",
+        "function t4:macro {x:16,tag:\"filled\"}",
         "summon falling_block 22.5 -50 10.5 {Tags:[\"hang\"],NoGravity:1b,BlockState:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
         "summon block_display 33.5 -58 10.5 {Tags:[\"shown\"],block_state:{Name:\"minecraft:chain\",Properties:{axis:\"x\",waterlogged:\"false\"}}}",
         "summon block_display 36.5 -58 10.5 {Tags:[\"merged\"],block_state:{Name:\"minecraft:stone\"}}",
@@ -109,6 +114,20 @@
           13,
           -60,
           10
+        ]
+      },
+      {
+        "from": [
+          16,
+          -60,
+          10
+        ]
+      },
+      {
+        "from": [
+          16,
+          -60,
+          13
         ]
       },
       {
