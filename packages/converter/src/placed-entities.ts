@@ -1,4 +1,4 @@
-import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, savedOnGround, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, renamed1_21_9BlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
+import { bedrockMotif, paintingSize, mannequinJavaType, bedrockEntityType, UNSUMMONABLE, child, displayPassengerTag, entityUuid, savedOnGround, nbt, serializeStorage, textFormatFor, prepareEntityInitialState, javaEquipment, prepareDisplay, displayModel, displayFields, legacyDisplayBlockState, renamed1_21_9BlockState, legacyDisplayItem, legacyDisplayModelData, scriptItemMappings, interactionNbtFields, type PaintingFacing, type PlacedEntity, type ItemMapping, type ItemModels, type MappingLookup, type NbtCompound, type NbtTag } from "@je2be/core";
 import type { JavaWorld } from "./java-world.ts";
 import { editActors } from "./bedrock-db.ts";
 import { hasDefaultHealth } from "./java-default-health.ts";
@@ -105,7 +105,7 @@ export interface EntityReport {
  * Java の保存エンティティを初期化パック用の値に変換する。`template` は構造物内のエンティティ（#1067）で、
  * Chunker を通らない。`result` は集め終えてから1回だけ呼ぶ。
  */
-export function entityCollector(dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup, template = false) {
+export function entityCollector(dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup, template = false, itemModels?: ItemModels) {
   const mappings = new Map(scriptItemMappings(items));
   const entities: PlacedEntity[] = [];
   const skipped: EntityIssue[] = [];
@@ -178,7 +178,7 @@ export function entityCollector(dataVersion: number | undefined, items: readonly
 
     const [yaw, pitch] = list(child(entity, "Rotation")).map(number);
     if (DISPLAYS.has(type)) {
-      const display = placeDisplay(entity, type, dataVersion);
+      const display = placeDisplay(entity, type, dataVersion, itemModels);
       if ("error" in display) { skip(display.error); return; }
       if (uuid) uuids.add(uuid);
       const next: PlacedEntity = {
@@ -325,8 +325,8 @@ export function restorePaintingTags(db: string, restores: readonly PaintingTagRe
 }
 
 /** ワールドに保存されたエンティティを集める。 */
-export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup) {
-  const { collect, result } = entityCollector(dataVersion, items, blocks);
+export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVersion: number | undefined, items: readonly ItemMapping[], blocks?: MappingLookup, itemModels?: ItemModels) {
+  const { collect, result } = entityCollector(dataVersion, items, blocks, false, itemModels);
   for (const dimension of world.dimensions()) for (const entity of world.entities(dimension, legacy)) collect(entity, dimension);
   return result();
 }
@@ -335,7 +335,7 @@ export function collectPlacedEntities(world: JavaWorld, legacy: boolean, dataVer
  * 保存された表示エンティティを #461 の仮想 NBT にする。保存形式の版差（1.20〜26.2 の `block_state {Name, Properties}`、
  * 1.21.5 より前の JSON テキスト、1.21.5+ の異種数値リスト）は `prepareDisplay` と同じ規則でそろえる。
  */
-function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | undefined): { encoded: string; omitted: [string, string][] } | { error: string } {
+function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | undefined, itemModels?: ItemModels): { encoded: string; omitted: [string, string][] } | { error: string } {
   let input = entity;
   const block = child(entity, "block_state");
   // 26.3 は {id, properties} で保存する。Name があるのはそれより前の保存形式（#782）。1.21.9 以降に chain というブロックはない（#1545）。
@@ -356,10 +356,10 @@ function placeDisplay(entity: NbtCompound, type: string, dataVersion: number | u
     ? "表示エンティティの見た目: 文字は TextPrimitive で近似する（文字・背景・奥行き・回転・一様な拡大まで。不透明度・配置・折り返し・四元数の回転・一様でない拡大・billboard の向きは異なる）。補間・明るさ・影は再現しない"
     : "表示エンティティの見た目: 対応するアイテム・ブロックを生成リソースパックで近似する。補間・明るさ・影・カリングは再現しない"]];
   if (type !== "minecraft:text_display") {
-    const projection = displayModel(type, normalized);
+    const projection = displayModel(type, normalized, itemModels);
     for (const reason of projection.warnings) omitted.push(["display", `表示エンティティの見た目: ${reason}`]);
     const pitch = list(child(entity, "Rotation"))[1];
-    if (projection.model && pitch && number(pitch)) omitted.push(["Rotation", "表示エンティティの見た目: 個体の pitch は保持するが描画には反映しない"]);
+    if ((projection.model ?? projection.packed) && pitch && number(pitch)) omitted.push(["Rotation", "表示エンティティの見た目: 個体の pitch は保持するが描画には反映しない"]);
   }
   const item = child(normalized, "item");
   if (item?.type === "compound" && (item.value.has("Count") || item.value.has("tag"))) omitted.push(["item", "1.20.5 より前のアイテム NBT（Count・tag）に components へ変換できない内容があり、そのまま保持"]);
