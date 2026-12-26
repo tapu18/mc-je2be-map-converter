@@ -2,6 +2,7 @@
 // 文法の木（どの引数がどこに来るか）は Java 版サーバーのデータ生成の commands.json から取り、
 // 個々の引数の中身の書き方はここで実装する。レジストリ（ID が実在するか）は確かめない。
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
+import { isEarlierJavaRelease } from "./java-release.ts";
 import { StringReader } from "./reader.ts";
 import { readSnbtCompound, readSnbtValue, uuidToInts, type SnbtFormat } from "./snbt.ts";
 
@@ -403,10 +404,13 @@ function readBlock(r: StringReader, allowTag: boolean, format: SnbtFormat): Argu
   return value;
 }
 
+/** Item NBT and space-separated particle options, which Java 1.20.5 replaced. Without a version the current forms are read. */
+const hasLegacyItemsAndParticles = ({ version }: ArgumentOptions): boolean => version !== undefined && isEarlierJavaRelease(version, "1.20.5");
+
 const readItemStack: ArgumentParser = (r, _properties, options) => {
   const id = readResourceLocation(r);
   const components: ItemComponent[] = [];
-  if (options.version === "1.20.4") {
+  if (hasLegacyItemsAndParticles(options)) {
     return { kind: "item", id, tag: false, components, ...(r.peek() === "{" ? { legacyTag: readSnbtCompound(r, options.textFormat) } : {}) };
   }
   if (r.peek() === "[") {
@@ -435,7 +439,7 @@ const readItemStack: ArgumentParser = (r, _properties, options) => {
 };
 
 const readItemPredicate: ArgumentParser = (r, _properties, options) => {
-  if (options.version === "1.20.4") {
+  if (hasLegacyItemsAndParticles(options)) {
     return { kind: "itemPredicate", ...readTagOrId(r), alternatives: [], ...(r.peek() === "{" ? { legacyTag: readSnbtCompound(r, options.textFormat) } : {}) };
   }
   let id = "*";
@@ -533,7 +537,7 @@ function legacyBlockState(r: StringReader): Record<string, NbtTag> {
 
 const readParticle: ArgumentParser = (r, _properties, options) => {
   const id = readResourceLocation(r);
-  if (options.version === "1.20.4") {
+  if (hasLegacyItemsAndParticles(options)) {
     const read = Object.hasOwn(LEGACY_PARTICLE_OPTIONS, id) ? LEGACY_PARTICLE_OPTIONS[id] : undefined;
     return { kind: "particle", id, ...(read && { options: compound(read(r)) }) };
   }
