@@ -245,7 +245,19 @@ BE のエンティティには Java の NBT がないため、ランタイムが
 | チェスト付きエンティティの `Items[…].Count` | 不可（要対応） | 不可（要対応） |
 
 - 読んだ値は、Java 1.20.4 と同じく byte（`5b`）になる。
-- JSON テキストの `nbt`、`data merge entity` と `summon` に書く `HandItems` などの `Count` は、まだ直していない（未確認、[#1571](https://github.com/tapu18/silkport/issues/1571)）。
+- チェーンや関数で動く `tellraw`・`title`・`bossbar` の JSON テキストの `nbt`（`entity` と `block`）にある `Count` も同じ（[実測](../findings/09-コマンドの文法-Java-26-3/1571-legacy-loaded-counts.md)）。読めるパスは上の表の「読み取り」と、容器の `Items[…].Count`。旧 `tag` を参照するパスは変換できない（要対応）。`interpret` で storage などから読んだテキストの中の `nbt` は直さない。
+
+### 旧形式の `HandItems`・`ArmorItems`・`Inventory` の値
+
+1.21.4 以前のワールド・パックの `summon`・`data merge entity`・`data modify entity … set value` に書く値（[実測](../findings/09-コマンドの文法-Java-26-3/1571-legacy-loaded-counts.md)）。1.20.4 以前では Java と同じく、`Count` を byte に切り詰め、`Count` がないか 0 以下のアイテムは空にする。リストに足りないスロットは空になる。
+
+| 命令 | 使える | 使えない |
+| --- | --- | --- |
+| `summon` の `HandItems`・`ArmorItems`（表示エンティティの `Passengers` の中も） | `equipment` と同じ。全部のスロットの ID・個数 | 独自のデータ・名前などは省く（警告あり）。`Inventory` は省く（警告あり） |
+| `data merge entity` と `set value` の `HandItems`・`ArmorItems` | 防具立て・ゾンビ・スケルトン・ピグリン・村人・銅ゴーレム。1 回の命令で変わるスロットが 1 つのとき | アイテムを 2 つ以上書く値、`tag`・`components` を持つアイテム、`type=` でほかの種類とわかる対象、`merge` でほかのキーと一緒に書く値（どれも要対応）。変わるスロットが 2 つ以上になるかを変換時に判断できない行（1 つを書き、もう 1 つを空にする）は、実行時に失敗することがある |
+| `data merge entity` と `set value` の `Inventory` | 村人・ピグリン | `merge` でほかのキーと一緒に書く値（要対応） |
+
+- 空のスロットに空のアイテムを書く `HandItems` は、Java では成功することがあるが、BE では「変更なし」で失敗する。
 
 ## 代替エンティティの近似
 

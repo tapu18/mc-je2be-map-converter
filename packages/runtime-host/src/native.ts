@@ -29,6 +29,8 @@ export type NativeCommand = {
   written?: string;
   /** A write that places, moves or selects blocks whose facing the pack remembers (#1341), or a `clone` with an inexact filter (#1547). */
   remembered?: RememberedWrite;
+  /** A `clone` that Java refuses and Bedrock would run (`refusedOverlap`). */
+  refusedOverlap?: true;
 };
 
 export const bedrockDimension = (id: string) => dimensionId(id) === "minecraft:the_nether" ? "nether" : dimensionId(id).replace(/^minecraft:/, "");
@@ -59,6 +61,7 @@ const contextFreeRecipe = (command: string): boolean => /^recipe (?:give|take) (
 
 export function executeNative(context: ExecutionContext, native: NativeCommand): CommandResult {
   if (!hasBedrockDimension(context.dimension)) return {success: false, error: `unsupported dimension: ${context.dimension}`};
+  if (native.refusedOverlap) return {success: false, error: "the source and destination areas of the clone overlap"};
   const dimension = bedrockDimension(context.dimension);
   let lines = nativeCommandLines(native.command);
   const box = native.fill && blockBox(native.fill.corners);

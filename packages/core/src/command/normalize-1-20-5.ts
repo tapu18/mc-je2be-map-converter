@@ -1,6 +1,7 @@
 import type { NbtCompound, NbtTag } from "../nbt/nbt.ts";
 import { readJsonText, readNbtPath, type ArgumentValue, type ItemComponent, type NbtPathNode } from "./arguments.ts";
 import { legacyBannerTag } from "../features/item/banner.ts";
+import { settleLegacyCount } from "../features/item/legacy-count.ts";
 import { VANILLA_ITEM_KEYS } from "./legacy-item-keys.ts";
 import { normalizeSummonedItem } from "./normalize-1-20-5-summon.ts";
 import { mapSelectorNbt, normalizeArguments } from "./normalize-arguments.ts";
@@ -8,6 +9,7 @@ import type { CommandNormalization } from "./normalize-command.ts";
 import type { CommandIR, ParsedNode } from "./parser.ts";
 import { CommandSyntaxError, StringReader } from "./reader.ts";
 import { parseSnbt } from "./snbt.ts";
+import { mapTextPaths } from "./text-nbt-paths.ts";
 
 const CUSTOM_DATA = "minecraft:custom_data";
 const CUSTOM_MODEL_DATA = "minecraft:custom_model_data";
@@ -213,6 +215,38 @@ function legacyEntityItem<T extends NbtTag>(tag: T, key: string, written = false
 /** Convert the `item` of an item display in entity NBT from `{id, Count, tag}`. */
 export const legacyDisplayItem = <T extends NbtTag>(tag: T): T | NbtCompound => legacyEntityItem(tag, "item");
 
+const EQUIPMENT_LISTS = new Set(["HandItems", "ArmorItems"]);
+const LOADED_LISTS = new Set([...EQUIPMENT_LISTS, "Inventory"]);
+/**
+ * A stack that Java 1.20.4 loads into an entity: the count is cut to a byte, and without one the stack is empty (#1571).
+ * A tag without a conversion stays, as in `normalizeBlockStacks`.
+ */
+function loadedStack(stack: NbtTag): NbtTag {
+  if (stack.type !== "compound") return stack;
+  const id = stack.value.get("id"), settled: NbtCompound = { type: "compound", value: new Map(stack.value) };
+  settled.value.delete("Count");
+  settled.value.delete("count");
+  const count = stack.value.get("Count");
+  if (count) settled.value.set("count", count);
+  if (id?.type !== "string" || !id.value || !settleLegacyCount(settled)) return { type: "compound", value: new Map() };
+  return normalizeBlockStacks(settled, true);
+}
+
+/** The value of `HandItems`, `ArmorItems` or `Inventory`. An inventory has no empty stacks. */
+function loadedList(key: string, list: NbtTag): NbtTag {
+  if (list.type !== "list") return list;
+  const stacks = list.value.map(loadedStack);
+  return { ...list, value: EQUIPMENT_LISTS.has(key) ? stacks : stacks.filter(stack => stack.type !== "compound" || stack.value.size) };
+}
+
+/** The lists of stacks in the NBT of a whole entity and of its passengers. */
+function loadedLists(tag: NbtTag): NbtTag {
+  if (tag.type !== "compound") return tag;
+  const value = new Map([...tag.value].map(([key, child]): [string, NbtTag] => [key, LOADED_LISTS.has(key) ? loadedList(key, child)
+    : key === "Passengers" && child.type === "list" ? { ...child, value: child.value.map(loadedLists) } : child]));
+  return [...value].some(([key, child]) => child !== tag.value.get(key)) ? { type: "compound", value } : tag;
+}
+
 const SELECTOR_ITEMS = new Set(["Item", "SelectedItem", "Inventory"]);
 /** Carried and dropped stacks of `nbt=`. One with CustomModelData stays as written: later versions store other types for it. */
 function normalizeSelectorStacks(pattern: NbtCompound): NbtCompound {
@@ -317,6 +351,15 @@ function normalizeParticleItem(value: Extract<ArgumentValue, { kind: "particle" 
     ? { ...value, options: { type: "compound", value: new Map([...options!.value, ["item", converted]]) } } : undefined;
 }
 
+/** A path into an entity or a block that a text shows. One that refers to `tag` was rejected before. */
+function normalizeTextPath(path: NbtPathNode[], source: "entity" | "block"): NbtPathNode[] {
+  if (source === "block") return normalizeBlockPath(path);
+  const converted = normalizePath(path, source, undefined);
+  if (typeof converted === "string") return path;
+  // `item.Count` of a display is not marked in commands, where only its number matters.
+  return keyOf(path.at(-1)) === "Count" && keyOf(converted.at(-1)) === "count" ? [...converted.slice(0, -1), { kind: "key", key: "count", legacyCount: true }] : converted;
+}
+
 function normalizeValue(nodes: ParsedNode[], index: number, owner: string): ArgumentValue | string | undefined {
   const node = nodes[index]!;
   const value = node.value;
@@ -339,11 +382,17 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
   }
   if (value?.kind === "nbt" && (owner === "summon" || owner === "data" && nodes[1]?.name === "entity")) {
     const path = owner === "data" && nodes[0]?.name === "modify" && nodes[3]?.value?.kind === "nbtPath" ? nodes[3].value.path : [];
-    const root = path.length === 1 ? keyOf(path[0]) : undefined;
+    const root = path.length === 1 ? keyOf(path[0]) : undefined, list = keyOf(path[0]) ?? "";
+    // A value that replaces a list or one of its slots is loaded as a whole. Other operations can hold parts of a stack.
+    if (nodes[4]?.name === "set" && LOADED_LISTS.has(list) && (path.length === 1 || path.length === 2 && EQUIPMENT_LISTS.has(list) && path[1]!.kind !== "key")) {
+      return { ...value, value: path.length === 1 ? loadedList(list, value.value) : loadedStack(value.value) };
+    }
+    const whole = !path.length || path.length === 1 && path[0]!.kind === "filter";
     // `item` of an item display, `Item` of a dropped item or an item frame (#1417), and whole lists of stacks or one of their stacks (#1524).
-    const listed = ENTITY_ITEM_LISTS.has(keyOf(path[0]) ?? "") && (path.length === 1 || path.length === 2 && path[1]!.kind !== "key");
+    const listed = ENTITY_ITEM_LISTS.has(list) && (path.length === 1 || path.length === 2 && path[1]!.kind !== "key");
     const stack = root === "item" || root === "Item" || listed ? normalizeBlockStacks(value.value, true)
-      : owner === "data" && !path.length ? legacyEntityItem(legacyDisplayItem(value.value), "Item", true) : legacyDisplayItem(value.value);
+      : owner === "data" && whole ? loadedLists(legacyEntityItem(legacyDisplayItem(value.value), "Item", true))
+      : owner === "summon" ? loadedLists(legacyDisplayItem(value.value)) : legacyDisplayItem(value.value);
     return stack === value.value ? undefined : { ...value, value: stack };
   }
   // `data merge|modify block` and the stacks `setblock` writes.
@@ -354,7 +403,7 @@ function normalizeValue(nodes: ParsedNode[], index: number, owner: string): Argu
   if (value?.kind === "text" && value.format === "json") {
     try {
       const text = normalizeText(value.value);
-      return typeof text === "string" ? text : { ...value, value: text };
+      return typeof text === "string" ? text : { ...value, value: mapTextPaths(text, normalizeTextPath) };
     } catch (error) {
       if (!(error instanceof CommandSyntaxError)) throw error;
       return `JSON テキスト内の旧 NBT を解析できない（${error.message}）`;

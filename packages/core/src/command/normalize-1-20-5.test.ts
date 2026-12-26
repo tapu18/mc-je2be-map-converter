@@ -2,6 +2,9 @@ import { expect, it } from "vitest";
 import { normalize1_20_5ItemsAndText } from "./normalize-1-20-5.ts";
 import { normalizeCommandIR } from "./normalize-command.ts";
 import { CommandParser, toCommandIR, type CommandIR, type CommandTreeNode, type ParsedNode } from "./parser.ts";
+import { parseSnbt } from "./snbt.ts";
+import { readTextPath } from "./text-nbt-paths.ts";
+import { nbtToPlain } from "../java/world.ts";
 
 const literal = (children: Record<string, CommandTreeNode>): CommandTreeNode => ({ type: "literal", children });
 const arg = (parser: string, children?: Record<string, CommandTreeNode>): CommandTreeNode =>
@@ -25,7 +28,7 @@ const tree: CommandTreeNode = { type: "root", children: {
     remove: literal({ entity: literal(entityPath) }),
     merge: literal({ entity: literal({ target: arg("minecraft:entity", { nbt: arg("minecraft:nbt_compound_tag") }) }) }),
     modify: literal({ entity: literal({ target: arg("minecraft:entity", { targetPath: arg("minecraft:nbt_path", {
-      set: literal(source), append: literal(source),
+      set: literal(source), append: literal(source), merge: literal(source),
     }) }) }) }),
   }),
   execute: literal({
@@ -123,6 +126,13 @@ it.each([
   // Whole stacks in the lists of an entity (#1524).
   ['data modify entity @s HandItems[0] set value {id:"minecraft:stone",Count:2b}', 'data modify entity @s HandItems[0] set value {id:"minecraft:stone",count:2}'],
   ['data modify entity @s Inventory set value [{id:"minecraft:stone",Count:2b}]', 'data modify entity @s Inventory set value [{id:"minecraft:stone",count:2}]'],
+  // Whole lists of a merge or a summon, as Java loads them: the count is a byte, and a stack without one is empty (#1571).
+  ['data merge entity @s {HandItems:[{id:"minecraft:stone",Count:2b},{id:"minecraft:stick"}],ArmorItems:[{},{id:"minecraft:stone",Count:260}]}',
+    'data merge entity @s {HandItems:[{id:"minecraft:stone",count:2},{}],ArmorItems:[{},{id:"minecraft:stone",count:4}]}'],
+  ['data merge entity @s {Inventory:[{id:"minecraft:stone",Count:2b,tag:{foo:1b}},{id:"minecraft:stick",Count:0b}]}',
+    'data merge entity @s {Inventory:[{id:"minecraft:stone",count:2,components:{"minecraft:custom_data":{foo:1b}}}]}'],
+  ['data modify entity @s {} merge value {HandItems:[{id:"minecraft:stone",Count:2b},{}]}', 'data modify entity @s {} merge value {HandItems:[{id:"minecraft:stone",count:2},{}]}'],
+  ['data modify entity @s HandItems[0] merge value {Count:2b}', 'data modify entity @s HandItems[0] merge value {count:2}'],
   // The patterns of a banner (#1468).
   ['data modify entity @s Item set value {id:"minecraft:white_banner",Count:1b,tag:{HideFlags:32,BlockEntityTag:{Patterns:[{Color:5,Pattern:"mr"}]}}}',
     'data modify entity @s Item set value {id:"minecraft:white_banner",count:1,components:{"minecraft:banner_patterns":[{color:"lime",pattern:"minecraft:rhombus"}],"minecraft:hide_additional_tooltip":{}}}'],
@@ -248,4 +258,42 @@ it("renames attribute operations and the horse jump strength, but not `modifier 
   for (const [old, current] of [["add", "add_value"], ["multiply_base", "add_multiplied_base"], ["multiply", "add_multiplied_total"]] as const) {
     expect(normalize1_20_5ItemsAndText(line("minecraft:horse.jump_strength", old))).toEqual({ ok: true, ir: line("minecraft:generic.jump_strength", current) });
   }
+});
+
+it("rewrites the paths of nbt components, for the runtime to read (#1571)", () => {
+  const shown = (text: unknown, version = "1.20.4") => {
+    const result = normalizeCommandIR(parse(old, `tellraw @a ${JSON.stringify(text)}`), version);
+    if (!result.ok) throw new Error(result.reason);
+    const value = result.ir.command!.nodes.find(node => node.value?.kind === "text")!.value;
+    return value?.kind === "text" ? nbtToPlain(value.value) : undefined;
+  };
+  const converted = (nbt: string, source: object = { entity: "@s" }, version?: string) => (shown({ nbt, ...source }, version) as { nbt: string }).nbt;
+  expect(converted("SelectedItem.Count")).toBe("SelectedItem.je2be:legacy_count");
+  expect(readTextPath("SelectedItem.je2be:legacy_count")).toEqual([{ kind: "key", key: "SelectedItem" }, { kind: "key", key: "count", legacyCount: true }]);
+  expect(converted('HandItems[{id:"minecraft:stone",Count:3b}].Count')).toBe('je2be:legacy_hand_items[{count:3,id:"minecraft:stone"}].je2be:legacy_count');
+  expect(converted("item.Count")).toBe("item.je2be:legacy_count");
+  expect(converted("Items[{Slot:0b}].Count", { block: "0 0 0" })).toBe("Items[{Slot:0b}].je2be:legacy_count");
+  // The fields that 1.21.5 renamed are read under their old names, and other paths stay as written.
+  expect(converted("Inventory[0].count", { entity: "@s" }, "1.21.4")).toBe("je2be:legacy_inventory[0].count");
+  expect(converted("Inventory[0].count", { entity: "@s" }, "1.21.5")).toBe("Inventory[0].count");
+  expect(converted("Inventory[0].Count", { storage: "a:b" })).toBe("Inventory[0].Count");
+  expect(converted('data."a b".Count')).toBe('data."a b".Count');
+  expect(shown({ text: "", extra: [{ nbt: "Item.Count", entity: "@s", separator: { nbt: "Item.Count", entity: "@s" } }] }))
+    .toMatchObject({ extra: [{ nbt: "Item.je2be:legacy_count", separator: { nbt: "Item.je2be:legacy_count" } }] });
+});
+
+it("turns the hands and armor of a summon into the equipment of 1.21.5, passengers included (#1571)", () => {
+  const summon = (source: string, version: string) => {
+    const value = parseSnbt(source);
+    const ir: CommandIR = { source, context: [], command: { name: "summon", nodes: [{ kind: "argument", name: "nbt", parser: "minecraft:nbt_compound_tag", start: 0, end: source.length, value: { kind: "nbt", value } }] } };
+    const result = normalizeCommandIR(ir, version);
+    const converted = result.ok ? result.ir.command!.nodes[0]!.value : undefined;
+    return converted?.kind === "nbt" ? nbtToPlain(converted.value) : undefined;
+  };
+  const gear = 'HandItems:[{},{id:"minecraft:stick",Count:2b}],ArmorItems:[{id:"minecraft:iron_boots",Count:1b},{},{},{id:"minecraft:iron_helmet"}]';
+  const equipment = { offhand: { id: "minecraft:stick", count: 2 }, feet: { id: "minecraft:iron_boots", count: 1 } };
+  expect(summon(`{${gear},Passengers:[{id:"minecraft:zombie",${gear}}]}`, "1.20.4")).toEqual({ equipment, Passengers: [{ id: "minecraft:zombie", equipment }] });
+  expect(summon('{HandItems:[{id:"minecraft:stick",count:2}]}', "1.21.4")).toEqual({ equipment: { mainhand: { id: "minecraft:stick", count: 2 } } });
+  expect(summon("{HandItems:[{},{}]}", "1.21.4")).toEqual({});
+  expect(summon('{HandItems:[{id:"minecraft:stick",count:2}]}', "1.21.5")).toHaveProperty("HandItems");
 });
