@@ -109,6 +109,9 @@
     "packages/bridge/src/lever-power.servers.test.ts": {
       "seconds": 7
     },
+    "packages/bridge/src/line-skips.servers.test.ts": {
+      "seconds": 40
+    },
     "packages/bridge/src/macro-command-block.servers.test.ts": {
       "seconds": 12
     },

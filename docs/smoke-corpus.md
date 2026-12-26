@@ -42,7 +42,7 @@ npm run smoke:corpus -- --input worlds --player --out /tmp/smoke-2 --previous /t
 1 本のワールドが 1 tick に何へ時間を使うかは、`npm run profile:tick` で測る。性能の変更の前後を比べるときも、これを使う。
 
 ```sh
-npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity,unchanged]
+npm run profile:tick -- --input <配布ZIP> --out <新しいディレクトリ> [--runs 3] [--ticks 100] [--modes plain,lines,calls,capacity,unchanged,skip,skipTimed,skipCheck]
 npm run profile:tick -- --converted <変換済みワールドのディレクトリ> --out <新しいディレクトリ>
 ```
 
@@ -55,6 +55,7 @@ npm run profile:tick -- --converted <変換済みワールドのディレクト�
 | `calls` | ホスト操作と Script API の回数、同じ tick の中の繰り返し、委譲したコマンドの形、marker の費用、操作 1 回の費用。遅くなるので、`runTick` の時間は使わない | 1 |
 | `capacity` | ランタイムを止め、コールバックが一定時間を使うときの tick の間隔 | 1 |
 | `unchanged` | 前の tick と同じ状態を読んだ行の数と時間（#1518）。`--modes` に書いたときだけ流す。前半の tick で行ごとに読んだ値・結果・書き込みを記録し、後半は行の時間だけを測って、前半の区分で分ける。区分の意味は [`poc/unchanged-lines`](../poc/unchanged-lines/README.md) | `--runs` |
+| `skip`・`skipTimed`・`skipCheck` | 何も変えない行を飛ばす試作（#1593）。`skip` は飛ばした数と `runTick`、`skipTimed` はさらに比べ直しなどの部分の時間と、走らせた行の時間を理由ごとに、`skipCheck` は飛ばすはずの行も動かして結果の違いを出す。`--modes` に書いたときだけ流す。`plain` と比べるのは `skip` | `--runs`（`skipCheck` は 1） |
 
 ロックで避けられるのは、ほかの実サーバーテストと計測だけ。`npm run check` とは重なることがあり、重なると中央値が 1〜2 割以上大きく出る（[実測](findings/08-性能/1553-check-overlap.md)）。計測中は自分の check を流さず、前後を交互に 3 巡以上測り、外れた回は測り直す。記録される「開始時の負荷」では重なりを見分けられない。
 
