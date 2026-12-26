@@ -23,8 +23,8 @@ const native = new Map(data.nativeCommands as [string, string][]);
 
 const contextOnly = new Set(["align", "anchored", "as", "at", "facing", "in", "on", "positioned", "rotated", "summon"]);
 const blockWrites = new Set(["fill", "clone", "setblock"]);
-/** What bounds a run. `free`: nothing around the command. `tracked`: the runtime follows what it wrote or moved. */
-type Kind = "free" | "tracked" | "context" | "none";
+/** What bounds a run. `free`: nothing around the command. `selected`: `tag … add|remove`, which the runtime does without Bedrock's command (#1506). `tracked`: the runtime follows what it wrote or moved. */
+type Kind = "free" | "selected" | "tracked" | "context" | "none";
 function hasScores(value: unknown): boolean {
   if (!value || typeof value !== "object") return false;
   if ((value as { kind?: unknown }).kind === "selector") {
@@ -53,11 +53,15 @@ function classify(line: CommandIR): [kind: Kind, command: string] {
   if (blockWrites.has(name) && facing(command)) return ["none", name];
   if (context.some(step => !contextOnly.has((step as { kind: string }).kind))) return ["none", name];
   if (context.length) return ["context", name];
+  if (name === "tag") return ["selected", name];
   return [blockWrites.has(name) || name === "tp" || name === "teleport" ? "tracked" : "free", name];
 }
 
 const levels: Record<string, ReadonlySet<Kind>> = {
-  "strict: no tracking": new Set(["free"]), "one tracking for the run": new Set(["free", "tracked"]), "also execute without conditions": new Set(["free", "tracked", "context"]),
+  "strict: no tracking": new Set(["free", "selected"]),
+  "one tracking for the run": new Set(["free", "selected", "tracked"]),
+  "also execute without conditions": new Set(["free", "selected", "tracked", "context"]),
+  "one tracking, Bedrock commands of today only": new Set(["free", "tracked"]),
 };
 /** Lengths of the runs in each function, by level. */
 const runs = new Map<string, Record<string, number[]>>(), size = new Map<string, number>(), commands: Record<string, Record<string, number>> = {};
@@ -106,6 +110,11 @@ function table(weight: (id: string) => number) {
   }));
 }
 const out: Record<string, unknown> = { functions: size.size, lines: total, delegateTable: native.size, steps: [...stepKinds].sort(), facing: { selected, placed }, commands, all: table(() => 1),
+  /** The function with the most lines in runs. */
+  largest: (() => {
+    const level = "one tracking for the run", [id, found] = [...runs].sort(([, a], [, b]) => b[level]!.reduce((n, l) => n + l, 0) - a[level]!.reduce((n, l) => n + l, 0))[0]!;
+    return { lines: size.get(id), runs: found[level] };
+  })(),
   reached: { functions: reached.size, lines: [...reached].reduce((n, id) => n + (size.get(id) ?? 0), 0), ...table(id => reached.has(id) ? 1 : 0) } };
 if (report) {
   type Run = { mode: string; player: boolean; observation: { profile?: { unchanged?: { ticks: number; functions: Record<string, number[]> } } } };
