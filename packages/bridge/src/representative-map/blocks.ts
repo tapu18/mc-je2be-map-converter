@@ -15,17 +15,17 @@ const door = (half: "lower" | "upper", open: boolean) =>
   `minecraft:iron_door[facing=east,half=${half},hinge=left,open=${open},powered=false]`;
 
 const materials = [
-  ["Copper", "waxed_cut_copper", "waxed_exposed_cut_copper", "waxed_weathered_cut_copper", 1],
-  ["Slate", "deepslate_tiles", "polished_deepslate", "chiseled_deepslate", 2],
-  ["Garden", "moss_block", "mossy_cobblestone", "mossy_stone_bricks", 2],
-  ["Kiln", "bricks", "mud_bricks", "packed_mud", 1],
-  ["Quartz", "quartz_bricks", "quartz_block", "chiseled_quartz_block", 2],
-  ["Archive", "purpur_block", "end_stone_bricks", "end_stone", 1],
+  ["銅", "waxed_cut_copper", "waxed_exposed_cut_copper", "waxed_weathered_cut_copper", 1],
+  ["深層岩", "deepslate_tiles", "polished_deepslate", "chiseled_deepslate", 2],
+  ["庭園", "moss_block", "mossy_cobblestone", "mossy_stone_bricks", 2],
+  ["窯", "bricks", "mud_bricks", "packed_mud", 1],
+  ["クォーツ", "quartz_bricks", "quartz_block", "chiseled_quartz_block", 2],
+  ["書庫", "purpur_block", "end_stone_bricks", "end_stone", 1],
 ] as const;
 
 export const blockClues = materials.map(([name, , , , correct]) => ({
-  sign: [name, "Lower both first", "Read the ledger", "Then lift one"],
-  book: [`0 - Lower both levers.\n${correct} - Lift lever ${correct} only.`],
+  sign: [`${name}の部屋`, "レバーは両方下げ", "横の本を読んで", "片方だけ上げる"],
+  book: [`まず、レバーを両方とも下げる。\n次に、レバー${correct}だけを上げる。\n橋が出たら渡り、感圧板を踏む。`],
 }));
 
 type Step = Section["steps"][number];
@@ -66,7 +66,7 @@ function room(index: number) {
   const levers = [p(3, walk, 6), p(3, walk, 10)];
   const pressure = p(6, walk, 8);
   const gate = p(8, walk, 8);
-  const button: PlaytestButton = { label: `${name} ledger`, pos: p(0, walk, 7), facing: "south" };
+  const button: PlaytestButton = { label: `${name}の部屋のヒントを出す`, pos: p(0, walk, 7), facing: "south" };
   const bridge = [bridgeA, bridgeB, bridgeA] as const;
   const pattern = [trim, bridgeA, bridgeB] as const;
   const bridgePositions = bridge.flatMap((_, lane) => [p(4, floor, 7 + lane), p(5, floor, 7 + lane)]);
@@ -83,7 +83,7 @@ function room(index: number) {
   const bridgeReady = bridgePositions.map((pos, i) => `if block ${pos.join(" ")} minecraft:${bridge[Math.floor(i / 2)]}`).join(" ");
   const patternReady = `if blocks ${at(7, floor, 5)} ${at(7, floor, 7)} ${at(8, floor, 7)} all`;
   const signNbt = `{front_text:{messages:${JSON.stringify(clue.sign)}},is_waxed:1b}`;
-  const bookNbt = `{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:${JSON.stringify(name)},author:"The keeper",pages:[{raw:${JSON.stringify(clue.book[0])}}]}}},Page:0}`;
+  const bookNbt = `{Book:{id:"minecraft:written_book",count:1,components:{"minecraft:written_book_content":{title:${JSON.stringify(`${name}の部屋`)},author:"部屋の番人",pages:[{raw:${JSON.stringify(clue.book[0])}}]}}},Page:0}`;
 
   const functions = {
     [`${path}/book`]: [
@@ -164,7 +164,7 @@ function room(index: number) {
     ...[[3, 6], [10, 13]].map(([a, b]) => `fill ${at(4, walk, a!)} ${at(5, walk + 2, b!)} minecraft:stone_bricks`),
     ...levers.map((pos) => `setblock ${pos.join(" ")} ${lever(false)}`),
     ...levers.map(([x, , z], i) => {
-      const message = JSON.stringify([`Lever ${i + 1}`, "", "", ""]);
+      const message = JSON.stringify([`レバー${i + 1}`, "", "", ""]);
       return `setblock ${x} ${walk} ${z + (i === 0 ? -1 : 1)} minecraft:oak_sign[rotation=4]{front_text:{messages:${message}},is_waxed:1b}`;
     }),
     `setblock ${pressure.join(" ")} ${plate(false)}`,

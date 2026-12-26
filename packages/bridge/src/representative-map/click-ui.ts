@@ -16,8 +16,8 @@ const holders = ["chat", "sign", "direct", "rewards", "cleared", "actor"];
 const set = (holder: string, value: number) => `scoreboard players set ${holder} ${objective} ${value}`;
 const event = (command: string) => ({ action: "run_command", command: `/${command}` });
 export const clickUiChoices = [
-  { text: "[Open chat route]", click_event: event("trigger repr_choice set 1") },
-  { text: "[Run relay function]", click_event: event(`function ${fn}/direct`) },
+  { text: "[チャットの道を開く]", click_event: event("trigger repr_choice set 1") },
+  { text: "[中継装置を動かす]", click_event: event(`function ${fn}/direct`) },
 ];
 const checkpoint = (id: string): Checkpoint => ({
   id,
@@ -77,7 +77,7 @@ export const clickUiSection: Section = {
     "fill 12 -57 18 22 -56 18 minecraft:polished_andesite",
     `setblock ${clickUiGate.join(" ")} minecraft:iron_block`,
     `setblock ${gold.join(" ")} minecraft:light_gray_wool`,
-    `setblock ${clickUiSign.join(" ")} minecraft:oak_sign[rotation=0]{is_waxed:1b,allow_op_features:1b,front_text:{messages:[${JSON.stringify({ text: "Open sign route", click_event: event(`function ${fn}/sign`) })},{text:""},{text:""},{text:""}]}}`,
+    `setblock ${clickUiSign.join(" ")} minecraft:oak_sign[rotation=0]{is_waxed:1b,allow_op_features:1b,front_text:{messages:[${JSON.stringify({ text: "ここを右クリック", click_event: event(`function ${fn}/sign`) })},{text:"右のボタンも押し"},{text:"出た選択肢を"},{text:"2つとも選ぶ"}]}}`,
   ],
   datapack: { functions: {
     [`${fn}/menu`]: [
@@ -111,7 +111,7 @@ export const clickUiSection: Section = {
     pos: [20, -58, 26], kind: "impulse", facing: "up", alwaysActive: false,
     command: `execute as @a at @s run function ${fn}/menu`,
   }],
-  buttons: [{ pos: [20, -57, 26], facing: "up", label: "Show choices" }],
+  buttons: [{ pos: [20, -57, 26], facing: "up", label: "選択肢を表示" }],
   start: checkpoint("initial"),
   steps: [
     { input: { java: async java => {
@@ -122,7 +122,7 @@ export const clickUiSection: Section = {
       const moved = await bds.exec(`tp ${bot} 18.5 -57 26.5`);
       if (!moved.ok || moved.result?.successCount !== 1) throw new Error(JSON.stringify(moved));
     } } },
-    { button: { pos: [20, -57, 26], facing: "up", label: "Show choices" }, ticks: 3 },
+    { button: { pos: [20, -57, 26], facing: "up", label: "選択肢を表示" }, ticks: 3 },
     command("trigger repr_choice set 9"), read("invalid"),
     selected(0), read("locked-after-invalid"),
     command(`function ${fn}/menu`), selected(0), read("chat"),
