@@ -4,7 +4,7 @@
     "scoreboard objectives add unless dummy",
     "scoreboard objectives add after dummy",
     "setblock 22 -60 4 cauldron",
-    "setblock 24 -60 4 water_cauldron[level=2]",
+    "setblock 24 -60 4 water_cauldron[level=1]",
     "setblock 26 -60 4 water_cauldron[level=2]",
     "setblock 28 -60 4 water_cauldron[level=3]",
     "setblock 30 -60 4 cauldron",
