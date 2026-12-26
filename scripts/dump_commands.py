@@ -11,8 +11,10 @@ Usage:
 
 各行: {"map": 連番, "dataVersion": int|null, "packFormat": int|null, "source": "cb"|"fn", "cmd": str}
 関数の行は、行末の `\\` による継続（1.20.2 以降）をつないでから出す。マクロ行（`$` で始まる）もそのまま出す。
+パックは、ワールドの版で有効な overlays を重ね、その版が読むディレクトリ（functions か function など）だけを数える。
+規則は変換器の読み込みを使う（tools/select-pack-files.ts、Node が必要）。版が決まらなければ overlays は重ねない。
 """
-import argparse, gzip, io, json, re, sys, zipfile
+import argparse, gzip, io, json, subprocess, sys, zipfile
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_command_blocks as ex
@@ -63,46 +65,72 @@ def pack_format(z, prefix):
         return None
 
 
-def datapack_functions(z, prefix):
-    """prefix 配下の .mcfunction（ZIP のデータパックの中も）を (pack_format, 行) で返す"""
-    out = []
+class PackFileSelector:
+    """変換器の規則（tools/select-pack-files.ts）で、版が読むファイルを選ぶ。Node は1回だけ起動する"""
+
+    def __init__(self):
+        self.process = None
+
+    def select(self, dv, mcmeta, names):
+        if self.process is None:
+            script = Path(__file__).resolve().parent.parent / "tools" / "select-pack-files.ts"
+            self.process = subprocess.Popen(["node", str(script)], stdin=subprocess.PIPE, stdout=subprocess.PIPE, encoding="utf8")
+        self.process.stdin.write(json.dumps({"dataVersion": dv, "mcmeta": mcmeta, "names": names}) + "\n")
+        self.process.stdin.flush()
+        line = self.process.stdout.readline()
+        if not line:
+            raise RuntimeError("select-pack-files.ts exited")
+        return json.loads(line)
+
+
+selector = PackFileSelector()
+
+
+def pack_files(z, pack, names, dv):
+    """1つのパックのうち版が読むファイルを (ZIP, pack_format, 種類, ZIP内の名前) で返す。names は pack からの相対"""
+    mcmeta = z.read(pack + "pack.mcmeta").decode("utf-8", "replace") if "pack.mcmeta" in names else None
+    pf = pack_format(z, pack)
+    for file in selector.select(dv, mcmeta, names):
+        yield z, pf, file["source"], pack + file["name"]
+
+
+def datapack_files(z, prefix, dv):
+    """prefix 配下のデータパック（ZIP のデータパックの中も）を順に読む。prefix が空なら z 全体が1つのパック"""
+    if not prefix:
+        yield from pack_files(z, "", z.namelist(), dv)
+        return
+    folders, archives = {}, []
     for name in z.namelist():
         if not name.startswith(prefix):
             continue
-        if name.endswith(".mcfunction"):
-            rel = name[len(prefix):]
-            pack = prefix + rel.split("/", 1)[0] + "/" if prefix.endswith("datapacks/") else prefix
-            pf = pack_format(z, pack)
-            out += [(pf, l) for l in function_lines(z.read(name).decode("utf-8", "replace"))]
-        elif name.lower().endswith(".zip") and prefix:
-            try:
-                with zipfile.ZipFile(io.BytesIO(z.read(name))) as p:
-                    pf = pack_format(p, "")
-                    for m in p.namelist():
-                        if m.endswith(".mcfunction"):
-                            out += [(pf, l) for l in function_lines(p.read(m).decode("utf-8", "replace"))]
-            except Exception as err:
-                print(f"warn: {err}", file=sys.stderr)
-    return out
-
-
-def datapack_definitions(z, prefix, emit):
-    """Same archives as command extraction; private definitions go only to the requested scratch file."""
-    for name in z.namelist():
-        if not name.startswith(prefix):
+        folder, slash, path = name[len(prefix):].partition("/")
+        if name.lower().endswith(".zip"):
+            archives.append(name)
+        elif slash and path:
+            folders.setdefault(prefix + folder + "/", []).append(path)
+    for pack, names in folders.items():
+        yield from pack_files(z, pack, names, dv)
+    for name in archives:
+        try:
+            nested = zipfile.ZipFile(io.BytesIO(z.read(name)))
+        except Exception as err:
+            print(f"warn: {err}", file=sys.stderr)
             continue
-        rel = name[len(prefix):]
-        pack = prefix + rel.split("/", 1)[0] + "/" if prefix.endswith("datapacks/") else prefix
-        match = re.fullmatch(r"data/([a-z0-9_.-]+)/(predicates?|advancements?)/([a-z0-9_./-]+)\.json", name[len(pack):])
-        if match:
+        with nested:
+            yield from pack_files(nested, "", nested.namelist(), dv)
+
+
+def scan_datapacks(z, prefix, dv, emit, emit_definition):
+    for archive, pf, source, name in datapack_files(z, prefix, dv):
+        if source == "fn":
+            for line in function_lines(archive.read(name).decode("utf-8", "replace")):
+                emit({"dataVersion": dv, "packFormatRange": pf, "source": "fn", "cmd": line})
+        elif emit_definition:
             try:
-                raw = json.loads(z.read(name).decode("utf-8-sig"))
+                raw = json.loads(archive.read(name).decode("utf-8-sig"))
             except (ValueError, UnicodeError):
                 raw = None
-            emit({"packFormatRange": pack_format(z, pack), "source": "predicate" if match[2].startswith("predicate") else "advancement", "definition": raw})
-        elif name.lower().endswith(".zip") and prefix:
-            with zipfile.ZipFile(io.BytesIO(z.read(name))) as nested:
-                datapack_definitions(nested, "", emit)
+            emit_definition({"dataVersion": dv, "packFormatRange": pf, "source": source, "definition": raw})
 
 
 def data_version(z, base):
@@ -123,17 +151,11 @@ def scan(z, emit, emit_definition=None):
         for c in ex.command_blocks(z, base):
             if c["cmd"].strip():
                 emit({"dataVersion": dv, "packFormatRange": None, "source": "cb", "cmd": c["cmd"]})
-        if emit_definition:
-            datapack_definitions(z, base + "datapacks/", lambda rec: emit_definition({"dataVersion": dv, **rec}))
-        for pf, line in datapack_functions(z, base + "datapacks/"):
-            emit({"dataVersion": dv, "packFormatRange": pf, "source": "fn", "cmd": line})
+        scan_datapacks(z, base + "datapacks/", dv, emit, emit_definition)
     if levels:
         return
     if "pack.mcmeta" in names and any(n.startswith("data/") for n in names):
-        if emit_definition:
-            datapack_definitions(z, "", lambda rec: emit_definition({"dataVersion": None, **rec}))
-        for pf, line in datapack_functions(z, ""):
-            emit({"dataVersion": None, "packFormatRange": pf, "source": "fn", "cmd": line})
+        scan_datapacks(z, "", None, emit, emit_definition)
         return
     for n in names:
         if n.lower().endswith(".zip") and "resource" not in n.lower():

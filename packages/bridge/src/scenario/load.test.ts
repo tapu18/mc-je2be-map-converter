@@ -82,5 +82,7 @@ it("reads the source version and its built-in packs, and keeps such a scenario o
   for (const bad of [{}, { version: "latest" }, { version: "1.20.4", enabledPacks: ["vanilla"] }, { version: "1.20.4", enabledPacks: ["file/pack"] }, { version: "1.20.4", enabledPacks: ["bundle", "bundle"] }]) {
     expect(() => loadScenarios(load(bad)), JSON.stringify(bad)).toThrow("enabledPacks");
   }
-  expect(() => loadScenarios(load(java, { players: ["bot"] }))).toThrow("players");
+  // Fake players need a Carpet build for that version (#1630)
+  expect(loadScenarios(load(java, { players: ["bot"] }))).toHaveLength(1);
+  expect(() => loadScenarios(load({ version: "1.21.4" }, { players: ["bot"] }))).toThrow("players");
 });

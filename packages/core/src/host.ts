@@ -3,6 +3,7 @@
 // （tools/build-runtime-host.ts がバンドルの入力を検査する）。runtime-host は core の内部パスを直接参照しない。
 export type { ItemBlocks, NbtPathNode, TextFormat } from "./command/arguments.ts";
 export { pistonCandidates, type PistonState } from "./features/block/piston.ts";
+export { vineCandidates, vineGrowth } from "./features/block/vine.ts";
 export { alsoMatched, sharesId } from "./features/block/shared-ids.ts";
 export { facings, loadedFacing, lostFacingFilter, rememberedFacing, type BlockValue, type HorizontalFacing, type FacingList, type RememberedBlocks } from "./features/block/remembered.ts";
 export { containerLockKey, lockFamily, lockTest, normalizeLock } from "./features/block_nbt/lock.ts";
@@ -68,7 +69,7 @@ export type { SignPlacement } from "./features/text/sign.ts";
 export { child, entityUuid, savedOnGround } from "./java/world.ts";
 export type { BlockReadMappings } from "./mappings/mappings.ts";
 export { blockReadLookup, OTHER_JAVA_BLOCK, type BlockReadTable, type CompactBlockReads } from "./mappings/block-reads.ts";
-export { nbt } from "./nbt/nbt.ts";
+export { nbt, unwrapListElement } from "./nbt/nbt.ts";
 export { bundledHostMembers } from "./runtime/host-profile.ts";
 export type { NbtCompound, NbtTag } from "./nbt/nbt.ts";
 export { chainLaunchPrefix } from "./runtime/command-chain.ts";
@@ -83,6 +84,8 @@ export type { InitPackData, ObjectiveData, ObjectiveEntry, PlacedEntity, SavedFo
 export { RESTORE_AREA_SIDE } from "./runtime/init-pack.ts";
 export type { CommandResult, ExecutionResult } from "./runtime/index.ts";
 export { copyNbt, equalNbt, mergeNbt, nbtOrigin, setNbtOrigin, removeNbtPath, setNbtPath } from "./runtime/nbt-mutation.ts";
+export type { ListOptions } from "./runtime/nbt-mutation.ts";
+export { storageLists } from "./features/storage/runtime.ts";
 export { getNbtPath, matchesNbt } from "./runtime/nbt-path.ts";
 export { matchesItem } from "./runtime/item-predicate.ts";
 export type { EquippedItem, ItemTest } from "./runtime/item-predicate.ts";

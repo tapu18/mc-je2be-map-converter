@@ -1,0 +1,63 @@
+{
+  "java": "1.21.5",
+  "state": {
+    "scores": {
+      "t": {
+        "#back_ok": 1,
+        "#back": 1,
+        "#append": 1,
+        "#set_ok": 1,
+        "#set": 1,
+        "#append_ok": 1,
+        "#same": 0,
+        "#same_ok": 0
+      }
+    },
+    "storage": {
+      "t:o": {
+        "set": {
+          "components": {
+            "minecraft:lore": [
+              "new",
+              "two"
+            ]
+          },
+          "count": 1,
+          "id": "minecraft:iron_sword"
+        },
+        "start": {
+          "components": {
+            "minecraft:lore": [
+              "one",
+              "two"
+            ]
+          },
+          "count": 1,
+          "id": "minecraft:iron_sword"
+        },
+        "back": {
+          "components": {
+            "minecraft:lore": [
+              "new",
+              "again",
+              "end"
+            ]
+          },
+          "count": 1,
+          "id": "minecraft:iron_sword"
+        },
+        "append": {
+          "components": {
+            "minecraft:lore": [
+              "new",
+              "two",
+              "end"
+            ]
+          },
+          "count": 1,
+          "id": "minecraft:iron_sword"
+        }
+      }
+    }
+  }
+}

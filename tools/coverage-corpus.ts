@@ -127,7 +127,7 @@ export function reportCorpus(input: string, definitionsInput: string | undefined
       if (reasons.some(isStage1)) tally.stage1++;
       for (const reason of new Set(reasons)) tally.reasons.set(reason, (tally.reasons.get(reason) ?? 0) + 1);
     }
-    console.log("\n定義（predicate・進捗、行数とは別の分母。全ファイルを各1件、パック有効化・上書き・参照解決は未検証）\n\n| 作品 | 定義数 | 評価できない定義 | うち段階1の受け持ち |\n| --- | ---: | ---: | ---: |");
+    console.log("\n定義（predicate・進捗、行数とは別の分母。版が読むファイルを各1件、パック有効化・パック間の上書き・参照解決は未検証）\n\n| 作品 | 定義数 | 評価できない定義 | うち段階1の受け持ち |\n| --- | ---: | ---: | ---: |");
     for (const [n, t] of [...definitions].sort(([a], [b]) => a - b)) console.log(`| map-${n} | ${t.total} | ${t.unsupported} | ${t.stage1} |`);
     console.log("\n| 作品 | 定義の理由 | 受け持ち | 件数 |\n| --- | --- | --- | ---: |");
     for (const [n, t] of [...definitions].sort(([a], [b]) => a - b)) for (const [reason, count] of [...t.reasons].sort(([a], [b]) => a.localeCompare(b))) console.log(`| map-${n} | ${runtimeReasons[reason][0]} | ${ownership(reason)} | ${count} |`);
