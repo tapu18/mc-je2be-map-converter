@@ -21,6 +21,8 @@ export const KNOWN_DIFFERENCES: readonly KnownDifference[] = [
   { issue: 1647, legacy: true, matches: d => d.kind === "silent" && d.response.includes("An unexpected error occurred trying to execute that command") },
   // 範囲外の insert に失敗した空のリストが要素の型を覚え、Java だけが後の値を拒む
   { issue: 1648, legacy: true, matches: d => d.kind === "silent" && d.afterFailedInsert && d.fields.storage?.[0] === d.before },
+  // 途中のフィルタが、対象を作ったことで一致しなくなり、中核だけが値を足せない
+  { issue: 1649, matches: d => d.kind === "silent" && d.detail === "nothing changed" && d.fields.success?.[0] === "1" && /^data modify storage \S+ .*\{.* (append|prepend|insert) /.test(d.command) },
 ];
 
 /** 除外に当たる Issue の番号。当たらなければ undefined で、新しい差として扱う。 */

@@ -59,6 +59,13 @@ it("exits with 0 only when every difference is a known one", () => {
   expect(classify([...known, ...fresh], "snbt")).toEqual({ known: new Map([[553, 1]]), fresh, exitCode: 1 });
 });
 
+it("knows a filter that stops matching once the target list is made, but not a plain path", () => {
+  const append = (path: string) => comparer.compare(sequence(["data merge storage fz:s0 {b:{c:[]}}", `data modify storage fz:s0 ${path} append value 1`]),
+    [java(1, 1, "{b: {c: []}}"), java(1, 1, "{b: {c: [{s: [2]}]}}")]);
+  expect(classify(append("b{c:[]}.c[].s"), "snbt")).toEqual({ known: new Map([[1649, 1]]), fresh: [], exitCode: 0 });
+  expect(classify(append("b.c[].s"), "snbt")).toMatchObject({ exitCode: 1 });
+});
+
 it("knows the differences of an older Java only there", () => {
   const minimum = legacy.compare(sequence(["data merge storage fz:s0 {a:-3000000000L}", "data get storage fz:s0 a"]),
     [java(1, 1, "{a: -3000000000L}"), java(2147483647, 1, "{a: -3000000000L}")]);
