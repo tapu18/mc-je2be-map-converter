@@ -18,6 +18,7 @@ import { createManagerRun } from './agent-runner/manager-run.ts';
 import { dependencies, hasLabel, isWorkerDependencyBlocked } from './agent-runner/policy.ts';
 import { WorkerPool } from './agent-runner/pool.ts';
 import { command } from './agent-runner/process.ts';
+import { createQuarantine } from './agent-runner/quarantine.ts';
 import { createReview } from './agent-runner/review.ts';
 import { RESTART_EXIT_CODE } from './agent-runner/self-update.ts';
 import { codeAt, createSelfUpdate } from './agent-runner/self-update-run.ts';
@@ -103,6 +104,7 @@ function createTick(context: Context, github: GitHub, store: Store, startupCode:
   const baseCi = createBaseCi(context, github, store);
   const fullCi = createFullCi(context, github, store);
   const converterOs = createConverterOs(context, github, store);
+  const quarantine = createQuarantine(context, github, store, baseCi);
   const worker = createWorker(context, github, store, limits);
   const review = createReview(context, github, store, baseCi, worker);
   const runManager = createManagerRun(context, github, store, limits);
@@ -123,7 +125,7 @@ function createTick(context: Context, github: GitHub, store: Store, startupCode:
     const day = new Date().toISOString().slice(0, 10);
     if (day !== state.day) { state.day = day; state.runs = 0; await save(); }
     await unblockUnclaimed(context, github, state);
-    if (config.autoMerge) { await baseCi.refresh(); await fullCi.refresh(); await converterOs.refresh(); }
+    if (config.autoMerge) { await baseCi.refresh(); await fullCi.refresh(); await converterOs.refresh(); await quarantine.refresh(); }
     const manager = await runManager(false, pool.busy);
     if (manager === 'waiting') hold ??= 'PM の起動待ち';
     else if (manager) return false;
