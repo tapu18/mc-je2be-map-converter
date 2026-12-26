@@ -8,7 +8,7 @@ import { appendFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readd
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { AXES, axisConfig, canaryServerJobs, isAxis, selectAxes, selectBedrockBeta, selectCarpet, type Axis, type CarpetRelease, type Detected, type FabricVersion } from "./version-canary-select.ts";
-import { get } from "./version-canary-fetch.ts";
+import { compareGeyserFiles, get } from "./version-canary-fetch.ts";
 import { formatOutcomes, skippedOutcomes } from "./version-canary-report.ts";
 import { carpetVersionMismatches, geyserSeriesMismatches } from "./version-series.ts";
 import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
@@ -109,13 +109,7 @@ async function detect(): Promise<void> {
   const geyserHead = await json(`https://api.github.com/repos/${geyserRepo}/commits/${encodeURIComponent(geyserBranch)}`);
   const geyserLatest = geyserHead.sha as string;
   if (!/^[a-f0-9]{40}$/.test(geyserLatest)) throw new Error("Geyser latest revision missing");
-  const geyserFiles: Record<string, { changed: boolean; pinnedSha256: string; latestSha256: string }> = {};
-  for (const name of ["blocks.nbt", "items.json", "sounds.json", "particles.json", "LICENSE"] as const) {
-    // compare API のファイル一覧は 300 件で切れるため、内容のハッシュで比べる。
-    const bytes = await get(`https://raw.githubusercontent.com/${geyserRepo}/${geyserLatest}/${name}`);
-    const latestSha256 = createHash("sha256").update(bytes).digest("hex");
-    geyserFiles[name] = { changed: latestSha256 !== GEYSER_SOURCE.sha256[name], pinnedSha256: GEYSER_SOURCE.sha256[name], latestSha256 };
-  }
+  const geyserFiles = await compareGeyserFiles(geyserLatest);
   const geyser = {
     pinned: { revision: GEYSER_SOURCE.revision, javaVersion: GEYSER_SOURCE.javaVersion, bedrockVersion: GEYSER_SOURCE.bedrockVersion },
     latest: { revision: geyserLatest, date: geyserHead.commit?.committer?.date as string | undefined, message: (geyserHead.commit?.message as string | undefined)?.split("\n", 1)[0] },

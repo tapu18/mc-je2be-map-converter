@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import { get } from "./version-canary-fetch.ts";
+import { compareGeyserFiles, get } from "./version-canary-fetch.ts";
+import { GEYSER_SOURCE } from "../packages/converter/src/geyser-source.ts";
 
 const url = "https://raw.githubusercontent.com/GeyserMC/mappings/revision/items.json";
 const status = (code: number, headers: Record<string, string> = {}) => () => new Response("", { status: code, headers });
@@ -59,4 +60,20 @@ it("sends the token only to the GitHub API, on every attempt", async () => {
     fetcher.mock.calls.map(([, init]) => init.headers.get("authorization"));
   expect(authorization((await getWith([status(503)], "https://api.github.com/repos/a/b")).fetcher)).toEqual(["Bearer secret", "Bearer secret"]);
   expect(authorization((await getWith([])).fetcher)).toEqual([null]);
+});
+
+it("does not download the Geyser files when the latest revision is the pinned one", async () => {
+  const fetcher = vi.fn(status(503));
+  vi.stubGlobal("fetch", fetcher);
+  const files = await compareGeyserFiles(GEYSER_SOURCE.revision);
+  expect(fetcher).not.toHaveBeenCalled();
+  expect(Object.values(files).map(file => file.changed)).toEqual([false, false, false, false, false]);
+});
+
+it("compares the Geyser files by content when the revision differs", async () => {
+  const fetcher = vi.fn(async (_url: string) => new Response("changed"));
+  vi.stubGlobal("fetch", fetcher);
+  const files = await compareGeyserFiles("0".repeat(40));
+  expect(fetcher).toHaveBeenCalledTimes(5);
+  expect(files["blocks.nbt"]).toMatchObject({ changed: true, pinnedSha256: GEYSER_SOURCE.sha256["blocks.nbt"] });
 });
