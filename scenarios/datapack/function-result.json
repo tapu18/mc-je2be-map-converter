@@ -1,0 +1,469 @@
+{
+  "description": "関数・関数タグの結果の、Java の版による違いを確かめる（#1666）。1.20.2 以前は return のない関数も実行数を返し、1.20.3 以降は結果を返さない。空の関数、失敗する行、入れ子、return のある関数、混在するタグ、関数の中から呼んだときの store と行の順、マクロを並べる。store 先の呼ぶ前の値は -5",
+  "setup": [
+    "scoreboard objectives add r dummy",
+    "scoreboard players set #one r 1",
+    "scoreboard players set #nest_ret_twice r -5",
+    "scoreboard players set #nest_ret_twice_s r -5",
+    "scoreboard players set #nest_ret_own r -5",
+    "scoreboard players set #nest_ret_own_s r -5",
+    "scoreboard players set #nest_ret_deep r -5",
+    "scoreboard players set #nest_ret_deep_s r -5",
+    "scoreboard players set #nest_macro_missing r -5",
+    "scoreboard players set #nest_macro_missing_s r -5",
+    "scoreboard players set #last_value r -5",
+    "scoreboard players set #last_value_s r -5",
+    "scoreboard players set #spy r -5",
+    "scoreboard players set #spy_s r -5",
+    "scoreboard players set #two r -5",
+    "scoreboard players set #two_s r -5",
+    "scoreboard players set #empty r -5",
+    "scoreboard players set #empty_s r -5",
+    "scoreboard players set #failing r -5",
+    "scoreboard players set #failing_s r -5",
+    "scoreboard players set #forks r -5",
+    "scoreboard players set #forks_s r -5",
+    "scoreboard players set #nest r -5",
+    "scoreboard players set #nest_s r -5",
+    "scoreboard players set #nest_deep r -5",
+    "scoreboard players set #nest_deep_s r -5",
+    "scoreboard players set #nest_execute r -5",
+    "scoreboard players set #nest_execute_s r -5",
+    "scoreboard players set #nest_forks r -5",
+    "scoreboard players set #nest_forks_s r -5",
+    "scoreboard players set #nest_tag r -5",
+    "scoreboard players set #nest_tag_s r -5",
+    "scoreboard players set #nest_empty r -5",
+    "scoreboard players set #nest_empty_s r -5",
+    "scoreboard players set #ret5 r -5",
+    "scoreboard players set #ret5_s r -5",
+    "scoreboard players set #ret0 r -5",
+    "scoreboard players set #ret0_s r -5",
+    "scoreboard players set #ret_if r -5",
+    "scoreboard players set #ret_if_s r -5",
+    "scoreboard players set #ret_unless r -5",
+    "scoreboard players set #ret_unless_s r -5",
+    "scoreboard players set #nest_ret r -5",
+    "scoreboard players set #nest_ret_s r -5",
+    "scoreboard players set #nest_ret_last r -5",
+    "scoreboard players set #nest_ret_last_s r -5",
+    "scoreboard players set #tag_pair r -5",
+    "scoreboard players set #tag_pair_s r -5",
+    "scoreboard players set #tag_single r -5",
+    "scoreboard players set #tag_single_s r -5",
+    "scoreboard players set #tag_mixed r -5",
+    "scoreboard players set #tag_mixed_s r -5",
+    "scoreboard players set #tag_returns r -5",
+    "scoreboard players set #tag_returns_s r -5",
+    "scoreboard players set #tag_none r -5",
+    "scoreboard players set #tag_none_s r -5",
+    "scoreboard players set #tag_zeros r -5",
+    "scoreboard players set #tag_zeros_s r -5",
+    "scoreboard players set #tag_empties r -5",
+    "scoreboard players set #tag_empties_s r -5",
+    "scoreboard players set #tag_values r -5",
+    "scoreboard players set #tag_values_s r -5",
+    "scoreboard players set #inner r -5",
+    "scoreboard players set #inner_s r -5",
+    "scoreboard players set #inner_ret r -5",
+    "scoreboard players set #inner_ret_s r -5",
+    "scoreboard players set #inner_tag r -5",
+    "scoreboard players set #inner_tag_s r -5",
+    "scoreboard players set #macro r -5",
+    "scoreboard players set #macro_s r -5",
+    "scoreboard players set #macro_missing r -5",
+    "scoreboard players set #macro_missing_s r -5",
+    "scoreboard players set #as_forks r -5",
+    "scoreboard players set #as_forks_s r -5",
+    "scoreboard players set #inner_spy r -5",
+    "scoreboard players set #inner_spy_s r -5",
+    "scoreboard players set #inner_empty r -5",
+    "scoreboard players set #inner_empty_s r -5",
+    "scoreboard players set #inner_nest_ret r -5",
+    "scoreboard players set #inner_nest_ret_s r -5",
+    "scoreboard players set #inner_ret_if r -5",
+    "scoreboard players set #inner_ret_if_s r -5",
+    "scoreboard players set #inner_ret_unless r -5",
+    "scoreboard players set #inner_ret_unless_s r -5",
+    "scoreboard players set #inner_last_fails r -5",
+    "scoreboard players set #inner_last_fails_s r -5",
+    "scoreboard players set #inner_last_unless r -5",
+    "scoreboard players set #inner_last_unless_s r -5",
+    "scoreboard players set #inner_last_condition r -5",
+    "scoreboard players set #inner_last_condition_s r -5",
+    "scoreboard players set #inner_last_forks r -5",
+    "scoreboard players set #inner_last_forks_s r -5",
+    "scoreboard players set #inner_last_empty r -5",
+    "scoreboard players set #inner_last_empty_s r -5",
+    "scoreboard players set #inner_last_nested r -5",
+    "scoreboard players set #inner_last_nested_s r -5",
+    "scoreboard players set #inner_last_store r -5",
+    "scoreboard players set #inner_last_store_s r -5",
+    "scoreboard players set #inner_tag_values r -5",
+    "scoreboard players set #inner_tag_values_s r -5",
+    "scoreboard players set #inner_tag_none r -5",
+    "scoreboard players set #inner_tag_none_s r -5",
+    "scoreboard players set #inner_macro r -5",
+    "scoreboard players set #inner_macro_s r -5",
+    "scoreboard players set #inner_macro_missing r -5",
+    "scoreboard players set #inner_macro_missing_s r -5",
+    "scoreboard players set #inner_forks r -5",
+    "scoreboard players set #inner_forks_s r -5",
+    "data modify storage t:result stored set value -5",
+    "data modify storage t:result trace set value []",
+    "summon marker 8 -50 8 {Tags:[\"t_fork\"]}",
+    "summon marker 9 -50 8 {Tags:[\"t_fork\"]}"
+  ],
+  "datapack": {
+    "functions": {
+      "t:two": [
+        "scoreboard players add #runs_two r 1",
+        "scoreboard players add #runs_two r 1"
+      ],
+      "t:three": [
+        "scoreboard players add #runs_three r 1",
+        "scoreboard players add #runs_three r 1",
+        "scoreboard players add #runs_three r 1"
+      ],
+      "t:empty": [
+        "# no command"
+      ],
+      "t:failing": [
+        "scoreboard players add #runs_failing r 1",
+        "tag @e[tag=t_missing] add t_x",
+        "execute if score #one r matches 2 run scoreboard players add #runs_failing r 1"
+      ],
+      "t:forks": [
+        "execute as @e[tag=t_fork] run scoreboard players add #runs_forks r 1"
+      ],
+      "t:nest": [
+        "function t:two",
+        "scoreboard players add #runs_nest r 1"
+      ],
+      "t:nest_deep": [
+        "function t:nest"
+      ],
+      "t:nest_execute": [
+        "execute if score #one r matches 1 run function t:two",
+        "execute if score #one r matches 2 run function t:two"
+      ],
+      "t:nest_forks": [
+        "execute as @e[tag=t_fork] run function t:two"
+      ],
+      "t:nest_tag": [
+        "function #t:pair"
+      ],
+      "t:nest_empty": [
+        "function t:empty"
+      ],
+      "t:ret5": [
+        "scoreboard players add #runs_ret5 r 1",
+        "return 5",
+        "scoreboard players add #runs_ret5_after r 1"
+      ],
+      "t:ret0": [
+        "return 0"
+      ],
+      "t:ret_if": [
+        "execute if score #one r matches 1 run return 7",
+        "scoreboard players add #runs_ret_if_after r 1"
+      ],
+      "t:ret_unless": [
+        "execute if score #one r matches 2 run return 7",
+        "scoreboard players add #runs_ret_unless_after r 1"
+      ],
+      "t:nest_ret": [
+        "function t:ret5",
+        "scoreboard players add #runs_nest_ret_after r 1"
+      ],
+      "t:nest_ret_last": [
+        "scoreboard players add #runs_nest_ret_last r 1",
+        "function t:ret5"
+      ],
+      "t:inner": [
+        "execute store result score #inner r store success score #inner_s r run function t:two",
+        "scoreboard players operation #inner_seen r = #inner r"
+      ],
+      "t:inner_ret": [
+        "execute store result score #inner_ret r store success score #inner_ret_s r run function t:ret5",
+        "scoreboard players operation #inner_ret_seen r = #inner_ret r"
+      ],
+      "t:inner_tag": [
+        "execute store result score #inner_tag r store success score #inner_tag_s r run function #t:mixed"
+      ],
+      "t:nest_ret_twice": [
+        "function t:ret5",
+        "function t:ret_if"
+      ],
+      "t:nest_ret_own": [
+        "function t:ret5",
+        "return 3"
+      ],
+      "t:nest_ret_deep": [
+        "function t:nest_ret",
+        "scoreboard players add #runs_nest_ret_deep r 1"
+      ],
+      "t:nest_macro_missing": [
+        "function t:macro {m:3}",
+        "scoreboard players add #runs_nest_macro_missing r 1"
+      ],
+      "t:spy": [
+        "scoreboard players set #v r 42",
+        "scoreboard players operation #spy_seen r = #spy r",
+        "scoreboard players set #v r 43"
+      ],
+      "t:inner_spy": [
+        "execute store result score #inner_spy r store success score #inner_spy_s r run function t:inner_spy_leaf"
+      ],
+      "t:inner_spy_leaf": [
+        "scoreboard players operation #inner_spy_first r = #inner_spy r",
+        "scoreboard players set #v r 42",
+        "scoreboard players operation #inner_spy_seen r = #inner_spy r",
+        "scoreboard players set #v r 43"
+      ],
+      "t:last_value": [
+        "scoreboard players add #runs_last r 1",
+        "scoreboard players set #v r 44"
+      ],
+      "t:last_fails": [
+        "scoreboard players set #v r 44",
+        "tag @e[tag=t_missing] add t_x"
+      ],
+      "t:last_unless": [
+        "scoreboard players set #v r 44",
+        "execute if score #one r matches 2 run scoreboard players set #v r 45"
+      ],
+      "t:last_condition": [
+        "scoreboard players set #v r 44",
+        "execute if score #one r matches 1"
+      ],
+      "t:last_forks": [
+        "scoreboard players set #fork_v r 0",
+        "execute as @e[tag=t_fork] run scoreboard players add #fork_v r 7"
+      ],
+      "t:last_empty": [
+        "scoreboard players set #v r 44",
+        "function t:empty"
+      ],
+      "t:last_nested": [
+        "scoreboard players set #v r 44",
+        "function t:last_value"
+      ],
+      "t:last_store": [
+        "execute store result score #last_store_own r run scoreboard players set #v r 46"
+      ],
+      "t:inner_all": [
+        "execute store result score #inner_empty r store success score #inner_empty_s r run function t:empty",
+        "execute store result score #inner_nest_ret r store success score #inner_nest_ret_s r run function t:nest_ret",
+        "execute store result score #inner_ret_if r store success score #inner_ret_if_s r run function t:ret_if",
+        "execute store result score #inner_ret_unless r store success score #inner_ret_unless_s r run function t:ret_unless",
+        "execute store result score #inner_last_fails r store success score #inner_last_fails_s r run function t:last_fails",
+        "execute store result score #inner_last_unless r store success score #inner_last_unless_s r run function t:last_unless",
+        "execute store result score #inner_last_condition r store success score #inner_last_condition_s r run function t:last_condition",
+        "execute store result score #inner_last_forks r store success score #inner_last_forks_s r run function t:last_forks",
+        "execute store result score #inner_last_empty r store success score #inner_last_empty_s r run function t:last_empty",
+        "execute store result score #inner_last_nested r store success score #inner_last_nested_s r run function t:last_nested",
+        "execute store result score #inner_last_store r store success score #inner_last_store_s r run function t:last_store",
+        "execute store result score #inner_tag_values r store success score #inner_tag_values_s r run function #t:values",
+        "execute store result score #inner_tag_none r store success score #inner_tag_none_s r run function #t:none",
+        "execute store result score #inner_macro r store success score #inner_macro_s r run function t:macro {n:3}",
+        "execute store result score #inner_macro_missing r store success score #inner_macro_missing_s r run function t:macro {m:3}",
+        "execute store result score #inner_forks r store success score #inner_forks_s r as @e[tag=t_fork] run function t:last_value"
+      ],
+      "t:trace_leaf": [
+        "data modify storage t:result trace append value \"leaf1\"",
+        "data modify storage t:result trace append value \"leaf2\""
+      ],
+      "t:trace": [
+        "data modify storage t:result trace append value \"before\"",
+        "execute as @e[tag=t_fork] run function t:trace_leaf",
+        "data modify storage t:result trace append value \"after\""
+      ],
+      "t:macro": [
+        "$scoreboard players add #runs_macro r $(n)",
+        "scoreboard players add #runs_macro_plain r 1"
+      ]
+    },
+    "functionTags": {
+      "t:pair": {
+        "values": [
+          "t:two",
+          "t:three"
+        ]
+      },
+      "t:single": {
+        "values": [
+          "t:two"
+        ]
+      },
+      "t:mixed": {
+        "values": [
+          "t:two",
+          "t:ret5"
+        ]
+      },
+      "t:returns": {
+        "values": [
+          "t:ret5",
+          "t:ret_if"
+        ]
+      },
+      "t:none": {
+        "values": []
+      },
+      "t:zeros": {
+        "values": [
+          "t:two",
+          "t:ret0"
+        ]
+      },
+      "t:empties": {
+        "values": [
+          "t:empty",
+          "t:empty"
+        ]
+      },
+      "t:values": {
+        "values": [
+          "t:last_value",
+          "t:last_condition"
+        ]
+      }
+    }
+  },
+  "actions": [
+    {
+      "run": "execute store result score #nest_ret_twice r store success score #nest_ret_twice_s r run function t:nest_ret_twice"
+    },
+    {
+      "run": "execute store result score #nest_ret_own r store success score #nest_ret_own_s r run function t:nest_ret_own"
+    },
+    {
+      "run": "execute store result score #nest_ret_deep r store success score #nest_ret_deep_s r run function t:nest_ret_deep"
+    },
+    {
+      "run": "execute store result score #nest_macro_missing r store success score #nest_macro_missing_s r run function t:nest_macro_missing"
+    },
+    {
+      "run": "execute store result score #last_value r store success score #last_value_s r run function t:last_value"
+    },
+    {
+      "run": "execute store result score #spy r store success score #spy_s r run function t:spy"
+    },
+    {
+      "run": "execute store result score #two r store success score #two_s r run function t:two"
+    },
+    {
+      "run": "execute store result score #empty r store success score #empty_s r run function t:empty"
+    },
+    {
+      "run": "execute store result score #failing r store success score #failing_s r run function t:failing"
+    },
+    {
+      "run": "execute store result score #forks r store success score #forks_s r run function t:forks"
+    },
+    {
+      "run": "execute store result score #nest r store success score #nest_s r run function t:nest"
+    },
+    {
+      "run": "execute store result score #nest_deep r store success score #nest_deep_s r run function t:nest_deep"
+    },
+    {
+      "run": "execute store result score #nest_execute r store success score #nest_execute_s r run function t:nest_execute"
+    },
+    {
+      "run": "execute store result score #nest_forks r store success score #nest_forks_s r run function t:nest_forks"
+    },
+    {
+      "run": "execute store result score #nest_tag r store success score #nest_tag_s r run function t:nest_tag"
+    },
+    {
+      "run": "execute store result score #nest_empty r store success score #nest_empty_s r run function t:nest_empty"
+    },
+    {
+      "run": "execute store result score #ret5 r store success score #ret5_s r run function t:ret5"
+    },
+    {
+      "run": "execute store result score #ret0 r store success score #ret0_s r run function t:ret0"
+    },
+    {
+      "run": "execute store result score #ret_if r store success score #ret_if_s r run function t:ret_if"
+    },
+    {
+      "run": "execute store result score #ret_unless r store success score #ret_unless_s r run function t:ret_unless"
+    },
+    {
+      "run": "execute store result score #nest_ret r store success score #nest_ret_s r run function t:nest_ret"
+    },
+    {
+      "run": "execute store result score #nest_ret_last r store success score #nest_ret_last_s r run function t:nest_ret_last"
+    },
+    {
+      "run": "execute store result score #tag_pair r store success score #tag_pair_s r run function #t:pair"
+    },
+    {
+      "run": "execute store result score #tag_single r store success score #tag_single_s r run function #t:single"
+    },
+    {
+      "run": "execute store result score #tag_mixed r store success score #tag_mixed_s r run function #t:mixed"
+    },
+    {
+      "run": "execute store result score #tag_returns r store success score #tag_returns_s r run function #t:returns"
+    },
+    {
+      "run": "execute store result score #tag_none r store success score #tag_none_s r run function #t:none"
+    },
+    {
+      "run": "execute store result score #tag_zeros r store success score #tag_zeros_s r run function #t:zeros"
+    },
+    {
+      "run": "execute store result score #tag_empties r store success score #tag_empties_s r run function #t:empties"
+    },
+    {
+      "run": "execute store result score #tag_values r store success score #tag_values_s r run function #t:values"
+    },
+    {
+      "run": "function t:inner"
+    },
+    {
+      "run": "function t:inner_ret"
+    },
+    {
+      "run": "function t:inner_tag"
+    },
+    {
+      "run": "function t:inner_spy"
+    },
+    {
+      "run": "function t:inner_all"
+    },
+    {
+      "run": "function t:trace"
+    },
+    {
+      "run": "execute store result score #macro r store success score #macro_s r run function t:macro {n:3}"
+    },
+    {
+      "run": "execute store result score #macro_missing r store success score #macro_missing_s r run function t:macro {m:3}"
+    },
+    {
+      "run": "execute store result score #as_forks r store success score #as_forks_s r as @e[tag=t_fork] run function t:two"
+    },
+    {
+      "run": "execute store result storage t:result stored int 1 run function t:two"
+    }
+  ],
+  "observe": {
+    "scores": [
+      "r"
+    ],
+    "storage": [
+      "t:result"
+    ]
+  },
+  "bedrockRuntime": "actions",
+  "requiredObservations": [
+    "scores.r",
+    "storage.t:result"
+  ]
+}

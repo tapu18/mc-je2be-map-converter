@@ -18,7 +18,7 @@ import type { ExecutionResult } from "./index.ts";
 import type { NbtTag } from "../nbt/nbt.ts";
 import { equipmentTargetRejection, matchVirtualEntityPath, targetEntityType, unsupportedEntityCondition, unsupportedEntityWrite, writeVirtualEntity } from "../features/entity_nbt/virtual.ts";
 
-type Store = (outcome: ExecutionResult) => void;
+export type Store = (outcome: ExecutionResult) => void;
 export interface ExecuteBranch {
   context: ExecutionContext;
   stores: readonly Store[];
@@ -566,7 +566,7 @@ export function compileModifier(step: ExecuteStep, host?: ExecutionHost, textFor
   return modifiers.get(step.kind)?.(step, host, textFormat);
 }
 
-export function applyStores(branch: ExecuteBranch, outcome: Outcome): void {
+export function applyStores(branch: Pick<ExecuteBranch, "stores">, outcome: Outcome): void {
   if (isNoResult(outcome) || outcome.abandoned) return;
   for (let i = branch.stores.length - 1; i >= 0; i--) branch.stores[i]!(outcome);
 }
