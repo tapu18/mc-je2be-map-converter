@@ -497,6 +497,37 @@ it("reports the 1.20.4 item counts that the runtime cannot read or write (#1524)
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 
+it("reports the hands and armor of 1.20.4 that the runtime cannot write or show (#1571)", () => {
+  const stand = "@e[type=armor_stand,limit=1]", stick = '{id:"minecraft:stick",Count:1b}';
+  const lines = [
+    `data merge entity ${stand} {HandItems:[${stick},{}]}`,
+    `data merge entity ${stand} {HandItems:[${stick},${stick}]}`,
+    `data merge entity ${stand} {HandItems:[{id:"minecraft:stick",Count:1b,tag:{foo:1b}},{}]}`,
+    `data merge entity @e[type=cow,limit=1] {HandItems:[${stick},{}]}`,
+    `data merge entity ${stand} {HandItems:[${stick},{}],NoGravity:1b}`,
+    `data modify entity ${stand} HandItems[0] set value {id:"minecraft:stick",Count:1b,tag:{HideFlags:1}}`,
+    `tellraw @a {"nbt":"HandItems[{id:\\"minecraft:stick\\"}].Count","entity":"${stand}"}`,
+    `tellraw @a {"nbt":"HandItems[0].Count","entity":"${stand}"}`,
+    'tellraw @a {"nbt":"Items[0].Count","entity":"@e[type=chest_minecart,limit=1]"}',
+    `summon zombie ~ ~ ~ {HandItems:[${stick},{}]}`,
+    'summon zombie ~ ~ ~ {HandItems:[{id:"minecraft:stick",Count:1b,tag:{foo:1b}},{}]}',
+  ];
+  const world = packWorld([["one", 26, "functions", { "a.mcfunction": `${lines.join("\n")}\n` }]], 3700);
+  try {
+    const {diagnostics} = collectDatapacks(world, {mappings, blocksJson: ""}).report;
+    expect(diagnostics.map(({path, error}) => [path.split(":")[1], error])).toEqual([
+      ["2", expect.stringContaining("HandItems: only one slot can change")],
+      ["3", expect.stringContaining("HandItems: only the id and count")],
+      ["4", expect.stringContaining("HandItems: the runtime has no slots to write on minecraft:cow")],
+      ["5", expect.stringContaining("mixed-field item merges")],
+      ["6", expect.stringContaining("HandItems: only the id and count")],
+      ["8", expect.stringContaining("HandItems: the runtime reads a field of a slot only through a filter with the item id")],
+      ["9", expect.stringContaining("entity NBT path Items[0].Count is not supported")],
+      ["11", expect.stringContaining("equipment.Mainhand")],
+    ]);
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
 it("judges equipment conditions by the target's type and warns when the type is open (#1180)", () => {
   const components = 'equipment.mainhand.components."minecraft:custom_data"{id:"memo"}', probe = 'equipment.mainhand{id:"minecraft:paper"}.count';
   const lines = [
@@ -648,6 +679,32 @@ it("warns at macro lines that fail for every value of their holes, and not at th
     expect(result.report.diagnostics).toEqual(reported.map(([command, reason], i) =>
       ({pack: "one", path: `data/demo/function/a.mcfunction:${i + 1}`, reason, command, error: expect.any(String)})));
     expect(result.report.diagnostics.map(d => classifyReason("datapack", d.reason)?.code)).toEqual(reported.map(([, , code]) => code));
+  } finally { rmSync(world, {recursive: true, force: true}); }
+});
+
+it("prepares the falling block of macro lines that fix it, and reports the lines whose holes decide it (#1584)", () => {
+  const fixed = [
+    '$summon falling_block $(x).5 ~ ~ {BlockState:"minecraft:gold_block"}',
+    '$execute as @e[tag=$(tag)] run summon falling_block ~ ~ ~ {Tags:["$(tag)"],BlockState:{id:"gold_block"}}',
+    '$summon falling_block $(x).5 ~ ~ {Tags:["$(tag)"]}',
+  ];
+  const open = [
+    '$summon falling_block ~ ~ ~ {BlockState:"$(block)"}', '$summon falling_block ~ ~ ~ {BlockState:{id:"gold_block",properties:{axis:"$(axis)"}}}',
+    "$summon falling_block ~ ~ ~ $(nbt)", "$summon falling_block ~ ~ ~ {$(key):1b}",
+  ];
+  const unmapped = '$summon falling_block $(x).5 ~ ~ {BlockState:"minecraft:dirt"}';
+  const gold = {java: {id: "minecraft:gold_block", states: {}}, bedrock: {id: "minecraft:gold_block", states: {}}};
+  const world = packWorld([["one", 42, "function", {"a.mcfunction": [...fixed, ...open, unmapped].join("\n")}]]);
+  try {
+    const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [gold], items: []});
+    const {packs, report} = collectDatapacks(world, {mappings, blocksJson: ""});
+    expect(report.diagnostics.map(({command, reason}) => [command, classifyReason("datapack", reason)?.code])).toEqual([
+      ...open.map(line => [line, "DP_MACRO_ARGUMENT_TYPE"]), [unmapped, "DP_NATIVE_UNSUPPORTED"],
+    ]);
+    expect(report.diagnostics[0]!.reason).toContain("BlockState にマクロの値が入る");
+    expect(report.diagnostics.at(-1)!.error).toContain("minecraft:dirt");
+    const attached = packs[0]!.functions["demo:a"]!.map(line => line.includes("fallingBlock"));
+    expect(attached).toEqual([true, true, false, false, false, false, false, false]);
   } finally { rmSync(world, {recursive: true, force: true}); }
 });
 

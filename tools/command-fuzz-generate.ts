@@ -21,7 +21,7 @@ export const OBJECTIVES = ["f", "r"] as const;
 export const resultHolder = (index: number, step: number): string => `#r${index}.${step}`;
 export const successHolder = (index: number, step: number): string => `#s${index}.${step}`;
 
-class Random {
+export class Random {
   private state: number;
   constructor(seed: number, index: number) {
     this.state = (Math.imul(seed ^ 0x9e3779b9, 0x85ebca6b) ^ Math.imul(index + 1, 0xc2b2ae35)) >>> 0;
