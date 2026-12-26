@@ -10,14 +10,14 @@ export async function observeJavaPlayers(java: JavaServer, names: string[]): Pro
     const response = await java.exec(`data get entity ${name}`);
     const text = response.split(" has the following entity data: ")[1];
     if (!text) throw new Error(`Player observation failed: ${response}`);
-    const data = nbtToPlain(parseSnbt(text)) as {Inventory: {id: string; count: number}[]; XpLevel: number; respawn?: {pos: Vec3}};
+    const data = nbtToPlain(parseSnbt(text)) as {Inventory: {id: string; count?: number; Count?: number}[]; XpLevel: number; SpawnX?: number; SpawnY?: number; SpawnZ?: number; respawn?: {pos: Vec3}};
     if (!Number.isInteger(data.XpLevel) || !Array.isArray(data.Inventory)) throw new Error(`Invalid player state for ${name}`);
     const query = await java.exec(`experience query ${name} points`);
     const points = / has (\d+) experience points/.exec(query)?.[1];
     if (points === undefined) throw new Error(`Experience observation failed: ${query}`);
     const inventory: Record<string, number> = {};
-    for (const item of data.Inventory) inventory[item.id] = (inventory[item.id] ?? 0) + item.count;
-    out[name] = {inventory: Object.fromEntries(Object.entries(inventory).sort()), level: data.XpLevel, points: Number(points), spawn: data.respawn?.pos ?? null};
+    for (const item of data.Inventory) inventory[item.id] = (inventory[item.id] ?? 0) + (item.count ?? item.Count ?? 1);
+    out[name] = {inventory: Object.fromEntries(Object.entries(inventory).sort()), level: data.XpLevel, points: Number(points), spawn: data.respawn?.pos ?? (data.SpawnX === undefined ? null : [data.SpawnX, data.SpawnY!, data.SpawnZ!])};
   }
   return out;
 }

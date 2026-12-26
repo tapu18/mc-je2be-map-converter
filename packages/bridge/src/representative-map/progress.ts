@@ -14,10 +14,10 @@ const indicator = "minecraft:gold_block";
 const at = (pos: Vec3) => pos.join(" ");
 
 const rooms = [
-  { name: "Copper relay", wrong: [1, 2], delay: 60, mode: "replace" },
-  { name: "Slate relay", wrong: [4], delay: 48, mode: "append" },
-  { name: "Quartz relay", wrong: [2], delay: 56, mode: "replace" },
-  { name: "Archive relay", wrong: [2, 4], delay: 64, mode: "append" },
+  { name: "銅の継電室", wrong: [1, 2], delay: 60, mode: "replace" },
+  { name: "深層岩の継電室", wrong: [4], delay: 48, mode: "append" },
+  { name: "クォーツの継電室", wrong: [2], delay: 56, mode: "replace" },
+  { name: "書庫の継電室", wrong: [2, 4], delay: 64, mode: "append" },
 ] as const;
 
 function relay(index: number) {
@@ -95,7 +95,7 @@ function relay(index: number) {
   };
   const choices = [...wrong, 3, "cancel"] as const;
   const buttons: PlaytestButton[] = choices.map((choice, i) => ({
-    label: choice === "cancel" ? "Cancel" : `Send ${choice}`,
+    label: choice === "cancel" ? "取り消す" : `${choice} を送る`,
     pos: [55 + 2 * i, walk, z + 3],
     facing: "north",
   }));
@@ -131,7 +131,7 @@ function relay(index: number) {
     `fill 59 ${walk} ${z + 10} 61 ${walk + 1} ${z + 10} minecraft:polished_andesite`,
     `fill ${at(gate)} ${at(top)} ${closed}`,
     lamp("light_gray_wool"),
-    sign([58, walk, z + 1], "oak_sign[rotation=8]", [name, "Send the number", "of side walls", "plus the gate."]),
+    sign([58, walk, z + 1], "oak_sign[rotation=8]", [name, "左右の壁の数に", "門の数を足して", "その番号を送る"]),
     ...labels.flatMap(({ pos: [x, y, labelZ], label }) => [
       `setblock ${x} ${y} ${labelZ + 1} minecraft:smooth_stone`,
       sign([x, y, labelZ], "oak_wall_sign[facing=north]", [label, "", "", ""]),
