@@ -8,7 +8,7 @@ import { getNbtPath } from "../../runtime/nbt-path.ts";
 import { blockPosition } from "../../runtime/world.ts";
 import { nbt, type NbtCompound } from "../../nbt/nbt.ts";
 import { matchVirtualEntityPath } from "../entity_nbt/virtual.ts";
-import { dataGetResult, editNbt, executeStorageCommand, modificationValues, type SourceReader } from "../storage/runtime.ts";
+import { dataGetResult, editNbt, executeStorageCommand, modificationValues, storageLists, type SourceReader } from "../storage/runtime.ts";
 import { rollLoot } from "../loot/evaluate.ts";
 import { assessBlockNbt, blockNbtForm } from "./capability.ts";
 
@@ -93,7 +93,7 @@ export const blockNbtRuntime = {
     if (!host) return fail("unsupported block NBT: the host cannot write block entities");
     const written = nodes[3]?.value, literal = nodes.find(node => node.value?.kind === "nbt")?.value;
     return editContainer(host, context.dimension, blockPosition(form.target, ir.source, context, host),
-      root => editNbt(nodes, () => root, values), irTextFormat(ir), written?.kind === "nbtPath" ? written.path : undefined,
+      root => editNbt(nodes, () => root, values, storageLists(irTextFormat(ir))), irTextFormat(ir), written?.kind === "nbtPath" ? written.path : undefined,
       literal?.kind === "nbt" ? literal.bedrockBlocks : undefined);
   },
 };

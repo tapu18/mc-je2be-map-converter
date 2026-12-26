@@ -1,0 +1,148 @@
+{
+  "java": "26.3",
+  "state": {
+    "scores": {
+      "t": {
+        "#answer": 3,
+        "#ran_page": 2,
+        "#item_s1": 1,
+        "#cell_a_north": 7,
+        "#is_used": 1,
+        "#ran_cell": 4,
+        "#is_list_compound": 1,
+        "#turn_b": 2,
+        "#height_in": 1,
+        "#ran_drop": 2,
+        "#cell_b_north_east": 7,
+        "#own_a": 1,
+        "#index_last": 1,
+        "#turn_yaw": 90,
+        "#ran_mark": 3,
+        "#button_24": 1,
+        "#button_22": 1,
+        "#label_same": 0,
+        "#is_text_word": 1,
+        "#ran_label": 3,
+        "#ran_button": 3,
+        "#is_list_string": 1,
+        "#portals": 1,
+        "#turn_whole": 0,
+        "#used_c": 1,
+        "#height_out": 0,
+        "#ran_used": 3,
+        "#used_b": 0,
+        "#minus_zero": 1,
+        "#ran_height": 3,
+        "#is_page0": 1,
+        "#button_26": 0,
+        "#is_gage": 1,
+        "#is_pages": 2,
+        "#item_s0": 1,
+        "#is_list_double": 1,
+        "#ran_minus": 3,
+        "#index_again": 0,
+        "#path_nested": 1,
+        "#ran_paint": 3,
+        "#ran_path": 5,
+        "#ran_copy": 4,
+        "#ran_index": 4,
+        "#cell_b_north": 0,
+        "#cell_a_a_b": 0,
+        "#cell_a_north_east": 0,
+        "#index_range": 0,
+        "#cell_hit": 2,
+        "#minus_range": 0,
+        "#minus_two": 1,
+        "#copy_gem": 1,
+        "#path_unknown": 1,
+        "#used_a": 1,
+        "#ran_move": 3,
+        "#ran_item": 3,
+        "#is_copied": 1,
+        "#path_rotation": 1,
+        "#is_list_int": 1,
+        "#path_data": 1,
+        "#label_a": 1,
+        "#copy_iron": 1,
+        "#label_b": 1,
+        "#copy_absent": 0,
+        "#is_list": 5,
+        "#ran_append": 5,
+        "#ran_text": 2,
+        "#copy_name": 0,
+        "#height_same": 0,
+        "#ran_any": 1,
+        "#is_text_num": 1,
+        "#path_whole": 1,
+        "#turn_v": 5,
+        "#color": 2,
+        "#button_20": 1,
+        "#cell_b_a_b": 7,
+        "#index_first": 1,
+        "#is_text_quote": 0
+      }
+    },
+    "blocks": {
+      "20,-58,24": "minecraft:red_concrete",
+      "21,-58,24": "minecraft:cyan_concrete",
+      "22,-58,24": "minecraft:black_concrete",
+      "23,-58,24": "minecraft:air",
+      "24,-58,24": "minecraft:air",
+      "25,-58,24": "minecraft:air",
+      "26,-58,24": "minecraft:gold_block",
+      "20,-58,28": "minecraft:gold_block",
+      "21,-58,28": "minecraft:air",
+      "22,-58,28": "minecraft:air",
+      "23,-58,28": "minecraft:air",
+      "24,-58,28": "minecraft:air",
+      "25,-58,28": "minecraft:air",
+      "26,-58,28": "minecraft:air"
+    },
+    "entityPoses": {
+      "m0": {
+        "pos": [
+          40.5,
+          -58,
+          10.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "m1": {
+        "pos": [
+          42.5,
+          -58,
+          12.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "m2": {
+        "pos": [
+          48.5,
+          -58,
+          20.5
+        ],
+        "rot": [
+          0,
+          0
+        ]
+      },
+      "turn": {
+        "pos": [
+          30.5,
+          -58,
+          10.5
+        ],
+        "rot": [
+          0,
+          90
+        ]
+      }
+    }
+  }
+}
