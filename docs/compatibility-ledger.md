@@ -132,12 +132,12 @@ npm run setup:mappings
 npm run ledger:compatibility -- --out servers/compatibility
 ```
 
-コーパスを利用できる環境では #15 と同じ ZIP を読み取り、2つの非公開ファイルを一時ディレクトリに作る。
+コーパスを利用できる環境では、[許諾台帳](world-permissions.md)に登録した作品（`worlds/`）を読み取り、2つの非公開ファイルを一時ディレクトリに作る。今の台帳の頻度は #15 の 19 本の値なので、入力を替えて作り直すと頻度も変わる。反映するときは対象の作品数を書く（#1339）。
 
 ```sh
 npm run setup:grammars
 scratch=$(mktemp -d /tmp/je2be-ledger.XXXXXX)
-python3 -I scripts/survey_corpus.py /path/to/sample-map \
+python3 -I scripts/survey_corpus.py worlds \
   --commands "$scratch/commands.jsonl" --definitions "$scratch/definitions.jsonl" \
   > "$scratch/inventory.json"
 npm run ledger:compatibility -- --out "$scratch/generated" \

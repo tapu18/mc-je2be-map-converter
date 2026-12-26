@@ -4,7 +4,7 @@
 Read-only ZIP survey. Prints counts only; never publish source lines or map contents.
 Conservative: includes disabled packs/command blocks, ignores coordinates and branch
 feasibility, and follows literal function/tag calls (not dynamic macro arguments).
-Usage: python3 -I scripts/count_block_read_dependencies.py /path/to/sample-map
+Usage: python3 -I scripts/count_block_read_dependencies.py /path/to/worlds
 """
 import io
 import json

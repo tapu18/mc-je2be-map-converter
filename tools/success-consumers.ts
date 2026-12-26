@@ -1,6 +1,6 @@
 // 成否を後段が使い、同期評価できない委譲の命令を配布マップで数える（#168、#93 の判断2の材料）。
 // 使い方:
-//   node tools/success-consumers.ts <sample-map または ZIP ...> [--json <出力先>]
+//   node tools/success-consumers.ts <worlds または ZIP ...> [--json <出力先>]
 //
 // ZIP を一時ディレクトリに展開し（ワールドの level.dat・region・datapacks・data だけ）、変換器と同じ
 // collectDatapacks と prepareWorldCommands でチェーンを振り分ける。原本は読むだけで変更しない。
@@ -39,7 +39,7 @@ const pendingDecision = "#93 の判断待ち: 同期評価できない委譲の�
 const args = process.argv.slice(2);
 const jsonAt = args.indexOf("--json");
 const jsonOut = jsonAt >= 0 ? args.splice(jsonAt, 2)[1] : undefined;
-if (!args.length) throw new Error("usage: node tools/success-consumers.ts <sample-map または ZIP ...> [--json <出力先>]");
+if (!args.length) throw new Error("usage: node tools/success-consumers.ts <worlds または ZIP ...> [--json <出力先>]");
 const inputs = args;
 const zips = inputs.flatMap(input => statSync(input).isDirectory()
   ? readdirSync(input).filter(name => name.toLowerCase().endsWith(".zip")).sort().map(name => join(input, name)) : [input]);

@@ -454,7 +454,7 @@ export function markdown(report: Report, comparison?: ReturnType<typeof compare>
 }
 
 async function main() {
-  const {values} = parseArgs({options: {input: {type: "string", default: "sample-map"}, out: {type: "string"},
+  const {values} = parseArgs({options: {input: {type: "string", default: "worlds"}, out: {type: "string"},
     previous: {type: "string"}, player: {type: "boolean", default: false}, ticks: {type: "string", default: "600"}}});
   const ticks = Number(values.ticks);
   if (!values.out || !/^\d+$/.test(values.ticks) || ticks < 1 || ticks > 72_000) throw Error("invalid options");

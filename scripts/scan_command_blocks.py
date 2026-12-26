@@ -3,8 +3,8 @@
 
 Usage:
     python3 scripts/scan_command_blocks.py
-    python3 scripts/scan_command_blocks.py sample-map
-    python3 scripts/scan_command_blocks.py "sample-map/map-07.zip"
+    python3 scripts/scan_command_blocks.py worlds
+    python3 scripts/scan_command_blocks.py "worlds/<file>.zip"
 
 Requires only Python 3 standard library. Does not extract or modify input files.
 Nested world ZIPs are supported; resource-pack ZIPs are skipped.
@@ -147,7 +147,7 @@ def scan(z,label):
 def main():
  import argparse
  parser=argparse.ArgumentParser(description="Java版ワールドZIP内の全ディメンションを走査し、配置済みコマンドブロックを数えます。結果は1ワールド1行のJSONです。")
- parser.add_argument("inputs", nargs="*", default=["sample-map"], help="ZIPファイル、またはZIPを含むディレクトリ（既定: sample-map）")
+ parser.add_argument("inputs", nargs="*", default=["worlds"], help="ZIPファイル、またはZIPを含むディレクトリ（既定: worlds）")
  args=parser.parse_args()
  for source in args.inputs:
   source=Path(source)

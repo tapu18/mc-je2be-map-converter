@@ -2,7 +2,7 @@
 """JE配布ワールドZIPから、コマンドブロック（ブロックステート付き）とデータパック関数の統計を抽出する。
 
 Usage:
-    python3 scripts/extract_command_blocks.py [sample-map ...] > cbs.jsonl
+    python3 scripts/extract_command_blocks.py [worlds ...] > cbs.jsonl
 
 出力: 1ワールド1行のJSON Lines
     world        : "zip名!ワールドのパス"（Shift_JIS由来の文字化けは補正）
@@ -151,7 +151,7 @@ def scan(z, label):
 
 
 def main():
-    inputs = sys.argv[1:] or ["sample-map"]
+    inputs = sys.argv[1:] or ["worlds"]
     for src in map(Path, inputs):
         paths = sorted(src.glob("*.zip")) if src.is_dir() else [src]
         for p in paths:

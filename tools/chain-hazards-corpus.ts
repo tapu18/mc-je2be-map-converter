@@ -1,6 +1,6 @@
 // design.md 5.5 の静的な警告（#371）を配布マップで数える。
 // 使い方:
-//   node tools/chain-hazards-corpus.ts <sample-map または ZIP ...>
+//   node tools/chain-hazards-corpus.ts <worlds または ZIP ...>
 //
 // ZIP を一時ディレクトリに展開し（level.dat・region・datapacks・data だけ）、変換器と同じ
 // collectDatapacks と prepareWorldCommands で振り分けと警告を出す。原本は読むだけで変更しない。
@@ -22,7 +22,7 @@ const res = { commandsJson: join(reports, "commands.json"), blocksJson: join(rep
 const chunkerJar = join(root, "servers", "tools", `chunker-cli-${fixed.chunker.version}.jar`);
 
 const inputs = process.argv.slice(2);
-if (!inputs.length) throw new Error("usage: node tools/chain-hazards-corpus.ts <sample-map または ZIP ...>");
+if (!inputs.length) throw new Error("usage: node tools/chain-hazards-corpus.ts <worlds または ZIP ...>");
 const zips = inputs.flatMap(input => statSync(input).isDirectory()
   ? readdirSync(input).filter(name => name.toLowerCase().endsWith(".zip")).sort().map(name => join(input, name)) : [input]);
 const tables = JSON.parse(readFileSync(res.mappingsJson, "utf8")) as MappingTables;

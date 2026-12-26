@@ -2,7 +2,7 @@
 """ボタン・松明・雪・レールを置くコマンドと、向きに応じた支えのブロックを数える（#1235）。
 
 Read-only ZIP survey. マップ番号と件数だけを出す。コマンドの文面や座標は出さない。
-Usage: python3 -I scripts/count_unsupported_placements.py /path/to/sample-map [--details]
+Usage: python3 -I scripts/count_unsupported_placements.py /path/to/worlds [--details]
 
 - 絶対座標の行は、保存地形（オーバーワールドだけ）で支えの位置のブロックを見る。空気なら noSupport、上下どちらかだけのハーフブロックなら slab、
   チャンクがなければ unsaved。コマンドの実行時に支えがあるかは、noSupport と slab の行の前後を読んで確かめる

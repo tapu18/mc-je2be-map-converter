@@ -4,7 +4,7 @@
 Counts physical occurrences, not unique text or executions. Top-level tokens exclude
 quoted/NBT command strings. No function/dataflow/tag resolution or enabled-pack filter.
 Explicit types are syntax evidence, not proof a selector matches a live entity.
-Usage: python3 -I scripts/dump_commands.py /private/sample-map | python3 -I poc/entity-pitch/count_corpus.py
+Usage: python3 -I scripts/dump_commands.py worlds | python3 -I poc/entity-pitch/count_corpus.py
 """
 import collections
 import json

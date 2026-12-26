@@ -3,7 +3,7 @@
 
 変換器が展開するもの（region / entities の .mca のチャンク、gzip の .dat）だけを数える。マップ名は出さず連番にする。
 
-Usage: python3 -I scripts/measure_world_limits.py [sample-map]
+Usage: python3 -I scripts/measure_world_limits.py [worlds]
 """
 import io, struct, sys, zipfile, zlib
 from pathlib import Path
@@ -48,7 +48,10 @@ def worlds(z, depth=0):
 def main():
     print("world\tfiles\ttotalBytes\tmaxFileBytes\tmaxDatBytes\tmaxChunkBytes\tunreadable")
     peak, count = [0] * 5, 0
-    for path in sorted(Path(sys.argv[1] if len(sys.argv) > 1 else "sample-map").glob("*.zip")):
+    paths = sorted(Path(sys.argv[1] if len(sys.argv) > 1 else "worlds").glob("*.zip"))
+    if not paths:
+        sys.exit("no input archives")
+    for path in paths:
         with zipfile.ZipFile(path) as archive:
             for z, files in worlds(archive):
                 count += 1

@@ -1,5 +1,7 @@
 # 配布マップのコマンドの型（集計）
 
+> 調査用の 19 本の過去の記録。新しい調査は許諾済みの作品で行う（[設計 6章](design.md#6-検証)）。許諾作品 3 本の値と違いは [#1339 の集計](findings/14-コーパス追加調査-15-保存データの静的計数/1339-permitted-works-usage.md)。
+
 検証用マップ（M1、#46）に何を詰め込むかを頻度で決めるための集計（#45）。配布マップ19本（`sample-map/`、リポジトリにはない）から、コマンドを「型」に抽象化して数えた。**作者が書いた部分（名前、タグ、数値、文章、NBT の中身、独自の名前空間の ID）はすべて伏せてあり、マップ名も載せない。** 残るのは、文法のキーワード・バニラの ID・セレクタの引数のキー名・座標の形式・演算子だけ。
 
 ## 型の読み方
@@ -33,8 +35,10 @@ M2 以降に回すもの（参考）：`function`（コマンドブロックの�
 ```sh
 # 文法とレジストリをデータ生成で作る（Mojang のデータなのでリポジトリには含めない）
 java -DbundlerMainClass=net.minecraft.data.Main -jar servers/java-26.3/server.jar --reports --output /tmp/je2be-reports
-python3 -I scripts/command_patterns.py --reports /tmp/je2be-reports/reports --top 30 --markdown sample-map
+python3 -I scripts/command_patterns.py --reports /tmp/je2be-reports/reports --top 30 --markdown worlds
 ```
+
+下の表の入力は 19 本の ZIP だった。スクリプトは #1339 から、ワールドの版が読む関数だけを数え、行末の継続をつなぐ。下の表はその前の数え方の値。
 
 ## 集計結果（2026-11-15、Java 26.3 の文法で抽象化、上位30）
 

@@ -6,7 +6,7 @@
 出力にマップ名やコマンドの文面は含めない。
 
 Usage:
-    python3 -I scripts/command_patterns.py --reports <dir>/reports [--top 40] [--markdown] [sample-map ...]
+    python3 -I scripts/command_patterns.py --reports <dir>/reports [--top 40] [--markdown] [worlds ...]
 
 <dir>/reports（commands.json と registries.json）は Java 版サーバーのデータ生成で作る（リポジトリには含めない）:
     java -DbundlerMainClass=net.minecraft.data.Main -jar servers/java-26.3/server.jar --reports --output <dir>
@@ -16,6 +16,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import extract_command_blocks as ex
 from analyze_chains import build_chains
+from dump_commands import data_version, datapack_files, function_lines
 
 COORD = re.compile(r"^([~^])?(-?\d+(\.\d+)?)?$")
 # scoreboard players operation の演算子と、execute if score の比較（意味を左右するので伏せない）
@@ -174,26 +175,10 @@ EXECUTE_SUBS = {"as", "at", "positioned", "rotated", "facing", "align", "anchore
                 "items", "loaded", "dimension", "biome", "result", "success"}
 
 
-def function_lines(z, prefix):
-    """データパックの関数の実行行（コメントと空行を除く）を返す。ZIP のデータパックの中も読む"""
-    lines = []
-
-    def add(text):
-        lines.extend(l.strip() for l in text.splitlines() if l.strip() and not l.strip().startswith("#"))
-    for name in z.namelist():
-        if not name.startswith(prefix):
-            continue
-        if name.endswith(".mcfunction"):
-            add(z.read(name).decode("utf-8", "replace"))
-        elif name.lower().endswith(".zip") and prefix:
-            try:
-                with zipfile.ZipFile(io.BytesIO(z.read(name))) as p:
-                    for m in p.namelist():
-                        if m.endswith(".mcfunction"):
-                            add(p.read(m).decode("utf-8", "replace"))
-            except Exception as err:
-                print(f"warn: {err}", file=sys.stderr)
-    return lines
+def pack_lines(z, prefix, dv):
+    """ワールドの版が読む関数の実行行（コメントと空行を除く。行末の継続はつなぐ）。選び方は dump_commands.py と同じ"""
+    return [line for archive, _pf, source, name in datapack_files(z, prefix, dv) if source == "fn"
+            for line in function_lines(archive.read(name).decode("utf-8", "replace"))]
 
 
 def scan_worlds(paths):
@@ -205,11 +190,11 @@ def scan_worlds(paths):
         levels = [n for n in names if n == "level.dat" or n.endswith("/level.dat")]
         for lv in levels:
             base = lv[:-len("level.dat")]
-            out.append((label, ex.command_blocks(z, base), function_lines(z, base + "datapacks/")))
+            out.append((label, ex.command_blocks(z, base), pack_lines(z, base + "datapacks/", data_version(z, base))))
         if levels:
             return
         if "pack.mcmeta" in names and any(n.startswith("data/") for n in names):
-            out.append((label, [], function_lines(z, "")))
+            out.append((label, [], pack_lines(z, "", None)))
             return
         for n in names:
             if n.lower().endswith(".zip") and "resource" not in n.lower():
@@ -250,7 +235,7 @@ def main():
     ap.add_argument("--reports", required=True, help="データ生成の reports ディレクトリ")
     ap.add_argument("--top", type=int, default=40)
     ap.add_argument("--markdown", action="store_true", help="表として出す（docs/corpus-patterns.md 用）")
-    ap.add_argument("inputs", nargs="*", default=["sample-map"])
+    ap.add_argument("inputs", nargs="*", default=["worlds"])
     a = ap.parse_args()
     literals, _top = load_literals(str(Path(a.reports) / "commands.json"))
     load_registries(str(Path(a.reports) / "registries.json"))

@@ -1,7 +1,7 @@
 // 配布マップの summon の NBT を、エンティティの種類別・トップレベルのキー別に数える（#357）。
 // 使い方:
 //   npm run setup:servers && npm run setup:mappings && npm run setup:grammars
-//   python3 -I scripts/survey_corpus.py <sample-map> --commands <scratch>/commands.jsonl --definitions <scratch>/definitions.jsonl > <scratch>/inventory.json
+//   python3 -I scripts/survey_corpus.py <worlds> --commands <scratch>/commands.jsonl --definitions <scratch>/definitions.jsonl > <scratch>/inventory.json
 //   node tools/summon-nbt-corpus.ts <scratch>/commands.jsonl [--json]
 //
 // 行の選び方は台帳（tools/compatibility-corpus.ts）と同じ：マクロ行を除き、版別文法で読めた行のうち、

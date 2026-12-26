@@ -2,7 +2,7 @@ import { isDeepStrictEqual } from "node:util";
 import { commandGrammarCandidates, type PackFormatRange } from "@je2be/core";
 // 配布マップのコマンドのパース成功率を集計する（#13）。
 // 使い方:
-//   python3 -I scripts/dump_commands.py sample-map > <scratch>/commands.jsonl
+//   python3 -I scripts/dump_commands.py worlds > <scratch>/commands.jsonl
 //   node tools/parse-corpus.ts <scratch>/commands.jsonl [--commands <commands.json>] [--failures <出力先>] [--java]
 //
 // npm run setup:grammars で生成した文法を DataVersion / pack_format で選ぶ。文法なしは未判定として数える。

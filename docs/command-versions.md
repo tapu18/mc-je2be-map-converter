@@ -119,7 +119,7 @@ JSON テキストの `show_item` は、文字列と真偽値の型を保持で�
 ## コーパスでの利用
 
 ```sh
-python3 -I scripts/dump_commands.py sample-map > /tmp/commands.jsonl
+python3 -I scripts/dump_commands.py worlds > /tmp/commands.jsonl
 node tools/parse-corpus.ts /tmp/commands.jsonl
 node tools/parse-corpus.ts /tmp/commands.jsonl --java
 ```
