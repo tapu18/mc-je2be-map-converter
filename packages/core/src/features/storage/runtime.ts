@@ -31,7 +31,7 @@ function stringSource(tag: NbtTag): string | undefined {
   }
 }
 
-/** Whether lists of a storage hold mixed types: since 1.21.5, the version that brought the SNBT text format (#1533). */
+/** Whether NBT lists (storage, block and entity NBT) hold mixed types: since 1.21.5, the version that brought the SNBT text format (#1533, #1577). */
 export const storageLists = (textFormat: TextFormat | undefined): ListOptions => ({mixed: textFormat !== "json"});
 
 /** Runtime-owned storage state; missing storage reads as an empty compound. */
