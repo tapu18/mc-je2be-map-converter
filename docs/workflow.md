@@ -336,6 +336,8 @@ Actions の `version-canary` artifact に全部の軸の結果をまとめる。
 
 ログは `version-canary-part-<軸>-*` の artifact に分かれる。`-prepare` の `api-*.log` は API と型、`setup.log` と `mappings.log` は配布物と ID 対応、`-<実機ジョブ名>` のログは文法・保存形式・実サーバーの失敗を調べる入口。`-record` の `record.log` と `scenarios.diff` は Java の再記録結果、`ledger/compatibility-diff.json` は ID と文法の台帳差分を示す。失敗はその軸の候補の版によるものか、既知の揺れかをログから個別に判断し、差分を自動的に正解とはしない。Chunker の軸の `api` は、`measured.chunkerSha256` の照合（下の手順 1）で失敗する。上書き表の計測し直しが必要なことを示す。軸どうしを組み合わせたときの失敗は canary では見つからず、版上げの PR の CI で確かめる。配布マップは CI に持ち込まず、台帳の頻度は未計数となる。検出に失敗した場合は Actions の検出ステップのログを見る。
 
+同じワークフローの `command-fuzz` ジョブは候補の版と関係がなく、機械で作った命令で Java と中核を比べる。失敗したときは [command-fuzz.md](command-fuzz.md#定期の実行) を見る。
+
 定期実行が失敗するか打ち切られると、`report` ジョブが候補の版と各軸の結果を載せた Issue（題は `Version canary: 候補の検証が失敗（<候補の組>）`）を 1 件作る。同じ候補の組では、閉じた後も作り直さない。検出そのものの失敗は、同じ題の Issue が開いていないときに作る。手動実行と PR では Issue を作らず、同じ内容を summary に出す。
 
 canary 関連の変更を含む PR では、候補のある軸ごとに API の導入と `npm run check`、サーバーと対応表の準備、代表実機テストを行い、候補版による失敗では PR を止めない。代表テストは `bridge.servers.test.ts`（Java と BDS、beta API）と `bundle.servers.test.ts`（安定版 API でのランタイムバンドルの読み込みとスコア命令）を実行する。`outcomes.txt` では再記録と台帳生成が `skipped` になる。同じ PR への追送は古い canary を取り消す。定期・手動実行はそれぞれ別のグループでフル検証を行う。
