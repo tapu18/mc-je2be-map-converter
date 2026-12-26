@@ -1,0 +1,71 @@
+{
+ "bedrock": {
+  "order": {
+   "successCount": 1,
+   "score": 123
+  },
+  "failing": {
+   "successCount": 1,
+   "score": 1234
+  },
+  "fail_all": {
+   "successCount": 1,
+   "score": 0
+  },
+  "fail_last": {
+   "successCount": 1,
+   "score": 0
+  },
+  "fail_first": {
+   "successCount": 1,
+   "score": 0
+  },
+  "ok_two": {
+   "successCount": 1,
+   "score": 0
+  },
+  "ok_sixteen": {
+   "successCount": 1,
+   "score": 0
+  },
+  "callback": {
+   "successCount": 1,
+   "score": 12,
+   "seenByCallback": 1
+  },
+  "context": {
+   "tag": true,
+   "relative": "minecraft:gold_block",
+   "local": "minecraft:diamond_block",
+   "y": -26
+  },
+  "long": {
+   "successCount": 1,
+   "score": 10000
+  },
+  "deep_0": {
+   "successCount": 1,
+   "score": 200
+  },
+  "broken": {
+   "successCount": 0,
+   "score": 0
+  },
+  "missing": {
+   "successCount": 0,
+   "score": 0
+  },
+  "limits": {
+   "functionCommandLimit": 10000,
+   "maxCommandChainLength": 65535
+  },
+  "limitedLong": {
+   "successCount": 1,
+   "score": 5
+  }
+ },
+ "java": {
+  "order": 123,
+  "failing": 1234
+ }
+}

@@ -1,0 +1,109 @@
+{
+  "description": "マクロ行の summon falling_block（#1584）: 座標やタグだけに値が入り、BlockState が固定の行が、着地してブロックを置く",
+  "setup": [
+    "scoreboard objectives add t dummy"
+  ],
+  "datapack": {
+    "functions": {
+      "t:start": [
+        "function t:at {x:4,tag:\"a\"}",
+        "function t:at {x:9,tag:\"b\"}",
+        "function t:from {x:14,y:-56,z:10}",
+        "execute store success score #kind t if entity @e[type=falling_block,tag=a,nbt={BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}]",
+        "execute store success score #other t if entity @e[type=falling_block,tag=a,nbt={BlockState:\"minecraft:gold_block\"}]",
+        "schedule function t:check 30t"
+      ],
+      "t:at": [
+        "$summon falling_block $(x).5 -56 10.5 {BlockState:\"minecraft:gold_block\"}",
+        "$summon falling_block $(x).5 -56 14.5 {Tags:[\"$(tag)\"],BlockState:{id:\"minecraft:oak_log\",properties:{axis:\"x\"}}}",
+        "$execute positioned $(x).5 -56 18.5 run summon falling_block ~ ~ ~ {BlockState:\"minecraft:redstone_block\"}",
+        "$summon falling_block $(x).5 -56 22.5 {Tags:[\"$(tag)\"]}"
+      ],
+      "t:from": [
+        "$summon falling_block $(x).5 $(y) $(z).5 {BlockState:\"minecraft:gold_block\"}"
+      ],
+      "t:check": [
+        "execute store result score #left t if entity @e[type=falling_block]"
+      ]
+    }
+  },
+  "actions": [
+    {
+      "run": "schedule function t:start 1t"
+    },
+    {
+      "ticks": 45
+    }
+  ],
+  "observe": {
+    "scores": [
+      "t"
+    ],
+    "blocks": [
+      {
+        "from": [
+          4,
+          -60,
+          10
+        ]
+      },
+      {
+        "from": [
+          4,
+          -60,
+          14
+        ]
+      },
+      {
+        "from": [
+          4,
+          -60,
+          18
+        ]
+      },
+      {
+        "from": [
+          4,
+          -60,
+          22
+        ]
+      },
+      {
+        "from": [
+          9,
+          -60,
+          10
+        ]
+      },
+      {
+        "from": [
+          9,
+          -60,
+          14
+        ]
+      },
+      {
+        "from": [
+          9,
+          -60,
+          18
+        ]
+      },
+      {
+        "from": [
+          9,
+          -60,
+          22
+        ]
+      },
+      {
+        "from": [
+          14,
+          -60,
+          10
+        ]
+      }
+    ]
+  },
+  "bedrockRuntime": "actions"
+}

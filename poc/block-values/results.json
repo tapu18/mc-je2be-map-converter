@@ -1,0 +1,348 @@
+{
+ "defaults": {
+  "acacia_hanging_sign": {
+   "facing_direction": 0
+  },
+  "acacia_wall_sign": {
+   "facing_direction": 0
+  },
+  "bamboo_hanging_sign": {
+   "facing_direction": 0
+  },
+  "bamboo_wall_sign": {
+   "facing_direction": 0
+  },
+  "birch_hanging_sign": {
+   "facing_direction": 0
+  },
+  "birch_wall_sign": {
+   "facing_direction": 0
+  },
+  "black_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "blue_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "brown_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "cherry_hanging_sign": {
+   "facing_direction": 0
+  },
+  "cherry_wall_sign": {
+   "facing_direction": 0
+  },
+  "crimson_hanging_sign": {
+   "facing_direction": 0
+  },
+  "crimson_wall_sign": {
+   "facing_direction": 0
+  },
+  "cyan_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "dark_oak_hanging_sign": {
+   "facing_direction": 0
+  },
+  "darkoak_wall_sign": {
+   "facing_direction": 0
+  },
+  "gray_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "green_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "jungle_hanging_sign": {
+   "facing_direction": 0
+  },
+  "jungle_wall_sign": {
+   "facing_direction": 0
+  },
+  "ladder": {
+   "facing_direction": 0
+  },
+  "light_blue_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "lime_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "magenta_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "mangrove_hanging_sign": {
+   "facing_direction": 0
+  },
+  "mangrove_wall_sign": {
+   "facing_direction": 0
+  },
+  "oak_hanging_sign": {
+   "facing_direction": 0
+  },
+  "orange_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "pale_oak_hanging_sign": {
+   "facing_direction": 0
+  },
+  "pale_oak_wall_sign": {
+   "facing_direction": 0
+  },
+  "pink_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "poplar_hanging_sign": {
+   "facing_direction": 0
+  },
+  "poplar_wall_sign": {
+   "facing_direction": 0
+  },
+  "purple_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "red_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "silver_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "spruce_hanging_sign": {
+   "facing_direction": 0
+  },
+  "spruce_wall_sign": {
+   "facing_direction": 0
+  },
+  "wall_banner": {
+   "facing_direction": 0
+  },
+  "wall_sign": {
+   "facing_direction": 0
+  },
+  "warped_hanging_sign": {
+   "facing_direction": 0
+  },
+  "warped_wall_sign": {
+   "facing_direction": 0
+  },
+  "white_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "yellow_glazed_terracotta": {
+   "facing_direction": 0
+  },
+  "creeper_head": {
+   "facing_direction": 0
+  },
+  "dragon_head": {
+   "facing_direction": 0
+  },
+  "piglin_head": {
+   "facing_direction": 0
+  },
+  "player_head": {
+   "facing_direction": 0
+  },
+  "skeleton_skull": {
+   "facing_direction": 0
+  },
+  "wither_skeleton_skull": {
+   "facing_direction": 0
+  },
+  "zombie_head": {
+   "facing_direction": 0
+  },
+  "suspicious_gravel": {
+   "hanging": true
+  },
+  "suspicious_sand": {
+   "hanging": true
+  },
+  "pumpkin": {
+   "minecraft:cardinal_direction": "south"
+  },
+  "powered_comparator": {
+   "output_lit_bit": false
+  },
+  "portal": {
+   "portal_axis": "unknown"
+  },
+  "scaffolding": {
+   "stability_check": false
+  },
+  "trip_wire": {
+   "suspended_bit": false
+  },
+  "copper_torch": {
+   "torch_facing_direction": "unknown"
+  },
+  "redstone_torch": {
+   "torch_facing_direction": "unknown"
+  },
+  "soul_torch": {
+   "torch_facing_direction": "unknown"
+  },
+  "torch": {
+   "torch_facing_direction": "unknown"
+  },
+  "unlit_redstone_torch": {
+   "torch_facing_direction": "unknown"
+  }
+ },
+ "cauldron": {
+  "0": {
+   "output": 0,
+   "afterBottle": 0
+  },
+  "1": {
+   "output": 1,
+   "afterBottle": 1
+  },
+  "2": {
+   "output": 1,
+   "afterBottle": 0
+  },
+  "3": {
+   "output": 2,
+   "afterBottle": 1
+  },
+  "4": {
+   "output": 2,
+   "afterBottle": 2
+  },
+  "5": {
+   "output": 3,
+   "afterBottle": 3
+  },
+  "6": {
+   "output": 3,
+   "afterBottle": 4
+  }
+ },
+ "bamboo": {
+  "age_bit false grows": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "age_bit true grows": [
+   true,
+   true,
+   true,
+   true
+  ],
+  "grown": [
+   "thick true"
+  ]
+ },
+ "outside": {
+  "bamboo_growth": {
+   "age_bit": [
+    "bamboo",
+    "bamboo_sapling"
+   ]
+  },
+  "bone_meal": {
+   "growth": [
+    "pitcher_crop",
+    "torchflower_crop"
+   ]
+  },
+  "cauldron_drip": {
+   "fill_level": [
+    "cauldron"
+   ]
+  },
+  "cauldron_rain": {
+   "fill_level": [
+    "cauldron"
+   ]
+  },
+  "cave_vines_growth": {
+   "growing_plant_age": [
+    "cave_vines_body_with_berries"
+   ]
+  },
+  "comparator_signal": {},
+  "falling": {
+   "covered_bit": [
+    "snow_layer"
+   ],
+   "hanging": [
+    "suspicious_gravel"
+   ]
+  },
+  "huge_mushroom": {},
+  "leaves_with_log": {},
+  "leaves_without_log": {
+   "update_bit": [
+    "acacia_leaves",
+    "azalea_leaves",
+    "azalea_leaves_flowered",
+    "birch_leaves",
+    "cherry_leaves",
+    "dark_oak_leaves",
+    "jungle_leaves",
+    "mangrove_leaves",
+    "oak_leaves",
+    "orange_poplar_leaves",
+    "pale_oak_leaves",
+    "red_poplar_leaves",
+    "spruce_leaves",
+    "yellow_poplar_leaves"
+   ]
+  },
+  "neighbour_and_random_ticks": {},
+  "player_places": {
+   "age_bit": [
+    "bamboo",
+    "bamboo_sapling"
+   ],
+   "coral_fan_direction": [
+    "dead_brain_coral_fan",
+    "dead_bubble_coral_fan",
+    "dead_fire_coral_fan",
+    "dead_horn_coral_fan",
+    "dead_tube_coral_fan"
+   ],
+   "minecraft:cardinal_direction": [
+    "pumpkin"
+   ],
+   "stability_check": [
+    "scaffolding"
+   ],
+   "hanging": [
+    "suspicious_gravel",
+    "suspicious_sand"
+   ]
+  },
+  "portal_lit": {},
+  "random_growth": {
+   "growth": [
+    "beetroot",
+    "pitcher_crop",
+    "torchflower_crop"
+   ],
+   "minecraft:cardinal_direction": [
+    "pumpkin"
+   ]
+  },
+  "snow_golem": {},
+  "snow_on_grass": {
+   "covered_bit": [
+    "snow_layer"
+   ]
+  },
+  "soul_fire_lit": {}
+ },
+ "highestGrowth": {
+  "beetroot": 7,
+  "leaf_litter": 3,
+  "pink_petals": 3,
+  "pitcher_crop": 4,
+  "sweet_berry_bush": 3,
+  "wildflowers": 3
+ }
+}
