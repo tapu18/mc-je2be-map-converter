@@ -31,6 +31,13 @@ it("ほかの条件が欠けても要確認にする", () => {
   expect(passes({ ...ok, rewrites: [{ id: "x", status: "unsupported" }] })).toBe(false);
 });
 
+it("検証モードの回は、比べた回数を読めて不一致がないことを条件に足す (#1596)", () => {
+  const reused = (reuse: Measured["bedrock"]["reuse"]) => passes({ ...world({}), bedrock: { ...run, ...(reuse && { reuse }) } });
+  expect(reused({ counts: { hits: { scores: 3 }, mismatches: 0 }, mismatches: [] })).toBe(true);
+  expect(reused({ counts: { hits: { scores: 3 }, mismatches: 1 }, mismatches: ["scores"] })).toBe(false);
+  expect(reused({ counts: null, mismatches: [] })).toBe(false);
+});
+
 it("手順があれば、どの操作の後にも止まらないことを条件に足す (#1520)", () => {
   const actions = parseActions(JSON.stringify({ actions: [{ do: "press", at: [1, 2, 3], label: "a|b" }, { do: "wait", ticks: 5 }] }));
   const one = (index: number, more = {}) => ({ index, done: true, stopped: false, runTick: { ticks: 20, max: 7, over50: 0 }, started: 2, failedLines: {}, slowTicks: 0, ...more });
