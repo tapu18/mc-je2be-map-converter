@@ -67,7 +67,7 @@ export * from "./runtime/command-chain.ts";
 export * from "./runtime/host-profile.ts";
 export * from "./runtime/line-capability.ts";
 export { clickRelationError, executorAfter, executorKinds, followExecutor, functionExecutors, kindOfType, type ClickRelation, type ExecutorEntry, type ExecutorKinds, type StoppableTags } from "./runtime/executor-kinds.ts";
-export { macroLineRejection, macroLineWarnings, type MacroLineRejection } from "./runtime/macro-capability.ts";
+export { macroLineRejection, macroLineWarnings, prepareMacroFallingBlocks, type MacroLineRejection } from "./runtime/macro-capability.ts";
 export { runtimeCommandRejection } from "./runtime/runtime-command.ts";
 export * from "./features/lectern/placement.ts";
 export { achievableAdvancements, runtimeTriggers } from "./features/advancement/triggers.ts";

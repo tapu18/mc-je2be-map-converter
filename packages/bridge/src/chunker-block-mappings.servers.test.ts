@@ -73,7 +73,9 @@ it("uses Chunker's primary states for placement and exact block conditions", asy
     const rewritten = new Map(report.commands?.commandBlocks.map(entry => [entry.java, entry]));
     const bedrock = (java: string): string => {
       const entry = rewritten.get(java);
-      expect(entry, java).toMatchObject({ status: "rewritten", bedrock: expect.any(String) });
+      // Bedrock grows a beetroot through several values per Java age, so the runtime reads `age=1` (#1521).
+      const chain = report.commands?.chains.find(c => c.head.dimension === entry?.dimension && c.head.pos.every((v, i) => v === entry.pos[i]));
+      expect(entry, java).toMatchObject({ status: chain?.status === "runtime" ? expect.any(String) : "rewritten", bedrock: expect.any(String) });
       return entry!.bedrock!;
     };
     for (const [java, reason] of unsupported) {

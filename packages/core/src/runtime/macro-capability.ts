@@ -7,6 +7,7 @@ import type { CommandIR } from "../command/parser.ts";
 import { CommandSyntaxError, StringReader } from "../command/reader.ts";
 import { rewriteRuntimeNative, type RuntimeBlockTable } from "../command/runtime-native.ts";
 import { blockItemWarnings } from "../features/block_nbt/capability.ts";
+import { prepareFallingBlocks } from "../features/entity/special-summon.ts";
 import { itemCommandRejection } from "../features/item/command.ts";
 import { lecternJavaVersion, lecternPlacement } from "../features/lectern/placement.ts";
 import { lootCommandRejection } from "../features/loot/command.ts";
@@ -47,6 +48,15 @@ function read(argument: MacroArgument, sample: string, template: MacroTemplate):
     if (error instanceof CommandSyntaxError) return;
     throw error;
   }
+}
+
+/** The argument read with the first pair of samples that it accepts. */
+function readPair(argument: MacroArgument, template: MacroTemplate): [ArgumentValue, ArgumentValue] | [] {
+  for (const [first, second] of pairs) {
+    const a = read(argument, first, template), b = read(argument, second, template);
+    if (a && b) return [a, b];
+  }
+  return [];
 }
 
 function same(a: unknown, b: unknown): boolean {
@@ -112,13 +122,7 @@ function standIns(argument: MacroArgument, template: MacroTemplate, compounds: C
     const values = textSamples.flatMap(sample => read(argument, sample, template) ?? []);
     return values.length ? values : undefined;
   }
-  let a: ArgumentValue | undefined, b: ArgumentValue | undefined;
-  for (const [first, second] of pairs) {
-    a = read(argument, first, template);
-    b = read(argument, second, template);
-    if (a && b) break;
-    a = b = undefined;
-  }
+  const [a, b] = readPair(argument, template);
   if (argument.parser === "minecraft:nbt_compound_tag") return compounds(staticEntries(a, b)).map(value => ({kind: "nbt", value}));
   if (!a || !b) return;
   if (a.kind === "selector" || b.kind === "selector") return [staticSelector(a, b)];
@@ -199,6 +203,42 @@ export function macroLineRejection(ir: CommandIR, profile: HostProfile, options:
     first ??= rejection;
   }
   return first;
+}
+
+/** Whether a hole can decide the top-level entry `name` of an NBT argument: its value, or whether the argument has it. */
+function holeDecides(argument: MacroArgument, template: MacroTemplate, name: string): boolean {
+  const [a, b] = readPair(argument, template);
+  if (a?.kind !== "nbt" || b?.kind !== "nbt" || a.value.type !== "compound" || b.value.type !== "compound") return true;
+  const {fixed, open} = staticEntries(a, b), left = a.value.value, right = b.value.value;
+  if (fixed.some(([key]) => key === name)) return false;
+  return open.includes(name) || left.size !== right.size || [...left.keys()].some(key => !right.has(key));
+}
+
+/**
+ * Conversion only: attach to a macro `summon falling_block` the Bedrock state of the `BlockState` it names outside its
+ * holes (#1584). Returns why the line fails when a hole decides the block: its state and structure are made by conversion.
+ */
+export function prepareMacroFallingBlocks(ir: CommandIR, ctx: Parameters<typeof prepareFallingBlocks>[1] | undefined): string | undefined {
+  const template = ir.macro;
+  let {command} = ir;
+  while (command?.run) command = command.run.command;
+  const type = command?.nodes[0]?.value;
+  if (!template || command?.name !== "summon" || type?.kind !== "resource" || !/^(?:minecraft:)?falling_block$/.test(type.id)) return;
+  const node = command.nodes.find(({value}) => value?.kind === "nbt"), hole = template.arguments.find(({start}) => start === node?.start);
+  if (hole && holeDecides(hole, template, "BlockState")) {
+    return `macro argument type ${hole.parser} is unsupported or requires an ID mapping: 落下ブロックの BlockState にマクロの値が入ると、BE のブロックを変換時に用意できない`;
+  }
+  // The template keeps the names of its own release; only the attached state is of the current one.
+  if (!ctx || node?.value?.kind !== "nbt") return;
+  const normalized = normalizeCommandIR(ir, template.version, ctx.blockDefaults);
+  if (!normalized.ok) return;
+  prepareFallingBlocks(normalized.ir, ctx, template.version);
+  let current = normalized.ir.command;
+  while (current?.run) current = current.run.command;
+  const prepared = current?.nodes.find(({value}) => value?.kind === "nbt")?.value;
+  if (prepared?.kind !== "nbt" || !prepared.fallingBlock) return;
+  node.value.fallingBlock = prepared.fallingBlock;
+  if (prepared.fallingJava) node.value.fallingJava = prepared.fallingJava;
 }
 
 /** Warnings every line shares. */

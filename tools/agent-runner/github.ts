@@ -14,7 +14,7 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
   // gh includes workflowName, name/context, timestamps and detailsUrl inside statusCheckRollup.
   const prs = (task: Task) => json<PullRequest[]>(['pr', 'list', '--head', task.branch, '--state', 'all', '--json',
     'number,state,isDraft,baseRefName,headRefName,headRefOid,mergeStateStatus,reviewDecision,labels,closingIssuesReferences,statusCheckRollup']);
-  const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
+  const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'databaseId,attempt,headSha,event,status,conclusion']);
   // Manual runs of any workflow on the PR's branch, for drafts whose worker started one (#1394). They never decide merges.
   const manualRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--branch', pr.headRefName, '--event', 'workflow_dispatch', '--limit', '100', '--json', 'headSha,event,status,conclusion']);
   // Push runs on the base, newest first. Scheduled full runs are watched by full-ci.ts (#1343).
