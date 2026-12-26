@@ -253,7 +253,7 @@ function normalizeHover(hover: NbtCompound): NbtCompound | string {
   const legacy = contents.value.get("tag");
   if (!legacy) return hover;
   if (legacy.type !== "string") return "show_item の旧 tag に SNBT 文字列が必要";
-  const tag = parseSnbt(legacy.value);
+  const tag = parseSnbt(legacy.value, "json");
   if (tag.type !== "compound") return "show_item の旧 tag に SNBT 複合タグが必要";
   const problem = customDataProblem(tag);
   if (problem) return problem;
