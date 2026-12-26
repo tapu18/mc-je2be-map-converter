@@ -1,4 +1,4 @@
-import type { TextFormat } from "../command/arguments.ts";
+import type { ArgumentValue, NbtPathNode, TextFormat } from "../command/arguments.ts";
 import type { CommandIR, ExecuteStep, ParsedNode } from "../command/parser.ts";
 import { blockNbtForm, blockStepRejection, functionBlockArgumentRejection } from "../features/block_nbt/capability.ts";
 import { entityNbtForm } from "../features/entity_nbt/capability.ts";
@@ -9,6 +9,7 @@ import { noAiRejection } from "../features/entity_nbt/fields.ts";
 import { isFrameType } from "../features/entity/frame.ts";
 import { executeSummonRejection } from "../features/entity/execute-summon.ts";
 import { itemConditionRejection } from "../features/item/command.ts";
+import { textEntityReads } from "../features/text/nbt-text.ts";
 import type { MappingLookup } from "../mappings/mappings.ts";
 import { nbt, type NbtTag } from "../nbt/nbt.ts";
 import { unsupportedSelectorArgument, type ExecutionHost } from "./context.ts";
@@ -275,11 +276,13 @@ export function equipmentReadWarnings(ir: CommandIR, {executorless = false}: {ex
   const holes = ir.macro?.arguments ?? [];
   const open = (node: ParsedNode) => holes.some(hole => hole.start < node.end && hole.end > node.start);
   const warnings: string[] = [];
-  const check = (target: ParsedNode | undefined, path: ParsedNode | undefined, self: string | undefined) => {
-    if (!target || path?.value?.kind !== "nbtPath" || open(target)) return;
-    if (!entered && target.value?.kind === "selector" && target.value.selector.variable === "s") return;
-    const problem = equipmentReadProblem(path.value.path, targetEntityType(target.value, self));
+  const checkPath = (target: ArgumentValue | undefined, path: readonly NbtPathNode[], self: string | undefined) => {
+    if (!entered && target?.kind === "selector" && target.selector.variable === "s") return;
+    const problem = equipmentReadProblem(path, targetEntityType(target, self));
     if (problem && "warning" in problem && !warnings.includes(problem.warning)) warnings.push(problem.warning);
+  };
+  const check = (target: ParsedNode | undefined, path: ParsedNode | undefined, self: string | undefined) => {
+    if (target && path?.value?.kind === "nbtPath" && !open(target)) checkPath(target.value, path.value.path, self);
   };
   let self: string | undefined, entered = !executorless;
   for (let line: CommandIR | undefined = ir; line; line = line.command?.run) {
@@ -293,6 +296,7 @@ export function equipmentReadWarnings(ir: CommandIR, {executorless = false}: {ex
     if (line.command?.run) continue;
     const form = line.command && entityNbtForm(line);
     if (form?.status === "runtime" && "read" in form) check(form.read.target, form.read.path, self);
+    for (const {node, target, path} of textEntityReads(line)) if (!open(node)) checkPath(target, path, self);
     const nodes = line.command?.name === "function" ? line.command.nodes : [];
     if (nodes[1]?.name === "with" && nodes[2]?.name === "entity") check(nodes[3], nodes[4], self);
   }
