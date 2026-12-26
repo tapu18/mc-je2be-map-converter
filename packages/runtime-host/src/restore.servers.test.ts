@@ -43,6 +43,10 @@ export async function createSlowArea(id, options) {
   return world.tickingAreaManager.createTickingArea(id, options);
 }
 export function seedNothing() {}
+const reloaded = [];
+export function seedReloads() {
+  world.afterEvents.entityLoad.subscribe(({entity}) => { if (entity.isValid) reloaded.push(...entity.getTags()); });
+}
 export async function seedBusy() {
   // Leave fewer than 64 chunks available, as permanent areas would.
   const manager = world.tickingAreaManager;
@@ -75,6 +79,9 @@ system.afterEvents.scriptEventReceive.subscribe(async ({id: event, message: op})
       world.setDynamicProperty("je2be:entity_progress", undefined);
       world.setDynamicProperty("test:interrupted", true);
       probe(op, true);
+    } else if (op === "reloads") {
+      await system.waitTicks(20);
+      probe(op, {reloaded, present: overworld().getEntities({type: "je2be:marker"}).flatMap(entity => entity.getTags())});
     } else if (op === "ordinary") {
       await manager.createTickingArea("ordinary", areaOptions(corner(112, 112), corner(144, 144)));
       probe(op, overworld().getEntities().flatMap(entity => {
@@ -334,6 +341,26 @@ it("keeps launches that arrive during an interrupted restore and does not place 
       expect(await probe(bds, "ordinary")).toEqual(placed);
       expect(bds.log.filter(line => /not ready|tick stopped|initialization failed/.test(line))).toEqual([]);
       console.log(JSON.stringify(first), line);
+    } finally {
+      await bds.stop();
+    }
+  });
+});
+
+it("never releases a chunk that is loaded again by the next rectangle or a saved forceload area (#1604)", async () => {
+  // The second rectangle covers the chunk of "shared", which the first one restored.
+  const chunks = {forceloaded: [3, 5], west: [1, 8], shared: [2, 8], south: [2, 14], east: [3, 8]};
+  const entities = Object.entries(chunks).map(([tag, [x, z]]) => marker(x! * 16 + 8, z! * 16 + 8, tag));
+  await withPack("restore-overlap-", dir => {
+    writeInitPack(dir, {entities, savedForceload: [{dimension: "overworld", min: {x: 3, z: 5}, max: {x: 3, z: 5}}]});
+    seedStartup(dir, "seedReloads");
+  }, async bds => {
+    try {
+      const line = await bds.waitForLog(line => line.includes("[je2be] initialized"), 30_000, "initialization");
+      expect(line).toMatch(/0 entity errors, 2 ticking areas .* 0 batches deferred/);
+      const result = await probe<{reloaded: string[]; present: string[]}>(bds, "reloads");
+      expect(result.reloaded).toEqual([]);
+      expect(result.present).toContain("forceloaded");
     } finally {
       await bds.stop();
     }

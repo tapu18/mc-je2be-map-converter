@@ -1,10 +1,16 @@
-// 照合で出る差のうち、開いている Issue で追跡しているもの（#1597、docs/command-fuzz.md）。
+// 照合で出る差のうち、既に知っているもの（#1597、docs/command-fuzz.md）。
 // Issue を直したら、ここから除外を外す。直した所が後で戻ると、照合が失敗して気づける。
 import type { TextFormat } from "../packages/core/src/index.ts";
 import type { Difference } from "./command-fuzz-compare.ts";
 
+/** fix：直す予定。直したら除外を外す。not-reproduced：Java が拒むか例外で止まる入力の差で、個別には直さない（扱いは #1711）。 */
+type Plan = "fix" | "not-reproduced";
+const PLAN_LABELS: Readonly<Record<Plan, string>> = { fix: "直す予定", "not-reproduced": "再現しない差" };
+
 interface KnownDifference {
   issue: number;
+  /** 同じ Issue の除外は同じ区分にする。 */
+  plan: Plan;
   /** 1.21.5 より前の Java（SNBT の旧い読み方）でだけ除く。 */
   legacy?: true;
   matches(difference: Difference): boolean;
@@ -24,24 +30,29 @@ function onlyUnderflowInArrays([java, core]: readonly [string, string]): boolean
 
 export const KNOWN_DIFFERENCES: readonly KnownDifference[] = [
   // 小数の `string` の表記。中核は未対応と知らせる
-  { issue: 553, matches: d => d.kind === "unsupported" && d.detail.startsWith("unsupported floating-point string source") },
+  { issue: 553, plan: "fix", matches: d => d.kind === "unsupported" && d.detail.startsWith("unsupported floating-point string source") },
   // int の下限を下回る `data get` が 2147483647 になる
-  { issue: 1645, legacy: true, matches: d => d.kind === "silent" && d.fields.result?.[0] === "2147483647" && d.fields.result[1] === "-2147483648" },
+  { issue: 1645, plan: "fix", legacy: true, matches: d => d.kind === "silent" && d.fields.result?.[0] === "2147483647" && d.fields.result[1] === "-2147483648" },
   // 同じ丸めの値を byte・int の配列の要素に書く
-  { issue: 1645, legacy: true, matches: d => d.kind === "silent" && Object.keys(d.fields).join() === "storage" && onlyUnderflowInArrays(d.fields.storage!) },
+  { issue: 1645, plan: "fix", legacy: true, matches: d => d.kind === "silent" && Object.keys(d.fields).join() === "storage" && onlyUnderflowInArrays(d.fields.storage!) },
   // 混ざったリストと bool() を読む
-  { issue: 1646, legacy: true, matches: d => d.kind === "accepts-invalid" && (d.response.includes("Can't insert TAG_") || d.command.includes("bool(")) },
+  { issue: 1646, plan: "not-reproduced", legacy: true, matches: d => d.kind === "accepts-invalid" && (d.response.includes("Can't insert TAG_") || d.command.includes("bool(")) },
   // 型の違うリストに要素を作る命令で、Java が例外を出して止まる
-  { issue: 1647, legacy: true, matches: d => d.kind === "silent" && d.response.includes("An unexpected error occurred trying to execute that command") },
+  { issue: 1647, plan: "not-reproduced", legacy: true, matches: d => d.kind === "silent" && d.response.includes("An unexpected error occurred trying to execute that command") },
   // 範囲外の insert に失敗した空のリストが要素の型を覚え、Java だけが後の値を拒む
-  { issue: 1648, legacy: true, matches: d => d.kind === "silent" && d.afterFailedInsert === true && d.fields.storage?.[0] === d.before },
+  { issue: 1648, plan: "not-reproduced", legacy: true, matches: d => d.kind === "silent" && d.afterFailedInsert === true && d.fields.storage?.[0] === d.before },
   // 途中のフィルタが、対象を作ったことで一致しなくなり、中核だけが値を足せない
-  { issue: 1649, matches: d => d.kind === "silent" && d.detail === "nothing changed" && d.fields.success?.[0] === "1" && /^data modify storage \S+ .*\{.* (append|prepend|insert) /.test(d.command) },
+  { issue: 1649, plan: "fix", matches: d => d.kind === "silent" && d.detail === "nothing changed" && d.fields.success?.[0] === "1" && /^data modify storage \S+ .*\{.* (append|prepend|insert) /.test(d.command) },
 ];
 
 /** 除外に当たる Issue の番号。当たらなければ undefined で、新しい差として扱う。 */
 export function knownIssue(difference: Difference, format: TextFormat): number | undefined {
   return KNOWN_DIFFERENCES.find(known => (!known.legacy || format === "json") && known.matches(difference))?.issue;
+}
+
+/** 表示用の区分の名前。 */
+export function planLabel(issue: number): string {
+  return PLAN_LABELS[KNOWN_DIFFERENCES.find(known => known.issue === issue)!.plan];
 }
 
 export interface Classified {

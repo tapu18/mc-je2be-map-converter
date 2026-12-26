@@ -109,7 +109,8 @@ export { displayTypes, displayFields, isDisplayType, isDisplayField, legacyDispl
 export { bedrockEntityType, javaEntityType } from "./command/bedrock-command-ids.ts";
 export { executeSummonWarnings } from "./features/entity/execute-summon.ts";
 export { UNSUMMONABLE } from "./features/entity/rewrite.ts";
-export { displayModel, displayModelProperty, modelDisplayKinds, type DisplayModel } from "./features/entity/display-model.ts";
+export { selectItemModel, type ItemModelNode, type ItemModels, type ModelPlacement, type PackDisplayModel, type Vector } from "./features/entity/item-model.ts";
+export { displayModel, displayModelProperty, modelDisplayKinds, vanillaTexture, type DisplayModel } from "./features/entity/display-model.ts";
 export { legacyDisplayItem } from "./command/normalize-1-20-5.ts";
 export { legacyDisplayModelData } from "./command/normalize-1-21-4.ts";
 export { prepareDisplay, displayWarnings, displaySummonInput } from "./features/entity/display.ts";

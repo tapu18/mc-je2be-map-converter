@@ -7,12 +7,15 @@ import { GRAMMAR_NOT_INSTALLED, uninstalledGrammarWarning, VERSION_OUT_OF_RANGE 
 import { nbt, readBedrockLevelDat, writeBedrockLevelDat } from "@je2be/core";
 import { defaultExecutionBudget } from "@je2be/core/host";
 import type { ActionResult, PlayerAction, SmokeClick, SmokeItem, SmokeStats, ProfileMode, TickProfile } from "../packages/bridge/src/probe-contract.ts";
+import { verifyReuse } from "../packages/bridge/src/bedrock.ts";
+import { installPackProbe } from "../packages/bridge/src/pack-probe.ts";
 import { createSpawnedPlayerPack } from "../packages/bridge/src/simulated-player.ts";
 import { paths, repoRoot } from "../packages/bridge/src/paths.ts";
 import { ServerProcess } from "../packages/bridge/src/process.ts";
 import { DirLock, freeUdpPort } from "../packages/bridge/src/resources.ts";
 import { acquireServerTestLock } from "../packages/bridge/src/server-test-lock.ts";
 import { isFailureReason, reasonOrigins, type FailureReason, type ReasonOrigin } from "../packages/runtime-host/src/probe/failure-reasons.ts";
+import type { ReuseCounts } from "../packages/runtime-host/src/probe/reuse-compare.ts";
 import {otherCpu, sampleCpu, type CpuSample, type OtherCpu} from "./other-cpu.ts";
 import { failureCodes, installProbe, phases, repeatEvidence, type Counts, type Phase } from "./smoke-corpus-probe.ts";
 
@@ -41,6 +44,8 @@ interface WorldResult {
     slowTicks?: number;
     /** The run with a simulated player at the world spawn (handoff:worlds, #1300). */
     player?: PlayerObservation;
+    /** JE2BE_VERIFY_REUSE=1 only (#1517): comparisons by kind up to the end of the run (null when BDS did not answer), and the mismatches. */
+    reuse?: {counts: ReuseCounts | null; mismatches: string[]};
   } | null;
   /** The same world with a simulated player at its spawn (`--player`, #1302). */
   bedrockPlayer?: WorldResult["bedrock"];
@@ -134,6 +139,9 @@ function addSpawnedPlayer(world: string, dat: ReturnType<typeof readBedrockLevel
  */
 export async function observe(world: string, bdsDir: string, ticks: number, player?: {clicks: number; actions?: PlayerAction[]}, profile?: ProfileMode): Promise<Observation & {profile?: TickProfile; otherCpu?: OtherCpu}> {
   const marker = installProbe(world, ticks, player && {name: simulatedPlayerName, ...player}, profile);
+  // After the other probe, as BedrockServer does. The times of such a run are not the product's.
+  const reuse = verifyReuse() ? {mismatch: marker + "reuse_mismatch ", counts: marker + "reuse_counts ", request: "je2be:reuse"} : undefined;
+  if (reuse) installPackProbe(join(world, "behavior_packs", "je2be_init"), "reuse-check", reuse);
   const dat = readBedrockLevelDat(readFileSync(join(world, "level.dat")));
   const allowCheats = dat.root.tag.value.get("cheatsEnabled")?.value === 1;
   if (player) addSpawnedPlayer(world, dat);
@@ -159,6 +167,7 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
     loaded: false, packStarted: false, loadCompleted: false, observationCompleted: false, ticks: null, contentErrors: 0,
     errors: byPhase(() => ({})), failedLines: byPhase(() => ({})), failureReasons: byPhase(() => ({})), tickTag: null, repeatObserved: null, stats: null, slowTicks: 0,
     ...(player && {player: {spawned: false, inventory: null, candidates: null, clicks: [], clicksCompleted: false, ...(player.actions && {actions: [], actionsCompleted: false})}}),
+    ...(reuse && {reuse: {counts: null, mismatches: []}}),
   };
   const seen = result.player;
   let phase: Phase = "startup";
@@ -170,6 +179,13 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
   proc.onLine(line => {
     // The capacity is measured after the window.
     if (profile === "capacity" && line.includes(marker + "profile_done")) cpuEnd();
+    // A mismatch may come at any time, also before the window.
+    if (reuse && result.reuse) {
+      const after = (key: string) => line.includes(key) ? line.slice(line.indexOf(key) + key.length) : undefined;
+      const mismatch = after(reuse.mismatch), counts = after(reuse.counts);
+      if (mismatch !== undefined) result.reuse.mismatches.push(mismatch);
+      if (counts !== undefined) result.reuse.counts = JSON.parse(counts) as ReuseCounts;
+    }
     // The profile follows the window.
     if (profile && line.includes(marker + "profile ")) profiled += line.slice(line.indexOf(marker) + marker.length + "profile ".length);
     if (seen && line.includes(marker)) {
@@ -236,6 +252,10 @@ export async function observe(world: string, bdsDir: string, ticks: number, play
     }
     if (profile && end !== undefined) {
       await proc.waitFor(line => line.includes(marker + "profile_done"), 180_000, "tick profile").then(() => { result.profile = JSON.parse(profiled) as TickProfile; }, () => {});
+    }
+    if (reuse && started) {
+      proc.write(`scriptevent ${reuse.request} counts`);
+      await proc.waitFor(line => line.includes(reuse.counts), 30_000, "reuse counts").catch(() => {});
     }
   } finally {
     proc.write("stop");

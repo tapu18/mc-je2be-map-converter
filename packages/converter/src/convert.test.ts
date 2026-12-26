@@ -160,7 +160,7 @@ describe("ワールド同梱のリソースパックと構造物（#669）", () 
     const { report, codes, markdown } = convert(dir, world);
     expect(report.resourcePacks).toEqual([{ file: "resources.zip", bytes: 3 }]);
     expect(report.generatedStructures).toEqual([{ namespace: "demo", directory: "generated/demo/structures", files: ["room.nbt"] }]);
-    expect(codes).toEqual(["WORLD_RESOURCE_PACK", "WORLD_GENERATED_STRUCTURES"]);
+    expect(codes).toEqual(["WORLD_RESOURCE_PACK", "WORLD_RESOURCE_PACK_UNREADABLE", "WORLD_GENERATED_STRUCTURES"]);
     for (const code of codes) expect(markdown).toContain(`| ${code} |`);
   });
   it.skipIf(process.platform === "win32")("データパックの JSON 化は変換全体で1回だけ（#784）", () => {

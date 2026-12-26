@@ -6,6 +6,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { AgentLaunchError } from './agent-runner/agent.ts';
 import { createBaseCi } from './agent-runner/base-ci.ts';
 import { createFullCi } from './agent-runner/full-ci.ts';
+import { createFullQueue } from './agent-runner/full-queue.ts';
 import { createConverterOs } from './agent-runner/converter-os.ts';
 import { cleanupMerged } from './agent-runner/cleanup.ts';
 import { loadConfig, workerFor } from './agent-runner/config.ts';
@@ -104,6 +105,7 @@ function createTick(context: Context, github: GitHub, store: Store, startupCode:
   const baseCi = createBaseCi(context, github, store);
   const fullCi = createFullCi(context, github, store);
   const converterOs = createConverterOs(context, github, store);
+  const fullQueue = createFullQueue(context, github, store, baseCi);
   const quarantine = createQuarantine(context, github, store, baseCi);
   const worker = createWorker(context, github, store, limits);
   const review = createReview(context, github, store, baseCi, worker);
@@ -126,6 +128,7 @@ function createTick(context: Context, github: GitHub, store: Store, startupCode:
     if (day !== state.day) { state.day = day; state.runs = 0; await save(); }
     await unblockUnclaimed(context, github, state);
     if (config.autoMerge) { await baseCi.refresh(); await fullCi.refresh(); await converterOs.refresh(); await quarantine.refresh(); }
+    await fullQueue.refresh();
     const manager = await runManager(false, pool.busy);
     if (manager === 'waiting') hold ??= 'PM の起動待ち';
     else if (manager) return false;

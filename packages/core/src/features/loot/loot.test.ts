@@ -188,3 +188,22 @@ it("splits and scatters the stacks of a container table and loses what does not 
   expect(scatterStacks(Array(27).fill(64), 27, random).every(part => part.amount === 64)).toBe(true);
   expect(scatterStacks([], 27, random)).toEqual([]);
 });
+
+it("reads the item and block names of the source version (#1680)", () => {
+  const mappings = {scriptItem: (id: string) => ["minecraft:short_grass", "minecraft:stick"].includes(id) ? id : undefined,
+    placementRows: (id: string) => id === "minecraft:short_grass" ? [{java: {id, states: {}}, bedrock: {id, states: {}}}] : []} as unknown as MappingLookup;
+  const read = (version: string, id = "minecraft:grass") => readLootTable(one(item(id)), mappings, version);
+  for (const id of ["grass", "minecraft:grass", "short_grass"]) {
+    expect(read("1.20.2", id)).toMatchObject({problems: [], table: {pools: [{entries: [{kind: "item", id: "minecraft:short_grass"}]}]}});
+  }
+  // Java 1.20.3 does not load this table.
+  expect(read("1.20.3").problems).toEqual(["Script API で一意に扱える BE のアイテム ID がない: minecraft:grass"]);
+
+  const placeable = (version: string) => readLootTable(one(item("stick", {functions: [{function: "set_nbt", tag: "{CanPlaceOn:['minecraft:grass'],mine:'minecraft:grass'}"}]})), mappings, version);
+  expect(placeable("1.20.2").problems).toEqual([]);
+  const read1 = placeable("1.20.2").table!.pools[0]!.entries[0]!.functions!;
+  expect(read1).toMatchObject([{kind: "data"}, {kind: "set", blocks: {"minecraft:can_place_on": ["minecraft:short_grass"]}}]);
+  // The map's own data keeps what it wrote.
+  expect(read1[0]!.kind === "data" && deserializeStorage(read1[0]!.tag)).toEqual(parseSnbt("{mine:'minecraft:grass'}"));
+  expect(JSON.stringify(placeable("1.20.3").table)).not.toContain("short_grass");
+});
