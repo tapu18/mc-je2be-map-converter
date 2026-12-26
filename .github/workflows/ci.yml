@@ -29,7 +29,7 @@ on:
 # main の手動実行は定期と同じグループに入れ、全件を 2 つ同時に流さない。
 # 待機中の古い実行は新しい実行に置き換わり cancelled になる。
 concurrency:
-  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && 'schedule' || github.event_name }}
+  group: ci-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.event_name == 'workflow_dispatch' && 'schedule' || github.event_name }}${{ inputs.skip_lines && format('-{0}', inputs.skip_lines) }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
