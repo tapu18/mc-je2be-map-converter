@@ -13,9 +13,9 @@ const score = "scoreboard players";
 const stage = "scores.repr_stage.stage";
 
 const rooms = [
-  { name: "Amethyst", gear: "iron_helmet", key: "amethyst_shard", count: 2, yaw: 90 },
-  { name: "Copper", gear: "golden_helmet", key: "copper_ingot", count: 3, yaw: -90 },
-  { name: "Quartz", gear: "diamond_helmet", key: "quartz", count: 4, yaw: 180 },
+  { name: "アメジスト", gear: "iron_helmet", key: "amethyst_shard", count: 2, yaw: 90 },
+  { name: "銅インゴット", gear: "golden_helmet", key: "copper_ingot", count: 3, yaw: -90 },
+  { name: "クォーツ", gear: "diamond_helmet", key: "quartz", count: 4, yaw: 180 },
 ];
 
 function makeRoom(config: typeof rooms[number], index: number) {
@@ -49,7 +49,7 @@ function makeRoom(config: typeof rooms[number], index: number) {
   const items = `type=minecraft:item,x=${pad[0]},y=${pad[1]},z=${pad[2]},distance=..1`;
   const accepted = `@e[${items},nbt=${matching},limit=1]`;
   const rejected = `@e[${items},nbt=!${matching}]`;
-  const buttons = ["Prepare", "Route", "Inspect", "Clear", "Reset"].map((label, i): PlaytestButton => ({
+  const buttons = ["1 準備", "2 移動", "3 確認", "4 片付け", "やり直し"].map((label, i): PlaytestButton => ({
     label, pos: p(1 + 2 * i, 2), facing: "up",
   }));
   const sign = (pos: Vec3, lines: string[]) =>
@@ -64,9 +64,9 @@ function makeRoom(config: typeof rooms[number], index: number) {
     `setblock ${at(lamp)} minecraft:light_gray_wool`,
     ...[origin, controlPos].map(([x, , z]) => `setblock ${Math.floor(x)} ${floor} ${Math.floor(z)} minecraft:polished_diorite`),
     `setblock ${at(p(2, 8))} minecraft:barrel{Items:[{Slot:0b,id:"minecraft:${key}",count:${count}},{Slot:1b,id:"minecraft:${key}",count:1},{Slot:2b,id:"minecraft:flint",count:${count}}]}`,
-    sign(p(2, 9), [`${name} relay`, "Take the key.", `Drop ${count} together`, "on white quartz."]),
+    sign(p(2, 9), ["1〜4を押したら", `樽の${name}`, `${count}個をまとめて`, "白い台に落とす"]),
     ...buttons.map(({ pos: [x], label }) => sign(p(x, 1), [label, "", "", ""])),
-    `summon minecraft:text_display ${at(itemPos(6, 8))} {text:{text:"${name} key pad"},billboard:"center"}`,
+    `summon minecraft:text_display ${at(itemPos(6, 8))} {text:{text:"${name}${count}個を落とす台"},billboard:"center"}`,
     `summon minecraft:interaction ${at(center(6, 8))} {width:0.5f,height:0.5f,response:0b}`,
   ];
   const functions = {
