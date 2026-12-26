@@ -47,6 +47,8 @@ BDS 1.26.71.1、`@minecraft/server` 2.11.0 で 2026-12-25 に測った。根拠�
 
 表にない値になったブロックを逆引きで読む条件は `no Java block mapping` で失敗し、`Block.matches` で読む条件は偽になることがある。遊んでいる間に実際にその値になるのは、この測定では感圧板だけを確かめた。
 
+ほかの状態は [#1521](1521-block-values-outside-table.md) で測った。
+
 ## 許諾作品での確認
 
 許諾作品「巻き戻しサテライト ver1.4」（作者 Sukyakura、[許諾台帳](../../world-permissions.md)）を直した版で変換し、[#1444 の観測](../08-性能/1444-permitted-work-1-remeasure.md)と同じ操作で感圧板 3 枚に擬似プレイヤーを乗せた（1 回）。

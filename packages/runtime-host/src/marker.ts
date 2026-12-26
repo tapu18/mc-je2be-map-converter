@@ -1,20 +1,12 @@
 import { world, type Entity } from "@minecraft/server";
-import { nbt, entityUuid, savedOnGround, type EntityInitialState, type NbtCompound } from "@je2be/core/host";
+import { nbt, savedOnGround, type EntityInitialState, type NbtCompound } from "@je2be/core/host";
 import { javaUuidProperty, setEntityName, writeCustomData } from "./entity-nbt.ts";
+import { summonUuid } from "./java-uuid.ts";
 import { holdOnGround } from "./on-ground.ts";
 
 /** Summon a marker, whose Java UUID must be unused in every dimension. As in Java, `Pos` in the NBT does not move it (#1358). */
 export function spawnMarker(dimension: string, position: {x: number; y: number; z: number}, initial: NbtCompound, uuid?: string, name?: EntityInitialState["name"]): Entity {
-  uuid ??= entityUuid(initial) ?? "xxxxxxxx-xxxx-4xxx-yxxx-xxxxxxxxxxxx".replace(/[xy]/g, c => {
-    const r = Math.floor(Math.random() * 16);
-    return (c === "x" ? r : (r & 3) | 8).toString(16);
-  });
-  for (const id of ["overworld", "nether", "the_end"]) {
-    if (world.getDimension(id).getEntities().some(entity => entity.getDynamicProperty(javaUuidProperty) === uuid)) {
-      throw Error("an entity with this Java UUID already exists");
-    }
-  }
-  return placeMarker(dimension, position, initial, uuid, name);
+  return placeMarker(dimension, position, initial, summonUuid(initial, uuid), name);
 }
 
 /**
