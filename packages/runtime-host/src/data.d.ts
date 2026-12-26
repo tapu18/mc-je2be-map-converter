@@ -22,3 +22,4 @@ export const savedForceload: InitPackData["savedForceload"];
 export const maxBlockModifications: InitPackData["maxBlockModifications"];
 export const displayModels: InitPackData["displayModels"];
 export const recipes: InitPackData["recipes"];
+export const recipeResults: InitPackData["recipeResults"];

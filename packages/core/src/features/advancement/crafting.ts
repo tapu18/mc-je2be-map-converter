@@ -1,3 +1,4 @@
+import type { LootTable } from "../loot/table.ts";
 import type { TriggerItem } from "./triggers.ts";
 
 // Bedrock reports no crafting. While a player has a crafting grid open, the stacks that leave the inventory are in the
@@ -6,6 +7,11 @@ import type { TriggerItem } from "./triggers.ts";
 /** A shaped or shapeless recipe, in the item IDs the host reads. Each cell lists the items it accepts. */
 export interface CraftingRecipe { cells: string[][]; result: {id: string; count: number} }
 export interface Craft { recipe: string; /** One stack per cell, as one craft uses it. */ ingredients: TriggerItem[] }
+/**
+ * A pack recipe whose result has components, which Bedrock recipes cannot give: the runtime adds them to what a player
+ * crafted (#1640). Without a table, a recipe for the same item that must be told apart from one of them.
+ */
+export type RecipeResult = [recipe: string, craft: CraftingRecipe, table?: LootTable];
 /** `delta` items appeared (or, negative, disappeared) in what the player carries. */
 export interface CarriedChange { item: TriggerItem; delta: number }
 
@@ -41,16 +47,24 @@ export class CraftingGrid {
   }
 
   #craft(id: string, gained: number, recipes: ReadonlyMap<string, CraftingRecipe>): Craft[] | undefined {
+    let best: {recipe: string; times: number; paid: string[]; kinds: number} | undefined;
     for (const [recipe, {cells, result}] of recipes) {
       if (result.id !== id || gained % result.count) continue;
-      const times = gained / result.count, paid = this.#pay(cells, times);
-      if (paid) return Array.from({length: times}, () => ({recipe, ingredients: paid}));
+      const times = gained / result.count, paid = this.#pay(cells, times), kinds = new Set(paid).size;
+      // The grid holds nothing but the recipe, so one that leaves a laid item unused is not the one (#1640).
+      if (paid && (!best || kinds > best.kinds)) best = {recipe, times, paid, kinds};
     }
-    return undefined;
+    if (!best) return undefined;
+    const {recipe, times} = best, ingredients = best.paid.map(paid => {
+      const {item} = [...this.#laid].reverse().find(lot => lot.item.id === paid)!;
+      this.#giveBack(paid, times);
+      return item;
+    });
+    return Array.from({length: times}, () => ({recipe, ingredients}));
   }
 
   /** Every craft of one tick uses the same item in a cell. The latest laid stacks are used first. */
-  #pay(cells: readonly string[][], times: number): TriggerItem[] | undefined {
+  #pay(cells: readonly string[][], times: number): string[] | undefined {
     const left = new Map<string, number>();
     for (const {item, left: count} of this.#laid) left.set(item.id, (left.get(item.id) ?? 0) + count);
     const recent = [...new Set(this.#laid.map(({item}) => item.id).reverse())];
@@ -63,12 +77,7 @@ export class CraftingGrid {
       left.set(id, left.get(id)! + times);
       return false;
     });
-    if (!choose(0)) return undefined;
-    return chosen.map(id => {
-      const {item} = [...this.#laid].reverse().find(lot => lot.item.id === id)!;
-      this.#giveBack(id, times);
-      return item;
-    });
+    return choose(0) ? chosen : undefined;
   }
 
   #giveBack(id: string, count: number): void {

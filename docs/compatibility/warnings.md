@@ -176,6 +176,7 @@
 | `DP_EXECUTE_ATTACKER` | 関数の行の execute on attacker で、対象が interaction だと確認できない。interaction なら最後に左クリックしたプレイヤーを選ぶが、モブやプレイヤーを最後に攻撃した相手は安定版 Script API で読めず、それらが対象なら命令は失敗する | interaction が対象なら、Java 側でセレクタに type=interaction を付ける。それ以外が対象なら、攻撃した相手を明示的に管理する |
 | `DP_ITEM_CONDITION` | 関数のアイテム条件を再現できない | JSON レポートで未対応のアイテム条件を確認する |
 | `DP_RECIPE_UNSUPPORTED` | データパックのレシピを BE に変換できない。BE ではこのレシピで作れない（素のアイテムへの置き換えもしない） | JSON レポートの理由を見て、Java 側で材料や結果を対応範囲の形にするか、作るアイテムを別の手段（give、loot、村人の取引など）で渡す |
+| `DP_RECIPE_RESULT` | BE のレシピの結果にはコンポーネントを付けられないため、作った直後にランタイムが付ける。クラフターで作った品には付かない | クラフターで作る仕掛けがなければ不要 |
 | `DP_RECIPE_OVERLAP_UNCHECKED` | レシピは変換したが、同じ材料のバニラのレシピがあるかを確認していない。重なると別の結果になり得る | npm run setup:converter を実行してから変換し直す |
 | `DP_RECIPE_REWARD` | 進捗の報酬によるレシピの解放は、BE では行わない。未解放のレシピを作れない設定（limited_crafting）のマップでは作れないままになる | Java 側で、進捗の報酬の関数から recipe give を実行する |
 | `DP_RECIPE_UNCONVERTED` | recipe がデータパックのレシピを指しているが、その定義を BE に変換できなかった。行は失敗し、プレイヤーはこのレシピで作れない | 同じレシピの DP_RECIPE_UNSUPPORTED の理由を見て定義を直すか、Java 側で作るアイテムを別の手段（give、loot、村人の取引など）で渡す |

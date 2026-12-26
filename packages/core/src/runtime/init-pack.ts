@@ -1,5 +1,6 @@
 // 初期化パックの scripts/data.js の形（#634）。converter が書き、runtime-host が読む。
 // 両方がこの型を参照し、片方だけの変更を型検査で検出する。
+import type { RecipeResult } from "../features/advancement/crafting.ts";
 import type { RecipeTable } from "../features/recipe/rewrite.ts";
 import type { SavedFrame } from "../features/entity/frame.ts";
 import type { EntityInitialState } from "../features/entity/initial-state.ts";
@@ -121,6 +122,8 @@ export interface InitPackData {
   fallingBlocks?: true;
   /** Recipe IDs the data packs define, and whether this pack has them (#1043). */
   recipes?: RecipeTable;
+  /** Recipes whose result the runtime completes (#1640). */
+  recipeResults?: RecipeResult[];
   savedForceload?: SavedForceloadArea[];
   /** The saved `max_block_modifications`, unless it is Java's default (#1016). */
   maxBlockModifications?: number;
@@ -128,7 +131,7 @@ export interface InitPackData {
   displayModels?: [string, number][];
 }
 
-const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "movingBlocks", "fallingBlocks", "minedBlocks", "recipes", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
+const initPackKeys = ["objectives", "entities", "nativeCommands", "chains", "itemIds", "lecternIds", "signClicks", "containerLocks", "savedLoot", "loadBlocks", "structureTemplates", "templateContents", "blockStates", "macroBlocks", "rememberedBlocks", "movingBlocks", "fallingBlocks", "minedBlocks", "recipes", "recipeResults", "savedForceload", "maxBlockModifications", "displayModels"] as const satisfies readonly (keyof InitPackData)[];
 
 /** data.js の本文。キーの順は固定し、undefined のものは書かない（パックの UUID が内容から決まるため） */
 export function initPackDataModule(data: InitPackData): string {

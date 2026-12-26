@@ -34,7 +34,7 @@ const converted: Record<string, object> = {
   "1a-b.c:3": shapeless(["minecraft:slime_ball", "minecraft:brick"], "diamond"),
 };
 const unconverted: Record<string, object> = {
-  "demo:named": shapeless(["minecraft:clay_ball", "minecraft:brick"], "golden_shovel", 1, { "minecraft:item_name": "Probe" }),
+  "demo:named": shapeless(["minecraft:clay_ball", "minecraft:brick"], "golden_shovel", 1, { "minecraft:item_name": "Probe", "!minecraft:rarity": {} }),
   "demo:water": shapeless(["minecraft:water_bucket", "minecraft:brick"], "diamond"),
   "demo:choice": shapeless([["minecraft:flint", "minecraft:brick"], "minecraft:bone"], "diamond"),
   "demo:unpack": shapeless(["minecraft:gold_block"], "emerald"),
