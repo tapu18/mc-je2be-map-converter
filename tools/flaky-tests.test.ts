@@ -107,6 +107,11 @@ describe("report", () => {
     expect(report()).toContain("servers / mixed-3（ログを取得できない: HTTP 404）");
   });
 
+  it("links the attempt that ran the tests after waiting for its turn (#1689)", () => {
+    const text = formatReport(new Date("2026-12-20T15:30:00Z"), runs, [{ run: { ...runs[0]!, failedAttempt: 2 }, job: "servers / mixed-1", tests: [pot!] }], none, []);
+    expect(text).toContain("[1](https://example.test/runs/1/attempts/2)");
+  });
+
   it("marks isolated tests and open issues", () => {
     const text = report({ files: { "poc/copper-golem/bedrock.servers.test.ts": 1189 }, scenarios: { "datapack/decorated-pot": 1230 } }, [{ number: 1230, title: "decorated-pot が揺れる" }]);
     expect(text).toContain("| 隔離 #1230、Issue #1230 |");

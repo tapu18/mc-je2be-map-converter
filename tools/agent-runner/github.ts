@@ -18,7 +18,7 @@ export function createGitHub({ config, root, signal }: Pick<Context, 'config' | 
   /** Every open PR, whoever opened it: they all share the turns for full runs (#1689). */
   const openPrs = () => json<OpenPullRequest[]>(['pr', 'list', '--state', 'open', '--limit', '200', '--json',
     'number,isDraft,baseRefName,headRefOid,mergeStateStatus,labels,statusCheckRollup']);
-  const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'headSha,event,status,conclusion']);
+  const ciRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--workflow', 'ci.yml', '--branch', pr.headRefName, '--limit', '100', '--json', 'databaseId,attempt,headSha,event,status,conclusion']);
   // Manual runs of any workflow on the PR's branch, for drafts whose worker started one (#1394). They never decide merges.
   const manualRuns = (pr: PullRequest) => json<WorkflowRun[]>(['run', 'list', '--branch', pr.headRefName, '--event', 'workflow_dispatch', '--limit', '100', '--json', 'headSha,event,status,conclusion']);
   // Push runs on the base, newest first. Scheduled full runs are watched by full-ci.ts (#1343).

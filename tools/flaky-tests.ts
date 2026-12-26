@@ -10,8 +10,10 @@ const DAY = 24 * 60 * 60 * 1000;
 export const defaultSinceDays = 3;
 
 export type FailedTest = { file: string; test: string; scenario?: string };
-export type FlakyRun = { id: number; url: string; createdAt: string; event: string; branch: string; attempt: number; conclusion: string };
-/** 1 回目の attempt で落ちたジョブ。tests が空なら、理由を note に書く */
+export type FlakyRun = { id: number; url: string; createdAt: string; event: string; branch: string; attempt: number; conclusion: string;
+  /** 落ちた attempt。順番待ち（#1689）で終わった attempt の次なら 2 以上。なければ 1 */
+  failedAttempt?: number };
+/** 1 回目の attempt（順番待ちなら次の attempt も）で落ちたジョブ。tests が空なら、理由を note に書く */
 export type FailedJob = { run: FlakyRun; job: string; tests: FailedTest[]; note?: string };
 export type Quarantine = { files: Record<string, number>; scenarios: Record<string, number>; playtests?: Record<string, number> };
 export type OpenIssue = { number: number; title: string };
@@ -68,8 +70,11 @@ export function mentions(title: string, { file, scenario }: FailedTest): boolean
   return names.some((name) => new RegExp(`(?<![\\w./-])${name.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\w/-]|\\.\\w)`).test(title));
 }
 
+/** プレイテストの失敗なら、そのシナリオ ID */
+export const playtestOf = (test: FailedTest) => test.file.endsWith("/playtest.servers.test.ts") ? /^playtest maps > (\S+): /.exec(test.test)?.[1] : undefined;
+
 function tracking(test: FailedTest, quarantine: Quarantine, issues: OpenIssue[]): string {
-  const playtest = test.file.endsWith("/playtest.servers.test.ts") ? /^playtest maps > (\S+): /.exec(test.test)?.[1] : undefined;
+  const playtest = playtestOf(test);
   const isolated = (test.scenario ? quarantine.scenarios[test.scenario] : undefined)
     ?? (playtest ? quarantine.playtests?.[playtest] : undefined) ?? quarantine.files[test.file];
   const open = issues.filter(({ title }) => mentions(title, test)).map(({ number }) => `#${number}`);
@@ -78,7 +83,7 @@ function tracking(test: FailedTest, quarantine: Quarantine, issues: OpenIssue[])
 
 const cell = (text: string) => text.replaceAll("|", "\\|");
 const minute = (time: string) => time.slice(0, 16) + "Z";
-const link = (run: FlakyRun) => `[${run.id}](${run.url}/attempts/1)`;
+const link = (run: FlakyRun) => `[${run.id}](${run.url}/attempts/${run.failedAttempt ?? 1})`;
 
 export function formatReport(since: Date, runs: FlakyRun[], jobs: FailedJob[], quarantine: Quarantine, issues: OpenIssue[]): string {
   const rows = new Map<string, { test: FailedTest; runs: FlakyRun[] }>();
@@ -180,7 +185,7 @@ async function loadFailedJobs(api: Api, runs: FlakyRun[]): Promise<FailedJob[]> 
       for (let attempt = 1; ; attempt++) {
         const data = JSON.parse(await api(`actions/runs/${run.id}/attempts/${attempt}/jobs?per_page=100`)) as
           { jobs: { id: number; name: string; conclusion: string | null }[] };
-        failed.push(...data.jobs.filter(isFailedJob).map(({ id, name }) => ({ run, job: name, id })));
+        failed.push(...data.jobs.filter(isFailedJob).map(({ id, name }) => ({ run: { ...run, failedAttempt: attempt }, job: name, id })));
         // 全件の順番待ちで終わった attempt の実機テストは、次の attempt で初めて流れる（#1689）
         if (!data.jobs.some(({ name, conclusion }) => name === fullQueueJob && conclusion === "failure")) break;
         if (attempt >= run.attempt) return failed;

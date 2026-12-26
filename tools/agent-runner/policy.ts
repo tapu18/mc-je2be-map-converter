@@ -186,10 +186,14 @@ export function waitsForManualRun(pr: PullRequest, runs: WorkflowRun[]): boolean
 }
 
 export function canMerge(issue: Issue, pr: PullRequest, base: string, runs: WorkflowRun[]): boolean {
-  if (issue.state !== 'OPEN' || hasLabel(issue, 'needs-approval') || hasLabel(issue, 'status:blocked') ||
-      hasLabel(issue, 'status:paused') || hasLabel(pr, 'needs-approval')) return false;
+  return issue.state === 'OPEN' && !['needs-approval', 'status:blocked', 'status:paused'].some(label => hasLabel(issue, label)) &&
+    pr.closingIssuesReferences.some(ref => ref.number === issue.number) && mergeablePr(pr, base, runs);
+}
+
+/** The conditions on the PR itself, shared with quarantine PRs, which close no issue (quarantine.ts). */
+export function mergeablePr(pr: PullRequest, base: string, runs: WorkflowRun[]): boolean {
   if (pr.state !== 'OPEN' || pr.isDraft || pr.baseRefName !== base || pr.mergeStateStatus !== 'CLEAN' ||
-      pr.reviewDecision === 'CHANGES_REQUESTED' || !pr.closingIssuesReferences.some(ref => ref.number === issue.number)) return false;
+      pr.reviewDecision === 'CHANGES_REQUESTED' || hasLabel(pr, 'needs-approval')) return false;
   // Do not accept a previous success when a rerun is pending or failed.
   const run = headRun(pr, runs);
   if (!run || run.status !== 'completed' || run.conclusion !== 'success' || !pr.statusCheckRollup.length) return false;

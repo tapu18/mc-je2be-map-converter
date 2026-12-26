@@ -131,7 +131,7 @@ export class FunctionComparer {
         if (warned || /unsupported|macro value (?:matches|can be|changes)/.test(detail)) kind = "unsupported";
       }
       if (!Object.keys(fields).length) continue;
-      differences.push({ kind, index, step, command, before, fields, detail });
+      differences.push({ kind, index, step, command, before, fields, detail, response: recorded.response });
       // 予約の中身は Java から読めないので、schedule の列は最初の差で止める
       if (recorded.ticked) break;
       this.resync(state, program, recorded);

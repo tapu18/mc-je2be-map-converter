@@ -53,6 +53,10 @@ export interface State {
    * whose started steps failed first, and the issue that reports the run.
    */
   converterRecovery?: Record<number, { requested?: { attempt: number; at: number }; failedAttempt?: number; issue?: number }>;
+  /** Quarantine PRs (#1636): reruns requested by run ID, heads without a pull_request CI by PR, and what PM has to look at. */
+  quarantineReruns?: Record<string, { attempt: number; at: number }>;
+  quarantineMissingCi?: Record<string, { headSha: string; since: number }>;
+  quarantineStuck?: string[];
   /** Last self-update decision: why it was skipped, or the code it switched to. */
   selfUpdate?: { at: number; base?: string; blocked?: string[]; from?: string[]; to?: string[] };
 }
