@@ -132,3 +132,12 @@ it("tests the causing and the direct entity of damage, and fails when either is 
   expect(read("entity_hurt_player", {damage: {dealt: {min: 1}}})).toEqual({reason: "unsupported damage field dealt"});
   expect(read("player_killed_entity", {killing_blow: {tags: []}})).toEqual({reason: "unsupported damage source field tags"});
 });
+
+it("reads the item names of the source version, whatever the icon is (#1680)", () => {
+  const mappings = new MappingLookup({schemaVersion: 1, source: {repository: "", revision: "", javaVersion: "", bedrockVersion: "", sha256: {}}, blocks: [],
+    items: [{javaId: "minecraft:short_grass", bedrockId: "minecraft:short_grass"}]});
+  const read = (version: string) => readAdvancementDefinition({display: {icon: {item: "minecraft:grass"}, title: "", description: ""},
+    criteria: {a: {trigger: "minecraft:inventory_changed", conditions: {items: [{items: ["minecraft:grass"]}]}}}}, mappings, version);
+  expect(read("1.20.2")).toEqual({criteria: ["a"], requirements: [["a"]], triggers: {a: {trigger: "inventory_changed", items: [{items: ["minecraft:short_grass"]}]}}});
+  expect(read("1.20.3")!.triggers).toEqual({a: {reason: "inexact item mapping minecraft:grass"}});
+});
