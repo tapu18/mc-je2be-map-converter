@@ -2,6 +2,17 @@
   "$comment": "#58 / #70: 対象安定版の文法検証用。BDSの固定版 tools/servers.json とは別枠。Mojang公式マニフェストから2026-11-16に取得。",
   "versions": [
     {
+      "version": "1.20.3",
+      "dataVersion": 3698,
+      "packFormat": 26,
+      "packMinor": 0,
+      "url": "https://piston-data.mojang.com/v1/objects/4fb536bfd4a83d61cdbaf684b8d311e66e7d4c49/server.jar",
+      "sha1": "4fb536bfd4a83d61cdbaf684b8d311e66e7d4c49",
+      "metadataUrl": "https://piston-meta.mojang.com/v1/packages/2f2a84f2d368f2a52cccf83a427de68786f6882c/1.20.3.json",
+      "metadataSha1": "2f2a84f2d368f2a52cccf83a427de68786f6882c",
+      "functionDirectory": "functions"
+    },
+    {
       "version": "1.20.4",
       "dataVersion": 3700,
       "packFormat": 26,
@@ -187,6 +198,42 @@
       "metadataUrl": "https://piston-meta.mojang.com/v1/packages/f28ad96ed5d65e2438da836144a3de15bb9cafe7/26.2.json",
       "metadataSha1": "f28ad96ed5d65e2438da836144a3de15bb9cafe7",
       "functionDirectory": "function"
+    }
+  ],
+  "$testOnlyComment": "#1665: テストと調査だけで使う版。変換の対象ではなく、文法の選択・案内・setup:converter には出さない（公開は #1670）。",
+  "testOnlyVersions": [
+    {
+      "version": "1.20",
+      "dataVersion": 3463,
+      "packFormat": 15,
+      "packMinor": 0,
+      "url": "https://piston-data.mojang.com/v1/objects/15c777e2cfe0556eef19aab534b186c0c6f277e1/server.jar",
+      "sha1": "15c777e2cfe0556eef19aab534b186c0c6f277e1",
+      "metadataUrl": "https://piston-meta.mojang.com/v1/packages/0cd3bda70c9fffa796986d3a89f94cf1d69f9a38/1.20.json",
+      "metadataSha1": "0cd3bda70c9fffa796986d3a89f94cf1d69f9a38",
+      "functionDirectory": "functions"
+    },
+    {
+      "version": "1.20.1",
+      "dataVersion": 3465,
+      "packFormat": 15,
+      "packMinor": 0,
+      "url": "https://piston-data.mojang.com/v1/objects/84194a2f286ef7c14ed7ce0090dba59902951553/server.jar",
+      "sha1": "84194a2f286ef7c14ed7ce0090dba59902951553",
+      "metadataUrl": "https://piston-meta.mojang.com/v1/packages/7d22ec1fc932b4fcd0606ad7d076e47c31bb98c9/1.20.1.json",
+      "metadataSha1": "7d22ec1fc932b4fcd0606ad7d076e47c31bb98c9",
+      "functionDirectory": "functions"
+    },
+    {
+      "version": "1.20.2",
+      "dataVersion": 3578,
+      "packFormat": 18,
+      "packMinor": 0,
+      "url": "https://piston-data.mojang.com/v1/objects/5b868151bd02b41319f54c8d4061b8cae84e665c/server.jar",
+      "sha1": "5b868151bd02b41319f54c8d4061b8cae84e665c",
+      "metadataUrl": "https://piston-meta.mojang.com/v1/packages/0aa8977deae260774de557c046f15bae6ecf6e58/1.20.2.json",
+      "metadataSha1": "0aa8977deae260774de557c046f15bae6ecf6e58",
+      "functionDirectory": "functions"
     }
   ]
 }
