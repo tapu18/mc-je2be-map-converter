@@ -349,6 +349,9 @@
     "packages/runtime-host/src/item-nbt.servers.test.ts": {
       "seconds": 26
     },
+    "packages/runtime-host/src/java-uuid.servers.test.ts": {
+      "seconds": 5
+    },
     "packages/runtime-host/src/launcher.servers.test.ts": {
       "seconds": 3
     },
