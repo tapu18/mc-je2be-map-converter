@@ -21,7 +21,7 @@ type Listing = {readonly tags: readonly string[]; readonly playersOnly: boolean;
 export const rosterBlindHost: ReadonlySet<string> = new Set([
   "entities", "entityById", "random", "takeRewards", "broadcast", "entityPredicateFlag", "readEntityEffect", "readEntityEquipment", "readEntitySlot", "lookedAtEntity", "readFluid", "readDisplayNbt", "readFallingBlock", "isBlockLoaded", "relatedEntities", "entityMotion", "entityUuid",
   "readEntityField", "readEntityItemNbt", "hasNativeBlockCondition", "readBlock", "readBlockCandidates", "matchBlock", "readBlockNbt", "worldSpawn", "isLoaded", "readBiome", "heightmapY", "worldTime", "gameRule",
-  "shuffle", "diagnostic", "unsupportedLine", "readEntityAttributes", "readExperience",
+  "shuffle", "blockWriteRun", "diagnostic", "unsupportedLine", "readEntityAttributes", "readExperience",
 ]);
 
 /** Sounds, particles, messages and gamerule queries, behind any `execute`. Quoted text that looks like a command is not trusted. */
