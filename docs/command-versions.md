@@ -150,7 +150,13 @@ node tools/parse-corpus.ts /tmp/commands.jsonl --java
 新しい名前でも引いて補う（`block-defaults.ts`、#1499）。
 アイテムの `minecraft:chain` も同じ版で `minecraft:iron_chain` に改名された（1.20.4〜26.3 の各版でデータ生成した `registries.json` で確認）。
 アイテムの引数（`give`・`clear`・`if items` など）は同じ境界で、ブロックタグの JSON はワールドの版のレジストリで解決した後に、
-新しい名前へ直す（`block-tags.ts`、#1401）。NBT の中のアイテム ID は直していない。
+新しい名前へ直す（`block-tags.ts`、#1401）。コマンドの NBT の中のアイテム ID は直していない（#1461）。
+
+ブロックとアイテムの `minecraft:grass` は 1.20.3 で `minecraft:short_grass` に改名された（#1667、#1669）。データパックの JSON は、
+改名の表（`renamed-ids.ts` の `currentId`）で、ファイルを書いた版より後の改名だけを直して読む（#1680）。`grass` は 1.20.2 以前、`chain` は 1.21.8 以前。
+対象は predicate と進捗のアイテム・ブロック（`nbt` の中のスタックの ID を含む）、ルートテーブルの項目と `can_break`・`can_place_on`
+（1.20.4 以前の `set_nbt` の `CanDestroy`・`CanPlaceOn`）、レシピの材料と結果、ブロックタグ。改名後の版の JSON にある古い名前は、
+Java が読み込まないため直さない。作品が自分で決めた `custom_data` の値も直さない。
 エンティティの NBT の中のブロック名は、変換が読む落下ブロックの `BlockState` とブロック表示の `block_state` を直す。対象は
 `summon`・`data merge|modify entity` が書く値と、`nbt=`・`if data entity` の条件（`normalize1_21_9NbtChain`）、保存されたブロック表示
 （`placed-entities.ts`）（#1545）。storage に入れた値は、作品のデータなので直さない。

@@ -1,4 +1,5 @@
 import { isEarlierJavaRelease } from "../command/java-release.ts";
+import { currentId } from "../command/renamed-ids.ts";
 import type { BedrockBlockState, MappingLookup } from "../mappings/mappings.ts";
 import type { ExecutionHost, Position } from "./context.ts";
 import { bounds, inBounds, keys, object, resourceId, resourceIds, type Bounds } from "./predicate-json.ts";
@@ -53,7 +54,7 @@ export function readLocation(v: unknown, mappings?: MappingLookup, sourceVersion
     const b = object(o.block); keys(b, ["blocks", "state"]);
     const state = b.state === undefined ? {} : object(b.state);
     if (Object.values(state).some(v => typeof v !== "string")) throw Error("unsupported block state range");
-    const blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks);
+    const blocks = b.blocks === undefined ? undefined : resourceIds(b.blocks).map(id => currentId(id, sourceVersion));
     const block: NonNullable<LocationTest["block"]> = {...(blocks === undefined ? {} : {blocks}), state: state as Record<string, string>};
     if (blocks === undefined && Object.keys(state).length) throw Error("block state without blocks");
     if (mappings) block.bedrock = (blocks ?? []).flatMap(id => {
